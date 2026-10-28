@@ -68,8 +68,10 @@ func setup(terrain: Terrain3D, x: float, z: float, yaw_deg: float) -> bool:
 	position = Vector3(x, hmax - 0.05, z); rotation_degrees = Vector3(0, yaw_deg, 0)
 	floor_y = position.y + FT
 	var model := (load(MODEL) as PackedScene).instantiate() as Node3D; add_child(model)
-	var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.roughness = 0.92; mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_texture = Cabin._grain_tex(); mat.uv1_triplanar = true; mat.uv1_scale = Vector3(2.6, 0.3, 2.6); mat.albedo_color = Color(1.12, 1.12, 1.12)
+	var mat := Cabin.wood_material(Color.WHITE)   # X4: framing grain + a gravel path instead of speckled cloud noise
+	mat.set_shader_parameter("floor_top", FT); mat.set_shader_parameter("gravel_floor", true)
+	mat.set_shader_parameter("room_half", Vector2(HX - 0.05, HZ - 0.05)); mat.set_shader_parameter("side_x", HX - 0.2)
+	mat.set_shader_parameter("door_xz", Vector2(0.0, HZ)); mat.set_shader_parameter("stove_xz", Vector2(0.15, -1.85))
 	var poly := StandardMaterial3D.new(); poly.vertex_color_use_as_albedo = true; poly.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	poly.albedo_color = Color(0.95, 0.97, 1.0, 0.62); poly.roughness = 0.55  # milky, frosted winter poly; poly.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
@@ -77,7 +79,9 @@ func setup(terrain: Terrain3D, x: float, z: float, yaw_deg: float) -> bool:
 			"greenhouse_panels":
 				mi.material_override = poly; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			"greenhouse_soil":
-				mi.material_override = mat.duplicate(); _soil = mi
+				var sm := StandardMaterial3D.new(); sm.vertex_color_use_as_albedo = true; sm.roughness = 0.97   # soil: no wood grain
+				sm.albedo_texture = Cabin._grain_tex(); sm.uv1_triplanar = true; sm.uv1_scale = Vector3(2.6, 0.3, 2.6); sm.albedo_color = Color(1.12, 1.12, 1.12)
+				mi.material_override = sm; _soil = mi
 			_:
 				mi.material_override = mat
 		mi.visibility_range_end = 260.0

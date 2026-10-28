@@ -22,6 +22,7 @@ uniform vec2 door_xz = vec2(0.0, 2.5);   // worn path: door -> room centre -> st
 uniform vec2 stove_xz = vec2(-2.35, -1.75);
 uniform bool wall_vertical = false;  // board-and-batten siding (hut): grain runs up the wall
 uniform float wall_board = 0.16;
+uniform bool gravel_floor = false;  // greenhouse: a grey floor is packed gravel, not boards
 uniform float desat = 0.0;          // mute the vertex colours (hut paint reads teal at interior exposure)
 uniform float extra_k = 0.0;        // grain also on painted / weathered greys and greens (siding), not cloth or stone
 
@@ -113,6 +114,27 @@ void fragment() {
 	float sat = (mx - min(base.r, min(base.g, base.b))) / max(mx, 1e-3);
 	wood_k = max(wood_k, extra_k * (1.0 - smoothstep(0.55, 0.75, sat)) * step(base.b, max(base.r, base.g) * 1.05));
 	f = mix(0.9 + 0.16 * nz(op.xz * 1.3 + op.y * 0.7), f, wood_k);
+	if (gravel_floor && is_floor && wood_k < 0.5) {   // X4: pebbles - a jittered cell per stone, dark gaps, a few light ones
+		vec2 g = op.xz * 42.0 + vec2(nz(op.xz * 2.0), nz(op.zx * 2.0 + 4.0)) * 1.5;   // smaller, less regular stones
+		vec2 gi = floor(g);
+		float best = 9.0;
+		float second = 9.0;
+		float id = 0.0;
+		for (int yy = -1; yy <= 1; yy++) {
+			for (int xx = -1; xx <= 1; xx++) {
+				vec2 cc = gi + vec2(float(xx), float(yy));
+				vec2 jp = cc + vec2(h11(cc.x * 7.1 + cc.y * 3.3), h11(cc.x * 1.9 + cc.y * 9.7));
+				float dd = length(g - jp);
+				if (dd < best) { second = best; best = dd; id = cc.x * 13.0 + cc.y * 71.0; }
+				else if (dd < second) { second = dd; }
+			}
+		}
+		float gap = smoothstep(0.02, 0.2, second - best);
+		float tone = 0.62 + 0.45 * h11(id);
+		f = mix(0.45, tone, gap) * (0.78 + 0.35 * nz(op.xz * 0.6)) * 0.82;   // grime and trodden-in dirt
+		f *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.5, min(room_half.x - abs(op.x), room_half.y - abs(op.z))));
+		rough = 0.95;
+	}
 	ALBEDO = base * f * 1.12;
 	ROUGHNESS = rough;
 	SPECULAR = 0.3;

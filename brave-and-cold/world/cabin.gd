@@ -137,6 +137,15 @@ static var _grain: NoiseTexture2D
 static var _wood_shader: Shader
 
 
+## X4: a door: vertical boards with grain (BoxMesh has no vertex colours: COLOR is white, the colour is the tint).
+static func door_material(col: Color, board: float) -> ShaderMaterial:
+	var m := wood_material(col.srgb_to_linear())
+	m.set_shader_parameter("wall_vertical", true)
+	m.set_shader_parameter("wall_board", board)
+	m.set_shader_parameter("floor_top", -99.0)
+	return m
+
+
 ## W1: the cabin's one material. Procedural boards / logs / knots / grime in object space
 ## (building_wood.gdshader) over the vertex colours; the mesh has no UVs.
 static func wood_material(t: Color) -> ShaderMaterial:
@@ -282,10 +291,7 @@ func _build_door() -> void:
 	bm.size = Vector3(2 * DOOR_HALF, 2.05, 0.08)
 	mi.mesh = bm
 	mi.position = Vector3(DOOR_HALF, 1.025, 0.0)
-	var dm := StandardMaterial3D.new()
-	dm.albedo_color = Color(0.22, 0.15, 0.10)
-	dm.roughness = 0.95
-	mi.material_override = dm
+	mi.material_override = door_material(Color(0.22, 0.15, 0.10), 0.14)   # X4: vertical planks, not a flat slab
 	_door_pivot.add_child(mi)
 
 

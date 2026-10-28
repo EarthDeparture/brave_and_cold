@@ -74,24 +74,48 @@ func run() -> void:
 	var away_from: Vector3 = sam.global_position - w.collapse.clinic.global_position; away_from.y = 0
 	w.player.cam.global_position = sam.global_position + away_from.normalized() * 5.0 + Vector3(0, 1.6, 0); w.player.cam.look_at(sam.global_position + Vector3.UP * 1.2, Vector3.UP)
 	print("  watch observed=", life.observed(sam))
+	check(life.observed(sam), "departure fixture watches Sam through the real visibility check")
+	var departure_pos := sam.global_position
 	at(2, 21.05)
 	check(sam.mode == "work" and sam.visible, "watched at 21:03, Sam does not vanish mid-sentence")
 	at(2, 21.4)
-	check(sam.mode == "away" and not sam.visible, "past the grace time Sam goes anyway")
+	check(sam.mode == "work" and sam.visible and sam.global_position == departure_pos, "past 18 minutes, watched Sam cannot disappear")
+	at(2, 22.0)
+	check(sam.activity == "work" and sam.visible and sam.global_position == departure_pos, "watching across a second schedule block still prevents relocation")
+	look_away(); at(2, 22.01)
+	check(sam.activity == "home" and sam.visible and life.homes.sam.contains_xz(sam.global_position.x, sam.global_position.z), "looking away catches up to home without replaying the missed commute")
+	# An unseen commuter cannot appear at a destination the player is watching.
+	look_away(); at(2, 4.8)
+	check(sam.mode == "away" and not sam.visible, "arrival fixture starts with Sam commuting out of sight")
+	var arrival_pos := sam.global_position
+	var destination := life._anchor_for(sam, "sam", "work")
+	var approach: Vector3 = destination - w.collapse.clinic.global_position; approach.y = 0
+	w.player.cam.global_position = destination + approach.normalized() * 5.0 + Vector3(0, 1.6, 0)
+	w.player.cam.look_at(destination + Vector3.UP * 1.2, Vector3.UP)
+	check(life._point_observed(destination), "arrival fixture watches the real clinic work anchor")
+	at(2, 5.25)
+	check(sam.mode == "away" and not sam.visible, "watched arrival destination prevents an early appearance")
+	at(2, 5.7)
+	check(sam.mode == "away" and not sam.visible and sam.global_position == arrival_pos, "watched arrival destination still prevents an appearance past 18 minutes")
+	look_away(); at(2, 5.71)
+	check(sam.mode == "work" and sam.visible and sam.global_position == destination, "looking away permits the deferred arrival")
 	look_away()
-	# The observation grace never cuts off a live conversation.
+	# Conversations and continued observation both defer ordinary transitions.
 	at(2, 16.9)
-	w.player.position = rowan.global_position + Vector3(-1.2, w.player.eye_h, 0)
+	w.player.position = life.store.to_global(life.store.to_local(rowan.global_position) + Vector3(-1.2, w.player.eye_h, 0))
 	w.player.cam.global_position = w.player.position
 	w.player.cam.look_at(rowan.global_position + Vector3.UP * 1.4, Vector3.UP)
 	var talking_pos := rowan.global_position
+	check(life.observed(rowan), "conversation fixture watches Rowan from inside the shop")
 	life.conversation.open(rowan)
 	check(life.conversation.is_open and rowan.talking, "exchange opens before Rowan's shift ends")
 	at(2, 17.1)
 	check(life.conversation.is_open and rowan.activity == "work" and rowan.global_position == talking_pos, "early shift transition waits for the exchange")
 	at(2, 17.4)
 	check(life.conversation.is_open and rowan.talking and rowan.global_position == talking_pos, "past 18 minutes, a live exchange still cannot be relocated")
-	life.conversation.close(); look_away(); at(2, 17.41)
+	life.conversation.close(); at(2, 17.41)
+	check(life.observed(rowan) and rowan.activity == "work" and rowan.global_position == talking_pos and not w.player.ui_open, "closing an exchange releases input without moving the watched resident")
+	look_away(); at(2, 17.42)
 	check(rowan.activity == "stove" and rowan.global_position.distance_to(talking_pos) > 1.0 and not w.player.ui_open, "closing the exchange releases the ordinary schedule and player input")
 	# departure overrides the routine; the leaver is placed at work first
 	at(2, 23.9)

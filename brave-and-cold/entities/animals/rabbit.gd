@@ -30,7 +30,7 @@ func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, bus: NoiseBu
 	if bus != null: bus.noise.connect(_on_noise)
 	_model = (load(MODEL) as PackedScene).instantiate() as Node3D; add_child(_model)
 	_model.rotation.y = PI   # the glb faces +Z; creatures face -Z
-	var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.roughness = 1.0
+	var mat := Wolf.fur_material(0.3)   # X3: same fur look as the big animals, finer strands
 	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		mi.material_override = mat; mi.visibility_range_end = 120.0
 	_ears = _model.find_child("rabbit_ears", true, false) as Node3D

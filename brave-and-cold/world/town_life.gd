@@ -112,14 +112,14 @@ func _routine() -> void:
 			if a.mode != "work": _apply(a, id, "work")
 			continue
 		_maintain(id, act, day)
-		# Normal shifts wait for a live exchange, even after the observation grace.
+		# Normal shifts wait for a live exchange.
 		# Urgent phase changes are handled above this routine and still interrupt.
 		if a.talking: continue
 		if a.activity == act: continue
-		var late := hour - float(b[0]) > 0.3
-		# never vanish, appear or jump in front of the player: wait until neither end is watched (18 game min at most)
-		if not late and a.mode != "away" and a.visible and observed(a): continue
-		if not late and act != "commute" and not (act == "sleep" and id == "rowan") and _point_observed(_anchor_for(a, id, act)): continue
+		# Ordinary relocations wait until neither end is watched, without a timeout.
+		# Re-read the current block on each update so missed activities are not replayed.
+		if a.mode != "away" and a.visible and observed(a): continue
+		if act != "commute" and not (act == "sleep" and id == "rowan") and _point_observed(_anchor_for(a, id, act)): continue
 		_apply(a, id, act)
 
 

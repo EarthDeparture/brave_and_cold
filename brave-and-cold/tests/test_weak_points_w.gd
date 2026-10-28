@@ -41,7 +41,7 @@ func run() -> void:
 		var hm: ShaderMaterial = null
 		for m: MeshInstance3D in w.huts[0].find_children("*", "MeshInstance3D", true, false):
 			var sm := m.material_override as ShaderMaterial
-			if sm != null and sm.shader != null and sm.shader.resource_path.ends_with("building_wood.gdshader"): hm = sm
+			if sm != null and sm.shader != null and sm.shader.resource_path.ends_with("building_wood.gdshader") and float(sm.get_shader_parameter("floor_top")) > -50.0: hm = sm   # not the X4 door
 		check(hm != null and hm.get_shader_parameter("wall_vertical") == true and hm.get_shader_parameter("floor_along_x") == false, "hut: vertical siding grain, boards across the short span")
 
 	# ---- W3 cellar: first-find line, hatch sounds, save

@@ -152,10 +152,7 @@ func _build_door() -> void:
 	bm.size = Vector3(2 * DOOR_HALF, 1.95, 0.06)
 	mi.mesh = bm
 	mi.position = Vector3(DOOR_HALF, 0.975, 0.0)
-	var dm := StandardMaterial3D.new()
-	dm.albedo_color = Color(0.20, 0.17, 0.13)
-	dm.roughness = 0.95
-	mi.material_override = dm
+	mi.material_override = Cabin.door_material(Color(0.20, 0.17, 0.13), 0.16)   # X4: boards, not a flat grey slab
 	_door_pivot.add_child(mi)
 	_door_pivot.rotation.y = deg_to_rad(105.0)   # starts open
 
