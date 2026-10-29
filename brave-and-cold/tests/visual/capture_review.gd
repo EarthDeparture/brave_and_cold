@@ -1,0 +1,156 @@
+extends SceneTree
+## R1 whole-game critical review vs The Long Dark: one fixed set of player-eye views across sky / light / weather,
+## terrain + trees + snow, the town, interiors, an infected up close with the HUD, the gear screen.
+## -> res://shots/review/<id>.png (1600x900). "-- only=<id>" for one shot.
+var w: Node3D
+var only := ""
+var staged: Zombie
+const OUT := "res://shots/review/"
+
+func _initialize() -> void: call_deferred("run")
+
+func frames(n: int) -> void:
+	for i in n: await process_frame
+	await RenderingServer.frame_post_draw
+
+func view(eye: Vector3, target: Vector3, fov := 70.0) -> void:
+	w.player.frozen = true
+	w.player.sim_on = false
+	w.player.position = eye
+	w.player._ready_ground = true
+	w.player._last_pos = eye
+	w.player.cam.position = Vector3.ZERO
+	w.player.cam.look_at(target)
+	w.player.yaw = w.player.cam.rotation.y
+	w.player.pitch = w.player.cam.rotation.x
+	w.player.cam.fov = fov
+	w.terrain.set_camera(w.player.cam)
+
+func setup_time(hour: float, state: int, hud := false) -> void:
+	w.clock.hour = hour
+	w.weather.lock_state(state)
+	w.weather.advance(240, 0)
+	w.sky_rig.apply_hour(hour)
+	w.player.god = true
+	w.hud.show_monitor = false
+	w.hud.show_dev = false
+	if hud: w.hud.show()
+	else: w.hud.hide()
+	w.rifle_up = false
+	if staged != null and is_instance_valid(staged):
+		w.zombies.erase(staged); staged.queue_free(); staged = null
+
+func eye_at(p: Vector3) -> Vector3:
+	return Vector3(p.x, w.player.ground_at(p.x, p.z) + Player.EYE, p.z)
+
+func shot(id: String) -> void:
+	await frames(40)
+	root.get_texture().get_image().save_png(OUT + id + ".png")
+	print("REVIEW_CAPTURE ", id)
+
+func valley_dir(o: Vector3) -> Vector3:
+	var best := Vector3.FORWARD; var lo := INF
+	for i in 24:
+		var a := float(i) * TAU / 24.0
+		var d := Vector3(cos(a), 0, sin(a))
+		var s := 0.0
+		for r in [250.0, 500.0, 800.0]:
+			var q: Vector3 = o + d * r
+			s += w.player.ground_at(q.x, q.z)
+		if s < lo: lo = s; best = d
+	return best
+
+func want(id: String) -> bool:
+	return only == "" or only == id
+
+func run() -> void:
+	create_timer(400).timeout.connect(func() -> void: push_error("review capture timeout"); quit(2))
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("only="): only = a.trim_prefix("only=")
+	root.size = Vector2i(1600, 900); SaveGame.pending = {}; seed(20261029)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	w = load("res://world/game_world.gd").new(); root.add_child(w)
+	for f in 1200:
+		await process_frame
+		if w.opening != null and w.hud != null and w.pop != null and bool(w.get("built")): break
+	w.out_path = ""
+	await frames(30)
+	var lo: Vector3 = w.fire_lookout.global_position
+	var vd := valley_dir(lo)
+	var deck_eye: Vector3 = lo + vd * 2.2 + Vector3(0, FireLookout.DECK_Y + Player.EYE, 0)
+	var deck_tgt: Vector3 = deck_eye + vd * 100.0 + Vector3(0, -9.0, 0)
+	for v in [["vista_noon", 12.5, Weather.S.CLEAR], ["vista_dusk", 17.9, Weather.S.CLEAR], ["vista_overcast", 13.0, Weather.S.CLOUDY],
+			["vista_snow", 13.0, Weather.S.SNOW], ["vista_night", 23.5, Weather.S.CLEAR], ["vista_dawn", 7.2, Weather.S.CLEAR]]:
+		if not want(v[0]): continue
+		setup_time(v[1], v[2]); view(deck_eye, deck_tgt, 65); await shot(v[0])
+	var path: Array = w.fire_lookout.site.path.points_world_xyz
+	var a: Array = path[75]; var b: Array = path[104]
+	var t_eye := eye_at(Vector3(a[0], 0, a[2]))
+	var t_tgt := t_eye + (Vector3(b[0], 0, b[2]) - Vector3(a[0], 0, a[2])).normalized() * 15.0 + Vector3(0, -1.6, 0)
+	for v in [["trail_day", 11.0, Weather.S.CLEAR], ["trail_flurry", 14.7, Weather.S.FLURRY], ["trail_blizzard", 14.7, Weather.S.BLIZZARD], ["trail_dusk", 17.6, Weather.S.CLOUDY]]:
+		if not want(v[0]): continue
+		setup_time(v[1], v[2]); view(t_eye, t_tgt, 70); await shot(v[0])
+	if want("forest_side"):
+		var c: Array = path[120]; var d: Array = path[124]
+		var fe := eye_at(Vector3(c[0], 0, c[2]))
+		var fwd := (Vector3(d[0], 0, d[2]) - Vector3(c[0], 0, c[2])).normalized()
+		setup_time(10.5, Weather.S.CLEAR); view(fe, fe + fwd.cross(Vector3.UP) * 20.0 + Vector3(0, 0.5, 0), 70); await shot("forest_side")
+	if want("forest_up"):
+		var c2: Array = path[120]
+		var fe2 := eye_at(Vector3(c2[0], 0, c2[2]))
+		setup_time(10.5, Weather.S.CLEAR); view(fe2, fe2 + Vector3(4, 12, 3), 75); await shot("forest_up")
+	if want("town") and not w.stores.is_empty():
+		var store: Store = w.stores[0]
+		setup_time(14.5, Weather.S.CLOUDY)
+		view(eye_at(store.to_global(Vector3(-4.5, 0, 12.5))), store.to_global(Vector3(0, 1.6, 0)), 70); await shot("town")
+	if want("hamlet"):
+		var cb: Cabin = w.cabins[2]
+		setup_time(15.5, Weather.S.CLEAR)
+		view(eye_at(cb.to_global(Vector3(6.0, 0, 14.0))), cb.to_global(Vector3(-2.0, 1.8, 0)), 70); await shot("hamlet")
+	if want("store_inside") and not w.stores.is_empty():
+		var st: Store = w.stores[0]
+		setup_time(13.0, Weather.S.CLOUDY)
+		var e: Vector3 = st.to_global(Vector3(0.0, 0.0, Store.HZ - 1.0)); e.y = st.global_position.y + Store.FLOOR_LOCAL_Y + Player.EYE if "FLOOR_LOCAL_Y" in st else w.player.ground_at(e.x, e.z) + Player.EYE + 0.3
+		view(e, st.to_global(Vector3(0.0, 1.2, -Store.HZ)), 72); await shot("store_inside")
+	if want("lookout_inside"):
+		setup_time(17.8, Weather.S.FLURRY)
+		view(w.opening.home_point(Vector3(.40, Player.EYE, .25)), w.opening.home_point(Vector3(-1.45, .70, 1.05)), 72); await shot("lookout_inside")
+	if want("cabin_night"):
+		var cn: Cabin = w.cabins[1]
+		setup_time(22.0, Weather.S.SNOW)
+		cn.fire.set_fuel(7200.0); cn.refresh_fire()
+		view(cn.to_global(Vector3(1.8, Cabin.FLOOR_LOCAL_Y + Player.EYE, 1.9)), cn.to_global(Vector3(-1.5, Cabin.FLOOR_LOCAL_Y + 0.6, -1.2)), 72); await shot("cabin_night")
+	if want("threat_hud"):
+		setup_time(15.0, Weather.S.CLOUDY, true)
+		var p0: Array = path[165]; var p1: Array = path[175]
+		var ee := eye_at(Vector3(p0[0], 0, p0[2]))
+		var hd := Vector3(p1[0] - p0[0], 0, p1[2] - p0[2]).normalized()
+		var zp: Vector3 = ee + hd * 7.0 + hd.cross(Vector3.UP) * 1.0
+		var clr: Vector2 = w.forest.resolve_trunks(zp.x, zp.z, .8); zp.x = clr.x; zp.z = clr.y
+		zp.y = w.player.ground_at(zp.x, zp.z)
+		staged = w._new_zombie(zp, 71927)
+		await frames(10)
+		staged.set_process(false); staged.set_physics_process(false)
+		staged.global_position = zp
+		staged.rotation.y = atan2(hd.x, hd.z)   # facing the player
+		w.rifle_up = true
+		view(ee, zp + Vector3.UP * 1.3, 70); await shot("threat_hud")
+		w.rifle_up = false; w.hud.hide()
+		var ce := zp - hd * 3.2 + Vector3(0, Player.EYE + w.player.ground_at(zp.x, zp.z) - zp.y, 0)
+		view(ce, zp + Vector3.UP * 1.45, 55)
+		staged.set_process(true); staged.set_physics_process(true)   # let it see you and come on: the gait is live
+		for i in 50:
+			await process_frame
+			view(ce, staged.global_position + Vector3.UP * 1.45, 55)
+		await shot("zombie_close")
+		staged.set_process(false); staged.set_physics_process(false)
+		setup_time(22.5, Weather.S.CLEAR)
+		staged = w._new_zombie(zp, 71928); await frames(10); staged.set_process(false); staged.set_physics_process(false); staged.global_position = zp; staged.rotation.y = atan2(hd.x, hd.z)
+		view(ee, zp + Vector3.UP * 1.3, 70); await shot("zombie_night")
+	if want("gear"):
+		setup_time(13.0, Weather.S.CLOUDY, true)
+		view(t_eye, t_tgt, 70)
+		w._ensure_gear(); w.gear.open()
+		await shot("gear")
+		w.gear.close()
+	quit(0)
