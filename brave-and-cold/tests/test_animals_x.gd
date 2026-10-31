@@ -22,6 +22,44 @@ func run() -> void:
 	var pp: Vector3 = w.player.global_position + Vector3(60, 0, 60)
 	pp.y = w._ground(pp.x, pp.z).y
 	var animals := {"wolf": w._add_wolf(pp, 981, false), "bear": w._add_wolf(pp + Vector3(6, 0, 0), 982, true), "deer": w._add_deer(pp + Vector3(-6, 0, 0), 983)}
+	# R7: the wolf is one skinned mesh on a 30-bone skeleton with authored clips
+	var wf: Wolf = animals["wolf"]
+	wf.set_process(false)
+	check(wf.rigged and wf.skel != null and wf.skel.get_bone_count() == 30, "wolf: skinned on a 30-bone skeleton")
+	var clips_ok := wf.anim != null
+	for c in ["idle", "sniff", "walk", "stalk", "trot", "gallop", "growl", "bark", "howl", "lunge", "feed", "hit", "death"]:
+		clips_ok = clips_ok and wf.anim.has_animation(c)
+	check(clips_ok, "wolf: all 13 clips imported")
+	check(wf.anim.get_animation("gallop").loop_mode == Animation.LOOP_LINEAR and wf.anim.get_animation("death").loop_mode == Animation.LOOP_NONE, "wolf: gaits loop, death does not")
+	var wfur := true
+	for mi: MeshInstance3D in wf.find_children("*", "MeshInstance3D", true, false):
+		var sm := mi.material_override as ShaderMaterial
+		wfur = wfur and sm != null and sm.shader.resource_path.ends_with("animal_fur.gdshader") and float(sm.get_shader_parameter("use_tex")) > 0.5 and sm.get_shader_parameter("albedo_tex") != null
+	check(wfur, "wolf: fur shader with the painted diffuse")
+	var picks := {}
+	for sp: float in [0.0, 1.0, 3.0, 8.0]:
+		wf.speed_now = sp
+		wf._animate(1.0 / 60.0)
+		picks[sp] = wf.clip
+	check(picks[0.0] == "idle" and picks[1.0] == "walk" and picks[3.0] == "trot" and picks[8.0] == "gallop", "wolf: speed picks idle / walk / trot / gallop %s" % str(picks))
+	var paw := wf.skel.find_bone("fpaw.L")
+	var lo := 1e9
+	var hi := -1e9
+	for i in 30:
+		wf.anim.advance(1.0 / 30.0)
+		var y := (wf.skel.global_transform * wf.skel.get_bone_global_pose(paw)).origin.y - wf.global_position.y
+		lo = minf(lo, y); hi = maxf(hi, y)
+	check(hi - lo > 0.06 and lo < 0.08, "wolf: galloping lifts the fore paw and puts it back down (%.2f..%.2f m)" % [lo, hi])
+	var zones := HitZones.spheres(wf)
+	var leg_n := 0
+	var head_n := 0
+	for z: Dictionary in zones:
+		if z["zone"] == "legs": leg_n += 1
+		if z["zone"] == "head": head_n += 1
+	check(leg_n == 8 and head_n == 1, "wolf: leg and head hit zones ride the bones (%d legs, %d head)" % [leg_n, head_n])
+	wf.hit(500.0, wf.global_position + Vector3(0, 0, 5))
+	check(wf.dead and wf.clip == "death", "wolf: dies through the death clip")
+	animals.erase("wolf")
 	for k: String in animals:
 		var a: Node3D = animals[k]
 		a.set_process(false)

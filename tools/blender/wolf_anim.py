@@ -1,0 +1,384 @@
+"""
+Wolf v3 clips, authored procedurally on the gen_wolf_rig armature (imported by gen_wolf_rig.py).
+
+Method: every clip is a function of normalised time t -> a pose description:
+  - "rot":  {bone: (rx, ry, rz) degrees} for spine / neck / head / jaw / ears / tail (and abduction on legs),
+  - "root": (dy, dz, pitch, roll) whole-body translation (m) and rotation (deg) about the body centre,
+  - "feet": {leg: (dy, dz, d_distal, d_paw)} foot targets relative to the rest foot + pastern/cannon and paw angle
+            offsets (deg) -> solved per frame with analytic 2-bone IK in the sagittal plane, so stance feet stay
+            PLANTED (no skating) whatever the body does,
+  - or "fk": {bone: rx} for legs (death: no ground contact).
+Bone convention (gen_wolf_rig.build_armature): local X is lateral on every bone, +rx swings a leg tip forward,
+lifts a spine / neck / head / tail tip, and drops nothing; the jaw opens with -rx, ears fold back with -rx.
+Gaits: walk = 4-beat lateral sequence (LH, LF, RH, RF), trot = diagonal pairs, gallop = rotary (LH, RH, RF, LF)
+with spine flexion at hind touchdown and extension at fore reach; stalk = crouched slow walk, head low.
+"""
+import math
+import bpy
+from mathutils import Vector, Euler
+
+FPS = 30
+LEGS = {
+    # leg: (upper, lower, distal, paw, knee_sign)  knee_sign -1 = joint behind the line (elbow), +1 = in front (stifle)
+    "FL": ("upperarm.L", "forearm.L", "wrist.L", "fpaw.L", -1),
+    "FR": ("upperarm.R", "forearm.R", "wrist.R", "fpaw.R", -1),
+    "HL": ("thigh.L", "shin.L", "hock.L", "hpaw.L", 1),
+    "HR": ("thigh.R", "shin.R", "hock.R", "hpaw.R", 1),
+}
+LEG_BONES = [b for v in LEGS.values() for b in v[:4]]
+BODY_C = Vector((0.0, 0.0, 0.6))   # body centre (pivot for root pitch / roll)
+
+
+def th(d):
+    """Sagittal angle of a direction: 0 = straight down, +90 = forward (+Y), measured toward +Y."""
+    return math.degrees(math.atan2(d.y, -d.z))
+
+
+def yz(v):
+    return Vector((0.0, v.y, v.z))
+
+
+def ss(x, a=0.0, b=1.0):
+    t = max(0.0, min(1.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+
+def pulse(t, a, b):
+    """0 -> 1 -> 0 bump over [a, b]."""
+    if t <= a or t >= b: return 0.0
+    return math.sin(math.pi * (t - a) / (b - a))
+
+
+class Rig:
+    def __init__(self, ao):
+        self.ao = ao
+        self.pb = ao.pose.bones
+        bones = ao.data.bones
+        self.rest = {}
+        for name in LEG_BONES:
+            b = bones[name]
+            h, t = b.head_local.copy(), b.tail_local.copy()
+            self.rest[name] = (h, t, (yz(t) - yz(h)).length, th(t - h))
+        self.foot_rest = {leg: self.rest[v[3]][0].copy() for leg, v in LEGS.items()}   # paw bone head = foot joint
+        self.root_h0 = bones["root"].head_local.copy()
+
+    def reset(self):
+        for p in self.pb:
+            p.rotation_euler = (0, 0, 0)
+            p.location = (0, 0, 0)
+            p.scale = (1, 1, 1)
+
+    def upd(self):
+        bpy.context.view_layer.update()
+
+    def cur_th(self, name):
+        p = self.pb[name]
+        return th(p.tail - p.head)
+
+    def set_root(self, dy=0.0, dz=0.0, pitch=0.0, roll=0.0, yaw=0.0, dx=0.0):
+        R = Euler((math.radians(pitch), math.radians(roll), math.radians(yaw)), "XYZ").to_matrix()
+        c = BODY_C - self.root_h0
+        loc = c - R @ c + Vector((dx, dy, dz))
+        self.pb["root"].rotation_euler = (math.radians(pitch), math.radians(roll), math.radians(yaw))
+        self.pb["root"].location = loc
+
+    def pose(self, d):
+        """Apply one pose description; returns the worst IK reach error (m) for diagnostics."""
+        self.reset()
+        self.set_root(*d.get("root", ()))
+        for name, r in d.get("rot", {}).items():
+            self.pb[name].rotation_euler = tuple(math.radians(a) for a in r)
+        if "fk" in d:
+            for name, rx in d["fk"].items():
+                e = self.pb[name].rotation_euler
+                self.pb[name].rotation_euler = (math.radians(rx), e[1], e[2])
+            return 0.0
+        feet = d.get("feet", {})
+        # targets in armature space
+        tgt = {}
+        for leg, (up, lo, ds, pw, ks) in LEGS.items():
+            fdy, fdz, dd, dp = feet.get(leg, (0.0, 0.0, 0.0, 0.0))
+            foot = self.foot_rest[leg] + Vector((0.0, fdy, fdz))
+            thd = self.rest[ds][3] + dd
+            ld = self.rest[ds][2]
+            r = math.radians(thd)
+            joint = foot - Vector((0.0, math.sin(r), -math.cos(r))) * ld
+            tgt[leg] = (joint, thd, self.rest[pw][3] + dp)
+        self.upd()
+        err = 0.0
+        sol = {}
+        for leg, (up, lo, ds, pw, ks) in LEGS.items():          # level 1: upper bone (2-bone IK)
+            H = yz(self.pb[up].head)
+            J = yz(tgt[leg][0])
+            L1, L2 = self.rest[up][2], self.rest[lo][2]
+            v = J - H
+            dist = v.length
+            dmax, dmin = L1 + L2 - 1e-4, abs(L1 - L2) + 1e-4
+            err = max(err, dist - dmax)
+            dist = max(dmin, min(dmax, dist))
+            a = math.degrees(math.acos(max(-1.0, min(1.0, (L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist)))))
+            th_up = th(v) + ks * a
+            ru = math.radians(th_up)
+            K = H + Vector((0.0, math.sin(ru), -math.cos(ru))) * L1
+            sol[leg] = (th_up, th(J - K))
+            self.pb[up].rotation_euler[0] += math.radians(th_up - self.cur_th(up))
+        for level in (1, 2, 3):                                  # lower, distal, paw: aim at absolute angles
+            self.upd()
+            for leg, (up, lo, ds, pw, ks) in LEGS.items():
+                name = (lo, ds, pw)[level - 1]
+                want = (sol[leg][1], tgt[leg][1], tgt[leg][2])[level - 1]
+                self.pb[name].rotation_euler[0] += math.radians(want - self.cur_th(name))
+        return err
+
+    def key(self, frame):
+        for p in self.pb:
+            p.keyframe_insert("rotation_euler", frame=frame, group=p.name)
+        self.pb["root"].keyframe_insert("location", frame=frame, group="root")
+
+
+# ---------------------------------------------------------------- gait helpers
+def gait_foot(phase, S, H, beta, hind, lift_bias=0.0):
+    """Foot target for one leg at gait phase in [0, 1). Stance first (touchdown at phase 0, foot forward)."""
+    phase %= 1.0
+    if phase < beta:
+        s = phase / beta
+        dy = S * 0.5 - S * s
+        dd = lerp(6.0, -24.0, ss(s, 0.35, 1.0))                  # pastern / cannon rolls over the planted paw
+        return (dy, 0.0, dd, 0.0)
+    s = (phase - beta) / (1.0 - beta)
+    dy = -S * 0.5 + S * ss(s, 0.05, 0.95)
+    dz = H * math.sin(math.pi * s) ** 0.8 + lift_bias * math.sin(math.pi * s)
+    if hind:
+        dd = lerp(-24.0, 6.0, ss(s, 0.3, 1.0)) - 22.0 * math.sin(math.pi * s)
+        dp = -30.0 * math.sin(math.pi * s)
+    else:
+        dd = lerp(-24.0, 6.0, ss(s, 0.45, 1.0)) - 70.0 * math.sin(math.pi * min(1.0, s * 1.15))   # carpus folds
+        dp = -40.0 * math.sin(math.pi * s)
+    return (dy, dz, dd, dp)
+
+
+def gait_feet(t, offs, S, H, beta, Sh=None):
+    return {leg: gait_foot(t - offs[leg], S if leg[0] == "F" else (Sh or S), H, beta, leg[0] == "H") for leg in LEGS}
+
+
+WALK_OFF = {"HL": 0.0, "FL": 0.25, "HR": 0.5, "FR": 0.75}     # touchdown times: lateral sequence LH, LF, RH, RF
+TROT_OFF = {"FL": 0.0, "HR": 0.0, "FR": 0.5, "HL": 0.5}
+GALLOP_OFF = {"HL": 0.0, "HR": 0.1, "FR": 0.4, "FL": 0.5}  # touchdown times: rotary gallop
+
+
+def ears(rx, rz=0.0):
+    return {"ear.L": (rx, 0, rz), "ear.R": (rx, 0, -rz)}
+
+
+def merge(*ds):
+    out = {}
+    for d in ds: out.update(d)
+    return out
+
+
+# ---------------------------------------------------------------- clips: name -> (frames, loop, fn(t))
+def c_idle(t):
+    w = 2 * math.pi * t
+    look = 14.0 * math.sin(w) * ss(abs(math.sin(w)), 0.2, 0.9)
+    flick = pulse(t, 0.30, 0.36) * -25.0
+    return {"root": (0.0, 0.004 * math.sin(3 * w), 0.0, 0.0),
+            "rot": merge({"chest": (0.8 * math.sin(3 * w), 0, 0), "spine2": (0.5 * math.sin(3 * w + 0.6), 0, 0),
+                          "neck1": (-6.0 + 2.0 * math.sin(w + 1.0), 0, look * 0.4), "neck2": (2.0, 0, look * 0.6),
+                          "head": (4.0, 0, 0), "jaw": (-7.0 - 1.5 * math.sin(6 * w), 0, 0), "tail1": (-6.0, 0, 5.0 * math.sin(w)), "tail2": (-4.0, 0, 4.0 * math.sin(w - 0.7))},
+                         {"ear.L": (flick, 0, 0), "ear.R": (0, 0, 0)}),
+            "feet": {}}
+
+
+def c_sniff(t):
+    w = 2 * math.pi * t
+    sn = math.sin(w * 10) * 2.5 * ss(t, 0.15, 0.3) * (1 - ss(t, 0.8, 0.95))
+    dn = ss(t, 0.0, 0.2) * (1 - ss(t, 0.85, 1.0))
+    return {"root": (-0.03 * dn, -0.05 * dn, -7.0 * dn, 0.0),
+            "rot": merge({"neck1": (-48.0 * dn, 0, 6.0 * math.sin(w * 2) * dn), "neck2": (-26.0 * dn + sn, 0, 0),
+                          "head": (-6.0 * dn + sn, 0, 0), "tail1": (-4.0, 0, 6.0 * math.sin(w * 2))}, ears(8.0 * dn)),
+            "feet": {}}
+
+
+def c_walk(t):
+    w = 2 * math.pi * t
+    return {"root": (0.0, -0.018 - 0.008 * math.cos(2 * w), 0.6 * math.sin(2 * w), 1.5 * math.sin(w)),
+            "rot": merge({"spine1": (0, 0, 2.0 * math.sin(w)), "spine2": (0, 0, -2.0 * math.sin(w)),
+                          "neck1": (-10.0 + 2.5 * math.sin(2 * w + 0.8), 0, 0), "head": (6.0, 0, 0), "jaw": (-7.0, 0, 0),
+                          "tail1": (-8.0, 0, 7.0 * math.sin(w)), "tail2": (-4.0, 0, 6.0 * math.sin(w - 0.8)),
+                          "tail3": (0, 0, 5.0 * math.sin(w - 1.6))}, ears(4.0)),
+            "feet": gait_feet(t, WALK_OFF, 0.42, 0.075, 0.62)}
+
+
+def c_stalk(t):
+    w = 2 * math.pi * t
+    return {"root": (0.0, -0.10 - 0.004 * math.cos(2 * w), -3.0, 1.0 * math.sin(w)),
+            "rot": merge({"neck1": (-26.0, 0, 0), "neck2": (-6.0, 0, 0), "head": (20.0, 0, 0), "jaw": (-3.0, 0, 0),
+                          "tail1": (-22.0, 0, 3.0 * math.sin(w)), "tail2": (-6.0, 0, 0)}, ears(14.0)),
+            "feet": gait_feet(t, WALK_OFF, 0.30, 0.055, 0.76)}
+
+
+def c_trot(t):
+    w = 2 * math.pi * t
+    return {"root": (0.0, 0.012 * math.cos(2 * w) - 0.035, 0.0, 2.0 * math.sin(w)),
+            "rot": merge({"neck1": (-14.0 + 1.5 * math.sin(2 * w), 0, 0), "head": (10.0, 0, 0), "jaw": (-10.0, 0, 0),
+                          "spine1": (0, 0, 2.5 * math.sin(w)), "spine2": (0, 0, -2.5 * math.sin(w)),
+                          "tail1": (4.0, 0, 6.0 * math.sin(w)), "tail2": (-4.0, 0, 5.0 * math.sin(w - 0.8))}, ears(-6.0)),
+            "feet": gait_feet(t, TROT_OFF, 0.56, 0.095, 0.46)}
+
+
+def c_gallop(t):
+    w = 2 * math.pi * t
+    flex = math.cos(w)            # +1 gathered (hind touchdown, phase 0), -1 extended (fore reach)
+    return {"root": (0.0, -0.07 + 0.035 * math.sin(w - 0.6), 2.0 * math.sin(w + 0.4), 0.0),
+            "rot": merge({"spine1": (-3.0 * flex, 0, 0), "spine2": (-2.5 * flex, 0, 0), "chest": (-1.0 * flex, 0, 0),
+                          "neck1": (-12.0 + 5.0 * flex, 0, 0), "neck2": (-4.0, 0, 0), "head": (10.0 - 3.0 * flex, 0, 0),
+                          "jaw": (-8.0, 0, 0),
+                          "tail1": (22.0 + 6.0 * flex, 0, 0), "tail2": (-6.0 + 5.0 * flex, 0, 0), "tail3": (-4.0, 0, 0)},
+                         ears(-35.0)),
+            "feet": gait_feet(t, GALLOP_OFF, 0.56, 0.12, 0.24, Sh=0.52)}
+
+
+def c_growl(t):
+    w = 2 * math.pi * t
+    tr = math.sin(w * 9) * 0.6
+    fy = 0.07
+    return {"root": (-0.045, -0.06 + 0.002 * math.sin(w * 9), -5.0, 0.0),
+            "rot": merge({"neck1": (-16.0 + tr, 0, 0), "neck2": (-6.0, 0, 0), "head": (14.0 + tr, 0, 0),
+                          "jaw": (-14.0 - 3.0 * math.sin(w * 2), 0, 0),
+                          "upperarm.L": (0, 0, -9.0), "upperarm.R": (0, 0, 9.0),
+                          "tail1": (-18.0, 0, 0), "tail2": (-8.0, 0, 0)}, ears(-60.0, 10.0)),
+            "feet": {"FL": (fy, 0.0, 0.0, 0.0), "FR": (fy, 0.0, 0.0, 0.0)}}
+
+
+def c_bark(t):
+    b = pulse(t, 0.08, 0.45)
+    return {"root": (0.02 * b, -0.02 * b, -2.0 * b, 0.0),
+            "rot": merge({"neck1": (-10.0 + 6.0 * b, 0, 0), "head": (6.0 + 6.0 * b, 0, 0), "jaw": (-26.0 * b, 0, 0),
+                          "tail1": (-4.0 + 10.0 * b, 0, 0)}, ears(8.0 - 20.0 * b)),
+            "feet": {}}
+
+
+def c_howl(t):
+    up = ss(t, 0.05, 0.3) * (1 - ss(t, 0.82, 1.0))
+    mouth = ss(t, 0.18, 0.35) * (1 - ss(t, 0.75, 0.9))
+    vib = math.sin(t * 2 * math.pi * 5) * 1.2 * mouth
+    return {"root": (-0.03 * up, -0.03 * up, 5.0 * up, 0.0),
+            "rot": merge({"chest": (4.0 * up, 0, 0), "neck1": (34.0 * up, 0, 0), "neck2": (24.0 * up, 0, 0),
+                          "head": (26.0 * up + vib, 0, 0), "jaw": (-22.0 * mouth, 0, 0),
+                          "tail1": (-14.0 * up, 0, 0)}, ears(-28.0 * up)),
+            "feet": {}}
+
+
+def c_lunge(t):
+    crouch = ss(t, 0.0, 0.28) * (1 - ss(t, 0.28, 0.42))
+    air = pulse(t, 0.3, 0.72)
+    land = pulse(t, 0.62, 0.95)
+    fwd = ss(t, 0.28, 0.6) * (1 - ss(t, 0.7, 1.0))
+    root = (-0.06 * crouch + 0.30 * fwd, -0.09 * crouch + 0.05 * air - 0.05 * land, -6.0 * crouch + 2.0 * air - 5.0 * land, 0.0)
+    fore = (0.36 * fwd, 0.08 * air, -40.0 * air, -20.0 * air)
+    hind = (0.30 * fwd - 0.22 * air, 0.05 * air, -25.0 * air, -20.0 * air)
+    return {"root": root,
+            "rot": merge({"neck1": (-10.0 * crouch - 4.0 * air, 0, 0), "head": (10.0 * crouch + 6.0 * air, 0, 0),
+                          "jaw": (-32.0 * pulse(t, 0.3, 0.8), 0, 0), "spine1": (-8.0 * crouch + 6.0 * air, 0, 0),
+                          "spine2": (2.0 * air, 0, 0), "tail1": (10.0 * air, 0, 0)}, ears(-45.0 * max(crouch, air))),
+            "feet": {"FL": fore, "FR": (fore[0] + 0.03, fore[1], fore[2], fore[3]), "HL": hind,
+                     "HR": (hind[0] - 0.03, hind[1], hind[2], hind[3])}}
+
+
+def c_feed(t):
+    tear = pulse(t, 0.35, 0.55)
+    chew = math.sin(t * 2 * math.pi * 4) * (1 - tear)
+    return {"root": (-0.035 * tear, -0.04, -5.0, 2.0 * tear),
+            "rot": merge({"neck1": (-46.0 + 14.0 * tear, 0, 0), "neck2": (-18.0, 0, 18.0 * tear),
+                          "head": (10.0 + 10.0 * tear, 0, 0), "jaw": (-6.0 - 6.0 * max(0.0, chew) - 10.0 * tear, 0, 0),
+                          "tail1": (-12.0, 0, 0)}, ears(-15.0)),
+            "feet": {"FL": (0.08, 0.0, 0.0, 0.0), "FR": (0.06, 0.0, 0.0, 0.0)}}
+
+
+def c_hit(t):
+    k = pulse(t, 0.0, 1.0) * (1 - 0.3 * t)
+    return {"root": (-0.06 * k, -0.03 * k, -4.0 * k, 7.0 * k),
+            "rot": merge({"neck1": (-6.0 * k, 0, 0), "neck2": (0, 0, 22.0 * k), "head": (10.0 * k, 0, 0),
+                          "jaw": (-14.0 * k, 0, 0), "spine2": (0, 0, -6.0 * k), "tail1": (-15.0 * k, 0, 0)}, ears(-50.0 * k)),
+            "feet": {}}
+
+
+def c_death(t):
+    f = ss(t, 0.0, 0.75)
+    g = ss(t, 0.0, 0.35)
+    # collapse onto the right side about a pivot at the right flank, settle
+    return {"root": (),
+            "rot": merge({"neck1": (-20.0 * f, 0, 14.0 * f), "neck2": (-8.0 * f, 0, 10.0 * f), "head": (6.0 * f, 0, 0),
+                          "jaw": (-12.0 * f, 0, 0), "tail1": (-10.0 * f, 0, 18.0 * f), "tail2": (0, 0, 10.0 * f)},
+                         ears(-30.0 * f)),
+            "roll": -88.0 * ss(t, 0.15, 0.85),
+            "fk": {"upperarm.L": 25.0 * g, "forearm.L": -20.0 * g, "wrist.L": -25.0 * f, "upperarm.R": 10.0 * g,
+                   "forearm.R": -10.0 * g, "wrist.R": -20.0 * f, "thigh.L": 18.0 * g, "shin.L": -16.0 * g, "hock.L": 15.0 * f,
+                   "thigh.R": 8.0 * g, "shin.R": -10.0 * g, "hock.R": 10.0 * f}}
+
+
+CLIPS = {
+    # name: (frames, loop, fn)
+    "idle": (90, True, c_idle),
+    "sniff": (60, True, c_sniff),
+    "walk": (24, True, c_walk),
+    "stalk": (48, True, c_stalk),
+    "trot": (16, True, c_trot),
+    "gallop": (12, True, c_gallop),
+    "growl": (30, True, c_growl),
+    "bark": (20, False, c_bark),
+    "howl": (90, False, c_howl),
+    "lunge": (24, False, c_lunge),
+    "feed": (60, True, c_feed),
+    "hit": (12, False, c_hit),
+    "death": (40, False, c_death),
+}
+# body speed (m/s) each locomotion clip is authored for, at 1x playback (stride / stance time) -> Godot scales by speed
+CLIP_SPEED = {"walk": 0.42 / (0.62 * 24 / FPS), "stalk": 0.30 / (0.76 * 48 / FPS), "trot": 0.56 / (0.46 * 16 / FPS),
+              "gallop": 0.56 / (0.24 * 12 / FPS)}
+
+
+def death_root(rig, d, t):
+    """Death needs a roll about the right flank on the ground instead of the body centre."""
+    roll = d.get("roll", 0.0)
+    R = Euler((0.0, math.radians(roll), 0.0), "XYZ").to_matrix()
+    piv = Vector((-0.12, 0.0, 0.0))
+    c = piv - rig.root_h0
+    lift = 0.0
+    loc = c - R @ c
+    # settle: body centre ends ~0.13 above ground (half the chest width)
+    loc.z += lift
+    loc.x += 0.70 * (roll / -88.0)   # keep the carcass where the wolf stood
+    rig.pb["root"].rotation_euler = (0.0, math.radians(roll), 0.0)
+    rig.pb["root"].location = loc
+
+
+def author(ao):
+    rig = Rig(ao)
+    ao.animation_data_create()
+    report = {}
+    for name, (n, loop, fn) in CLIPS.items():
+        act = bpy.data.actions.new(name)
+        act.use_fake_user = True
+        ao.animation_data.action = act
+        worst = 0.0
+        for f in range(n + 1):
+            t = f / n
+            if not loop and f == n: t = 1.0
+            d = fn(t % 1.0 if loop else t)
+            worst = max(worst, rig.pose(d))
+            if "roll" in d:
+                death_root(rig, d, t)
+            rig.key(f)
+        act.use_frame_range = True
+        act.frame_start = 0
+        act.frame_end = n
+        act.use_cyclic = loop
+        report[name] = round(worst, 3)
+    ao.animation_data.action = None
+    rig.reset()
+    return report

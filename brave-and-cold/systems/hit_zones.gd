@@ -10,7 +10,8 @@ const OUT_H := 2.4  # outbuilding solid height
 # Numbers come from the actual glb part bounds (models face -Z; zombie arms reach out at y~1.44).
 const SPECS := {
 	"deer": [["head", 0.85, 1.6, 0.27, 2.5], ["neck", 0.6, 1.45, 0.24, 1.5], ["chest", 0.1, 1.12, 0.46, 1.0], ["chest", 0.1, 0.85, 0.42, 1.0], ["hind", -0.4, 1.0, 0.42, 0.4], ["hind", -0.4, 0.78, 0.36, 0.4]],
-	"wolf": [["head", 0.75, 0.85, 0.22, 2.5], ["chest", 0.3, 0.75, 0.3, 1.0], ["chest", 0.3, 0.5, 0.27, 1.0], ["hind", -0.3, 0.7, 0.3, 0.6], ["hind", -0.3, 0.42, 0.27, 0.6]],
+	# R7 wolf v3 (skinned): chest / neck / hind in model space; head and legs ride their bones (LIMBS)
+	"wolf": [["neck", 0.33, 0.74, 0.17, 1.5], ["chest", 0.1, 0.64, 0.25, 1.0], ["chest", 0.1, 0.46, 0.21, 1.0], ["hind", -0.3, 0.64, 0.22, 0.6], ["hind", -0.3, 0.46, 0.19, 0.6]],
 	"bear": [["head", 1.25, 1.25, 0.38, 2.0], ["chest", 0.55, 1.05, 0.6, 1.0], ["chest", 0.55, 0.7, 0.52, 1.0], ["hind", -0.3, 1.0, 0.58, 0.7], ["hind", -0.3, 0.65, 0.52, 0.7]],
 	"rabbit": [["head", 0.13, 0.22, 0.08, 1.5], ["body", 0.0, 0.16, 0.13, 1.0]],
 	"zombie": [["head", 0.0, 1.76, 0.26, 2.5], ["chest", 0.0, 1.44, 0.34, 1.0], ["chest", 0.0, 1.12, 0.34, 1.0], ["chest", 0.0, 0.85, 0.3, 0.8]],
@@ -20,6 +21,7 @@ const SPECS := {
 ## Offsets come from the glb part bounds (zombie arms are 0.72 m long pointing -Z from the shoulder, legs hang 1.0 m below the hip).
 const LIMBS := {
 	"wolf": [
+		["head", "wolf_head", Vector3(0.0, -0.09, 0.0), 0.13, 2.5],
 		["legs", "wolf_leg_fl", Vector3(0.0, -0.2, 0.0), 0.09, 0.4],
 		["legs", "wolf_leg_fl", Vector3(0.0, -0.42, 0.0), 0.09, 0.4],
 		["legs", "wolf_leg_fr", Vector3(0.0, -0.2, 0.0), 0.09, 0.4],

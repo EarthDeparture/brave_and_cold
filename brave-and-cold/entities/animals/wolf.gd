@@ -20,7 +20,19 @@ var BITE_DAMAGE := 12.0
 var BITE_COOLDOWN := 1.3
 var GIVE_UP_DIST := 70.0
 
-var model_path := "res://assets/models/animals/wolf.glb"
+var model_path := "res://assets/models/animals/wolf_rig.glb"   # R7: skinned + authored clips (bear: legacy parts)
+## R7 wolf v3 (tools/blender/gen_wolf_rig.py + wolf_anim.py): one skinned mesh, 30 bones, 13 clips. Locomotion
+## clips are authored for these body speeds at 1x (planted-foot IK) and are time-scaled to speed_now.
+const CLIP_SPEED := {"walk": 0.85, "stalk": 0.25, "trot": 2.28, "gallop": 5.83}
+const LOOP_CLIPS := ["idle", "sniff", "walk", "stalk", "trot", "gallop", "growl", "feed"]
+## hit-zone limbs ride the bones (names kept for HitZones.LIMBS): node -> bone
+const RIG_LIMBS := {"wolf_leg_fl": "forearm.L", "wolf_leg_fr": "forearm.R", "wolf_leg_bl": "shin.L",
+	"wolf_leg_br": "shin.R", "wolf_head": "head"}
+var rigged := false
+var anim: AnimationPlayer
+var skel: Skeleton3D
+var clip := ""
+var _once_t := 0.0
 var part_prefix := "wolf"
 var death_msg := "Mauled by a wolf"
 var body_radius := 0.4
@@ -93,16 +105,88 @@ func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, cbs: Array, 
 	add_child(model)
 	_model_root = model
 	var mat := fur_material(1.6 if part_prefix == "bear" else 1.0)
+	rigged = model_path.ends_with("_rig.glb")
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		if rigged:   # the painted diffuse already carries the strokes: the shader's strands only add a little
+			var src := (mi as MeshInstance3D).mesh.surface_get_material(0) as BaseMaterial3D
+			if src != null and src.albedo_texture != null:
+				mat.set_shader_parameter("albedo_tex", src.albedo_texture)
+				mat.set_shader_parameter("use_tex", 1.0)
+				mat.set_shader_parameter("strand", 0.45)
 		(mi as MeshInstance3D).material_override = mat
-	for n in ["fl", "fr", "bl", "br"]:
-		_legs[n] = model.find_child(part_prefix + "_leg_" + n, true, false)
-		_lows[n] = model.find_child(part_prefix + "_leg_" + n + "_lo", true, false)
-	_tail = model.find_child(part_prefix + "_tail", true, false)
-	_body = model.find_child(part_prefix + "_body", true, false)
+	if rigged:
+		_setup_rig(model)
+	else:
+		for n in ["fl", "fr", "bl", "br"]:
+			_legs[n] = model.find_child(part_prefix + "_leg_" + n, true, false)
+			_lows[n] = model.find_child(part_prefix + "_leg_" + n + "_lo", true, false)
+		_tail = model.find_child(part_prefix + "_tail", true, false)
+		_body = model.find_child(part_prefix + "_body", true, false)
 	add_to_group("hostile")
 	add_to_group("wolves")   # A6: packmates at a kill take turns
 	_pick_wander()
+
+
+func _setup_rig(model: Node) -> void:
+	anim = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var sk := model.find_children("*", "Skeleton3D", true, false)
+	skel = sk[0] as Skeleton3D if not sk.is_empty() else null
+	if anim != null:
+		for n: String in LOOP_CLIPS:
+			if anim.has_animation(n):
+				anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+		_play("idle", 0.0)
+		anim.seek(_rng.randf() * 2.5, true)   # packs do not breathe in step
+	if skel != null:
+		for nm: String in RIG_LIMBS:
+			var ba := BoneAttachment3D.new()
+			ba.bone_name = RIG_LIMBS[nm]
+			skel.add_child(ba)
+			var limb := Node3D.new()   # limb space -Y runs down the bone (HitZones offsets are written that way)
+			limb.name = nm
+			limb.basis = Basis(Vector3.RIGHT, PI)
+			ba.add_child(limb)
+
+
+func _play(n: String, blend: float = 0.25) -> void:
+	if anim == null or not anim.has_animation(n):
+		return
+	if n != clip:
+		anim.play(n, blend)
+		clip = n
+
+
+## A one-shot clip (lunge / hit / death / bark / howl) that the locomotion picker leaves alone until it ends.
+func play_once(n: String) -> void:
+	if anim == null or not anim.has_animation(n):
+		return
+	clip = ""
+	_play(n, 0.08)
+	anim.speed_scale = 1.0
+	_once_t = anim.get_animation(n).length - 0.08
+
+
+func _animate_rig(delta: float) -> void:
+	var guard := defending or (state == State.ALERT and speed_now < 0.5)
+	defend_k = move_toward(defend_k, 1.0 if guard else 0.0, delta * (3.0 if guard else 1.5))
+	if _once_t > 0.0:
+		_once_t -= delta
+		return
+	var want := "idle"
+	if is_feeding():
+		want = "feed"
+	elif guard:
+		want = "growl"
+	elif speed_now > 4.4:
+		want = "gallop"
+	elif speed_now > 1.35:
+		want = "trot"
+	elif speed_now > 0.12:
+		want = "stalk" if state == State.CHASE and speed_now < 0.7 else "walk"
+	elif state == State.INVESTIGATE and _carcass == null:
+		want = "sniff"
+	_play(want)
+	anim.speed_scale = clampf(speed_now / float(CLIP_SPEED[want]), 0.55, 2.0) if CLIP_SPEED.has(want) else 1.0
 
 
 static var _fur_shader: Shader
@@ -130,10 +214,16 @@ func hit(dmg: float, from: Vector3) -> void:
 		set_meta("food_age_s",0.0)
 		Carcass.blood(get_parent(), global_position, 0.9)
 		speed_now = 0.0
-		var tw := create_tween()
-		tw.tween_property(self, "rotation:z", PI / 2.0, 0.5)
+		if rigged and anim != null:
+			play_once("death")   # collapses onto its side in the clip and holds the last frame
+			_once_t = 1e9
+		else:
+			var tw := create_tween()
+			tw.tween_property(self, "rotation:z", PI / 2.0, 0.5)
 		return
 	damaged.emit()
+	if rigged and dmg >= 4.0:
+		play_once("hit")
 	if dmg >= 8.0:
 		_bleed_t = 90.0 + dmg * 3.0   # wounded: a blood trail to follow
 	_target = from
@@ -468,6 +558,7 @@ func _process(delta: float) -> void:
 					_bite_cd = BITE_COOLDOWN
 					bites += 1
 					attacked.emit()
+					if rigged: play_once("lunge")
 					if not player.struggling and _struggle_cd <= 0.0 and not player.dead:
 						player.start_struggle(self, struggle_gain)
 						_tick = 1.3
@@ -531,6 +622,9 @@ func _move(want: float, delta: float) -> void:
 
 var defend_k := 0.0   # W6: 0..1 how far into the guarding stance (head low, braced, tail out stiff)
 func _animate(delta: float) -> void:
+	if rigged:
+		if anim != null: _animate_rig(delta)
+		return
 	_phase += delta * speed_now * 3.2
 	var amp := clampf(speed_now / RUN_SPEED, 0.0, 1.0) * 0.5 + (0.2 if speed_now > 0.1 else 0.0)   # X2: the knees carry the stride now
 	var guard := defending or (state == State.ALERT and speed_now < 0.5)

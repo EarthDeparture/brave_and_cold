@@ -10,6 +10,9 @@ uniform float rim = 0.16;        // fuzz rim strength (0.45 washed the coats out
 uniform float scale = 1.0;       // model scale (bear fur is coarser)
 uniform vec4 tint = vec4(1.0);   // carcass stages darken / redden the coat (Carcass.update_stage)
 uniform float wet = 0.0;         // 1 = soaked raw meat: glossy
+// R7: the skinned wolf (wolf_rig.glb) carries a painted 1024 diffuse instead of vertex colours
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform float use_tex = 0.0;
 
 varying vec3 op;
 varying vec3 on;
@@ -22,7 +25,7 @@ void vertex() {
 float nz(vec2 uv) { return clamp((texture(noise_tex, uv).r - 0.66) / 0.34, 0.0, 1.0); }
 
 void fragment() {
-	vec3 c = COLOR.rgb;
+	vec3 c = mix(COLOR.rgb, texture(albedo_tex, UV).rgb, use_tex);
 	// strands run back along the body (z) and down the legs (y): stretch the noise across them
 	vec3 an = abs(normalize(on));
 	vec2 uv_side = vec2(op.z * 1.2, op.y * 9.0);       // flanks: streaks along the body
