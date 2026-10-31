@@ -65,6 +65,17 @@ func run() -> void:
 	check(wf.lean > 0.08 and wf._model_root.rotation.z > 0.08, "wolf: leans into a left turn at a run (%.2f rad)" % wf.lean)
 	check(absf(wf.slope_pitch) < 0.4 and not is_nan(wf.slope_pitch), "wolf: body pitch follows the ground (%.2f rad)" % wf.slope_pitch)
 	wf.speed_now = 0.0
+	for i in 20:   # standing, turning fast: it steps round (walk), it does not slide round in the idle pose
+		wf.rotation.y += 0.04
+		wf._animate(1.0 / 60.0)
+	check(wf.clip == "walk", "wolf: turning on the spot steps the feet round (%s, %.2f rad/s)" % [wf.clip, wf.turn_rate])
+	for i in 40: wf._animate(1.0 / 60.0)
+	check(wf.clip == "idle", "wolf: standing still again goes back to idle (%s)" % wf.clip)
+	var p0 := wf.global_position
+	wf.play_once("lunge")
+	for i in 120: wf._animate(1.0 / 60.0)   # (AnimationPlayer runs on its own; _once_t counts down here)
+	var moved := (wf.global_position - p0).length()
+	check(absf(moved - wf.lunge_d) < 0.02 and wf.clip == "idle", "wolf: the lunge carries it %.2f m forward and ends in idle (no snap-back)" % moved)
 	wf.hit(500.0, wf.global_position + Vector3(0, 0, 5))
 	check(wf.dead and wf.clip == "death", "wolf: dies through the death clip")
 	animals.erase("wolf")

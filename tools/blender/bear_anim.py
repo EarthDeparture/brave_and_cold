@@ -73,13 +73,20 @@ def c_lunge(t):
     """Maul: drops onto the forehand, then rears a little and drives both paws forward, jaw wide."""
     crouch = ss(t, 0.0, 0.25) * (1 - ss(t, 0.25, 0.4))
     rear = pulse(t, 0.25, 0.75)
-    fwd = ss(t, 0.25, 0.5) * (1 - ss(t, 0.75, 1.0))
-    fore = (0.30 * fwd, 0.28 * rear, -30.0 * rear, -30.0 * rear)
-    return {"root": (-0.05 * crouch + 0.35 * fwd, -0.06 * crouch + 0.10 * rear, -5.0 * crouch + 14.0 * rear, 0.0),
+    fwd = ss(t, 0.25, 0.5)                    # ends forward: the game moves the bear by LUNGE_D at the end
+    step = ss(t, 0.5, 0.8)                    # the hind feet step up under it (they were dragged before)
+    lift = pulse(t, 0.5, 0.8)
+    sp = 0.04 * (1 - ss(t, 0.75, 1.0))
+    fore = (LUNGE_D * fwd, 0.28 * rear, -30.0 * rear, -30.0 * rear)
+    return {"root": (-0.05 * crouch + LUNGE_D * fwd, -0.06 * crouch + 0.10 * rear, -5.0 * crouch + 14.0 * rear, 0.0),
             "rot": merge({"neck1": (-10.0 * crouch - 10.0 * rear, 0, 0), "head": (10.0 * rear, 0, 0),
                           "jaw": (-40.0 * pulse(t, 0.2, 0.85), 0, 0)}, ears(-45.0)),
-            "feet": {"FL": fore, "FR": (fore[0] + 0.04, fore[1], fore[2], fore[3]), "HL": (0.25 * fwd, 0.0, 0.0, 0.0),
-                     "HR": (0.22 * fwd, 0.0, 0.0, 0.0)}}
+            "feet": {"FL": fore, "FR": (fore[0] + sp, fore[1], fore[2], fore[3]),
+                     "HL": (LUNGE_D * step, 0.10 * lift, -20.0 * lift, -20.0 * lift),
+                     "HR": (LUNGE_D * ss(t, 0.58, 0.88), 0.10 * pulse(t, 0.58, 0.88), -20.0 * pulse(t, 0.58, 0.88), -20.0 * pulse(t, 0.58, 0.88))}}
+
+
+LUNGE_D = 0.35
 
 
 def c_stand(t):

@@ -61,4 +61,18 @@ func run() -> void:
 	c.fov = 50
 	c.global_position = mid + cb.global_basis.x * 25.0 + Vector3(0, 1.7, 0); c.look_at(mid + Vector3(0, 0.8, 0), Vector3.UP)
 	await shot(c, "all_25m")
+	# distance reads (the first try hid the deer behind the outhouse and put the 60 m camera in a tree): from the
+	# open side, a clear line to each animal, at 25 / 50 m by day and 40 m at low sun
+	var side := -cb.global_basis.x
+	for dist in [[25.0, "far25"], [50.0, "far50"]]:
+		var cp: Vector3 = mid + side * float(dist[0])
+		cp.y = w._ground(cp.x, cp.z).y + 1.7
+		c.global_position = cp; c.look_at(mid + Vector3(0, 0.8, 0), Vector3.UP)
+		await shot(c, String(dist[1]))
+	w.clock.hour = 17.6
+	await frames(30)
+	var ce: Vector3 = mid + side * 40.0
+	ce.y = w._ground(ce.x, ce.z).y + 1.7
+	c.global_position = ce; c.look_at(mid + Vector3(0, 0.8, 0), Vector3.UP)
+	await shot(c, "far40_evening")
 	quit(0)

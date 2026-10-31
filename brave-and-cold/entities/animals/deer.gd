@@ -152,17 +152,21 @@ func _animate_rig(delta: float) -> void:
 			_browsing = not _browsing
 			_browse_t = _rng.randf_range(10.0, 22.0) if _browsing else _rng.randf_range(4.0, 8.0)
 		want = "graze" if _browsing and not bleed else "idle"
+		if absf(turn_rate) > Wolf.TURN_STEP:   # turning on the spot: step round
+			want = "walk"
 	_play(want)
 	anim.speed_scale = clampf(speed_now / float(CLIP_SPEED[want]), 0.55, 2.0) if CLIP_SPEED.has(want) else 1.0
 
 
 var _last_yaw := 0.0
+var turn_rate := 0.0
 var lean := 0.0
 var slope_pitch := 0.0
 ## Same as the wolf: lean into turns at speed, pitch with the ground slope.
 func _body_attitude(delta: float) -> void:
 	var yaw_rate := wrapf(rotation.y - _last_yaw, -PI, PI) / maxf(delta, 0.0001)
 	_last_yaw = rotation.y
+	turn_rate = lerpf(turn_rate, yaw_rate, minf(1.0, delta * 10.0))
 	lean = lerpf(lean, clampf(yaw_rate * speed_now * 0.04, -0.22, 0.22), minf(1.0, delta * 6.0))
 	var want_pitch := 0.0
 	if terrain != null and terrain.data != null:

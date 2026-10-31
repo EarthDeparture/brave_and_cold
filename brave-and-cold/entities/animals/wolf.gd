@@ -32,8 +32,11 @@ var RIG_LIMBS := {"wolf_leg_fl": "forearm.L", "wolf_leg_fr": "forearm.R", "wolf_
 ## and showed through as pale "socks" (A/B: lifted 8 cm they are clean). Measured, not a guess - see capture_wolf_v3.
 const FOOT_LIFT := 0.06
 const TEX_GAIN := 2.0
+const TURN_STEP := 0.7
 var tex_gain := TEX_GAIN   # Bear: its black coat is lit by the same gain
-var gallop_at := 4.4      # speed (m/s) above which the run clip is the gallop   # TLD refs: near-black coat, but the blue-grey mottle and form still read in daylight
+var gallop_at := 4.4      # speed (m/s) above which the run clip is the gallop
+var lunge_d := 0.55       # the lunge clip ends this far forward (m): the node moves there when it ends (no snap-back)
+var _once_clip := ""   # TLD refs: near-black coat, but the blue-grey mottle and form still read in daylight
 var rigged := false
 var anim: AnimationPlayer
 var skel: Skeleton3D
@@ -174,7 +177,8 @@ func play_once(n: String) -> void:
 	clip = ""
 	_play(n, 0.08)
 	anim.speed_scale = 1.0
-	_once_t = anim.get_animation(n).length - 0.08
+	_once_clip = n
+	_once_t = anim.get_animation(n).length - (0.0 if n == "lunge" else 0.08)
 
 
 var _alert_shown := false
@@ -189,6 +193,16 @@ func _animate_rig(delta: float) -> void:
 	defend_k = move_toward(defend_k, 1.0 if guard else 0.0, delta * (3.0 if guard else 1.5))
 	if _once_t > 0.0:
 		_once_t -= delta
+		if _once_t <= 0.0 and _once_clip == "lunge":
+			# the clip ends lunge_d forward of the node with all feet planted: move the node there and cut to the
+			# idle pose in the same frame (the poses match, so nothing visibly moves)
+			var fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
+			global_position += fwd * lunge_d
+			clip = ""
+			anim.play("idle", 0.0)
+			clip = "idle"
+		if _once_t <= 0.0:
+			_once_clip = ""
 		return
 	var want := "idle"
 	if is_feeding():
@@ -203,12 +217,16 @@ func _animate_rig(delta: float) -> void:
 		want = "stalk" if state == State.CHASE and speed_now < 0.7 else "walk"
 	elif state == State.INVESTIGATE and _carcass == null:
 		want = "sniff"
+	if want == "idle" or want == "sniff":
+		if absf(turn_rate) > TURN_STEP:   # turning on the spot: step the feet round instead of sliding them
+			want = "walk"
 	_play(want)
-	anim.speed_scale = clampf(speed_now / float(CLIP_SPEED[want]), 0.55, 2.0) if CLIP_SPEED.has(want) else 1.0
+	anim.speed_scale = clampf(maxf(speed_now, absf(turn_rate) * 0.35) / float(CLIP_SPEED[want]), 0.55, 2.0) if CLIP_SPEED.has(want) else 1.0
 	_body_attitude(delta)
 
 
 var _last_yaw := 0.0
+var turn_rate := 0.0   # rad/s, smoothed: a standing animal turning faster than TURN_STEP steps round
 var lean := 0.0        # roll into turns (rad, + = leaning left)
 var slope_pitch := 0.0 # nose up / down with the ground under it (rad)
 ## A running wolf leans into its turns and the whole body follows the slope (front paws higher going uphill), so
@@ -218,6 +236,7 @@ func _body_attitude(delta: float) -> void:
 		return
 	var yaw_rate := wrapf(rotation.y - _last_yaw, -PI, PI) / maxf(delta, 0.0001)
 	_last_yaw = rotation.y
+	turn_rate = lerpf(turn_rate, yaw_rate, minf(1.0, delta * 10.0))
 	var want_lean := clampf(yaw_rate * speed_now * 0.045, -0.24, 0.24)
 	lean = lerpf(lean, want_lean, minf(1.0, delta * 6.0))
 	var want_pitch := 0.0

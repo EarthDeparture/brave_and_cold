@@ -11,6 +11,7 @@ func _init() -> void:
 		"bear_leg_br": "shin.R", "bear_head": "head"}
 	tex_gain = 1.9
 	gallop_at = 3.4
+	lunge_d = 0.35
 	part_prefix = "bear"
 	death_msg = "Mauled by a bear"
 	WALK_SPEED = 1.3
