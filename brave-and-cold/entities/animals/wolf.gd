@@ -23,15 +23,17 @@ var GIVE_UP_DIST := 70.0
 var model_path := "res://assets/models/animals/wolf_rig.glb"   # R7: skinned + authored clips (bear: legacy parts)
 ## R7 wolf v3 (tools/blender/gen_wolf_rig.py + wolf_anim.py): one skinned mesh, 30 bones, 13 clips. Locomotion
 ## clips are authored for these body speeds at 1x (planted-foot IK) and are time-scaled to speed_now.
-const CLIP_SPEED := {"walk": 0.85, "stalk": 0.25, "trot": 2.28, "gallop": 5.83}
+var CLIP_SPEED := {"walk": 0.85, "stalk": 0.25, "trot": 2.28, "gallop": 5.83}   # per animal (Bear overrides)
 const LOOP_CLIPS := ["idle", "sniff", "walk", "stalk", "trot", "gallop", "growl", "feed"]
 ## hit-zone limbs ride the bones (names kept for HitZones.LIMBS): node -> bone
-const RIG_LIMBS := {"wolf_leg_fl": "forearm.L", "wolf_leg_fr": "forearm.R", "wolf_leg_bl": "shin.L",
+var RIG_LIMBS := {"wolf_leg_fl": "forearm.L", "wolf_leg_fr": "forearm.R", "wolf_leg_bl": "shin.L",
 	"wolf_leg_br": "shin.R", "wolf_head": "head"}
 ## The drawn snow surface sits ~6 cm above terrain.data.get_height(): paws planted at the data height were buried
 ## and showed through as pale "socks" (A/B: lifted 8 cm they are clean). Measured, not a guess - see capture_wolf_v3.
 const FOOT_LIFT := 0.06
-const TEX_GAIN := 2.0   # TLD refs: near-black coat, but the blue-grey mottle and form still read in daylight
+const TEX_GAIN := 2.0
+var tex_gain := TEX_GAIN   # Bear: its black coat is lit by the same gain
+var gallop_at := 4.4      # speed (m/s) above which the run clip is the gallop   # TLD refs: near-black coat, but the blue-grey mottle and form still read in daylight
 var rigged := false
 var anim: AnimationPlayer
 var skel: Skeleton3D
@@ -117,7 +119,7 @@ func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, cbs: Array, 
 				mat.set_shader_parameter("albedo_tex", src.albedo_texture)
 				mat.set_shader_parameter("use_tex", 1.0)
 				mat.set_shader_parameter("strand", 0.45)
-				mat.set_shader_parameter("tex_gain", TEX_GAIN)
+				mat.set_shader_parameter("tex_gain", tex_gain)
 				mat.set_shader_parameter("rim_tint", 1.0)
 				mat.set_shader_parameter("rim", 0.12)
 		(mi as MeshInstance3D).material_override = mat
@@ -175,7 +177,14 @@ func play_once(n: String) -> void:
 	_once_t = anim.get_animation(n).length - 0.08
 
 
+var _alert_shown := false
 func _animate_rig(delta: float) -> void:
+	if part_prefix == "bear" and anim != null:
+		if state == State.ALERT and not _alert_shown and _once_t <= 0.0:
+			_alert_shown = true
+			play_once("stand" if _rng.randf() < 0.5 else "roar")   # rear up to look / roar, then the charge
+		elif state != State.ALERT and state != State.CHASE:
+			_alert_shown = false
 	var guard := defending or (state == State.ALERT and speed_now < 0.5)
 	defend_k = move_toward(defend_k, 1.0 if guard else 0.0, delta * (3.0 if guard else 1.5))
 	if _once_t > 0.0:
@@ -186,7 +195,7 @@ func _animate_rig(delta: float) -> void:
 		want = "feed"
 	elif guard:
 		want = "growl"
-	elif speed_now > 4.4:
+	elif speed_now > gallop_at:
 		want = "gallop"
 	elif speed_now > 1.35:
 		want = "trot"

@@ -146,8 +146,8 @@ def body_colour(p, n):
     if 0.925 < y <= 0.96:                            # pale muzzle band behind the nose
         return PALE if STAG else WHITE
     for sx, e in EYE_POS.items():                    # pale eye ring
-        if (p - e).length < 0.03 and x * sx > 0:
-            return g.mix(COAT, WHITE, 0.7)
+        if (p - e).length < (0.022 if STAG else 0.03) and x * sx > 0:
+            return g.mix(COAT, WHITE, 0.35 if STAG else 0.7)   # stag: faint ring; doe: clear white ring
     if z < 0.055 and abs(x) > 0.06:                  # hooves
         return HOOF
     if y < -0.62:                                    # tail: brown on top, white underneath
@@ -155,9 +155,9 @@ def body_colour(p, n):
     if y < -0.5 and n.y < -0.55 and z < 0.95:        # pale rump patch
         return g.mix(COAT, WHITE, 0.55)
     if z < 0.75 and abs(x) > 0.06:                   # legs
-        if z < 0.12 and not STAG: return g.mix(LOWLEG, WHITE, 0.7)          # doe: pale band above the hoof
+        if 0.055 <= z < 0.095 and not STAG: return g.mix(LOWLEG, WHITE, 0.6)   # doe: thin pale band just above the hoof
         c = g.mix(LEGS, LOWLEG, max(0.0, min(1.0, (0.45 - z) / 0.3)))
-        if x * n.x < 0: c = g.mix(c, WHITE, 0.35 if not STAG else 0.15)     # pale inner leg
+        if x * n.x < 0 and z > 0.35: c = g.mix(c, WHITE, 0.15)              # a little paler inside, upper leg only
         return c
     if y > 0.78 and z > 1.28:                        # head: medium brown, darker crown, pale chin + jaw band
         c = g.mix(g.mix(COAT, NECK, 0.35) if STAG else COAT, BACK, max(0.0, up) * 0.8)   # no tan stripe: medium-dark face

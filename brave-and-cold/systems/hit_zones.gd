@@ -13,7 +13,8 @@ const SPECS := {
 	"deer": [["chest", 0.24, 0.86, 0.25, 1.0], ["chest", 0.24, 0.70, 0.21, 1.0], ["chest", -0.06, 0.86, 0.24, 1.0], ["hind", -0.38, 0.88, 0.24, 0.4], ["hind", -0.38, 0.72, 0.2, 0.4]],
 	# R7 wolf v3 (skinned): chest / neck / hind in model space; head and legs ride their bones (LIMBS)
 	"wolf": [["neck", 0.37, 0.76, 0.18, 1.5], ["chest", 0.11, 0.64, 0.25, 1.0], ["chest", 0.11, 0.46, 0.21, 1.0], ["hind", -0.34, 0.65, 0.22, 0.6], ["hind", -0.34, 0.46, 0.19, 0.6]],
-	"bear": [["head", 1.25, 1.25, 0.38, 2.0], ["chest", 0.55, 1.05, 0.6, 1.0], ["chest", 0.55, 0.7, 0.52, 1.0], ["hind", -0.3, 1.0, 0.58, 0.7], ["hind", -0.3, 0.65, 0.52, 0.7]],
+	# R7 bear v3 (skinned): barrel in model space; head and legs ride their bones (LIMBS)
+	"bear": [["neck", 0.58, 0.86, 0.22, 1.5], ["chest", 0.22, 0.76, 0.36, 1.0], ["chest", -0.12, 0.74, 0.36, 1.0], ["hind", -0.52, 0.76, 0.34, 0.7]],
 	"rabbit": [["head", 0.13, 0.22, 0.08, 1.5], ["body", 0.0, 0.16, 0.13, 1.0]],
 	"zombie": [["head", 0.0, 1.76, 0.26, 2.5], ["chest", 0.0, 1.44, 0.34, 1.0], ["chest", 0.0, 1.12, 0.34, 1.0], ["chest", 0.0, 0.85, 0.3, 0.8]],
 }
@@ -45,14 +46,15 @@ const LIMBS := {
 		["legs", "deer_leg_br", Vector3(0.0, -0.40, 0.0), 0.07, 0.3],
 	],
 	"bear": [
-		["legs", "bear_leg_fl", Vector3(0.0, -0.3, 0.0), 0.17, 0.4],
-		["legs", "bear_leg_fl", Vector3(0.0, -0.62, 0.0), 0.17, 0.4],
-		["legs", "bear_leg_fr", Vector3(0.0, -0.3, 0.0), 0.17, 0.4],
-		["legs", "bear_leg_fr", Vector3(0.0, -0.62, 0.0), 0.17, 0.4],
-		["legs", "bear_leg_bl", Vector3(0.0, -0.3, 0.0), 0.17, 0.4],
-		["legs", "bear_leg_bl", Vector3(0.0, -0.62, 0.0), 0.17, 0.4],
-		["legs", "bear_leg_br", Vector3(0.0, -0.3, 0.0), 0.17, 0.4],
-		["legs", "bear_leg_br", Vector3(0.0, -0.62, 0.0), 0.17, 0.4],
+		["head", "bear_head", Vector3(0.0, -0.10, 0.0), 0.17, 2.0],
+		["legs", "bear_leg_fl", Vector3(0.0, -0.10, 0.0), 0.13, 0.4],
+		["legs", "bear_leg_fl", Vector3(0.0, -0.28, 0.0), 0.12, 0.4],
+		["legs", "bear_leg_fr", Vector3(0.0, -0.10, 0.0), 0.13, 0.4],
+		["legs", "bear_leg_fr", Vector3(0.0, -0.28, 0.0), 0.12, 0.4],
+		["legs", "bear_leg_bl", Vector3(0.0, -0.10, 0.0), 0.13, 0.4],
+		["legs", "bear_leg_bl", Vector3(0.0, -0.28, 0.0), 0.12, 0.4],
+		["legs", "bear_leg_br", Vector3(0.0, -0.10, 0.0), 0.13, 0.4],
+		["legs", "bear_leg_br", Vector3(0.0, -0.28, 0.0), 0.12, 0.4],
 	],
 	"zombie": [
 		["arm", "zombie_arm_l", Vector3(0.0, -0.03, -0.40), 0.15, 0.5],

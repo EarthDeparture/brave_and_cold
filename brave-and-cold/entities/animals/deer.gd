@@ -7,7 +7,12 @@ enum State { GRAZE, ALERT, FLEE, DEAD }
 signal damaged   # for GameAudio
 signal died
 
-const MODEL := "res://assets/models/animals/deer_rig.glb"   # R7 deer v3: skinned, 30 bones, 8 clips
+const STAG_MODEL := "res://assets/models/animals/deer_rig.glb"   # R7 deer v3.1 (TLD refs): stag, big rack
+const DOE_MODEL := "res://assets/models/animals/doe_rig.glb"     # doe: grey-brown, white throat, no antlers
+const DOE_SHARE := 0.6
+static var force_variant := ""   # "stag" / "doe" for captures and tests
+var MODEL := STAG_MODEL
+var is_stag := true
 ## R7 (tools/blender/gen_deer_rig.py + deer_anim.py). Locomotion clips are authored for these speeds at 1x.
 const CLIP_SPEED := {"walk": 0.67, "trot": 2.22, "bound": 5.28}
 const LOOP_CLIPS := ["idle", "graze", "alert", "walk", "trot", "bound"]
@@ -56,6 +61,8 @@ func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, bus: NoiseBu
 	player = p
 	forest = f
 	_rng.seed = seed_value
+	is_stag = _rng.randf() >= DOE_SHARE if force_variant == "" else force_variant == "stag"
+	MODEL = STAG_MODEL if is_stag else DOE_MODEL
 	bus.noise.connect(_on_noise)
 	_model = (load(MODEL) as PackedScene).instantiate()
 	add_child(_model)

@@ -96,7 +96,45 @@ func run() -> void:
 	check(dl == 8 and dh == 1, "deer: leg and head hit zones ride the bones (%d legs, %d head)" % [dl, dh])
 	dr.hit(500.0, dr.global_position + Vector3(0, 0, 5))
 	check(dr.state == Deer.State.DEAD and dr.clip == "death", "deer: dies through the death clip")
+	var stags := 0
+	var antlered := 0
+	for i in 20:
+		var d2: Deer = w._add_deer(pp + Vector3(-12 - i, 0, 8), 7000 + i)
+		d2.set_process(false)
+		if d2.is_stag: stags += 1
+		if d2.find_children("*", "MeshInstance3D", true, false).size() > 0 and d2.is_stag == d2.MODEL.ends_with("deer_rig.glb"): antlered += 1
+		d2.queue_free()
+	check(stags >= 3 and stags <= 14 and antlered == 20, "deer: herd mixes stags and does (%d stags of 20), each on its own model" % stags)
 	animals.erase("deer")
+	# R7: the bear is skinned too
+	var br: Wolf = animals["bear"]
+	br.set_process(false)
+	check(br.rigged and br.skel != null and br.skel.get_bone_count() == 30, "bear: skinned on a 30-bone skeleton")
+	var bclips := br.anim != null
+	for c in ["idle", "sniff", "walk", "trot", "gallop", "growl", "lunge", "stand", "roar", "feed", "hit", "death"]:
+		bclips = bclips and br.anim.has_animation(c)
+	check(bclips, "bear: all 12 clips imported")
+	var bpick := {}
+	for sp: float in [0.0, 1.0, 3.0, 6.0]:
+		br.speed_now = sp
+		br._animate(1.0 / 60.0)
+		bpick[sp] = br.clip
+	check(bpick[0.0] == "idle" and bpick[1.0] == "walk" and bpick[3.0] == "trot" and bpick[6.0] == "gallop", "bear: speed picks idle / walk / trot / gallop %s" % str(bpick))
+	br.speed_now = 0.0
+	br._set_state(Wolf.State.ALERT)
+	br._once_t = 0.0
+	br._animate(1.0 / 60.0)
+	check(br.clip == "stand" or br.clip == "roar", "bear: noticing you it rears up or roars (%s)" % br.clip)
+	var bz := HitZones.spheres(br)
+	var bl := 0
+	var bh := 0
+	for z: Dictionary in bz:
+		if z["zone"] == "legs": bl += 1
+		if z["zone"] == "head": bh += 1
+	check(bl == 8 and bh == 1, "bear: leg and head hit zones ride the bones (%d legs, %d head)" % [bl, bh])
+	br.hit(5000.0, br.global_position + Vector3(0, 0, 5))
+	check(br.dead and br.clip == "death", "bear: dies through the death clip")
+	animals.erase("bear")
 	for k: String in animals:
 		var a: Node3D = animals[k]
 		a.set_process(false)
@@ -120,6 +158,4 @@ func run() -> void:
 		var rest := 0.0
 		for n in ["fl", "fr"]: rest = maxf(rest, absf((lows[n] as Node3D).rotation.x))
 		check(rest < 0.05, "%s: standing, the forelegs are straight (%.2f)" % [k, rest])
-	var claws: Node = animals["bear"].find_child("bear_claws_fl", true, false)
-	check(claws != null and claws.get_parent() == animals["bear"]._lows["fl"], "bear claws ride on the paw")
 	print("ANIMALS_X_TEST checks=", checks, " failures=", failures); quit(1 if failures else 0)

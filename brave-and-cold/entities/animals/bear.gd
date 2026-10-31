@@ -5,7 +5,12 @@ extends Wolf
 
 
 func _init() -> void:
-	model_path = "res://assets/models/animals/bear.glb"
+	model_path = "res://assets/models/animals/bear_rig.glb"   # R7 bear v3: skinned, 30 bones, 12 clips
+	CLIP_SPEED = {"walk": 0.63, "stalk": 0.63, "trot": 2.06, "gallop": 4.38}
+	RIG_LIMBS = {"bear_leg_fl": "forearm.L", "bear_leg_fr": "forearm.R", "bear_leg_bl": "shin.L",
+		"bear_leg_br": "shin.R", "bear_head": "head"}
+	tex_gain = 1.9
+	gallop_at = 3.4
 	part_prefix = "bear"
 	death_msg = "Mauled by a bear"
 	WALK_SPEED = 1.3
