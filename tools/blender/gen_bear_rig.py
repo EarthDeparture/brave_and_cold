@@ -240,6 +240,7 @@ g.PAW_TGT = Vector((0.19, 0.45, 0.05))
 A.BODY_C = Vector((0.0, 0.0, 0.8))
 A.DEATH_PIVOT = Vector((-0.28, 0.0, 0.0))
 A.DEATH_DX = 1.0
+A.FORE_C = -0.03   # with the 0.60 gallop stride: fore touchdown reach stays within 2 cm of arm + scapula (was 4.8)
 import bear_anim
 A.CLIPS = bear_anim.CLIPS
 

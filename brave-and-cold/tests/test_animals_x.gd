@@ -68,7 +68,15 @@ func run() -> void:
 	for i in 20:   # standing, turning fast: it steps round (walk), it does not slide round in the idle pose
 		wf.rotation.y += 0.04
 		wf._animate(1.0 / 60.0)
-	check(wf.clip == "turn", "wolf: turning on the spot steps in place (%s, %.2f rad/s)" % [wf.clip, wf.turn_rate])
+	check(wf.clip == "turn_l", "wolf: turning left on the spot pivots with the left-turn steps (%s, %.2f rad/s)" % [wf.clip, wf.turn_rate])
+	check(absf(wf.anim.speed_scale - clampf(absf(wf.turn_rate) / wf.turn_w, 0.6, 3.0)) < 0.01 and wf.anim.speed_scale > 1.0,
+		"wolf: turn steps play at yaw rate / turn_w so the paws hold the snow (x%.2f)" % wf.anim.speed_scale)
+	for i in 30:
+		wf.rotation.y -= 0.03
+		wf._animate(1.0 / 60.0)
+	check(wf.clip == "turn_r", "wolf: turning right on the spot uses the right-turn steps (%s, %.2f rad/s)" % [wf.clip, wf.turn_rate])
+	check(wf.anim.has_animation("turn_l") and wf.anim.has_animation("turn_r") and not wf.anim.has_animation("turn"),
+		"wolf: rig carries both pivot clips (turn_l, turn_r)")
 	for i in 40: wf._animate(1.0 / 60.0)
 	check(wf.clip == "idle", "wolf: standing still again goes back to idle (%s)" % wf.clip)
 	var p0 := wf.global_position
@@ -97,9 +105,9 @@ func run() -> void:
 	dr.set_process(false)
 	check(dr.rigged and dr.skel != null and dr.skel.get_bone_count() == 30, "deer: skinned on a 30-bone skeleton")
 	var dclips := dr.anim != null
-	for c in ["idle", "graze", "alert", "walk", "trot", "bound", "hit", "death"]:
+	for c in ["idle", "turn_l", "turn_r", "graze", "alert", "walk", "trot", "bound", "hit", "death"]:
 		dclips = dclips and dr.anim.has_animation(c)
-	check(dclips, "deer: all 8 clips imported")
+	check(dclips, "deer: all 10 clips imported (incl. turn_l / turn_r)")
 	var dpick := {}
 	for sp: float in [0.0, 1.0, 3.0, 9.0]:
 		dr.speed_now = sp
@@ -135,9 +143,9 @@ func run() -> void:
 	br.set_process(false)
 	check(br.rigged and br.skel != null and br.skel.get_bone_count() == 30, "bear: skinned on a 30-bone skeleton")
 	var bclips := br.anim != null
-	for c in ["idle", "sniff", "walk", "trot", "gallop", "growl", "lunge", "stand", "roar", "feed", "hit", "death"]:
+	for c in ["idle", "turn_l", "turn_r", "sniff", "walk", "trot", "gallop", "growl", "lunge", "stand", "roar", "feed", "hit", "death"]:
 		bclips = bclips and br.anim.has_animation(c)
-	check(bclips, "bear: all 12 clips imported")
+	check(bclips, "bear: all 14 clips imported (incl. turn_l / turn_r)")
 	var bpick := {}
 	for sp: float in [0.0, 1.0, 3.0, 6.0]:
 		br.speed_now = sp

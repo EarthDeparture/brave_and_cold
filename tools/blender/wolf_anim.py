@@ -15,7 +15,7 @@ with spine flexion at hind touchdown and extension at fore reach; stalk = crouch
 """
 import math
 import bpy
-from mathutils import Vector, Euler
+from mathutils import Vector, Euler, Matrix
 
 FPS = 30
 LEGS = {
@@ -66,6 +66,8 @@ class Rig:
             h, t = b.head_local.copy(), b.tail_local.copy()
             self.rest[name] = (h, t, (yz(t) - yz(h)).length, th(t - h))
         self.foot_rest = {leg: self.rest[v[3]][0].copy() for leg, v in LEGS.items()}   # paw bone head = foot joint
+        FOOT_REST.clear()
+        FOOT_REST.update(self.foot_rest)   # the turn clips sweep each foot round the pivot from its own rest spot
         # The clips were authored by eye when align_roll left some bones (every tail bone, some necks, the deer
         # shin) with local X = -world X. The rig now forces X = +world X (the IK needs it), so authored rotations on
         # those bones are mirrored back here (a 180 deg roll flips the sign of rx and rz) - clips look as authored.
@@ -77,6 +79,19 @@ class Rig:
             if d.cross(z).x < 0.0:
                 self.old_flip.add(b.name)
         self.root_h0 = bones["root"].head_local.copy()
+        # which way a +rz (as a clip authors it) swings each spine / neck / tail bone, measured, not assumed: the
+        # old-roll mirroring makes it differ per bone and per animal. +1 = its tip goes to the animal's left (-X).
+        BEND_SIGN.clear()
+        for name in ("spine1", "spine2", "chest", "neck1", "neck2", "head", "tail1", "tail2", "tail3"):
+            if name not in self.pb:
+                continue
+            self.reset(); self.upd()
+            x0 = self.pb[name].tail.x
+            k = -1.0 if name in self.old_flip else 1.0
+            self.pb[name].rotation_euler = (0.0, 0.0, math.radians(10.0 * k))
+            self.upd()
+            BEND_SIGN[name] = 1.0 if self.pb[name].tail.x < x0 else -1.0
+        self.reset(); self.upd()
 
     def reset(self):
         for p in self.pb:
@@ -112,15 +127,49 @@ class Rig:
                 self.pb[name].rotation_euler = (math.radians(rx * k), e[1], e[2])
             return 0.0
         feet = d.get("feet", {})
-        # targets in armature space
+        # targets in armature space. A foot entry may carry a 5th value, dx (m, + = right). The paw's side position is
+        # held too: a spine bend / body roll carries the shoulders and hips sideways, and a leg left hanging in its
+        # plane would drag a planted paw with them (a lateral skate). So the sagittal IK is solved for the foot swung
+        # into the leg plane about the hip / shoulder (fore-aft axis), then the whole leg swings out by that angle and
+        # lands on (x, y, z). Legs whose upper bone the clip rotates itself (growl splay) are left to the clip.
+        self.upd()
+        self.clamp = {}
         tgt = {}
+        abd = {}
+        rot = d.get("rot", {})
+        self.want_foot = {}
         for leg, (up, lo, ds, pw, ks) in LEGS.items():
-            fdy, fdz, dd, dp = feet.get(leg, (0.0, 0.0, 0.0, 0.0))
-            foot = self.foot_rest[leg] + Vector((0.0, fdy, fdz))
-            thd = self.rest[ds][3] + dd
+            fe = feet.get(leg, (0.0, 0.0, 0.0, 0.0))
+            fdy, fdz, dd, dp = fe[:4]
+            fdx = fe[4] if len(fe) > 4 else 0.0
+            foot = self.foot_rest[leg] + Vector((fdx, fdy, fdz))
+            self.want_foot[leg] = foot.copy()
+            if up not in rot:
+                H = self.pb[up].head
+                f0 = Vector((H.x + self.foot_rest[leg].x - self.rest[up][0].x, foot.y, foot.z))
+                phi = math.atan2(foot.x - H.x, H.z - foot.z) - math.atan2(f0.x - H.x, H.z - f0.z)
+                r = math.hypot(foot.x - H.x, H.z - foot.z)
+                a = math.atan2(foot.x - H.x, H.z - foot.z) - phi
+                foot = Vector((H.x + r * math.sin(a), foot.y, H.z - r * math.cos(a)))
+                abd[leg] = phi
             ld = self.rest[ds][2]
-            r = math.radians(thd)
-            joint = foot - Vector((0.0, math.sin(r), -math.cos(r))) * ld
+            reach = self.rest[up][2] + self.rest[lo][2] - 0.004 + (SCAP_MAX if leg[0] == "F" else 0.0)
+            Hh = yz(self.pb[up].head)
+            # a lifted paw whose pastern / cannon fold would put the wrist / hock out of the leg's reach (a long deer
+            # cannon folded under a high step, a hind stretched in the lunge): change the fold - least change first,
+            # less or more - until the joint is reachable, so the paw stays on its path; else take the nearest
+            best = None
+            for k in ((1.0,) if fdz < 0.003 else (1.0, 0.8, 1.25, 0.6, 1.5, 0.4, 1.75, 0.2, 2.0, 0.0)):
+                thd = self.rest[ds][3] + dd * k
+                r = math.radians(thd)
+                joint = foot - Vector((0.0, math.sin(r), -math.cos(r))) * ld
+                over = (yz(joint) - Hh).length - reach
+                if best is None or over < best[0]:
+                    best = (over, joint, thd)
+                if over <= 0.0:
+                    best = (over, joint, thd)
+                    break
+            joint, thd = best[1], best[2]
             tgt[leg] = (joint, thd, self.rest[pw][3] + dp)
         self.upd()
         err = 0.0
@@ -146,6 +195,7 @@ class Rig:
             v = J - H
             dist = v.length
             dmax, dmin = L1 + L2 - 1e-4, abs(L1 - L2) + 1e-4
+            self.clamp[leg] = (round(dist, 3), round(dmin, 3), round(dmax, 3))
             err = max(err, dist - dmax)
             dist = max(dmin, min(dmax, dist))
             a = math.degrees(math.acos(max(-1.0, min(1.0, (L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist)))))
@@ -160,6 +210,18 @@ class Rig:
                 name = (lo, ds, pw)[level - 1]
                 want = (sol[leg][1], tgt[leg][1], tgt[leg][2])[level - 1]
                 self.pb[name].rotation_euler[0] += math.radians(want - self.cur_th(name))
+        if abd:
+            self.upd()
+            for leg, phi in abd.items():
+                pb = self.pb[LEGS[leg][0]]
+                H = pb.head.copy()
+                for it in range(2):   # swing out, then one correction for what the leg-plane approximation missed
+                    pb.matrix = Matrix.Translation(H) @ Matrix.Rotation(-phi, 4, "Y") @ Matrix.Translation(-H) @ pb.matrix
+                    self.upd()
+                    got, want = self.pb[LEGS[leg][3]].head, self.want_foot[leg]
+                    phi = math.atan2(want.x - H.x, H.z - want.z) - math.atan2(got.x - H.x, H.z - got.z)
+                    if abs(phi) < 1e-4:
+                        break
         return err
 
     def key(self, frame):
@@ -363,17 +425,62 @@ def c_death(t):
                    "thigh.R": 8.0 * g, "shin.R": -10.0 * g, "hock.R": 10.0 * f}}
 
 
-def c_turn(t):
-    w = 2 * math.pi * t
-    return {"root": (0.0, -0.01 - 0.004 * math.cos(2 * w), 0.0, 1.2 * math.sin(w)),
-            "rot": merge({"neck1": (-6.0, 0, 0), "head": (4.0, 0, 0)}, {}),
-            "feet": gait_feet(t, WALK_OFF, 0.06, 0.06, 0.5)}
+BEND_SIGN = {}        # bone -> +1 / -1, filled by Rig(): sign of a +rz that bends it to the animal's left
+FOOT_REST = {}        # leg -> rest paw position (armature space), filled by Rig()
+TURN_STEP_ANG = 0.40  # body yaw (rad) under one planted foot: the per-step sweep is the same at any playback speed
+TURN_BETA = 0.62      # stance share: >= 2 feet always down while it shuffles round
+
+
+def turn_rate(frames):
+    """Yaw rate (rad/s) a turn clip of this length is authored for at 1x: Godot plays it at |yaw rate| / this."""
+    return TURN_STEP_ANG / (TURN_BETA * frames / FPS)
+
+
+def turn_clip(sgn, frames, lift=0.06, look=16.0, bend=5.0):
+    """Turning on the spot, sgn +1 = left (CCW from above), -1 = right. The animal pivots about its own origin (the
+    Godot node turns about it): each planted paw stays fixed in the world, so in the body frame it travels along an
+    arc round the pivot (front paws drift outward-opposite to the turn, hind paws the other way - the hinds cross
+    under, the fores lead), then swings back in a low, quick step. Head and neck lead into the turn, spine curves."""
+    def fn(t):
+        w = 2 * math.pi * t
+        feet = {}
+        for leg, p0 in FOOT_REST.items():
+            ph = (t - WALK_OFF[leg]) % 1.0
+            if ph < TURN_BETA:
+                u = ph / TURN_BETA
+                lz = 0.0
+                dd = dp = 0.0
+            else:
+                s = (ph - TURN_BETA) / (1.0 - TURN_BETA)
+                u = 1.0 - ss(s, 0.05, 0.95)
+                k = math.sin(math.pi * s)
+                lz = lift * k ** 0.8
+                dd = -(22.0 if leg[0] == "H" else 45.0) * k
+                dp = -(25.0 if leg[0] == "H" else 30.0) * k
+            a = -sgn * TURN_STEP_ANG * (u - 0.5)     # body-frame angle of a world-fixed point as the body yaws
+            ca, sa = math.cos(a), math.sin(a)
+            x = p0.x * ca - p0.y * sa                 # Blender +Z-up rotation by a (CCW for a > 0)
+            y = p0.x * sa + p0.y * ca
+            feet[leg] = (y - p0.y, lz, dd, dp, x - p0.x)
+        def lf(b, deg):   # deg to the left of the turn direction (C-curve: head and tail both into the turn)
+            return deg * sgn * BEND_SIGN.get(b, 1.0)
+        return {"root": (0.0, -0.012 - 0.004 * math.cos(4 * w), 0.0, 0.0),
+                "rot": merge({"spine1": (0, 0, lf("spine1", bend)), "spine2": (0, 0, lf("spine2", bend)),
+                              "chest": (0, 0, lf("chest", 0.5 * bend)), "neck1": (-6.0, 0, lf("neck1", look * 0.45)),
+                              "neck2": (0, 0, lf("neck2", look * 0.55)), "head": (4.0, 0, 0),
+                              "tail1": (-6.0, 0, lf("tail1", 4.0))}, ears(4.0)),
+                "feet": feet}
+    return fn
+
+
+c_turn = turn_clip(1, 24)   # (kept for importers)
 
 
 CLIPS = {
     # name: (frames, loop, fn)
     "idle": (90, True, c_idle),
-    "turn": (24, True, c_turn),
+    "turn_l": (24, True, turn_clip(1, 24)),
+    "turn_r": (24, True, turn_clip(-1, 24)),
     "sniff": (60, True, c_sniff),
     "walk": (24, True, c_walk),
     "stalk": (48, True, c_stalk),
@@ -389,7 +496,7 @@ CLIPS = {
 }
 # body speed (m/s) each locomotion clip is authored for, at 1x playback (stride / stance time) -> Godot scales by speed
 CLIP_SPEED = {"walk": 0.42 / (0.62 * 24 / FPS), "stalk": 0.30 / (0.76 * 48 / FPS), "trot": 0.56 / (0.46 * 16 / FPS),
-              "gallop": 0.56 / (0.24 * 12 / FPS)}
+              "gallop": 0.56 / (0.24 * 12 / FPS), "turn": turn_rate(24)}
 
 
 def death_root(rig, d, t):

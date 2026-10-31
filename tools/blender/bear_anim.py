@@ -7,7 +7,7 @@ feed, hit, death, plus stand (rears up on the hind legs to look) and roar (head 
 Ear note: +rx lifts, -rx flattens.
 """
 import math
-from wolf_anim import gait_feet, merge, pulse, ss, WALK_OFF, TROT_OFF, FPS, c_turn
+from wolf_anim import gait_feet, merge, pulse, ss, WALK_OFF, TROT_OFF, FPS, turn_clip, turn_rate
 
 GALLOP_OFF = {"HL": 0.0, "HR": 0.08, "FL": 0.45, "FR": 0.55}
 
@@ -49,14 +49,21 @@ def c_trot(t):
             "feet": gait_feet(t, TROT_OFF, 0.66, 0.15, 0.48)}
 
 
+GALLOP_S = 0.60   # stance stride (m): 0.70 needed the full 7 cm scapula slide both ways - the back skin creased
+
+
 def c_gallop(t):
     """The charge: a rolling bound, back flexing, head low and forward, mouth open, ears back."""
     w = 2 * math.pi * t
     flex = math.cos(w)
+    # the back rounds hard as the hinds reach under (shares the reach with the hips - a thigh swinging 60 deg alone
+    # folded the flank skin into a crease), but extends only a little: more lifts the shoulders out of the fores' reach
+    def sp(gather, extend):
+        return (gather if flex > 0.0 else extend) * flex
     return {"root": (0.0, -0.08 + 0.06 * math.sin(w - 0.5), 4.0 * math.sin(w + 0.4), 0.0),
-            "rot": merge({"spine1": (-5.0 * flex, 0, 0), "spine2": (-4.0 * flex, 0, 0), "chest": (-2.0 * flex, 0, 0),
+            "rot": merge({"spine1": (-sp(11.0, 5.0), 0, 0), "spine2": (-sp(8.0, 4.0), 0, 0), "chest": (-sp(3.0, 2.0), 0, 0),
                           "neck1": (-6.0 + 4.0 * flex, 0, 0), "head": (4.0, 0, 0), "jaw": (-18.0, 0, 0)}, ears(-30.0)),
-            "feet": gait_feet(t, GALLOP_OFF, 0.70, 0.18, 0.30, Sh=0.66)}
+            "feet": gait_feet(t, GALLOP_OFF, GALLOP_S, 0.18, 0.30)}
 
 
 def c_growl(t):
@@ -140,7 +147,8 @@ def c_death(t):
 
 CLIPS = {
     "idle": (90, True, c_idle),
-    "turn": (32, True, c_turn),
+    "turn_l": (32, True, turn_clip(1, 32)),
+    "turn_r": (32, True, turn_clip(-1, 32)),
     "sniff": (60, True, c_sniff),
     "walk": (36, True, c_walk),
     "trot": (20, True, c_trot),
@@ -153,4 +161,4 @@ CLIPS = {
     "hit": (14, False, c_hit),
     "death": (50, False, c_death),
 }
-CLIP_SPEED = {"walk": 0.50 / (0.66 * 36 / FPS), "trot": 0.66 / (0.48 * 20 / FPS), "gallop": 0.70 / (0.30 * 16 / FPS)}
+CLIP_SPEED = {"walk": 0.50 / (0.66 * 36 / FPS), "trot": 0.66 / (0.48 * 20 / FPS), "gallop": GALLOP_S / (0.30 * 16 / FPS), "turn": turn_rate(32)}

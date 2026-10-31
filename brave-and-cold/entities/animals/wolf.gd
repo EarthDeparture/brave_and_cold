@@ -24,7 +24,10 @@ var model_path := "res://assets/models/animals/wolf_rig.glb"   # R7: skinned + a
 ## R7 wolf v3 (tools/blender/gen_wolf_rig.py + wolf_anim.py): one skinned mesh, 30 bones, 13 clips. Locomotion
 ## clips are authored for these body speeds at 1x (planted-foot IK) and are time-scaled to speed_now.
 var CLIP_SPEED := {"walk": 0.85, "stalk": 0.25, "trot": 2.28, "gallop": 5.83}   # per animal (Bear overrides)
-const LOOP_CLIPS := ["idle", "turn", "sniff", "walk", "stalk", "trot", "gallop", "growl", "feed"]
+## Yaw rate (rad/s) the turn_l / turn_r clips are authored for (wolf_anim.turn_rate): each planted paw is swept round
+## the pivot by exactly the body yaw, so played at |yaw rate| / turn_w the paws stay fixed on the snow. Per animal.
+var turn_w := 0.81
+const LOOP_CLIPS := ["idle", "turn_l", "turn_r", "sniff", "walk", "stalk", "trot", "gallop", "growl", "feed"]
 ## hit-zone limbs ride the bones (names kept for HitZones.LIMBS): node -> bone
 var RIG_LIMBS := {"wolf_leg_fl": "forearm.L", "wolf_leg_fr": "forearm.R", "wolf_leg_bl": "shin.L",
 	"wolf_leg_br": "shin.R", "wolf_head": "head"}
@@ -241,11 +244,19 @@ func _animate_rig(delta: float) -> void:
 	elif state == State.INVESTIGATE and _carcass == null:
 		want = "sniff"
 	if want == "idle" or want == "sniff":
-		if absf(turn_rate) > TURN_STEP:   # turning on the spot: short steps in place (the walk swept the feet back)
-			want = "turn"
+		if absf(turn_rate) > TURN_STEP:   # turning on the spot: it pivots, paws stepping round (no sliding round)
+			want = turn_clip(turn_rate)
 	_play(want)
-	anim.speed_scale = clampf(absf(turn_rate) / 1.5, 0.7, 1.8) if want == "turn" else (clampf(speed_now / float(CLIP_SPEED[want]), 0.55, 2.0) if CLIP_SPEED.has(want) else 1.0)
+	if want.begins_with("turn_"):
+		anim.speed_scale = clampf(absf(turn_rate) / turn_w, 0.6, 3.0)
+	else:
+		anim.speed_scale = clampf(speed_now / float(CLIP_SPEED[want]), 0.55, 2.0) if CLIP_SPEED.has(want) else 1.0
 	_body_attitude(delta)
+
+
+## + yaw (Godot rotation.y) is a left turn seen from above.
+static func turn_clip(rate: float) -> String:
+	return "turn_l" if rate > 0.0 else "turn_r"
 
 
 var _last_yaw := 0.0
