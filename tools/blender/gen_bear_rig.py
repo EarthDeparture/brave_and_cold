@@ -71,7 +71,7 @@ DARK = (0.016, 0.016, 0.017)
 MOTTLE = (0.085, 0.088, 0.10)
 MUZZLE = (0.22, 0.15, 0.085)      # tan / buff
 NOSE = (0.012, 0.011, 0.011)
-EYE = (0.09, 0.045, 0.015)  # dark amber, small (lifted x1.9 in game)
+EYE = (0.17, 0.085, 0.022)  # amber (x1.9 in game): 0.30 read as an orange dot, 0.09 vanished into the coat
 CLAW = (0.34, 0.28, 0.17)   # pale horn (TLD claws read clearly against the black paw)
 GUM = (0.17, 0.05, 0.035)   # the game lifts the bear texture x1.9: keep the gums a dull red
 TEETH = (0.70, 0.64, 0.50)
@@ -190,15 +190,15 @@ def build_parts(body):
         objs.append(g.part("ear_" + s_, ear, "ear." + s_))
 
         def eye(bm, layer, sx=sx):
-            o = Vector((0.0, 0.84, 0.89))
-            dd = Vector((sx * 1.0, 0.7, 0.15)).normalized()
+            o = Vector((0.0, 0.875, 0.87))   # just above / behind the tan, front of the skull (was at the ear line)
+            dd = Vector((sx * 1.0, 0.35, 0.08)).normalized()
             hit, nrm, _i, _d = tree.ray_cast(o, dd)
             if hit is None: hit, nrm = o + dd * 0.1, dd
             nrm = nrm.normalized()
             u = (Vector((0, 1, 0)) - nrm * nrm.y).normalized()
             v = nrm.cross(u).normalized()
             c = hit + nrm * 0.002
-            for rad, col, lift in ((0.010, EYE, 0.0), (0.0075, NOSE, 0.0012)):
+            for rad, col, lift in ((0.012, EYE, 0.0), (0.0065, NOSE, 0.0012)):
                 cc = c + nrm * lift
                 vv = [bm.verts.new(cc + u * math.cos(a) * rad + v * math.sin(a) * rad * 0.85) for a in (0.0, 1.26, 2.51, 3.77, 5.03)]
                 f = bm.faces.new(vv if sx > 0 else vv[::-1])
