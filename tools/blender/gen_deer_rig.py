@@ -124,7 +124,7 @@ for sx in (1, -1):
         ((sx * 0.105, 0.375, 0.47), (0.048, 0.052, 0.12), 18),            # forearm (top back)
         ((sx * 0.102, 0.405, 0.38), (0.034, 0.036, 0.06), 18),            # forearm -> knee
         ((sx * 0.10, 0.42, 0.33), (0.032, 0.035, 0.035), 0),              # knee (carpus)
-        ((sx * 0.10, 0.435, 0.20), (0.027, 0.03, 0.12), 7),               # fore cannon
+        ((sx * 0.10, 0.435, 0.20), (0.031, 0.034, 0.12), 7),              # fore cannon
         ((sx * 0.10, 0.45, 0.08), (0.025, 0.028, 0.03), 0),               # fetlock
         ((sx * 0.10, 0.48, 0.03), (0.026, 0.04, 0.03), 30),               # hoof
         ((sx * 0.12, -0.39, 0.76), (0.07, 0.11, 0.15), 22),               # thigh
@@ -132,7 +132,7 @@ for sx in (1, -1):
         ((sx * 0.115, -0.42, 0.52), (0.048, 0.06, 0.13), -45),            # gaskin
         ((sx * 0.112, -0.50, 0.445), (0.036, 0.045, 0.07), -45),          # gaskin -> hock
         ((sx * 0.11, -0.55, 0.40), (0.032, 0.045, 0.04), 0),              # hock
-        ((sx * 0.11, -0.525, 0.24), (0.029, 0.033, 0.15), 8),             # hind cannon
+        ((sx * 0.11, -0.525, 0.24), (0.033, 0.037, 0.15), 8),             # hind cannon
         ((sx * 0.11, -0.50, 0.08), (0.025, 0.028, 0.03), 0),              # fetlock
         ((sx * 0.11, -0.47, 0.03), (0.026, 0.04, 0.03), 30),              # hoof
     ]
@@ -165,7 +165,7 @@ def body_colour(p, n):
         return c
     if 0.5 < y <= 0.80 and z > 1.0:                  # neck
         if STAG:
-            if 0.75 < y < 0.80 and up < -0.2: return PALE                   # narrow buff band just under the jaw
+            if 0.765 < y < 0.80 and up < -0.45: return PALE                 # narrow buff band just under the jaw
             return g.mix(NECK, COAT, max(0.0, (0.56 - y) / 0.1))
         if y > 0.63 and up < -0.15 and n.y > -0.2: return g.mix(COAT, WHITE, 0.9)   # doe: white throat patch, jaw to mid-neck
         return COAT
@@ -279,9 +279,12 @@ def build_parts(body):
                 mid = b0 + Vector((-sx * 0.008, lean * 0.3, L * 0.6))
                 tine = [tuple(b0), tuple(mid), tuple(b0 + Vector((-sx * 0.02, lean, L)))]   # curve forward
                 tube(bm, layer, tine, 0.013, 0.005, 5, ANTLER, ANTLER_TIP)
-                if L >= 0.14:   # fork: a side point off the upper third, angled out-forward
+                if L >= 0.12:   # fork: a side point off the upper third, angled out-forward
                     fork = [tuple(mid), tuple(mid + Vector((sx * 0.03, 0.035, L * 0.22))), tuple(mid + Vector((sx * 0.05, 0.06, L * 0.4)))]
                     tube(bm, layer, fork, 0.009, 0.004, 5, ANTLER, ANTLER_TIP)
+            tip = Vector(beam[-1])
+            snag = [tuple(tip), tuple(tip + Vector((sx * 0.03, 0.04, 0.03))), tuple(tip + Vector((sx * 0.05, 0.07, 0.07)))]
+            tube(bm, layer, snag, 0.007, 0.003, 5, ANTLER, ANTLER_TIP)
         objs.append(g.part("antler_" + s_, antler, "head"))
     return objs
 

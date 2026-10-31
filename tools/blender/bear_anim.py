@@ -87,7 +87,8 @@ def c_stand(t):
     up = ss(t, 0.1, 0.4) * (1 - ss(t, 0.7, 0.95))
     w = 2 * math.pi * t
     return {"root": (-0.22 * up, 0.40 * up, 62.0 * up, 0.0),
-            "rot": merge({"neck1": (-40.0 * up, 0, 8.0 * math.sin(w * 2) * up), "head": (-10.0 * up, 0, 0), "jaw": (-6.0, 0, 0)}, ears(10.0 * up)),
+            # back rounded, not sway-backed: spine flexed forward a little as it rears
+            "rot": merge({"spine1": (-9.0 * up, 0, 0), "spine2": (-7.0 * up, 0, 0), "neck1": (-34.0 * up, 0, 8.0 * math.sin(w * 2) * up), "head": (-10.0 * up, 0, 0), "jaw": (-6.0, 0, 0)}, ears(10.0 * up)),
             "fk_feet": True,
             "feet": {"FL": (0.20 * up, 0.75 * up, -60.0 * up, -40.0 * up), "FR": (0.22 * up, 0.75 * up, -60.0 * up, -40.0 * up),
                      "HL": (0.10 * up, 0.0, 10.0 * up, 0.0), "HR": (0.13 * up, 0.0, 10.0 * up, 0.0)}}

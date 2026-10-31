@@ -627,6 +627,8 @@ def build_armature():
         b.tail = V(t)
         d = (b.tail - b.head).normalized()
         b.align_roll(Vector((0, 1, 0)) if abs(d.z) > 0.7 else Vector((0, 0, 1)))   # local X = lateral everywhere
+        if b.x_axis.x < 0.0:   # bones pointing back-down (deer shin, every tail root) came out with X = -world X:
+            b.roll += math.pi  # +rx then turned them the wrong way (IK missed by 12+ cm, tail clips inverted)
         if parent:
             b.parent = eb[parent]
             b.use_connect = False

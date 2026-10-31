@@ -66,6 +66,16 @@ class Rig:
             h, t = b.head_local.copy(), b.tail_local.copy()
             self.rest[name] = (h, t, (yz(t) - yz(h)).length, th(t - h))
         self.foot_rest = {leg: self.rest[v[3]][0].copy() for leg, v in LEGS.items()}   # paw bone head = foot joint
+        # The clips were authored by eye when align_roll left some bones (every tail bone, some necks, the deer
+        # shin) with local X = -world X. The rig now forces X = +world X (the IK needs it), so authored rotations on
+        # those bones are mirrored back here (a 180 deg roll flips the sign of rx and rz) - clips look as authored.
+        self.old_flip = set()
+        for b in bones:
+            d = (b.tail_local - b.head_local).normalized()
+            ref = Vector((0, 1, 0)) if abs(d.z) > 0.7 else Vector((0, 0, 1))
+            z = (ref - d * ref.dot(d)).normalized()
+            if d.cross(z).x < 0.0:
+                self.old_flip.add(b.name)
         self.root_h0 = bones["root"].head_local.copy()
 
     def reset(self):
@@ -93,11 +103,13 @@ class Rig:
         self.reset()
         self.set_root(*d.get("root", ()))
         for name, r in d.get("rot", {}).items():
-            self.pb[name].rotation_euler = tuple(math.radians(a) for a in r)
+            k = -1.0 if name in self.old_flip else 1.0
+            self.pb[name].rotation_euler = (math.radians(r[0] * k), math.radians(r[1]), math.radians(r[2] * k))
         if "fk" in d:
             for name, rx in d["fk"].items():
                 e = self.pb[name].rotation_euler
-                self.pb[name].rotation_euler = (math.radians(rx), e[1], e[2])
+                k = -1.0 if name in self.old_flip else 1.0
+                self.pb[name].rotation_euler = (math.radians(rx * k), e[1], e[2])
             return 0.0
         feet = d.get("feet", {})
         # targets in armature space

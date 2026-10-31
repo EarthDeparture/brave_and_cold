@@ -71,7 +71,7 @@ DARK = (0.016, 0.016, 0.017)
 MOTTLE = (0.085, 0.088, 0.10)
 MUZZLE = (0.22, 0.15, 0.085)      # tan / buff
 NOSE = (0.012, 0.011, 0.011)
-EYE = (0.16, 0.08, 0.025)   # dark amber, small
+EYE = (0.09, 0.045, 0.015)  # dark amber, small (lifted x1.9 in game)
 CLAW = (0.34, 0.28, 0.17)   # pale horn (TLD claws read clearly against the black paw)
 GUM = (0.17, 0.05, 0.035)   # the game lifts the bear texture x1.9: keep the gums a dull red
 TEETH = (0.70, 0.64, 0.50)
@@ -100,16 +100,16 @@ for sx in (1, -1):
         ((sx * 0.20, 0.30, 0.40), (0.115, 0.12, 0.16), 0),                # forearm column (one even thickness)
         ((sx * 0.195, 0.32, 0.22), (0.11, 0.115, 0.14), 4),
         ((sx * 0.19, 0.34, 0.10), (0.105, 0.115, 0.08), 0),               # wrist
-        ((sx * 0.19, 0.40, 0.045), (0.10, 0.14, 0.045), 0),               # big fore paw
+        ((sx * 0.19, 0.40, 0.045), (0.10, 0.12, 0.045), 0),               # big fore paw
         ((sx * 0.21, -0.52, 0.66), (0.16, 0.22, 0.25), 12),               # thigh
         ((sx * 0.21, -0.48, 0.44), (0.13, 0.14, 0.16), -10),              # stifle / gaskin (column)
         ((sx * 0.205, -0.56, 0.26), (0.11, 0.12, 0.15), -15),
         ((sx * 0.20, -0.62, 0.12), (0.10, 0.11, 0.08), 0),                # heel
-        ((sx * 0.20, -0.52, 0.045), (0.10, 0.16, 0.045), 0),              # long hind paw (plantigrade)
+        ((sx * 0.20, -0.52, 0.045), (0.10, 0.14, 0.045), 0),              # long hind paw (plantigrade)
     ]
     for dx in (-0.06, -0.03, 0.0, 0.03, 0.06):
-        BLOBS += [((sx * 0.19 + dx, 0.50 - abs(dx) * 0.4, 0.04), (0.024, 0.03, 0.03), 0),     # fore toes
-                  ((sx * 0.20 + dx, -0.39 - abs(dx) * 0.4, 0.04), (0.024, 0.03, 0.03), 0)]    # hind toes
+        BLOBS += [((sx * 0.19 + dx, 0.545 - abs(dx) * 0.45, 0.032), (0.026, 0.034, 0.03), 0),     # fore toes
+                  ((sx * 0.20 + dx, -0.345 - abs(dx) * 0.45, 0.032), (0.026, 0.034, 0.03), 0)]    # hind toes
 
 
 def body_colour(p, n):
@@ -198,14 +198,14 @@ def build_parts(body):
             u = (Vector((0, 1, 0)) - nrm * nrm.y).normalized()
             v = nrm.cross(u).normalized()
             c = hit + nrm * 0.002
-            for rad, col, lift in ((0.010, EYE, 0.0), (0.006, NOSE, 0.0012)):
+            for rad, col, lift in ((0.010, EYE, 0.0), (0.0075, NOSE, 0.0012)):
                 cc = c + nrm * lift
                 vv = [bm.verts.new(cc + u * math.cos(a) * rad + v * math.sin(a) * rad * 0.85) for a in (0.0, 1.26, 2.51, 3.77, 5.03)]
                 f = bm.faces.new(vv if sx > 0 else vv[::-1])
                 for l in f.loops: l[layer] = (*col, 1.0)
         objs.append(g.part("eye_" + s_, eye, "head"))
 
-        for bone, toe_y in (("fpaw.", 0.53), ("hpaw.", -0.37)):
+        for bone, toe_y in (("fpaw.", 0.575), ("hpaw.", -0.325)):
             def claws(bm, layer, sx=sx, toe_y=toe_y):
                 for dx in (-0.06, -0.03, 0.0, 0.03, 0.06):
                     b = Vector((sx * 0.19 + dx, toe_y - 0.035, 0.03 - abs(dx) * 0.12))

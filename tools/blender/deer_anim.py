@@ -49,10 +49,10 @@ def c_alert(t):
 
 def c_walk(t):
     w = 2 * math.pi * t
-    return {"root": (0.0, -0.01 * math.cos(2 * w) - 0.03, 0.5 * math.sin(2 * w), 1.2 * math.sin(w)),
+    return {"root": (0.0, -0.01 * math.cos(2 * w) - 0.05, 0.5 * math.sin(2 * w), 1.2 * math.sin(w)),
             "rot": merge({"neck1": (-6.0 + 3.0 * math.sin(2 * w + 0.6), 0, 0), "head": (3.0, 0, 0),
                           "tail1": (-4.0, 0, 6.0 * math.sin(w))}, ears(4.0)),
-            "feet": gait_feet(t, WALK_OFF, 0.46, 0.10, 0.64)}
+            "feet": gait_feet(t, WALK_OFF, 0.42, 0.10, 0.64)}
 
 
 def c_trot(t):
@@ -104,4 +104,4 @@ CLIPS = {
     "hit": (12, False, c_hit),
     "death": (45, False, c_death),
 }
-CLIP_SPEED = {"walk": 0.46 / (0.64 * 32 / FPS), "trot": 0.60 / (0.45 * 18 / FPS), "bound": 0.62 / (0.22 * 16 / FPS)}
+CLIP_SPEED = {"walk": 0.42 / (0.64 * 32 / FPS), "trot": 0.60 / (0.45 * 18 / FPS), "bound": 0.62 / (0.22 * 16 / FPS)}
