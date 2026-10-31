@@ -162,6 +162,22 @@ func _setup_rig(model: Node) -> void:
 			ba.add_child(limb)
 
 
+## True when the lunge's end point (lunge_d ahead) is free: the same trunk / building / road resolves as walking
+## would apply leave it (almost) where it is. Otherwise the leap would end inside a tree or a wall.
+func lunge_clear() -> bool:
+	var fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
+	var np := global_position + fwd * lunge_d
+	var want := Vector2(np.x, np.z)
+	if forest != null:
+		var q := forest.resolve_trunks(np.x, np.z, body_radius)
+		np.x = q.x; np.z = q.y
+	for cb in cabins:
+		var q2: Vector2 = cb.resolve(np.x, np.z, body_radius + 0.05)
+		np.x = q2.x; np.z = q2.y
+	var road_q := RoadNet.resolve_actor(np, global_position, body_radius)
+	return Vector2(road_q.x, road_q.y).distance_to(want) < 0.05
+
+
 func _play(n: String, blend: float = 0.25) -> void:
 	if anim == null or not anim.has_animation(n):
 		return
@@ -197,7 +213,14 @@ func _animate_rig(delta: float) -> void:
 			# the clip ends lunge_d forward of the node with all feet planted: move the node there and cut to the
 			# idle pose in the same frame (the poses match, so nothing visibly moves)
 			var fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
-			global_position += fwd * lunge_d
+			var np := global_position + fwd * lunge_d
+			if forest != null:
+				var q := forest.resolve_trunks(np.x, np.z, body_radius)
+				np.x = q.x; np.z = q.y
+			for cb in cabins:
+				var q2: Vector2 = cb.resolve(np.x, np.z, body_radius + 0.05)
+				np.x = q2.x; np.z = q2.y
+			global_position = np
 			clip = ""
 			anim.play("idle", 0.0)
 			clip = "idle"
@@ -620,7 +643,8 @@ func _process(delta: float) -> void:
 					_bite_cd = BITE_COOLDOWN
 					bites += 1
 					attacked.emit()
-					if rigged: play_once("lunge")
+					if rigged:   # the leap only where there is room (a trunk / wall / road edge in the way: a snap in place)
+						play_once("lunge" if lunge_clear() else "growl")
 					if not player.struggling and _struggle_cd <= 0.0 and not player.dead:
 						player.start_struggle(self, struggle_gain)
 						_tick = 1.3

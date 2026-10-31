@@ -72,10 +72,23 @@ func run() -> void:
 	for i in 40: wf._animate(1.0 / 60.0)
 	check(wf.clip == "idle", "wolf: standing still again goes back to idle (%s)" % wf.clip)
 	var p0 := wf.global_position
+	check(wf.lunge_clear(), "wolf: open snow ahead - the lunge is allowed")
 	wf.play_once("lunge")
 	for i in 120: wf._animate(1.0 / 60.0)   # (AnimationPlayer runs on its own; _once_t counts down here)
 	var moved := (wf.global_position - p0).length()
 	check(absf(moved - wf.lunge_d) < 0.02 and wf.clip == "idle", "wolf: the lunge carries it %.2f m forward and ends in idle (no snap-back)" % moved)
+	# a building right in front: no leap into the wall
+	var cb0: Cabin = w.cabins[0]
+	var save_p := wf.global_position
+	var save_r := wf.rotation.y
+	var face := cb0.to_global(Vector3(0, 0, Cabin.HZ + 0.6))
+	face.y = w._ground(face.x, face.z).y
+	wf.global_position = face
+	var to_c := cb0.global_position - face
+	wf.rotation.y = atan2(-to_c.x, -to_c.z)
+	check(not wf.lunge_clear(), "wolf: no lunge into a cabin wall 0.6 m ahead")
+	wf.global_position = save_p
+	wf.rotation.y = save_r
 	wf.hit(500.0, wf.global_position + Vector3(0, 0, 5))
 	check(wf.dead and wf.clip == "death", "wolf: dies through the death clip")
 	animals.erase("wolf")
