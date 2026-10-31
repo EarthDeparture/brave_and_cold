@@ -27,6 +27,8 @@ LEGS = {
 }
 LEG_BONES = [b for v in LEGS.values() for b in v[:4]]
 BODY_C = Vector((0.0, 0.0, 0.6))   # body centre (pivot for root pitch / roll)
+DEATH_PIVOT = Vector((-0.12, 0.0, 0.0))   # the flank it rolls over onto
+DEATH_DX = 0.70                          # slide back so the carcass lies where the animal stood
 
 
 def th(d):
@@ -346,13 +348,13 @@ def death_root(rig, d, t):
     """Death needs a roll about the right flank on the ground instead of the body centre."""
     roll = d.get("roll", 0.0)
     R = Euler((0.0, math.radians(roll), 0.0), "XYZ").to_matrix()
-    piv = Vector((-0.12, 0.0, 0.0))
+    piv = DEATH_PIVOT
     c = piv - rig.root_h0
     lift = 0.0
     loc = c - R @ c
     # settle: body centre ends ~0.13 above ground (half the chest width)
     loc.z += lift
-    loc.x += 0.70 * (roll / -88.0)   # keep the carcass where the wolf stood
+    loc.x += DEATH_DX * (roll / -88.0)   # keep the carcass where the wolf stood
     rig.pb["root"].rotation_euler = (0.0, math.radians(roll), 0.0)
     rig.pb["root"].location = loc
 

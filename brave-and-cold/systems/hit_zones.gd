@@ -9,7 +9,8 @@ const OUT_H := 2.4  # outbuilding solid height
 
 # Numbers come from the actual glb part bounds (models face -Z; zombie arms reach out at y~1.44).
 const SPECS := {
-	"deer": [["head", 0.85, 1.6, 0.27, 2.5], ["neck", 0.6, 1.45, 0.24, 1.5], ["chest", 0.1, 1.12, 0.46, 1.0], ["chest", 0.1, 0.85, 0.42, 1.0], ["hind", -0.4, 1.0, 0.42, 0.4], ["hind", -0.4, 0.78, 0.36, 0.4]],
+	# R7 deer v3 (skinned): body in model space; head, neck and legs ride their bones (LIMBS)
+	"deer": [["chest", 0.24, 0.86, 0.25, 1.0], ["chest", 0.24, 0.70, 0.21, 1.0], ["chest", -0.06, 0.86, 0.24, 1.0], ["hind", -0.38, 0.88, 0.24, 0.4], ["hind", -0.38, 0.72, 0.2, 0.4]],
 	# R7 wolf v3 (skinned): chest / neck / hind in model space; head and legs ride their bones (LIMBS)
 	"wolf": [["neck", 0.37, 0.76, 0.18, 1.5], ["chest", 0.11, 0.64, 0.25, 1.0], ["chest", 0.11, 0.46, 0.21, 1.0], ["hind", -0.34, 0.65, 0.22, 0.6], ["hind", -0.34, 0.46, 0.19, 0.6]],
 	"bear": [["head", 1.25, 1.25, 0.38, 2.0], ["chest", 0.55, 1.05, 0.6, 1.0], ["chest", 0.55, 0.7, 0.52, 1.0], ["hind", -0.3, 1.0, 0.58, 0.7], ["hind", -0.3, 0.65, 0.52, 0.7]],
@@ -32,14 +33,16 @@ const LIMBS := {
 		["legs", "wolf_leg_br", Vector3(0.0, -0.42, 0.0), 0.09, 0.4],
 	],
 	"deer": [
-		["legs", "deer_leg_fl", Vector3(0.0, -0.3, 0.0), 0.075, 0.3],
-		["legs", "deer_leg_fl", Vector3(0.0, -0.62, 0.0), 0.075, 0.3],
-		["legs", "deer_leg_fr", Vector3(0.0, -0.3, 0.0), 0.075, 0.3],
-		["legs", "deer_leg_fr", Vector3(0.0, -0.62, 0.0), 0.075, 0.3],
-		["legs", "deer_leg_bl", Vector3(0.0, -0.3, 0.0), 0.075, 0.3],
-		["legs", "deer_leg_bl", Vector3(0.0, -0.62, 0.0), 0.075, 0.3],
-		["legs", "deer_leg_br", Vector3(0.0, -0.3, 0.0), 0.075, 0.3],
-		["legs", "deer_leg_br", Vector3(0.0, -0.62, 0.0), 0.075, 0.3],
+		["head", "deer_head", Vector3(0.0, -0.09, 0.0), 0.12, 2.5],
+		["neck", "deer_neck", Vector3(0.0, -0.16, 0.0), 0.13, 1.5],
+		["legs", "deer_leg_fl", Vector3(0.0, -0.14, 0.0), 0.07, 0.3],
+		["legs", "deer_leg_fl", Vector3(0.0, -0.40, 0.0), 0.07, 0.3],
+		["legs", "deer_leg_fr", Vector3(0.0, -0.14, 0.0), 0.07, 0.3],
+		["legs", "deer_leg_fr", Vector3(0.0, -0.40, 0.0), 0.07, 0.3],
+		["legs", "deer_leg_bl", Vector3(0.0, -0.14, 0.0), 0.07, 0.3],
+		["legs", "deer_leg_bl", Vector3(0.0, -0.40, 0.0), 0.07, 0.3],
+		["legs", "deer_leg_br", Vector3(0.0, -0.14, 0.0), 0.07, 0.3],
+		["legs", "deer_leg_br", Vector3(0.0, -0.40, 0.0), 0.07, 0.3],
 	],
 	"bear": [
 		["legs", "bear_leg_fl", Vector3(0.0, -0.3, 0.0), 0.17, 0.4],

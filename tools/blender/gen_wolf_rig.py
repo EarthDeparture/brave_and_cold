@@ -793,6 +793,11 @@ def bake_texture(body, size=1024):
 
 
 # ---------------------------------------------------------------- review renders
+CAM_K = 1.0                          # camera distance / height scale (the deer is bigger)
+HEAD_TGT = Vector((0, 0.6, 0.85))   # where the head close-up looks
+PAW_TGT = Vector((0.1, 0.25, 0.05))   # where the paw close-up looks
+
+
 def render_views(rig, body, tag, frame=None, views=("side", "front", "top")):
     if not RENDER: return
     scn = bpy.context.scene
@@ -828,13 +833,14 @@ def render_views(rig, body, tag, frame=None, views=("side", "front", "top")):
     scn.camera = cam
     if frame is not None:
         scn.frame_set(frame)
-    look = Vector((0, 0.05, 0.45))
-    spots = {"side": Vector((3.2, 0.1, 0.75)), "front": Vector((1.6, 2.6, 0.95)), "top": Vector((0.01, 0.1, 3.4)),
-             "back": Vector((-1.4, -2.6, 1.0)), "head": Vector((0.9, 1.5, 1.05))}
+    look = Vector((0, 0.05, 0.45)) * CAM_K
+    spots = {"side": Vector((3.2, 0.1, 0.75)) * CAM_K, "front": Vector((1.6, 2.6, 0.95)) * CAM_K, "top": Vector((0.01, 0.1, 3.4)) * CAM_K,
+             "back": Vector((-1.4, -2.6, 1.0)) * CAM_K, "head": HEAD_TGT + Vector((0.9, 0.9, 0.2)) * CAM_K,
+             "paw": PAW_TGT + Vector((0.55, 0.65, 0.25))}
     for vname in views:
         pos = spots[vname]
         cam.location = pos
-        tgt = Vector((0, 0.6, 0.85)) if vname == "head" else look
+        tgt = HEAD_TGT if vname == "head" else (PAW_TGT if vname == "paw" else look)
         d = (tgt - pos).normalized()
         cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
         scn.render.filepath = os.path.join(RENDER, f"{tag}_{vname}.png")

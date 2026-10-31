@@ -68,6 +68,35 @@ func run() -> void:
 	wf.hit(500.0, wf.global_position + Vector3(0, 0, 5))
 	check(wf.dead and wf.clip == "death", "wolf: dies through the death clip")
 	animals.erase("wolf")
+	# R7: the deer is skinned too
+	var dr: Deer = animals["deer"]
+	dr.set_process(false)
+	check(dr.rigged and dr.skel != null and dr.skel.get_bone_count() == 30, "deer: skinned on a 30-bone skeleton")
+	var dclips := dr.anim != null
+	for c in ["idle", "graze", "alert", "walk", "trot", "bound", "hit", "death"]:
+		dclips = dclips and dr.anim.has_animation(c)
+	check(dclips, "deer: all 8 clips imported")
+	var dpick := {}
+	for sp: float in [0.0, 1.0, 3.0, 9.0]:
+		dr.speed_now = sp
+		dr._animate(1.0 / 60.0)
+		dpick[sp] = dr.clip
+	check(dpick[1.0] == "walk" and dpick[3.0] == "trot" and dpick[9.0] == "bound" and (dpick[0.0] == "graze" or dpick[0.0] == "idle"), "deer: speed picks graze / walk / trot / bound %s" % str(dpick))
+	dr.speed_now = 0.0
+	dr.state = Deer.State.ALERT
+	dr._animate(1.0 / 60.0)
+	check(dr.clip == "alert", "deer: alarmed it freezes head-high (alert clip)")
+	dr.state = Deer.State.GRAZE
+	var dz := HitZones.spheres(dr)
+	var dl := 0
+	var dh := 0
+	for z: Dictionary in dz:
+		if z["zone"] == "legs": dl += 1
+		if z["zone"] == "head": dh += 1
+	check(dl == 8 and dh == 1, "deer: leg and head hit zones ride the bones (%d legs, %d head)" % [dl, dh])
+	dr.hit(500.0, dr.global_position + Vector3(0, 0, 5))
+	check(dr.state == Deer.State.DEAD and dr.clip == "death", "deer: dies through the death clip")
+	animals.erase("deer")
 	for k: String in animals:
 		var a: Node3D = animals[k]
 		a.set_process(false)

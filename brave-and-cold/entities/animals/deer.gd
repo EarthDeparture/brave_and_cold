@@ -7,7 +7,19 @@ enum State { GRAZE, ALERT, FLEE, DEAD }
 signal damaged   # for GameAudio
 signal died
 
-const MODEL := "res://assets/models/animals/deer.glb"
+const MODEL := "res://assets/models/animals/deer_rig.glb"   # R7 deer v3: skinned, 30 bones, 8 clips
+## R7 (tools/blender/gen_deer_rig.py + deer_anim.py). Locomotion clips are authored for these speeds at 1x.
+const CLIP_SPEED := {"walk": 0.67, "trot": 2.22, "bound": 5.28}
+const LOOP_CLIPS := ["idle", "graze", "alert", "walk", "trot", "bound"]
+const RIG_LIMBS := {"deer_leg_fl": "forearm.L", "deer_leg_fr": "forearm.R", "deer_leg_bl": "shin.L",
+	"deer_leg_br": "shin.R", "deer_head": "head", "deer_neck": "neck1"}
+var rigged := false
+var anim: AnimationPlayer
+var skel: Skeleton3D
+var clip := ""
+var _once_t := 0.0
+var _browse_t := 0.0      # grazing <-> standing looking round
+var _browsing := true
 const GRAZE_SPEED := 0.8
 const FLEE_SPEED := 9.0
 const SIGHT_RANGE := 38.0
@@ -48,14 +60,113 @@ func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, bus: NoiseBu
 	_model = (load(MODEL) as PackedScene).instantiate()
 	add_child(_model)
 	var mat := Wolf.fur_material(1.0)   # X3: soft fur look
+	rigged = MODEL.ends_with("_rig.glb")
 	for mi in _model.find_children("*", "MeshInstance3D", true, false):
+		if rigged:   # painted diffuse: the shader's strands only add a little; rim takes the coat colour
+			var src := (mi as MeshInstance3D).mesh.surface_get_material(0) as BaseMaterial3D
+			if src != null and src.albedo_texture != null:
+				mat.set_shader_parameter("albedo_tex", src.albedo_texture)
+				mat.set_shader_parameter("use_tex", 1.0)
+				mat.set_shader_parameter("strand", 0.4)
+				mat.set_shader_parameter("rim_tint", 1.0)
+				mat.set_shader_parameter("rim", 0.12)
 		(mi as MeshInstance3D).material_override = mat
-	for n in ["fl", "fr", "bl", "br"]:
-		_legs[n] = _model.find_child("deer_leg_" + n, true, false)
-		_lows[n] = _model.find_child("deer_leg_" + n + "_lo", true, false)
-	_tail = _model.find_child("deer_tail", true, false)
+	if rigged:
+		_setup_rig()
+	else:
+		for n in ["fl", "fr", "bl", "br"]:
+			_legs[n] = _model.find_child("deer_leg_" + n, true, false)
+			_lows[n] = _model.find_child("deer_leg_" + n + "_lo", true, false)
+		_tail = _model.find_child("deer_tail", true, false)
 	add_to_group("prey")
 	_pick_graze()
+
+
+func _setup_rig() -> void:
+	_model.position.y = Wolf.FOOT_LIFT   # the drawn snow sits above the height data (see Wolf.FOOT_LIFT)
+	_last_yaw = rotation.y
+	anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var sk := _model.find_children("*", "Skeleton3D", true, false)
+	skel = sk[0] as Skeleton3D if not sk.is_empty() else null
+	if anim != null:
+		for n: String in LOOP_CLIPS:
+			if anim.has_animation(n):
+				anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+		_play("graze", 0.0)
+		anim.seek(_rng.randf() * 4.0, true)
+	_browse_t = _rng.randf_range(6.0, 16.0)
+	if skel != null:
+		for nm: String in RIG_LIMBS:
+			var ba := BoneAttachment3D.new()
+			ba.bone_name = RIG_LIMBS[nm]
+			skel.add_child(ba)
+			var limb := Node3D.new()   # limb space -Y runs down the bone (HitZones offsets are written that way)
+			limb.name = nm
+			limb.basis = Basis(Vector3.RIGHT, PI)
+			ba.add_child(limb)
+
+
+func _play(n: String, blend: float = 0.3) -> void:
+	if anim == null or not anim.has_animation(n):
+		return
+	if n != clip:
+		anim.play(n, blend)
+		clip = n
+
+
+func play_once(n: String) -> void:
+	if anim == null or not anim.has_animation(n):
+		return
+	clip = ""
+	_play(n, 0.08)
+	anim.speed_scale = 1.0
+	_once_t = anim.get_animation(n).length - 0.08
+
+
+## Grazing deer: head down most of the time, now and then standing to look round; alarmed: frozen head-high with a
+## stamp; flight: the bound with the tail flagged; a wounded deer staggers at a trot / walk.
+func _animate_rig(delta: float) -> void:
+	if anim == null:
+		return
+	_body_attitude(delta)
+	if _once_t > 0.0:
+		_once_t -= delta
+		return
+	var want := "idle"
+	if state == State.FLEE or speed_now > 1.4:
+		want = "bound" if speed_now > 3.6 else "trot"
+	elif state == State.ALERT:
+		want = "alert"
+	elif speed_now > 0.12:
+		want = "walk"
+	else:
+		_browse_t -= delta
+		if _browse_t <= 0.0:
+			_browsing = not _browsing
+			_browse_t = _rng.randf_range(10.0, 22.0) if _browsing else _rng.randf_range(4.0, 8.0)
+		want = "graze" if _browsing and not bleed else "idle"
+	_play(want)
+	anim.speed_scale = clampf(speed_now / float(CLIP_SPEED[want]), 0.55, 2.0) if CLIP_SPEED.has(want) else 1.0
+
+
+var _last_yaw := 0.0
+var lean := 0.0
+var slope_pitch := 0.0
+## Same as the wolf: lean into turns at speed, pitch with the ground slope.
+func _body_attitude(delta: float) -> void:
+	var yaw_rate := wrapf(rotation.y - _last_yaw, -PI, PI) / maxf(delta, 0.0001)
+	_last_yaw = rotation.y
+	lean = lerpf(lean, clampf(yaw_rate * speed_now * 0.04, -0.22, 0.22), minf(1.0, delta * 6.0))
+	var want_pitch := 0.0
+	if terrain != null and terrain.data != null:
+		var f := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y)) * 0.75
+		var hf: float = terrain.data.get_height(global_position + f)
+		var hb: float = terrain.data.get_height(global_position - f)
+		if not is_nan(hf) and not is_nan(hb):
+			want_pitch = clampf(atan2(hf - hb, 1.5), -0.38, 0.38)
+	slope_pitch = lerpf(slope_pitch, want_pitch, minf(1.0, delta * 8.0))
+	_model.rotation = Vector3(slope_pitch, 0.0, lean)
+	_model.position.y = Wolf.FOOT_LIFT
 
 
 func _pick_graze() -> void:
@@ -87,6 +198,7 @@ func hit(dmg: float, from: Vector3) -> void:
 		_die()
 	else:
 		damaged.emit()
+		if rigged: play_once("hit")
 		if dmg >= 15.0:
 			bleed = true
 		var away := global_position - from
@@ -104,8 +216,12 @@ func _die() -> void:
 	set_meta("born", Time.get_ticks_msec())
 	set_meta("food_age_s",0.0)
 	speed_now = 0.0
-	var tw := create_tween()
-	tw.tween_property(self, "rotation:z", PI / 2.0, 0.45)
+	if rigged and anim != null:
+		play_once("death")   # falls onto its side in the clip and holds the last frame
+		_once_t = 1e9
+	else:
+		var tw := create_tween()
+		tw.tween_property(self, "rotation:z", PI / 2.0, 0.45)
 	Carcass.blood(get_parent(), global_position, 1.1)
 
 
@@ -217,6 +333,9 @@ func _move(want: float, delta: float) -> void:
 
 
 func _animate(delta: float) -> void:
+	if rigged:
+		_animate_rig(delta)
+		return
 	_phase += delta * speed_now * 2.6
 	var amp := clampf(speed_now / FLEE_SPEED, 0.0, 1.0) * 0.55 + (0.18 if speed_now > 0.1 else 0.0)   # X2: knees fold too
 	var s := sin(_phase) * amp
