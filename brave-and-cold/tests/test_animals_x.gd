@@ -30,6 +30,9 @@ func run() -> void:
 	for c in ["idle", "sniff", "walk", "stalk", "trot", "gallop", "growl", "bark", "howl", "lunge", "feed", "hit", "death"]:
 		clips_ok = clips_ok and wf.anim.has_animation(c)
 	check(clips_ok, "wolf: all 13 clips imported")
+	# clips are authored in 30 fps frames; a 24 fps export made every clip 25 % slow (paws slid at 20 % body speed)
+	check(clips_ok and absf(wf.anim.get_animation("walk").length - 24.0 / 30.0) < 0.01 and absf(wf.anim.get_animation("gallop").length - 12.0 / 30.0) < 0.01,
+		"wolf: clips run at the authored 30 fps (walk %.3f s)" % (wf.anim.get_animation("walk").length if clips_ok else -1.0))
 	check(wf.anim.get_animation("gallop").loop_mode == Animation.LOOP_LINEAR and wf.anim.get_animation("death").loop_mode == Animation.LOOP_NONE, "wolf: gaits loop, death does not")
 	var wfur := true
 	for mi: MeshInstance3D in wf.find_children("*", "MeshInstance3D", true, false):
@@ -77,6 +80,17 @@ func run() -> void:
 	check(wf.clip == "turn_r", "wolf: turning right on the spot uses the right-turn steps (%s, %.2f rad/s)" % [wf.clip, wf.turn_rate])
 	check(wf.anim.has_animation("turn_l") and wf.anim.has_animation("turn_r") and not wf.anim.has_animation("turn"),
 		"wolf: rig carries both pivot clips (turn_l, turn_r)")
+	wf.speed_now = 0.0
+	var y0 := wf.rotation.y
+	var behind := wf.global_position + Vector3(sin(y0), 0.0, cos(y0)) * 5.0   # straight behind it
+	wf._face(behind, 0.1, 8.0)
+	var dy := absf(wrapf(wf.rotation.y - y0, -PI, PI))
+	check(dy <= wf.turn_w * Wolf.STAND_TURN_X * 0.1 + 0.001 and dy > 0.1,
+		"wolf: standing, it swings round no faster than its turn steps carry it (%.2f rad in 0.1 s)" % dy)
+	wf.rotation.y = y0
+	wf._face(behind, 0.1, 12.0, true)
+	check(absf(wrapf(wf.rotation.y - y0, -PI, PI)) <= wf.turn_w * 3.0 * 0.1 + 0.001, "wolf: biting range turn uses the clip's full range only")
+	wf.rotation.y = y0
 	for i in 40: wf._animate(1.0 / 60.0)
 	check(wf.clip == "idle", "wolf: standing still again goes back to idle (%s)" % wf.clip)
 	var p0 := wf.global_position

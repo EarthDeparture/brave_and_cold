@@ -243,6 +243,8 @@ func _animate_rig(delta: float) -> void:
 		want = "stalk" if state == State.CHASE and speed_now < 0.7 else "walk"
 	elif state == State.INVESTIGATE and _carcass == null:
 		want = "sniff"
+	if anim != null and not anim.has_animation(want):   # the bear has no stalk / sniff-less rigs: never keep the
+		want = "walk" if speed_now > 0.12 else "idle"     # old clip running at the missing clip's speed scale
 	if want == "idle" or want == "sniff":
 		if absf(turn_rate) > TURN_STEP:   # turning on the spot: it pivots, paws stepping round (no sliding round)
 			want = turn_clip(turn_rate)
@@ -644,7 +646,7 @@ func _process(delta: float) -> void:
 					_dazzle_t = maxf(0.0, _dazzle_t - delta)
 			if dist < BITE_RANGE and absf(pp.y - global_position.y - 1.0) < 2.5:
 				want_speed = 0.0
-				_face(pp, delta, 12.0)
+				_face(pp, delta, 12.0, true)
 				if player.struggling and player.struggle_by == self:
 					_tick -= delta
 					if _tick <= 0.0:
@@ -676,10 +678,20 @@ func _process(delta: float) -> void:
 	_animate(delta)
 
 
-func _face(p: Vector3, delta: float, rate: float) -> void:
+## Standing (or nearly), the body may not swing faster than the turn clips can step it round: above
+## turn_w x STAND_TURN_X the paws would slide (and 6+ steps a second reads as frantic). urgent (biting range) lets it
+## use the clip's full range. Moving, the locomotion clips + lean carry the turn and there is no cap.
+const STAND_TURN_X := 2.5
+const STAND_TURN_SPEED := 0.6
+
+
+func _face(p: Vector3, delta: float, rate: float, urgent := false) -> void:
 	var d := p - global_position
-	var yaw := atan2(-d.x, -d.z)
-	rotation.y = lerp_angle(rotation.y, yaw, minf(1.0, delta * rate))
+	var step := wrapf(atan2(-d.x, -d.z) - rotation.y, -PI, PI) * minf(1.0, delta * rate)
+	if speed_now < STAND_TURN_SPEED and rigged:
+		var cap := turn_w * (3.0 if urgent else STAND_TURN_X) * delta
+		step = clampf(step, -cap, cap)
+	rotation.y += step
 
 
 func _move(want: float, delta: float) -> void:

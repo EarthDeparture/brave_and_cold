@@ -14,7 +14,7 @@ static var force_variant := ""   # "stag" / "doe" for captures and tests
 var MODEL := STAG_MODEL
 var is_stag := true
 ## R7 (tools/blender/gen_deer_rig.py + deer_anim.py). Locomotion clips are authored for these speeds at 1x.
-const CLIP_SPEED := {"walk": 0.67, "trot": 2.22, "bound": 5.28}
+const CLIP_SPEED := {"walk": 0.62, "trot": 2.22, "bound": 5.28}   # = deer_anim CLIP_SPEED (walk was 0.67: hooves slid 9 %)
 const TURN_W := 0.69   # deer_anim turn_rate(28): see Wolf.turn_w
 const LOOP_CLIPS := ["idle", "turn_l", "turn_r", "graze", "alert", "walk", "trot", "bound"]
 const RIG_LIMBS := {"deer_leg_fl": "forearm.L", "deer_leg_fr": "forearm.R", "deer_leg_bl": "shin.L",
@@ -318,9 +318,13 @@ func _process(delta: float) -> void:
 	_animate(delta)
 
 
-func _face(p: Vector3, delta: float, rate: float) -> void:
+func _face(p: Vector3, delta: float, rate: float) -> void:   # standing turn capped as Wolf._face
 	var d := p - global_position
-	rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.z), minf(1.0, delta * rate))
+	var step := wrapf(atan2(-d.x, -d.z) - rotation.y, -PI, PI) * minf(1.0, delta * rate)
+	if speed_now < Wolf.STAND_TURN_SPEED and rigged:
+		var cap := TURN_W * Wolf.STAND_TURN_X * delta
+		step = clampf(step, -cap, cap)
+	rotation.y += step
 
 
 func _move(want: float, delta: float) -> void:

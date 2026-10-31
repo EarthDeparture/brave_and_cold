@@ -515,6 +515,12 @@ def death_root(rig, d, t):
 
 
 def author(ao):
+    # The clips are authored in 30 fps frames (CLIP_SPEED, turn_rate and the game's speed scaling all assume it).
+    # A factory-startup scene is 24 fps and the glTF export converts frames to seconds with it: every clip used to
+    # play 25 % slow in game, so a planted paw slid at ~20 % of the body's speed. Pin it.
+    scn = bpy.context.scene
+    scn.render.fps = FPS
+    scn.render.fps_base = 1.0
     rig = Rig(ao)
     ao.animation_data_create()
     report = {}
