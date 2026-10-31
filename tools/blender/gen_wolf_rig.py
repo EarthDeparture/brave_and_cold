@@ -107,10 +107,11 @@ DARK = (0.016, 0.016, 0.018)
 MOTTLE = (0.058, 0.064, 0.076)      # blue-grey blotches (mixed in at bake time where "Mot" is high)
 INNER_EAR = (0.05, 0.045, 0.045)
 NOSE = (0.008, 0.008, 0.008)
-EYE = (0.50, 0.33, 0.07)
+EYE = (0.28, 0.16, 0.03)   # amber, set dark (TLD eyes do not glow)
 TEETH = (0.78, 0.74, 0.64)
 GUM = (0.20, 0.055, 0.06)
 TONGUE = (0.42, 0.13, 0.14)
+CLAW = (0.09, 0.085, 0.08)   # TLD claws: dull horn, only a little paler than the coat
 # (legacy names still used by a few helpers)
 SADDLE, FLANK, GREY, CREAM, TAN, MUZ = DARK, BASE, BASE, BASE, BASE, BASE
 
@@ -162,9 +163,9 @@ BLOBS = [
     ((0, 0.29, 0.735), (0.15, 0.13, 0.17), -30),      # neck base under the collar
     ((0, 0.375, 0.80), (0.125, 0.105, 0.13), -40),    # neck
     ((0, 0.46, 0.857), (0.09, 0.09, 0.084), 0),      # skull (broad)
-    ((0, 0.515, 0.868), (0.06, 0.04, 0.05), 0),       # brow / stop
-    ((0, 0.56, 0.826), (0.058, 0.06, 0.058), -12),    # muzzle (TLD: short deep wedge)
-    ((0, 0.603, 0.81), (0.045, 0.044, 0.045), -12),   # muzzle tip
+    ((0, 0.508, 0.878), (0.062, 0.035, 0.045), 0),    # brow ridge (the stop)
+    ((0, 0.562, 0.818), (0.056, 0.062, 0.05), -10),   # muzzle (flat top, deep sides)
+    ((0, 0.607, 0.805), (0.043, 0.046, 0.04), -10),   # muzzle tip
     ((0, 0.635, 0.803), (0.026, 0.022, 0.023), 0),    # nose
     ((0, -0.50, 0.64), (0.045, 0.05, 0.045), 35),     # tail root
     ((0, -0.56, 0.60), (0.05, 0.065, 0.055), 35),
@@ -176,6 +177,7 @@ BLOBS = [
 for sx in (1, -1):
     BLOBS += [
         ((sx * 0.055, 0.49, 0.83), (0.055, 0.055, 0.052), 0),             # cheek
+        ((sx * 0.066, 0.505, 0.818), (0.032, 0.05, 0.03), -8),            # cheekbone (zygomatic arch)
         ((sx * 0.095, 0.19, 0.53), (0.068, 0.085, 0.125), -15),           # shoulder / upper arm
         ((sx * 0.095, 0.168, 0.40), (0.055, 0.058, 0.06), 0),             # elbow
         ((sx * 0.092, 0.178, 0.30), (0.047, 0.048, 0.08), 0),             # forearm (thick column)
@@ -432,12 +434,26 @@ def build_parts(body):
             u = (fwd - nrm * fwd.dot(nrm)).normalized()
             v = nrm.cross(u).normalized()
             c = hit + nrm * 0.0025
-            for rad, col, lift in ((0.011, EYE, 0.0), (0.0045, NOSE, 0.0012)):
+            for rad, col, lift in ((0.0085, EYE, 0.0), (0.0038, NOSE, 0.0012)):
                 cc = c + nrm * lift
                 vv = [bm.verts.new(cc + u * math.cos(a) * rad * 1.3 + v * math.sin(a) * rad * 0.8) for a in (0.0, 2.1, 4.2)]
                 f = bm.faces.new(vv if sx > 0 else vv[::-1])
                 for l in f.loops: l[layer] = (*col, 1.0)
         objs.append(part("eye_" + s_, eye, "head"))
+    # claws (TLD refs show pale claws on every toe): 4 small pyramids per paw on the paw bone
+    for s_, sx in (("L", 1), ("R", -1)):
+        for bone, (py, front) in (("fpaw.", (0.228, 0.282)), ("hpaw.", (-0.285, -0.231))):
+            def claws(bm, layer, sx=sx, front=front):
+                for dx in (-0.021, -0.007, 0.007, 0.021):
+                    b = Vector((sx * 0.09 + dx * 0.9, front - 0.012, 0.011))
+                    tip = b + Vector((0.0, 0.016, -0.008))
+                    q = [bm.verts.new(b + Vector((-0.004, 0, 0.004))), bm.verts.new(b + Vector((0.004, 0, 0.004))),
+                         bm.verts.new(b + Vector((0.0, 0, -0.004)))]
+                    tv = bm.verts.new(tip)
+                    for i in range(3):
+                        f = bm.faces.new([q[i], q[(i + 1) % 3], tv])
+                        for l in f.loops: l[layer] = (*CLAW, 1.0)
+            objs.append(part("claws_" + bone + s_, claws, bone + s_))
     return objs
 
 

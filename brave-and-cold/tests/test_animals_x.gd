@@ -47,7 +47,7 @@ func run() -> void:
 	var hi := -1e9
 	for i in 30:
 		wf.anim.advance(1.0 / 30.0)
-		var y := (wf.skel.global_transform * wf.skel.get_bone_global_pose(paw)).origin.y - wf.global_position.y
+		var y := (wf.skel.global_transform * wf.skel.get_bone_global_pose(paw)).origin.y - wf.global_position.y - Wolf.FOOT_LIFT
 		lo = minf(lo, y); hi = maxf(hi, y)
 	check(hi - lo > 0.06 and lo < 0.08, "wolf: galloping lifts the fore paw and puts it back down (%.2f..%.2f m)" % [lo, hi])
 	var zones := HitZones.spheres(wf)
@@ -57,6 +57,14 @@ func run() -> void:
 		if z["zone"] == "legs": leg_n += 1
 		if z["zone"] == "head": head_n += 1
 	check(leg_n == 8 and head_n == 1, "wolf: leg and head hit zones ride the bones (%d legs, %d head)" % [leg_n, head_n])
+	wf.speed_now = 7.0
+	wf._last_yaw = wf.rotation.y
+	for i in 30:
+		wf.rotation.y += 0.03   # turning left at a run
+		wf._animate(1.0 / 60.0)
+	check(wf.lean > 0.08 and wf._model_root.rotation.z > 0.08, "wolf: leans into a left turn at a run (%.2f rad)" % wf.lean)
+	check(absf(wf.slope_pitch) < 0.4 and not is_nan(wf.slope_pitch), "wolf: body pitch follows the ground (%.2f rad)" % wf.slope_pitch)
+	wf.speed_now = 0.0
 	wf.hit(500.0, wf.global_position + Vector3(0, 0, 5))
 	check(wf.dead and wf.clip == "death", "wolf: dies through the death clip")
 	animals.erase("wolf")

@@ -13,7 +13,9 @@ uniform float wet = 0.0;         // 1 = soaked raw meat: glossy
 // R7: the skinned wolf (wolf_rig.glb) carries a painted 1024 diffuse instead of vertex colours
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform float use_tex = 0.0;
-uniform float tex_gain = 1.0;   // the TLD-black wolf coat needs lifting in bright snow exposure
+uniform float tex_gain = 1.0;
+uniform float rim_tint = 0.85;   // 1 = the fuzz rim takes the coat colour (a near-black coat lit white at
+                                  // grazing angles read as pale "socks" on the paw tops)   // the TLD-black wolf coat needs lifting in bright snow exposure
 
 varying vec3 op;
 varying vec3 on;
@@ -45,6 +47,6 @@ void fragment() {
 	SPECULAR = mix(0.12, 0.4, wet);
 	// fuzz: fibres catch light at grazing angles
 	RIM = rim;
-	RIM_TINT = 0.85;
+	RIM_TINT = rim_tint;
 	BACKLIGHT = c * 0.08;
 }

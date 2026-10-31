@@ -28,6 +28,9 @@ const LOOP_CLIPS := ["idle", "sniff", "walk", "stalk", "trot", "gallop", "growl"
 ## hit-zone limbs ride the bones (names kept for HitZones.LIMBS): node -> bone
 const RIG_LIMBS := {"wolf_leg_fl": "forearm.L", "wolf_leg_fr": "forearm.R", "wolf_leg_bl": "shin.L",
 	"wolf_leg_br": "shin.R", "wolf_head": "head"}
+## The drawn snow surface sits ~6 cm above terrain.data.get_height(): paws planted at the data height were buried
+## and showed through as pale "socks" (A/B: lifted 8 cm they are clean). Measured, not a guess - see capture_wolf_v3.
+const FOOT_LIFT := 0.06
 const TEX_GAIN := 2.0   # TLD refs: near-black coat, but the blue-grey mottle and form still read in daylight
 var rigged := false
 var anim: AnimationPlayer
@@ -115,6 +118,8 @@ func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, cbs: Array, 
 				mat.set_shader_parameter("use_tex", 1.0)
 				mat.set_shader_parameter("strand", 0.45)
 				mat.set_shader_parameter("tex_gain", TEX_GAIN)
+				mat.set_shader_parameter("rim_tint", 1.0)
+				mat.set_shader_parameter("rim", 0.12)
 		(mi as MeshInstance3D).material_override = mat
 	if rigged:
 		_setup_rig(model)
@@ -130,6 +135,8 @@ func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, cbs: Array, 
 
 
 func _setup_rig(model: Node) -> void:
+	(model as Node3D).position.y = FOOT_LIFT
+	_last_yaw = rotation.y
 	anim = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	var sk := model.find_children("*", "Skeleton3D", true, false)
 	skel = sk[0] as Skeleton3D if not sk.is_empty() else null
@@ -189,6 +196,31 @@ func _animate_rig(delta: float) -> void:
 		want = "sniff"
 	_play(want)
 	anim.speed_scale = clampf(speed_now / float(CLIP_SPEED[want]), 0.55, 2.0) if CLIP_SPEED.has(want) else 1.0
+	_body_attitude(delta)
+
+
+var _last_yaw := 0.0
+var lean := 0.0        # roll into turns (rad, + = leaning left)
+var slope_pitch := 0.0 # nose up / down with the ground under it (rad)
+## A running wolf leans into its turns and the whole body follows the slope (front paws higher going uphill), so
+## it doesn't skate level across hillsides. Applied to the model root; the clips animate inside that frame.
+func _body_attitude(delta: float) -> void:
+	if _model_root == null:
+		return
+	var yaw_rate := wrapf(rotation.y - _last_yaw, -PI, PI) / maxf(delta, 0.0001)
+	_last_yaw = rotation.y
+	var want_lean := clampf(yaw_rate * speed_now * 0.045, -0.24, 0.24)
+	lean = lerpf(lean, want_lean, minf(1.0, delta * 6.0))
+	var want_pitch := 0.0
+	if terrain != null and terrain.data != null:
+		var f := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y)) * 0.6
+		var hf: float = terrain.data.get_height(global_position + f)
+		var hb: float = terrain.data.get_height(global_position - f)
+		if not is_nan(hf) and not is_nan(hb):
+			want_pitch = clampf(atan2(hf - hb, 1.2), -0.38, 0.38)
+	slope_pitch = lerpf(slope_pitch, want_pitch, minf(1.0, delta * 8.0))
+	_model_root.rotation = Vector3(slope_pitch, 0.0, lean)
+	_model_root.position.y = FOOT_LIFT
 
 
 static var _fur_shader: Shader

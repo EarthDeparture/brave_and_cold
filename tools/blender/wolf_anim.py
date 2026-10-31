@@ -278,13 +278,13 @@ def c_lunge(t):
     air = pulse(t, 0.3, 0.72)
     land = pulse(t, 0.62, 0.95)
     fwd = ss(t, 0.28, 0.6) * (1 - ss(t, 0.7, 1.0))
-    root = (-0.06 * crouch + 0.30 * fwd, -0.09 * crouch + 0.05 * air - 0.05 * land, -6.0 * crouch + 2.0 * air - 5.0 * land, 0.0)
-    fore = (0.36 * fwd, 0.08 * air, -40.0 * air, -20.0 * air)
-    hind = (0.30 * fwd - 0.22 * air, 0.05 * air, -25.0 * air, -20.0 * air)
+    root = (-0.07 * crouch + 0.55 * fwd, -0.10 * crouch + 0.16 * air - 0.05 * land, -7.0 * crouch + 0.5 * air - 5.0 * land, 0.0)
+    fore = (0.62 * fwd, 0.14 * air, -55.0 * air, -25.0 * air)
+    hind = (0.55 * fwd - 0.30 * air, 0.16 * air, -35.0 * air, -25.0 * air)
     return {"root": root,
             "rot": merge({"neck1": (-10.0 * crouch - 4.0 * air, 0, 0), "head": (10.0 * crouch + 6.0 * air, 0, 0),
-                          "jaw": (-32.0 * pulse(t, 0.3, 0.8), 0, 0), "spine1": (-8.0 * crouch + 6.0 * air, 0, 0),
-                          "spine2": (2.0 * air, 0, 0), "tail1": (10.0 * air, 0, 0)}, ears(-45.0 * max(crouch, air))),
+                          "jaw": (-32.0 * pulse(t, 0.3, 0.8), 0, 0), "spine1": (-8.0 * crouch - 2.0 * air, 0, 0),
+                          "spine2": (-1.0 * air, 0, 0), "tail1": (14.0 * air, 0, 0)}, ears(-45.0 * max(crouch, air))),
             "feet": {"FL": fore, "FR": (fore[0] + 0.03, fore[1], fore[2], fore[3]), "HL": hind,
                      "HR": (hind[0] - 0.03, hind[1], hind[2], hind[3])}}
 
