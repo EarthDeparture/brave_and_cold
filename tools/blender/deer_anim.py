@@ -5,7 +5,7 @@ on alarm it freezes head-high, ears forward, tail half up, and stamps a forefoot
 with the tail raised as a white flag. Ears: +rx lifts them, rz swings them forward / back.
 """
 import math
-from wolf_anim import gait_feet, merge, pulse, ss, lerp, WALK_OFF, TROT_OFF, FPS
+from wolf_anim import gait_feet, merge, pulse, ss, lerp, WALK_OFF, TROT_OFF, FPS, c_turn
 
 BOUND_OFF = {"HL": 0.0, "HR": 0.06, "FL": 0.42, "FR": 0.50}   # transverse bound: hinds nearly together, long flight
 
@@ -96,6 +96,7 @@ def c_death(t):
 
 CLIPS = {
     "idle": (90, True, c_idle),
+    "turn": (28, True, c_turn),
     "graze": (150, True, c_graze),
     "alert": (60, True, c_alert),
     "walk": (32, True, c_walk),

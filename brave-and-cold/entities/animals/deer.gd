@@ -15,7 +15,7 @@ var MODEL := STAG_MODEL
 var is_stag := true
 ## R7 (tools/blender/gen_deer_rig.py + deer_anim.py). Locomotion clips are authored for these speeds at 1x.
 const CLIP_SPEED := {"walk": 0.67, "trot": 2.22, "bound": 5.28}
-const LOOP_CLIPS := ["idle", "graze", "alert", "walk", "trot", "bound"]
+const LOOP_CLIPS := ["idle", "turn", "graze", "alert", "walk", "trot", "bound"]
 const RIG_LIMBS := {"deer_leg_fl": "forearm.L", "deer_leg_fr": "forearm.R", "deer_leg_bl": "shin.L",
 	"deer_leg_br": "shin.R", "deer_head": "head", "deer_neck": "neck1"}
 var rigged := false
@@ -152,8 +152,8 @@ func _animate_rig(delta: float) -> void:
 			_browsing = not _browsing
 			_browse_t = _rng.randf_range(10.0, 22.0) if _browsing else _rng.randf_range(4.0, 8.0)
 		want = "graze" if _browsing and not bleed else "idle"
-		if absf(turn_rate) > Wolf.TURN_STEP:   # turning on the spot: step round
-			want = "walk"
+		if absf(turn_rate) > Wolf.TURN_STEP:   # turning on the spot: short steps in place
+			want = "turn"
 	_play(want)
 	anim.speed_scale = clampf(speed_now / float(CLIP_SPEED[want]), 0.55, 2.0) if CLIP_SPEED.has(want) else 1.0
 

@@ -144,7 +144,7 @@ def shard_specs():
             sp.append((Vector((sx * 0.20, -0.62, z)), Vector((0, -1, -0.1)).normalized(), Vector((0, -0.5, -0.85)).normalized(), 0.08, 0.10))
     for y in (0.52, 0.44, 0.36, 0.28, 0.20):
         for sx in (1, -1):
-            sp.append((Vector((sx * 0.06, y, 0.85)), Vector((sx * 0.35, 0, 1)).normalized(), Vector((sx * 0.45, -1.0, 0.45)).normalized(), 0.10, 0.11))
+            sp.append((Vector((sx * 0.06, y, 0.85)), Vector((sx * 0.35, 0, 1)).normalized(), Vector((sx * 0.3, -1.0, 0.12)).normalized(), 0.085, 0.12))
     return sp
 
 

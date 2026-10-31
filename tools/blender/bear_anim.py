@@ -7,7 +7,7 @@ feed, hit, death, plus stand (rears up on the hind legs to look) and roar (head 
 Ear note: +rx lifts, -rx flattens.
 """
 import math
-from wolf_anim import gait_feet, merge, pulse, ss, WALK_OFF, TROT_OFF, FPS
+from wolf_anim import gait_feet, merge, pulse, ss, WALK_OFF, TROT_OFF, FPS, c_turn
 
 GALLOP_OFF = {"HL": 0.0, "HR": 0.08, "FL": 0.45, "FR": 0.55}
 
@@ -140,6 +140,7 @@ def c_death(t):
 
 CLIPS = {
     "idle": (90, True, c_idle),
+    "turn": (32, True, c_turn),
     "sniff": (60, True, c_sniff),
     "walk": (36, True, c_walk),
     "trot": (20, True, c_trot),

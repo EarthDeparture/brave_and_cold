@@ -24,7 +24,7 @@ var model_path := "res://assets/models/animals/wolf_rig.glb"   # R7: skinned + a
 ## R7 wolf v3 (tools/blender/gen_wolf_rig.py + wolf_anim.py): one skinned mesh, 30 bones, 13 clips. Locomotion
 ## clips are authored for these body speeds at 1x (planted-foot IK) and are time-scaled to speed_now.
 var CLIP_SPEED := {"walk": 0.85, "stalk": 0.25, "trot": 2.28, "gallop": 5.83}   # per animal (Bear overrides)
-const LOOP_CLIPS := ["idle", "sniff", "walk", "stalk", "trot", "gallop", "growl", "feed"]
+const LOOP_CLIPS := ["idle", "turn", "sniff", "walk", "stalk", "trot", "gallop", "growl", "feed"]
 ## hit-zone limbs ride the bones (names kept for HitZones.LIMBS): node -> bone
 var RIG_LIMBS := {"wolf_leg_fl": "forearm.L", "wolf_leg_fr": "forearm.R", "wolf_leg_bl": "shin.L",
 	"wolf_leg_br": "shin.R", "wolf_head": "head"}
@@ -241,10 +241,10 @@ func _animate_rig(delta: float) -> void:
 	elif state == State.INVESTIGATE and _carcass == null:
 		want = "sniff"
 	if want == "idle" or want == "sniff":
-		if absf(turn_rate) > TURN_STEP:   # turning on the spot: step the feet round instead of sliding them
-			want = "walk"
+		if absf(turn_rate) > TURN_STEP:   # turning on the spot: short steps in place (the walk swept the feet back)
+			want = "turn"
 	_play(want)
-	anim.speed_scale = clampf(maxf(speed_now, absf(turn_rate) * 0.35) / float(CLIP_SPEED[want]), 0.55, 2.0) if CLIP_SPEED.has(want) else 1.0
+	anim.speed_scale = clampf(absf(turn_rate) / 1.5, 0.7, 1.8) if want == "turn" else (clampf(speed_now / float(CLIP_SPEED[want]), 0.55, 2.0) if CLIP_SPEED.has(want) else 1.0)
 	_body_attitude(delta)
 
 

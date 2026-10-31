@@ -125,6 +125,20 @@ class Rig:
         self.upd()
         err = 0.0
         sol = {}
+        for leg, (up, lo, ds, pw, ks) in LEGS.items():          # scapula: fore legs slide toward an out-of-reach paw
+            if leg[0] != "F":
+                continue
+            H = yz(self.pb[up].head)
+            J = yz(tgt[leg][0])
+            L1, L2 = self.rest[up][2], self.rest[lo][2]
+            over = (J - H).length - (L1 + L2 - 0.004)
+            if over > 0.0:
+                delta = (J - H).normalized() * min(SCAP_MAX, over)
+                pb = self.pb[up]
+                basis = (pb.parent.matrix.to_3x3() @ pb.parent.bone.matrix_local.to_3x3().inverted() @ pb.bone.matrix_local.to_3x3())
+                basis.normalize()
+                pb.location = basis.inverted() @ delta
+        self.upd()
         for leg, (up, lo, ds, pw, ks) in LEGS.items():          # level 1: upper bone (2-bone IK)
             H = yz(self.pb[up].head)
             J = yz(tgt[leg][0])
@@ -152,19 +166,22 @@ class Rig:
         for p in self.pb:
             p.keyframe_insert("rotation_euler", frame=frame, group=p.name)
         self.pb["root"].keyframe_insert("location", frame=frame, group="root")
+        for leg, v in LEGS.items():   # scapula slide on the upper arms (zero unless a paw was out of reach)
+            if leg[0] == "F":
+                self.pb[v[0]].keyframe_insert("location", frame=frame, group=v[0])
 
 
 # ---------------------------------------------------------------- gait helpers
-def gait_foot(phase, S, H, beta, hind, lift_bias=0.0):
+def gait_foot(phase, S, H, beta, hind, lift_bias=0.0, c=0.0):
     """Foot target for one leg at gait phase in [0, 1). Stance first (touchdown at phase 0, foot forward)."""
     phase %= 1.0
     if phase < beta:
         s = phase / beta
-        dy = S * 0.5 - S * s
+        dy = c + S * 0.5 - S * s
         dd = lerp(6.0, -24.0, ss(s, 0.35, 1.0))                  # pastern / cannon rolls over the planted paw
         return (dy, 0.0, dd, 0.0)
     s = (phase - beta) / (1.0 - beta)
-    dy = -S * 0.5 + S * ss(s, 0.05, 0.95)
+    dy = c - S * 0.5 + S * ss(s, 0.05, 0.95)
     dz = H * math.sin(math.pi * s) ** 0.8 + lift_bias * math.sin(math.pi * s)
     if hind:
         dd = lerp(-24.0, 6.0, ss(s, 0.3, 1.0)) - 22.0 * math.sin(math.pi * s)
@@ -175,8 +192,15 @@ def gait_foot(phase, S, H, beta, hind, lift_bias=0.0):
     return (dy, dz, dd, dp)
 
 
+SCAP_MAX = 0.07   # how far the shoulder blade may slide (m): real canines get ~5-8 cm of reach from it
+FORE_C = 0.0   # fore stance centre shift (m, + forward); set per animal: a negative value keeps the touchdown in reach
+
+
 def gait_feet(t, offs, S, H, beta, Sh=None):
-    return {leg: gait_foot(t - offs[leg], S if leg[0] == "F" else (Sh or S), H, beta, leg[0] == "H") for leg in LEGS}
+    # Every planted foot slides back at body speed, so all four legs MUST share one stride length or a pair skates.
+    # (Sh used to give the hinds a shorter stride: they skated ~4 cm a step in the gallop / bound.) Sh is ignored;
+    # the fore stance is shifted back by FORE_C instead, so the forward reach stays inside the leg length.
+    return {leg: gait_foot(t - offs[leg], S, H, beta, leg[0] == "H", c=(FORE_C if leg[0] == "F" else 0.0)) for leg in LEGS}
 
 
 WALK_OFF = {"HL": 0.0, "FL": 0.25, "HR": 0.5, "FR": 0.75}     # touchdown times: lateral sequence LH, LF, RH, RF
@@ -339,9 +363,17 @@ def c_death(t):
                    "thigh.R": 8.0 * g, "shin.R": -10.0 * g, "hock.R": 10.0 * f}}
 
 
+def c_turn(t):
+    w = 2 * math.pi * t
+    return {"root": (0.0, -0.01 - 0.004 * math.cos(2 * w), 0.0, 1.2 * math.sin(w)),
+            "rot": merge({"neck1": (-6.0, 0, 0), "head": (4.0, 0, 0)}, {}),
+            "feet": gait_feet(t, WALK_OFF, 0.06, 0.06, 0.5)}
+
+
 CLIPS = {
     # name: (frames, loop, fn)
     "idle": (90, True, c_idle),
+    "turn": (24, True, c_turn),
     "sniff": (60, True, c_sniff),
     "walk": (24, True, c_walk),
     "stalk": (48, True, c_stalk),

@@ -68,7 +68,7 @@ func run() -> void:
 	for i in 20:   # standing, turning fast: it steps round (walk), it does not slide round in the idle pose
 		wf.rotation.y += 0.04
 		wf._animate(1.0 / 60.0)
-	check(wf.clip == "walk", "wolf: turning on the spot steps the feet round (%s, %.2f rad/s)" % [wf.clip, wf.turn_rate])
+	check(wf.clip == "turn", "wolf: turning on the spot steps in place (%s, %.2f rad/s)" % [wf.clip, wf.turn_rate])
 	for i in 40: wf._animate(1.0 / 60.0)
 	check(wf.clip == "idle", "wolf: standing still again goes back to idle (%s)" % wf.clip)
 	var p0 := wf.global_position
