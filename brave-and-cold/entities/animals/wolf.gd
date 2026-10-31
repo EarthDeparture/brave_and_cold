@@ -28,6 +28,7 @@ const LOOP_CLIPS := ["idle", "sniff", "walk", "stalk", "trot", "gallop", "growl"
 ## hit-zone limbs ride the bones (names kept for HitZones.LIMBS): node -> bone
 const RIG_LIMBS := {"wolf_leg_fl": "forearm.L", "wolf_leg_fr": "forearm.R", "wolf_leg_bl": "shin.L",
 	"wolf_leg_br": "shin.R", "wolf_head": "head"}
+const TEX_GAIN := 2.0   # TLD refs: near-black coat, but the blue-grey mottle and form still read in daylight
 var rigged := false
 var anim: AnimationPlayer
 var skel: Skeleton3D
@@ -113,6 +114,7 @@ func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, cbs: Array, 
 				mat.set_shader_parameter("albedo_tex", src.albedo_texture)
 				mat.set_shader_parameter("use_tex", 1.0)
 				mat.set_shader_parameter("strand", 0.45)
+				mat.set_shader_parameter("tex_gain", TEX_GAIN)
 		(mi as MeshInstance3D).material_override = mat
 	if rigged:
 		_setup_rig(model)

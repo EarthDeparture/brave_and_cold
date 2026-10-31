@@ -358,7 +358,7 @@ def loft(bm, layer, stations, sides, col):
 def part(name, build, group):
     me = bpy.data.meshes.new(name)
     bm = bmesh.new()
-    layer = bm.loops.layers.color.new("Col")
+    layer = bm.loops.layers.float_color.new("Col")
     build(bm, layer)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     bm.to_mesh(me)
@@ -504,9 +504,10 @@ def build_collar(bm, col, mot, tree):
             for k in range(N):
                 j = (k + 1) % N
                 f = bm.faces.new([vi[k], vi[j], vo[j], vo[k]] if side > 0 else [vi[k], vo[k], vo[j], vi[j]])
+                cc = mix(BASE, MOTTLE, 0.25 + 0.15 * ((k + ri) % 2))
                 for l in f.loops:
-                    l[col] = (*BASE, 1.0)
-                    l[mot] = (0.7, 0.7, 0.7, 1.0)
+                    l[col] = (*cc, 1.0)
+                    l[mot] = (0.8, 0.8, 0.8, 1.0)
                 made += 1
     return made
 
@@ -516,8 +517,8 @@ def build_shards(body):
     tree = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
     me = bpy.data.meshes.new("shards")
     bm = bmesh.new()
-    col = bm.loops.layers.color.new("Col")
-    mot = bm.loops.layers.color.new("Mot")
+    col = bm.loops.layers.float_color.new("Col")
+    mot = bm.loops.layers.float_color.new("Mot")
     rr = random.Random(9)
     n = 0
     for o, ray, d, L, W in shard_specs():
@@ -537,8 +538,8 @@ def build_shards(body):
         for i in range(3):
             j = (i + 1) % 3
             fs.append(bm.faces.new([vt[i], vb[i], vb[j], vt[j]]))
-        c = body_colour(hit, nrm)
-        k = rr.uniform(0.8, 1.15)
+        c = mix(body_colour(hit, nrm), MOTTLE, 0.3)   # plates catch light like the coat's blue-grey tips (were reading pure black)
+        k = rr.uniform(0.85, 1.2)
         m = 0.55 if o.y > 0.2 else 0.3
         for f in fs:
             for l in f.loops:
@@ -757,7 +758,7 @@ def bake_texture(body, size=1024):
     scn.render.engine = "CYCLES"
     scn.cycles.samples = 4
     scn.cycles.device = "CPU"
-    img.generated_color = (0.12, 0.11, 0.1, 1.0)
+    img.generated_color = (*DARK, 1.0)   # unbaked texels (poorly covered islands, paw soles) must be coat, not grey
     bpy.ops.object.bake(type="EMIT", margin=16)
     img.filepath_raw = os.path.join(OUT, "wolf_diffuse.png")
     img.file_format = "PNG"

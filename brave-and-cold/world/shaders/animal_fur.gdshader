@@ -13,6 +13,7 @@ uniform float wet = 0.0;         // 1 = soaked raw meat: glossy
 // R7: the skinned wolf (wolf_rig.glb) carries a painted 1024 diffuse instead of vertex colours
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform float use_tex = 0.0;
+uniform float tex_gain = 1.0;   // the TLD-black wolf coat needs lifting in bright snow exposure
 
 varying vec3 op;
 varying vec3 on;
@@ -25,7 +26,7 @@ void vertex() {
 float nz(vec2 uv) { return clamp((texture(noise_tex, uv).r - 0.66) / 0.34, 0.0, 1.0); }
 
 void fragment() {
-	vec3 c = mix(COLOR.rgb, texture(albedo_tex, UV).rgb, use_tex);
+	vec3 c = mix(COLOR.rgb, texture(albedo_tex, UV).rgb * tex_gain, use_tex);
 	// strands run back along the body (z) and down the legs (y): stretch the noise across them
 	vec3 an = abs(normalize(on));
 	vec2 uv_side = vec2(op.z * 1.2, op.y * 9.0);       // flanks: streaks along the body
