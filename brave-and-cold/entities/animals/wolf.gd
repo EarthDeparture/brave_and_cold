@@ -682,7 +682,7 @@ func _process(delta: float) -> void:
 ## turn_w x STAND_TURN_X the paws would slide (and 6+ steps a second reads as frantic). urgent (biting range) lets it
 ## use the clip's full range. Moving, the locomotion clips + lean carry the turn and there is no cap.
 const STAND_TURN_X := 2.5
-const STAND_TURN_SPEED := 0.6
+const STAND_TURN_SPEED := 0.12   # = the speed below which the idle / turn clips play (the cap is for them)
 
 
 func _face(p: Vector3, delta: float, rate: float, urgent := false) -> void:

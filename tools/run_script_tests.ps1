@@ -16,7 +16,7 @@ foreach ($t in $tests) {
   if ($Only.Count -gt 0 -and $Only -notcontains $n) { continue }
   $log = Join-Path $S "$n.log"; $err = Join-Path $S "$n.err"
   $t0 = Get-Date
-  $pr = Start-Process $g -ArgumentList @('--headless', '--path', $P, '--script', "res://tests/$($t.Name)") -RedirectStandardOutput $log -RedirectStandardError $err -PassThru
+  $pr = Start-Process $g -ArgumentList @('--headless', '--path', $P, '--script', "res://tests/$($t.Name)") -RedirectStandardOutput $log -RedirectStandardError $err -PassThru -WindowStyle Hidden
   if (-not $pr.WaitForExit($TimeoutS * 1000)) {
     Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $pr.Id } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ea 0 }
     Stop-Process -Id $pr.Id -Force -ea 0; $code = 'TIMEOUT'
