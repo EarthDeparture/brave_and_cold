@@ -498,7 +498,8 @@ func _drag_step(dt: float) -> void:
 
 # ------------------------------------------------------------------ proxies (one draw call)
 func _build_proxy() -> void:
-	var root := (load("res://assets/infected/detail/winter_worker_proxy.glb") as PackedScene).instantiate()
+	var proxy_path := "res://assets/infected/v3/infected_v3_proxy.glb" if Zombie.use_v3 else "res://assets/infected/detail/winter_worker_proxy.glb"
+	var root := (load(proxy_path) as PackedScene).instantiate()   # far crowd = the same v3 civilians (navy variant, 760 tris)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
