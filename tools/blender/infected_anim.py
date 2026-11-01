@@ -173,6 +173,61 @@ def c_death(t):
                    "foot.L": 10.0 * f, "foot.R": 20.0 * f}}
 
 
+FACE_PIVOT = Vector((0.0, 0.24, 0.0))   # face-down: tips forward over the toes
+
+
+# lying / getting up: the hips are placed explicitly ("hip": (pitch, y, z), pitch < 0 = tipped forward), the
+# legs are FK; the body lies across the node origin so the rise ends standing where the node is (no pop to idle)
+RISE = [   # t, hip (pitch, y, z), thighs L/R, shins L/R, feet L/R, arms (lfwd, rfwd, lel, rel, llat, rlat), neck, spine2
+    (0.00, (-88.0, 0.02, 0.15), (0.0, 0.0), (0.0, 0.0), (-45.0, -45.0), (-30.0, 140.0, 60.0, 20.0, HANG - 5.0, HANG - 35.0), -35.0, 4.0),
+    (0.38, (-78.0, 0.02, 0.50), (88.0, 92.0), (-92.0, -95.0), (-40.0, -40.0), (78.0, 82.0, 8.0, 10.0, HANG - 8.0, HANG - 8.0), -25.0, 6.0),
+    (0.70, (-28.0, 0.04, 0.52), (28.0, 100.0), (-100.0, -75.0), (-30.0, 10.0), (20.0, 55.0, 25.0, 60.0, HANG, HANG - 10.0), 10.0, 10.0),
+    (1.00, (0.0, 0.0, 0.95), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (4.0, 4.0, 12.0, 16.0, HANG, HANG), 18.0, 5.0),
+]
+
+
+def _rise_pose(u):
+    k = 0
+    while k < len(RISE) - 2 and u > RISE[k + 1][0]:
+        k += 1
+    a, b = RISE[k], RISE[k + 1]
+    f = ss((u - a[0]) / (b[0] - a[0]))
+    L = lambda x, y: x + (y - x) * f
+    hip = tuple(L(a[1][i], b[1][i]) for i in range(3))
+    th = (L(a[2][0], b[2][0]), L(a[2][1], b[2][1]))
+    sh = (L(a[3][0], b[3][0]), L(a[3][1], b[3][1]))
+    ft = (L(a[4][0], b[4][0]), L(a[4][1], b[4][1]))
+    ar = tuple(L(a[5][i], b[5][i]) for i in range(6))
+    return {"hip": hip,
+            "rot": merge({"spine2": R("spine2", L(a[7], b[7])), "neck": R("neck", L(a[6], b[6]), 15.0 * (1 - u)),
+                          "head": R("head", -10.0 * (1 - u)), "jaw": R("jaw", down=14.0)}, arms(*ar)),
+            "fk": {"thigh.L": th[0], "thigh.R": th[1], "shin.L": sh[0], "shin.R": sh[1], "foot.L": ft[0], "foot.R": ft[1]}}
+
+
+def c_dormant(t):
+    """A sleeper: face down in the snow, one arm under the chest, the other flung out; a slow shudder now and then."""
+    d = _rise_pose(0.0)
+    tw = pulse(t, 0.55, 0.62) * math.sin(2 * math.pi * t * 18) * 3.0
+    d["rot"]["spine2"] = R("spine2", 4.0 + tw)
+    return d
+
+
+def c_rise(t):
+    """Getting up from face down (1.8 s): onto hands and knees, one foot under, stand - ending where it lay."""
+    return _rise_pose(t)
+
+
+def hip_root(rig, d):
+    """Root placed so the hip joint lands on (y, z) with the body pitched forward by the given angle."""
+    pitch, hy, hz = d["hip"]
+    ang = math.radians(pitch)   # pitch < 0: the top of the body tips forward (face toward the ground)
+    R3 = Euler((ang, 0.0, 0.0), "XYZ").to_matrix()
+    hip0 = Vector((0.0, 0.0, 0.95)) - rig.root_h0
+    loc = Vector((0.0, hy, hz)) - rig.root_h0 - R3 @ hip0
+    rig.pb["root"].rotation_euler = (ang, 0.0, 0.0)
+    rig.pb["root"].location = loc
+
+
 CLIPS = {
     "idle": (72, True, c_idle),
     "shamble": (WALK_N, True, c_shamble),
@@ -181,6 +236,8 @@ CLIPS = {
     "hit": (16, False, c_hit),
     "bash": (24, True, c_bash),
     "death": (48, False, c_death),
+    "dormant": (120, True, c_dormant),
+    "rise": (54, False, c_rise),
 }
 CLIP_SPEED = {"shamble": WALK_S / (WALK_B * WALK_N / FPS), "chase": CHASE_S / (CHASE_B * CHASE_N / FPS)}
 
@@ -188,9 +245,9 @@ CLIP_SPEED = {"shamble": WALK_S / (WALK_B * WALK_N / FPS), "chase": CHASE_S / (C
 def fall_root(rig, d):
     ang = math.radians(d["fall"])
     R3 = Euler((ang, 0.0, 0.0), "XYZ").to_matrix()
-    c = DEATH_PIVOT - rig.root_h0
+    c = d.get("pivot", DEATH_PIVOT) - rig.root_h0
     loc = c - R3 @ c
-    loc.z += 0.13 * ss(d["fall"], 60.0, 84.0)   # lands on the parka's bulk, not inside the snow
+    loc.z += 0.13 * ss(abs(d["fall"]), 60.0, 84.0)   # lands on the parka's bulk, not inside the snow
     rig.pb["root"].rotation_euler = (ang, 0.0, 0.0)
     rig.pb["root"].location = loc
 
@@ -216,7 +273,12 @@ def author(ao):
                 r = list(d["root"]) + [0.0] * (4 - len(d["root"]))
                 d = dict(d)
                 d["root"] = (r[0], r[1], -r[2], r[3])
-            if "fall" in d:
+            if "hip" in d:
+                d = dict(d)
+                d.setdefault("root", ())
+                worst = max(worst, rig.pose(d))
+                hip_root(rig, d)
+            elif "fall" in d:
                 d = dict(d)
                 d.setdefault("root", ())
                 worst = max(worst, rig.pose(d))

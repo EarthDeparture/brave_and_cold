@@ -65,9 +65,22 @@ func place_near(path:Array,index:int,id:String,offset:float,sign_v:float,range_m
 
 func floor_at_world(_foot:Vector3,_ground:float=NAN)->float:return NAN
 func is_sheltered_at(_point:Vector3)->bool:return false
+var _grid:={}   # 8 m cells -> records near them (every walker asks every frame; a full scan cost ~6 us per call)
+var _grid_n:=-1
+func _near_records(x:float,z:float)->Array:
+ if _grid_n!=records.size():
+  _grid.clear();_grid_n=records.size()
+  for record:Dictionary in records:
+   var m:Node3D=record.node
+   for dx in [-1,0,1]:
+    for dz in [-1,0,1]:
+     var key:=Vector2i(floori(m.position.x/8.0)+dx,floori(m.position.z/8.0)+dz)
+     if not _grid.has(key):_grid[key]=[]
+     _grid[key].append(record)
+ return _grid.get(Vector2i(floori(x/8.0),floori(z/8.0)),[])
 func resolve_at(candidate:Vector3,previous:Vector3,radius:float)->Vector2:
  var p:=candidate
- for record:Dictionary in records:
+ for record:Dictionary in _near_records(p.x,p.z):
   if record.id=="shoulder_debris":continue # Five-centimetre grit is stepped over.
   var model:Node3D=record.node
   if Vector2(p.x,p.z).distance_squared_to(Vector2(model.position.x,model.position.z))>4:continue

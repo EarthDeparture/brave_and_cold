@@ -18,6 +18,10 @@ const V3_SPEED := {"shamble": 0.78, "chase": 2.0}   # = infected_anim CLIP_SPEED
 const V3_ONCE := ["attack", "hit", "death"]
 static var use_v3 := true
 var v3 := false
+var _shadow_meshes: Array[MeshInstance3D] = []
+var _shadow_on := true
+const SHADOW_M := 28.0   # infected cast shadows only inside this (60 shadow casters cost ~2 ms at 1080p)
+var _near_cabins: Array = []   # cabins within 9 m, refreshed with the height sample (every 0.4 m of travel)
 var anim: AnimationPlayer
 var clip := ""
 var _once_t := 0.0
@@ -145,6 +149,8 @@ func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, cbs: Array, 
 		_skin = candidate as Skeleton3D;break
 	var clips:=_model.find_child("AnimationPlayer",true,false) as AnimationPlayer
 	v3 = clips != null and clips.has_animation("shamble")
+	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		_shadow_meshes.append(mi)
 	if v3:
 		anim = clips
 		anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL   # advanced by the AI tick
@@ -224,8 +230,11 @@ func activate(p: Vector3, seed_value: int, k: int = 0) -> void:
 		hp = 160.0
 	if k == Kind.SLEEPER:
 		state = State.SLEEP
-		_model.rotation.x = -PI / 2.0
-		_model.position.y = 0.12
+		if v3:   # the clip lies it face down in the snow (and gets it up again: "rise")
+			anim.play("dormant", 0.0); clip = "dormant"; anim.seek(randf() * 3.0, true)
+		else:
+			_model.rotation.x = -PI / 2.0
+			_model.position.y = 0.12
 		_wake_cd = randf() * 0.25
 	visible = true
 	set_process(true)
@@ -430,6 +439,9 @@ func _die() -> void:
 static var prof_on := false
 static var prof_us := 0
 static var prof_anim_us := 0
+static var prof_sight_us := 0
+static var prof_move_us := 0
+static var prof_ticks := 0
 
 func _process(delta: float) -> void:
 	if not prof_on:
@@ -452,6 +464,8 @@ func _tick(delta: float) -> void:
 			queue_free()
 		return
 	if state == State.SLEEP:
+		if v3 and (Engine.get_process_frames() + _id) % 4 == 0:
+			anim.advance(delta * 4.0)   # a slow shudder now and then; four-frame steps are plenty for a sleeper
 		_wake_cd -= delta
 		if _wake_cd <= 0.0:
 			_wake_cd = 0.25
@@ -470,6 +484,11 @@ func _tick(delta: float) -> void:
 	var gz := pp.z - position.z
 	var d2 := gx * gx + gz * gz
 	_lod = 0 if d2 < 400.0 else (1 if d2 < 3600.0 else 2)
+	var sh := d2 < SHADOW_M * SHADOW_M
+	if sh != _shadow_on:
+		_shadow_on = sh
+		for mi in _shadow_meshes:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if sh else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if _lod > 0:
 		_acc += delta
 		var every := AI_EVERY_NEAR if _lod == 1 else AI_EVERY_FAR
@@ -482,7 +501,9 @@ func _tick(delta: float) -> void:
 	_stagger = maxf(0.0, _stagger - delta)
 	var dist := sqrt(d2)
 	var want := 0.0
+	var tp0 := Time.get_ticks_usec() if prof_on else 0
 	var sk := _sees_cached(delta)
+	if prof_on: prof_sight_us += Time.get_ticks_usec() - tp0; prof_ticks += 1
 	if sk > 0.0:
 		if dist < POINT_BLANK:
 			awareness = 1.0
@@ -554,8 +575,12 @@ func _tick(delta: float) -> void:
 				grabs+=1;attacked.emit();player.hurt(DAMAGE,"Torn apart by the infected");player.injury.wound(.45,.30,true)
 	if _stagger > 0.0:
 		want = 0.0
+	var tm0 := Time.get_ticks_usec() if prof_on else 0
 	_move(want, delta)
-	if _lod <= 1:
+	if prof_on: prof_move_us += Time.get_ticks_usec() - tm0
+	# v3 clips also run beyond 60 m (stepped at the far AI rate, ~10 fps): the old path froze them there, so 60-85 m
+	# infected glided along in one pose
+	if _lod <= 1 or v3:
 		if prof_on:
 			var ta := Time.get_ticks_usec()
 			_animate(delta)
@@ -648,6 +673,8 @@ func _do_vault(delta: float) -> void:
 
 
 func _face(p: Vector3, delta: float, rate: float) -> void:
+	if v3 and clip == "rise" and _once_t > 0.0:
+		return   # getting up off the ground: turning would sweep the lying body round over the snow
 	var d := p - global_position
 	rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.z), minf(1.0, delta * rate))
 
@@ -663,6 +690,10 @@ func _move(want: float, delta: float) -> void:
 		var hq: float = RoadNet.lift(IceField.lift(terrain.data.get_height(Vector3(pos.x, 0.0, pos.z)), pos.x, pos.z),pos.x,pos.z,pos.y)
 		_hcache = hq
 		_mcache = snow.zombie_speed_mult(pos.x, pos.z)
+		_near_cabins.clear()
+		for cbn in cabins:
+			if absf(cbn.position.x - pos.x) < 9.6 and absf(cbn.position.z - pos.z) < 9.6:
+				_near_cabins.append(cbn)
 	var mult := _mcache * _cold_mult() * (0.35 if crawling else 1.0) * (0.9 if kind == Kind.HEAVY else 1.0)
 	speed_now = lerpf(speed_now, want * mult, minf(1.0, delta * 5.0))
 	if speed_now > 0.03:
@@ -674,7 +705,7 @@ func _move(want: float, delta: float) -> void:
 			var q := forest.resolve_trunks(np.x, np.z, 0.35)
 			np.x = q.x
 			np.z = q.y
-		for cb in cabins:
+		for cb in _near_cabins:
 			if absf(cb.position.x - np.x) > 9.0 or absf(cb.position.z - np.z) > 9.0:
 				continue
 			var q2: Vector2 = cb.resolve(np.x, np.z, 0.4)
@@ -684,7 +715,7 @@ func _move(want: float, delta: float) -> void:
 		np.x=road_q.x;np.z=road_q.y
 		pos = np
 	var h: float = _hcache
-	for cb2 in cabins:
+	for cb2 in _near_cabins:
 		if absf(cb2.position.x - pos.x) < 9.0 and absf(cb2.position.z - pos.z) < 9.0:
 			var fh: float = cb2.floor_at(pos.x, pos.z, _hcache)
 			if not is_nan(fh):
@@ -910,6 +941,10 @@ func _wake() -> void:
 	state = State.INVESTIGATE
 	_state_t = 0.0
 	_stagger = 1.2
+	if v3:
+		_play_once("rise")   # 1.8 s: pushes up, a knee under, stands
+		_stagger = 1.8
+		return
 	_wake_tween=create_tween()
 	_wake_tween.tween_property(_model, "rotation:x", 0.0, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_wake_tween.parallel().tween_property(_model, "position:y", 0.0, 1.0)
