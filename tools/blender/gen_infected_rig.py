@@ -22,6 +22,7 @@ for a in sys.argv:
     if a.startswith("variant="):
         VARIANT = int(a[8:])
 rng = random.Random(7000 + VARIANT)
+GIRTH = [1.0, 1.12, 0.93, 1.06][VARIANT % 4]     # body variety: heavy-set .. lean (torso / limb girth)
 
 # ---------------------------------------------------------------- wardrobe palettes (linear) - muted TLD colours
 # (first game capture: the first palette read as candy-bright under the game sun - mustard, sky blue, tomato. TLD
@@ -75,8 +76,7 @@ for sx in (1, -1):
         ((sx * 0.37, 0.012, 1.135), (0.068, 0.072, 0.065), 0, -30 * sx), # elbow
         ((sx * 0.44, 0.03, 1.00), (0.062, 0.066, 0.14), 0, -30 * sx),    # forearm (sleeve)
         ((sx * 0.495, 0.04, 0.885), (0.062, 0.064, 0.045), 0, -30 * sx), # cuff
-        ((sx * 0.53, 0.055, 0.81), (0.03, 0.05, 0.065), 0, -30 * sx),    # hand (bare, grey)
-        ((sx * 0.555, 0.07, 0.755), (0.022, 0.035, 0.035), 0, -30 * sx), # fingers, curled
+        ((sx * 0.53, 0.058, 0.80), (0.024, 0.045, 0.05), 0, -30 * sx),   # hand (bare, grey; back of the hand)
         ((sx * 0.105, 0.0, 0.76), (0.098, 0.108, 0.21), 0, 0),           # thigh (bulky work / snow pants)
         ((sx * 0.108, 0.005, 0.62), (0.085, 0.092, 0.08), 0, 0),         # lower thigh
         ((sx * 0.11, 0.01, 0.52), (0.075, 0.08, 0.075), 0, 0),           # knee
@@ -85,6 +85,14 @@ for sx in (1, -1):
         ((sx * 0.11, 0.0, 0.15), (0.078, 0.085, 0.055), 0, 0),           # boot shaft
         ((sx * 0.11, 0.045, 0.06), (0.068, 0.145, 0.06), 0, 0),          # boot
     ]
+
+
+NEG = [((0.037, 0.118, 1.638), (0.026, 0.03, 0.018)), ((-0.037, 0.118, 1.638), (0.026, 0.03, 0.018)),
+       ((0.0, 0.128, 1.573), (0.032, 0.022, 0.011))]
+for sx in (1, -1):   # fingers (four, curled together) and a thumb, instead of one mitten blob
+    B += [((sx * 0.556, 0.075, 0.735), (0.012, 0.03, 0.032), 0, -30 * sx),
+          ((sx * 0.548, 0.090, 0.745), (0.011, 0.012, 0.03), 0, -30 * sx),
+          ((sx * 0.540, 0.083, 0.80), (0.012, 0.022, 0.012), 25, -30 * sx)]
 
 
 def build_body():
@@ -98,9 +106,17 @@ def build_body():
         e = mb.elements.new(type="ELLIPSOID")
         e.co = Vector(c)
         e.radius = 1.55
-        e.size_x, e.size_y, e.size_z = h
+        k = GIRTH if (c[2] < 1.49 and c[2] > 0.18) else 1.0      # head and boots keep their size
+        e.size_x, e.size_y, e.size_z = h[0] * k, h[1] * k, h[2]
         e.stiffness = 2.2
         e.rotation = Euler((math.radians(tx), math.radians(ty), 0)).to_quaternion()
+    for c, h in NEG:   # carved: eye sockets, mouth (paint alone read as a flat mask at 3 m)
+        e = mb.elements.new(type="ELLIPSOID")
+        e.co = Vector(c)
+        e.radius = 1.0
+        e.size_x, e.size_y, e.size_z = h
+        e.stiffness = 2.0
+        e.use_negative = True
     bpy.context.view_layer.update()
     g.activate(mo)
     bpy.ops.object.convert(target="MESH")
@@ -282,6 +298,20 @@ if __name__ == "__main__":
     pb["jaw"].rotation_euler = (math.radians(-18), 0, 0)
     bpy.context.view_layer.update()
     g.render_views(rig, body, "posetest", views=("side", "front"))
+    for p in rig.pose.bones:
+        p.rotation_euler = (0, 0, 0)
+        p.location = (0, 0, 0)
+    import infected_anim as IA
+    rep = IA.author(rig)
+    print("INF3 clips", rep)
+    print("INF3 speeds", {k: round(v, 2) for k, v in IA.CLIP_SPEED.items()})
+    if g.RENDER and "--nostrips" not in sys.argv:
+        for name, (n, loop, fn) in IA.CLIPS.items():
+            rig.animation_data.action = bpy.data.actions[name]
+            for i in range(6):
+                f = round(i * n / 6) if loop else round(i * n / 5)
+                g.render_views(rig, body, f"anim_{name}_{i}", frame=f, views=("side",))
+        rig.animation_data.action = None
     for p in rig.pose.bones:
         p.rotation_euler = (0, 0, 0)
         p.location = (0, 0, 0)

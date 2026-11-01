@@ -10,6 +10,17 @@ signal damaged
 signal died
 
 const MODEL := "res://assets/infected/detail/winter_worker_detail.glb"
+## Infected v3 (gen_infected_rig.py): bulky winter civilians with authored clips (infected_anim.py). Pooled nodes pick
+## a wardrobe variant from their seed. use_v3 = false restores the old worker + procedural joint drivers.
+const MODEL_V3 := "res://assets/infected/v3/infected_v3_%d.glb"
+const V3_VARIANTS := 4
+const V3_SPEED := {"shamble": 0.78, "chase": 2.0}   # = infected_anim CLIP_SPEED (30 fps authored)
+const V3_ONCE := ["attack", "hit", "death"]
+static var use_v3 := true
+var v3 := false
+var anim: AnimationPlayer
+var clip := ""
+var _once_t := 0.0
 const IDLE_SPEED := 0.8
 const INVESTIGATE_SPEED := 1.5
 const CHASE_SPEED := 2.4
@@ -124,12 +135,23 @@ func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, cbs: Array, 
 	_id = seed_value
 	_bus = bus
 	bus.register(self)
+	if model_path == MODEL and use_v3:
+		var vp := MODEL_V3 % posmod(seed_value, V3_VARIANTS)
+		if ResourceLoader.exists(vp):
+			model_path = vp
 	_model = (load(model_path) as PackedScene).instantiate()
 	add_child(_model)
 	for candidate:Node in _model.find_children("*","Skeleton3D",true,false):
 		_skin = candidate as Skeleton3D;break
 	var clips:=_model.find_child("AnimationPlayer",true,false) as AnimationPlayer
-	if clips!=null:clips.stop()
+	v3 = clips != null and clips.has_animation("shamble")
+	if v3:
+		anim = clips
+		anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL   # advanced by the AI tick
+		for n in ["idle", "shamble", "chase", "bash"]:
+			if anim.has_animation(n): anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+		anim.play("idle"); clip = "idle"
+	elif clips!=null:clips.stop()
 	if _skin!=null:_skin.reset_bone_poses()
 	for mi:MeshInstance3D in _model.find_children("*","MeshInstance3D",true,false):
 		if String(mi.name).contains("winter_canvas"):_coat_meshes.append(mi)
@@ -183,6 +205,8 @@ func activate(p: Vector3, seed_value: int, k: int = 0) -> void:
 	_hz = 1e9
 	_last_seen_t = 0.0
 	_attack_windup=-1;_apply_coat(seed_value)
+	if v3:
+		_once_t = 0.0; anim.speed_scale = 1.0; anim.play("idle", 0.0); clip = "idle"
 	_gait_speed=-1
 	_gait.reset()
 	for joint:Node3D in _arms+_legs+_knees+_elbows:
@@ -365,6 +389,7 @@ func hit(dmg: float, from: Vector3) -> void:
 		dmg *= 3.0   # a sleeper dies to a sneak attack
 	hp -= dmg
 	_stagger = 0.5
+	if v3 and hp > 0.0 and state != State.SLEEP: _play_once("hit")
 	if hp <= 0.0:
 		_die()
 	else:
@@ -398,6 +423,7 @@ func _die() -> void:
 	_death_ground_pitch=clampf(atan2(_corpse_floor(front)-_corpse_floor(back),1.6),-.42,.42)
 	_death_ground_roll=clampf(atan2(_corpse_floor(global_position+global_basis.x*.4)-_corpse_floor(global_position-global_basis.x*.4),.8),-.35,.35)
 	for joint:Node3D in _arms+_legs+_knees+_elbows:_death_start_joints.append(joint.rotation if joint!=null else Vector3.ZERO)
+	if v3: _play_once("death"); _once_t = 1e9
 
 
 ## Optional frame-budget accounting (profile_frame_budget.gd); off in play.
@@ -419,7 +445,9 @@ func _tick(delta: float) -> void:
 	if state == State.DEAD:
 		_dead_t += delta
 		if _death_progress<1:
-			_death_progress=minf(1,_death_progress+delta/COLLAPSE_S);_death_pose(_death_progress)
+			_death_progress=minf(1,_death_progress+delta/(1.7 if v3 else COLLAPSE_S))
+			if v3: anim.advance(delta); _settle_corpse()   # the death clip falls; this keeps it on the local floor
+			else: _death_pose(_death_progress)
 		if _dead_t > CORPSE_LIFE_S:
 			queue_free()
 		return
@@ -671,7 +699,55 @@ func _move(want: float, delta: float) -> void:
 func _apply_coat(id:int)->void:
 	if _coats.is_empty():return
 	for mesh:MeshInstance3D in _coat_meshes:mesh.material_override=_coats[posmod(id,2)]
+func _play_once(n: String) -> void:
+	if anim == null or not anim.has_animation(n): return
+	anim.speed_scale = 1.0
+	anim.play(n, 0.12)
+	anim.seek(0.0, true)
+	clip = n
+	_once_t = anim.get_animation(n).length - 0.08
+
+
+## v3: clips picked by state, playback scaled by actual travel speed so planted boots hold the ground.
+func _animate_v3(delta: float) -> void:
+	var travel := speed_now if _gait_speed < 0 else minf(_gait_speed, speed_now)
+	if _once_t > 0.0:
+		_once_t -= delta
+		_v3_advance(delta)
+		return
+	var want := "idle"
+	var scale := 1.0
+	if _attack_windup >= 0.0:
+		want = "attack"
+		scale = 0.45 / 0.35   # the clip's bite lands at 45 % of its second; the windup is 0.35 s
+	elif _bo != null or _bdoor:
+		want = "bash"
+	elif travel > 0.08 or _vault_t >= 0.0:
+		want = "chase" if (state == State.CHASE and travel > 1.3) or _vault_t >= 0.0 else "shamble"
+		scale = clampf(travel / float(V3_SPEED[want]), 0.15, 2.2) if _vault_t < 0.0 else 1.2   # (a 0.45 floor slid the boots 25 cm when wading)
+		if crawling: scale = clampf(travel / 0.3, 0.3, 1.2)
+	if want != clip:
+		anim.play(want, 0.25)
+		clip = want
+		if want == "attack": anim.seek(0.0, true)
+	anim.speed_scale = scale
+	_v3_advance(delta)
+
+
+## Manual advance (same tick as the AI, so far-away throttled zombies also animate less), then overrides the clips
+## cannot know about: a crawler's legs are gone.
+func _v3_advance(delta: float) -> void:
+	anim.advance(delta)
+	if crawling and _skin != null:
+		for b in ["thigh.L", "thigh.R"]:
+			var i := _skin.find_bone(b)
+			if i >= 0: _skin.set_bone_pose_scale(i, Vector3.ONE * 0.001)
+
+
 func _animate(delta:float)->void:
+	if v3:
+		_animate_v3(delta)
+		return
 	var travel:=speed_now if _gait_speed<0 else minf(_gait_speed,speed_now)
 	var stride:=lerpf(.85,1.30,clampf(travel/CHASE_SPEED,0,1))
 	_phase+=delta*travel*TAU/(stride*maxf(.1,_model.scale.y))
@@ -847,8 +923,8 @@ func _make_crawler() -> void:
 	_model.position.y = -0.55
 	_model.rotation.x = 0.35
 	if _skin != null:
-		for side:String in ["l","r"]:
-			var bone:=_skin.find_bone("skin_zombie_leg_"+side)
+		for side:String in (["thigh.L","thigh.R"] if v3 else ["skin_zombie_leg_l","skin_zombie_leg_r"]):
+			var bone:=_skin.find_bone(side)
 			if bone>=0:_skin.set_bone_pose_scale(bone,Vector3.ONE*.001)
 
 

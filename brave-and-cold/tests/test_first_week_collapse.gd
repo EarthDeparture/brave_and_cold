@@ -66,8 +66,8 @@ func run()->void:
  check(c.rear_open,"rear exit state survives reload")
  check(c._dressing_units[2].visible and not c._dressing_units[3].visible,"real-world reload restores individual finite dressing visibility")
  var pos:Vector3=w._ground(c.global_position.x+10,c.global_position.z+8);var z:Zombie=w._add_zombie(pos,71);z.set_process(false)
- check(z._knees.size()==2 and z._knees[0]!=null and z._elbows[0]!=null,"new infected has editable nested knee and elbow joints")
- z._animate(.1);z._attack_windup=.2;z.activate(pos,72);check(z._attack_windup<0 and z._arms[0].rotation==Vector3.ZERO,"pool activation clears old attack and articulation state")
+ check((z.v3 and z.anim.has_animation("attack") and z.anim.has_animation("death")) or (not z.v3 and z._knees.size()==2 and z._knees[0]!=null and z._elbows[0]!=null),"new infected is articulated (v3 clips, or the old nested knee / elbow joints)")
+ z._animate(.1);z._attack_windup=.2;z._animate(.1);z.activate(pos,72);check(z._attack_windup<0 and ((z.v3 and z.clip=="idle") or (not z.v3 and z._arms[0].rotation==Vector3.ZERO)),"pool activation clears old attack and articulation state")
  z.set_process(false);z.state=Zombie.State.CHASE;z.rotation.y=0;w.player.position=pos+Vector3(0,1.6,-.65);var hp:float=w.player.health
  z._process(.1);check(w.player.health==hp and z._attack_windup>0,"attack begins with visible preparation rather than immediate damage")
  z._process(.3);check(w.player.health==hp-Zombie.DAMAGE and z.grabs==1,"damage lands once at the end of the attack wind-up")

@@ -1,0 +1,234 @@
+"""
+Infected v3 clips on the gen_infected_rig armature, authored like the R7 animals (wolf_anim.Rig: sagittal 2-bone leg IK
+keeps planted boots planted; the lateral hold keeps them from sliding sideways when the body sways).
+
+The two legs are wolf_anim legs "HL" / "HR" (thigh, shin, foot, toe; knee in front). Every other rotation goes
+through R(): signs are measured on the rig (SIGN), not assumed, so +fwd always swings a bone's tip forward (+Y),
++lat swings a limb's tip toward the body's midline / a spine bone's tip to the body's left (-X), +down drops it.
+
+Behaviour (TLD-weight civilians, PZ shamblers): weight on one leg, head lolling and tipped forward, arms hanging
+heavy, half-raised toward prey when chasing; a dragged foot; a reaching two-hand grab with a lunge for the bite;
+a stagger back when hit; a fall backward on death.
+"""
+import math
+import bpy
+from mathutils import Vector, Euler
+import wolf_anim as A
+from wolf_anim import ss, pulse, lerp, gait_foot
+
+FPS = 30
+A.LEGS = {"HL": ("thigh.L", "shin.L", "foot.L", "toe.L", 1), "HR": ("thigh.R", "shin.R", "foot.R", "toe.R", 1)}
+A.LEG_BONES = [b for v in A.LEGS.values() for b in v[:4]]
+A.BODY_C = Vector((0.0, 0.0, 1.0))
+SIGN = {}   # bone -> {"fwd": s, "lat": s, "down": s}
+
+
+def measure_signs(rig):
+    pb = rig.pb
+    for name in ("pelvis", "spine1", "spine2", "chest", "neck", "head", "jaw", "shoulder.L", "shoulder.R",
+                 "upperarm.L", "upperarm.R", "forearm.L", "forearm.R", "hand.L", "hand.R"):
+        rig.reset(); rig.upd()
+        t0 = pb[name].tail.copy()
+        k = -1.0 if name in rig.old_flip else 1.0
+        pb[name].rotation_euler = (math.radians(10.0 * k), 0.0, 0.0); rig.upd()
+        t1 = pb[name].tail.copy()
+        rig.reset(); rig.upd()
+        pb[name].rotation_euler = (0.0, 0.0, math.radians(10.0 * k)); rig.upd()
+        t2 = pb[name].tail.copy()
+        side = 1.0 if t0.x > 0.02 else (-1.0 if t0.x < -0.02 else 0.0)
+        lat = (-(t2.x - t0.x) * side) if side != 0.0 else -(t2.x - t0.x)   # limbs: toward midline; centre: to -X
+        SIGN[name] = {"fwd": 1.0 if t1.y > t0.y else -1.0, "down": 1.0 if t1.z < t0.z else -1.0,
+                      "lat": 1.0 if lat > 0 else -1.0}
+    rig.reset(); rig.upd()
+
+
+def R(name, fwd=0.0, lat=0.0, down=None):
+    s = SIGN[name]
+    rx = (fwd * s["fwd"]) if down is None else (down * s["down"])
+    return (rx, 0.0, lat * s["lat"])
+
+
+def merge(*ds):
+    out = {}
+    for d in ds:
+        out.update(d)
+    return out
+
+
+HANG = 27.0   # upper-arm adduction from the A-pose rest to hanging at the sides (parka bulk keeps a small gap)
+
+
+def arms(l_fwd=0.0, r_fwd=0.0, l_el=10.0, r_el=10.0, l_lat=HANG, r_lat=HANG):
+    return {"upperarm.L": R("upperarm.L", l_fwd, l_lat), "upperarm.R": R("upperarm.R", r_fwd, r_lat),
+            "forearm.L": R("forearm.L", l_el), "forearm.R": R("forearm.R", r_el),
+            "hand.L": R("hand.L", 8.0), "hand.R": R("hand.R", 8.0)}
+
+
+def feet2(t, offs, S, H, beta, lift=None, drag=None):
+    """Two-leg gait. lift / drag: per-leg lift multipliers and toe-drag (the bad leg scuffs, foot turned down)."""
+    out = {}
+    for leg in A.LEGS:
+        f = gait_foot(t - offs[leg], S, H * (lift or {}).get(leg, 1.0), beta, True)
+        dz = f[1]
+        dp = f[3] + (drag or {}).get(leg, 0.0) * math.sin(math.pi * max(0.0, min(1.0, ((t - offs[leg]) % 1.0 - beta) / (1 - beta))))
+        out[leg] = (f[0], dz, f[2] * 0.6, dp)
+    return out
+
+
+# ---------------------------------------------------------------- clips
+def c_idle(t):
+    w = 2 * math.pi * t
+    sway = math.sin(w)
+    loll = math.sin(w * 2 + 0.7)
+    return {"root": (0.0, -0.015 + 0.006 * math.sin(w * 2), 2.0, 2.5 * sway),
+            "rot": merge({"spine1": R("spine1", 4.0, 2.0 * sway), "spine2": R("spine2", 5.0), "chest": R("chest", 4.0),
+                          "neck": R("neck", 18.0 + 4.0 * loll, -6.0 * sway), "head": R("head", 6.0 + 5.0 * loll, 8.0 * math.sin(w + 1.2)),
+                          "jaw": R("jaw", down=8.0 + 4.0 * max(0.0, math.sin(w * 3)))},
+                         arms(4.0 + 3.0 * sway, 4.0 - 3.0 * sway, 12.0, 16.0)),
+            "feet": {"HL": (0.04, 0.0, 0.0, 0.0), "HR": (-0.05, 0.0, 0.0, 0.0)}}
+
+
+WALK_S, WALK_N, WALK_B = 0.58, 36, 0.62
+CHASE_S, CHASE_N, CHASE_B = 0.80, 24, 0.50   # (0.90 over-reached the legs by 4.6 cm)
+
+
+def c_shamble(t):
+    """Slow walk: the right leg drags (low lift, toe scuffing), the body dips onto the good leg, arms swing dead."""
+    w = 2 * math.pi * t
+    offs = {"HL": 0.0, "HR": 0.47}
+    return {"root": (0.0, -0.03 - 0.022 * math.cos(2 * w) - 0.012 * math.cos(w), 5.0 + 1.5 * math.sin(2 * w), 5.0 * math.sin(w)),
+            "rot": merge({"spine1": R("spine1", 4.0, 4.0 * math.sin(w)), "spine2": R("spine2", 4.0, -3.0 * math.sin(w)),
+                          "chest": R("chest", 3.0, 0.0), "neck": R("neck", 22.0, -5.0 * math.sin(w)),
+                          "head": R("head", 4.0 + 4.0 * math.sin(2 * w + 1.0), 7.0 * math.sin(w + 0.6)),
+                          "jaw": R("jaw", down=14.0)},
+                         arms(-14.0 * math.sin(w) + 6.0, 14.0 * math.sin(w) + 10.0, 14.0, 20.0)),
+            "feet": feet2(t, offs, WALK_S, 0.09, WALK_B, lift={"HR": 0.45}, drag={"HR": 25.0})}
+
+
+def c_chase(t):
+    """Lurching run at prey: leaning hard, arms half up and forward, clawing; heavy uneven footfalls."""
+    w = 2 * math.pi * t
+    offs = {"HL": 0.0, "HR": 0.5}
+    claw = math.sin(w)
+    return {"root": (0.0, -0.06 - 0.03 * math.cos(2 * w), 14.0 + 2.0 * math.sin(2 * w), 4.0 * math.sin(w)),
+            "rot": merge({"spine1": R("spine1", 5.0, 3.0 * math.sin(w)), "spine2": R("spine2", 6.0), "chest": R("chest", 4.0),
+                          "neck": R("neck", 6.0), "head": R("head", -10.0 + 3.0 * math.sin(2 * w)),
+                          "jaw": R("jaw", down=26.0 + 6.0 * math.sin(2 * w))},
+                         arms(55.0 + 14.0 * claw, 60.0 - 14.0 * claw, 30.0 - 10.0 * claw, 26.0 + 10.0 * claw, 18.0, 18.0)),
+            "feet": feet2(t, offs, CHASE_S, 0.13, CHASE_B, lift={"HR": 0.7})}
+
+
+ATTACK_D = 0.0    # lunge stays in place: the zombie node does not move during the windup (a carry would snap back)
+
+
+def c_attack(t):
+    """Reach with both hands, lunge in and bite, recover. Hit frame ~ t 0.45."""
+    reach = ss(t, 0.0, 0.32) * (1 - ss(t, 0.7, 1.0))
+    bite = pulse(t, 0.32, 0.62)
+    fwd = ss(t, 0.25, 0.5)
+    lean = 10.0 * reach + 14.0 * bite
+    step = ATTACK_D * fwd
+    return {"root": (step, -0.05 * reach - 0.04 * bite, lean, 0.0),
+            "rot": merge({"spine1": R("spine1", 4.0 * reach), "spine2": R("spine2", 6.0 * reach + 6.0 * bite),
+                          "chest": R("chest", 4.0 * bite), "neck": R("neck", 10.0 + 14.0 * bite),
+                          "head": R("head", -14.0 * reach + 10.0 * bite), "jaw": R("jaw", down=10.0 + 32.0 * pulse(t, 0.28, 0.55))},
+                         arms(75.0 * reach - 10.0 * bite, 80.0 * reach - 10.0 * bite, 15.0 + 35.0 * bite, 12.0 + 38.0 * bite,
+                              HANG - 18.0 * reach - 12.0 * bite, HANG - 18.0 * reach - 12.0 * bite)),
+            "feet": {"HL": (step + 0.12 * pulse(t, 0.2, 0.5), 0.07 * pulse(t, 0.2, 0.42), 0.0, 0.0),
+                     "HR": (step - 0.02, 0.0, 0.0, 0.0)}}
+
+
+def c_hit(t):
+    k = pulse(t, 0.0, 1.0) * (1 - 0.3 * t)
+    return {"root": (-0.10 * k, -0.03 * k, -9.0 * k, 5.0 * k),
+            "rot": merge({"spine2": R("spine2", -8.0 * k, 6.0 * k), "neck": R("neck", 10.0 - 22.0 * k),
+                          "head": R("head", -14.0 * k, -10.0 * k), "jaw": R("jaw", down=12.0 + 10.0 * k)},
+                         arms(10.0 * k, 25.0 * k, 20.0, 30.0 * k + 10.0, HANG - 15.0 * k, HANG - 22.0 * k)),
+            "feet": {"HL": (-0.12 * ss(t, 0.1, 0.5), 0.06 * pulse(t, 0.1, 0.5), 0.0, 0.0), "HR": (0.0, 0.0, 0.0, 0.0)}}
+
+
+def c_bash(t):
+    """Hammering at a door: both fists, alternating, leaning in."""
+    w = 2 * math.pi * t
+    l = max(0.0, math.sin(w))
+    r = max(0.0, math.sin(w + math.pi))
+    return {"root": (0.03, -0.03, 8.0 + 3.0 * (l + r), 0.0),
+            "rot": merge({"spine2": R("spine2", 5.0 * (l + r)), "neck": R("neck", 12.0), "head": R("head", -6.0),
+                          "jaw": R("jaw", down=18.0)},
+                         arms(85.0 - 45.0 * l, 85.0 - 45.0 * r, 40.0 + 35.0 * (1 - l), 40.0 + 35.0 * (1 - r), 10.0, 10.0)),
+            "feet": {"HL": (0.08, 0.0, 0.0, 0.0), "HR": (-0.06, 0.0, 0.0, 0.0)}}
+
+
+DEATH_PIVOT = Vector((0.0, -0.20, 0.0))   # falls backward over the heels
+
+
+def c_death(t):
+    f = ss(t, 0.0, 0.8)
+    g = ss(t, 0.0, 0.35)
+    return {"fall": 84.0 * ss(t, 0.08, 0.78),
+            "rot": merge({"spine1": R("spine1", 10.0 * g), "spine2": R("spine2", 8.0 * g), "neck": R("neck", -30.0 * f, 14.0 * f),
+                          "head": R("head", -20.0 * f, 10.0 * f), "jaw": R("jaw", down=22.0 * f)},
+                         arms(40.0 * g - 20.0 * f, 10.0 * g + 10.0 * f, 30.0 * f, 50.0 * f, HANG - 50.0 * f, HANG - 20.0 * f)),
+            "fk": {"thigh.L": 35.0 * g, "shin.L": -50.0 * g, "thigh.R": 10.0 * g, "shin.R": -20.0 * g,
+                   "foot.L": 10.0 * f, "foot.R": 20.0 * f}}
+
+
+CLIPS = {
+    "idle": (72, True, c_idle),
+    "shamble": (WALK_N, True, c_shamble),
+    "chase": (CHASE_N, True, c_chase),
+    "attack": (30, False, c_attack),
+    "hit": (16, False, c_hit),
+    "bash": (24, True, c_bash),
+    "death": (48, False, c_death),
+}
+CLIP_SPEED = {"shamble": WALK_S / (WALK_B * WALK_N / FPS), "chase": CHASE_S / (CHASE_B * CHASE_N / FPS)}
+
+
+def fall_root(rig, d):
+    ang = math.radians(d["fall"])
+    R3 = Euler((ang, 0.0, 0.0), "XYZ").to_matrix()
+    c = DEATH_PIVOT - rig.root_h0
+    loc = c - R3 @ c
+    loc.z += 0.13 * ss(d["fall"], 60.0, 84.0)   # lands on the parka's bulk, not inside the snow
+    rig.pb["root"].rotation_euler = (ang, 0.0, 0.0)
+    rig.pb["root"].location = loc
+
+
+def author(ao):
+    scn = bpy.context.scene
+    scn.render.fps = FPS
+    scn.render.fps_base = 1.0
+    rig = A.Rig(ao)
+    measure_signs(rig)
+    print("INF3 signs", {k: (v["fwd"], v["lat"], v["down"]) for k, v in SIGN.items()})
+    ao.animation_data_create()
+    rep = {}
+    for name, (n, loop, fn) in CLIPS.items():
+        act = bpy.data.actions.new(name)
+        act.use_fake_user = True
+        ao.animation_data.action = act
+        worst = 0.0
+        for f in range(n + 1):
+            t = f / n
+            d = fn(t % 1.0 if (loop and f < n) else (0.0 if loop else 1.0) if f == n else t)
+            if d.get("root"):   # clips write pitch as forward lean (+); Blender +X rotation tips the top backward
+                r = list(d["root"]) + [0.0] * (4 - len(d["root"]))
+                d = dict(d)
+                d["root"] = (r[0], r[1], -r[2], r[3])
+            if "fall" in d:
+                d = dict(d)
+                d.setdefault("root", ())
+                worst = max(worst, rig.pose(d))
+                fall_root(rig, d)
+            else:
+                worst = max(worst, rig.pose(d))
+            rig.key(f)
+        act.use_frame_range = True
+        act.frame_start = 0
+        act.frame_end = n
+        act.use_cyclic = loop
+        rep[name] = round(worst, 3)
+    ao.animation_data.action = None
+    rig.reset()
+    return rep
