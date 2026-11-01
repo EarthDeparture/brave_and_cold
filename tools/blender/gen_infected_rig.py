@@ -105,6 +105,17 @@ for sx in (1, -1):   # fingers (four, curled together) and a thumb, instead of o
           ((sx * 0.540, 0.083, 0.80), (0.012, 0.022, 0.012), 25, -30 * sx)]
 
 
+DEC_TRIS = 4300.0       # (head / hands protected: face 630 -> ~1860 polys; total ~9.5k tris, was 9.0k)
+DEC_VG_FACTOR = 1.0
+DEC_VG_INVERT = True
+for a in sys.argv:
+    if a.startswith("decvg="):
+        DEC_VG_FACTOR = float(a[6:].split(",")[0])
+        DEC_VG_INVERT = a[6:].split(",")[1] == "inv"
+    if a.startswith("dectris="):
+        DEC_TRIS = float(a[8:])
+
+
 def build_body():
     mb = bpy.data.metaballs.new("inf_mb")
     mb.resolution = 0.011
@@ -140,11 +151,25 @@ def build_body():
     sm.factor = 0.5
     sm.iterations = 3
     bpy.ops.object.modifier_apply(modifier="smooth")
+    # the face needs the triangles: a uniform 4500-tri collapse left the eyes / nose / mouth 2-3 tris each (a blur at
+    # 1.4 m). A vertex-group weighted collapse keeps the head dense and takes the budget back from the parka and legs.
+    vg = obj.vertex_groups.new(name="dec")
+    for v in obj.data.vertices:
+        head = v.co.z > 1.53 and abs(v.co.x) < 0.14 and v.co.y > -0.03
+        hand = abs(v.co.x) > 0.5 and v.co.z < 0.86
+        vg.add([v.index], 1.0 if (head or hand) else 0.0, "REPLACE")
     dc = obj.modifiers.new("dec", "DECIMATE")
-    dc.ratio = 4500.0 / max(1, len(obj.data.polygons))
+    dc.ratio = DEC_TRIS / max(1, len(obj.data.polygons))
     dc.use_symmetry = True
     dc.symmetry_axis = "X"
+    if DEC_VG_FACTOR > 0.0:
+        dc.vertex_group = "dec"
+        dc.invert_vertex_group = DEC_VG_INVERT
+        dc.vertex_group_factor = DEC_VG_FACTOR
     bpy.ops.object.modifier_apply(modifier="dec")
+    obj.vertex_groups.remove(obj.vertex_groups["dec"])
+    nh = sum(1 for pl in obj.data.polygons if pl.center.z > 1.53 and abs(pl.center.x) < 0.14 and pl.center.y > -0.03)
+    print("INF3 decimate polys", len(obj.data.polygons), "face", nh)
     for p in obj.data.polygons:
         p.use_smooth = True
     return obj
@@ -248,11 +273,33 @@ def is_quilted(p):
     return True
 
 
+def quilt_u(p):
+    """Coordinate the parka seams are spaced along: object Z on the torso, distance down the arm axis on a sleeve
+    (shoulder -> elbow -> wrist), so sleeve seams ring the arm instead of slanting across it."""
+    sx = 1.0 if p.x >= 0 else -1.0
+    sh = Vector((sx * 0.215, 0.0, 1.40))
+    el = Vector((sx * 0.37, 0.012, 1.135))
+    wr = Vector((sx * 0.505, 0.042, 0.865))
+    best = None
+    for a, b, base in ((sh, el, 0.0), (el, wr, (el - sh).length)):
+        d = b - a
+        t = max(0.0, min(1.0, (p - a).dot(d) / d.length_squared))
+        dist = (p - (a + d * t)).length
+        if best is None or dist < best[0]:
+            best = (dist, base + t * d.length, t, a is sh)
+    dist, u, t, upper = best
+    if abs(p.x) < 0.19 or dist > 0.12 or (upper and t <= 0.0):
+        return p.z
+    return 1.40 - u      # starts at the yoke height, increases downward like the torso's Z decreases
+
+
 def body_mottle(p, n):
     """Frost / snow dusting on up-facing surfaces of the shoulders, hood and toque (0..1)."""
     if n.z < 0.5 or p.z < 1.33:
         return 0.0
     if abs(p.x) < 0.12 and p.y > -0.02 and p.z < 1.70:   # never the face
+        return 0.0
+    if abs(p.x) < 0.15 and 1.44 < p.z < 1.69:            # nor the neck / jaw / ears (white blotches read as mould)
         return 0.0
     return min(1.0, (n.z - 0.5) / 0.4) * (0.55 if abs(p.x) > 0.12 else 0.35)
 
@@ -293,6 +340,7 @@ g.CAM_K = 2.0
 g.QUILT_PERIOD = 0.09
 g.QUILT_WIDTH = 0.007
 g.QUILT_DARK = 0.45
+g.QUILT_PUFF = 0.22
 g.NOISE_SCALE = (9.0, 9.0, 9.0)    # cloth: even, coarse mottling (the fur stretch read as a fine knit grid)
 g.RAMP_LO = (0.90, 0.90, 0.91, 1)
 g.RAMP_HI = (1.07, 1.07, 1.08, 1)
@@ -334,6 +382,9 @@ def build_model():
         for li in poly.loop_indices:
             q = 1.0 if is_quilted(me.vertices[me.loops[li].vertex_index].co) else 0.0
             qa.data[li].color = (q, q, q, 1.0)
+    qu = me.attributes.new("QuiltU", "FLOAT", "POINT")
+    for v in me.vertices:
+        qu.data[v.index].value = quilt_u(v.co)
     rig = g.build_armature()
     body = g.bind(body, [], None, rig)
     body.name = "infected_mesh"

@@ -119,6 +119,7 @@ func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, cbs: Array, 
 	var mat := fur_material(1.6 if part_prefix == "bear" else 1.0)
 	rigged = model_path.ends_with("_rig.glb")
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).layers = Zombie.ACTOR_LAYER   # track decals stay on the ground
 		if rigged:   # the painted diffuse already carries the strokes: the shader's strands only add a little
 			var src := (mi as MeshInstance3D).mesh.surface_get_material(0) as BaseMaterial3D
 			if src != null and src.albedo_texture != null:

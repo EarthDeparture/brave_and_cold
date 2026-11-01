@@ -518,7 +518,10 @@ func _build_proxy() -> void:
 shader_type spatial;
 render_mode cull_disabled;
 uniform float now = 0.0;
+uniform bool retint = false;          // v3 proxy: COLOR.a marks the parka, re-coloured per instance
+uniform vec3 parka_base = vec3(0.026, 0.034, 0.050);
 varying float v_tint;
+varying float v_pal;
 // INSTANCE_CUSTOM: x,y = velocity (m/s, world xz), z = time the position was set, w = stable per-zombie phase 0..1
 void vertex() {
 	vec4 cd = INSTANCE_CUSTOM;
@@ -535,14 +538,23 @@ void vertex() {
 	VERTEX.x += sin(now * 1.1 + cd.w * 6.2832) * 0.05 * k;
 	VERTEX.z += cos(now * 0.8 + cd.w * 10.8) * 0.03 * k;
 	v_tint = 0.78 + 0.3 * fract(cd.w * 7.31);
+	v_pal = fract(cd.w * 3.71 + 0.13);
 }
+const vec3 PARKAS[6] = vec3[](vec3(0.050, 0.058, 0.036), vec3(0.085, 0.030, 0.024), vec3(0.026, 0.034, 0.050),
+		vec3(0.080, 0.064, 0.042), vec3(0.14, 0.062, 0.022), vec3(0.032, 0.032, 0.033));
 void fragment() {
-	ALBEDO = COLOR.rgb * vec3(v_tint, v_tint * 0.97, v_tint * 0.95);
+	vec3 c = COLOR.rgb;
+	if (retint) {   // the same six wardrobe colours as the full models (gen_infected_rig PARKAS)
+		vec3 pk = PARKAS[min(int(v_pal * 6.0), 5)];
+		c = mix(c, c * pk / parka_base, COLOR.a);
+	}
+	ALBEDO = c * vec3(v_tint, v_tint * 0.97, v_tint * 0.95);
 	ROUGHNESS = 1.0;
 }
 """
 	var mat := ShaderMaterial.new()
 	mat.shader = sh
+	mat.set_shader_parameter("retint", Zombie.use_v3)
 	_pmat = mat
 	mesh.surface_set_material(0, mat)
 	var mm := MultiMesh.new()

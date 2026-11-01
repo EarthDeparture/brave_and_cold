@@ -70,6 +70,7 @@ func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, bus: NoiseBu
 	var mat := Wolf.fur_material(1.0)   # X3: soft fur look
 	rigged = MODEL.ends_with("_rig.glb")
 	for mi in _model.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).layers = Zombie.ACTOR_LAYER   # track decals stay on the ground
 		if rigged:   # painted diffuse: the shader's strands only add a little; rim takes the coat colour
 			var src := (mi as MeshInstance3D).mesh.surface_get_material(0) as BaseMaterial3D
 			if src != null and src.albedo_texture != null:

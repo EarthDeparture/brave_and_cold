@@ -26,9 +26,13 @@ func run() -> void:
 	z.set_process(false)
 	check(z.v3 and z.anim != null and z._skin != null and z._skin.get_bone_count() == 24, "pooled infected are the v3 civilians (24 bones, clips)")
 	var ok := true
-	for c in ["idle", "shamble", "chase", "attack", "hit", "bash", "death", "dormant", "rise", "turn_l", "turn_r", "crawl"]:
+	for c in ["idle", "shamble", "chase", "attack", "hit", "bash", "death", "dormant", "rise", "turn_l", "turn_r", "crawl", "feed"]:
 		ok = ok and z.anim.has_animation(c)
-	check(ok, "all 12 infected clips imported")
+	check(ok, "all 13 infected clips imported")
+	var loops := true
+	for c in Zombie.V3_LOOPS:
+		loops = loops and z.anim.get_animation(c).loop_mode == Animation.LOOP_LINEAR
+	check(loops and z.anim.get_animation("rise").loop_mode == Animation.LOOP_NONE, "cycles loop (crawl, turns, feed, dormant ...), one-shots hold")
 	check(absf(z.anim.get_animation("shamble").length - 36.0 / 30.0) < 0.01, "clips run at the authored 30 fps (shamble %.3f s)" % z.anim.get_animation("shamble").length)
 	var variants := {}
 	for i in 8:
@@ -92,11 +96,47 @@ func run() -> void:
 	z.global_position = pp; z.hit(1000.0, w.player.position)
 	for i in 120: z._process(1.0 / 60.0)
 	check(z.is_dead() and z.clip == "death" and z._model.position.is_finite(), "dies through the death clip and settles")
+	# far crowd: the proxy carries a parka mask (COLOR.a) and the shader re-tints it per instance
+	var pm: Mesh = w.pop._mm.multimesh.mesh
+	var cols: PackedColorArray = pm.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var masked := 0
+	for c in cols:
+		if c.a > 0.5: masked += 1
+	check(bool(w.pop._pmat.get_shader_parameter("retint")) and masked > cols.size() / 5 and masked < cols.size(), "far proxy: parka mask on %d / %d verts, per-instance wardrobe colours on" % [masked, cols.size()])
 	# the old worker path still works when v3 is off
 	Zombie.use_v3 = false
 	var o: Zombie = w._add_zombie(pp + Vector3(0, 0, -6), 4701)
 	Zombie.use_v3 = true
 	o.set_process(false)
 	check(not o.v3 and o._skin.get_bone_count() == 13, "use_v3 = false still spawns the old worker")
+	# feeding: an idle infected smells a kill, shambles over, kneels to feed; distracted; leaves when it is gone
+	var kill := Node3D.new()
+	w.add_child(kill)
+	var kp := pp + Vector3(-8, 0, 14)
+	kp.y = w._ground(kp.x, kp.z).y
+	kill.global_position = kp
+	kill.add_to_group("carcasses")
+	var f: Zombie = w._add_zombie(kp + Vector3(7, 0, 0), 4801)
+	f.set_process(false)
+	f.global_position.y = w._ground(f.global_position.x, f.global_position.z).y
+	# (real frames: beyond 60 m the AI ticks on every 6th engine frame, which a bare loop never advances)
+	for i in 2400:
+		await process_frame
+		f._process(1.0 / 60.0)
+		if f.feeding: break
+	var fd := Vector2(f.global_position.x - kp.x, f.global_position.z - kp.z).length()
+	check(f.feeding and f.state == Zombie.State.IDLE and absf(fd - Zombie.FEED_REACH) < 0.35, "it smells a kill and kneels at it (%.2f m off)" % fd)
+	for i in 40:
+		await process_frame
+		f._process(1.0 / 60.0)
+	check(f.clip == "feed", "and feeds through the feed clip (%s)" % f.clip)
+	f.on_noise(f.global_position + Vector3(9, 0, 0), 12.0, null)
+	check(f.feeding, "a quiet noise 9 m off does not lift its head")
+	for i in 1500:
+		await process_frame
+		f._process(1.0 / 60.0)
+	check(not f.feeding and not Carcass.has_meat(kill), "it eats the meat (a 1-portion kill) and gets up again")
+	f.on_noise(f.global_position + Vector3(2, 0, 0), 12.0, null)
+	check(f.state == Zombie.State.INVESTIGATE, "fed and up, it hears normally again")
 	print("INFECTED_V3_TEST checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures else 0)

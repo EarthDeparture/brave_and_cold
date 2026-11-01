@@ -685,6 +685,7 @@ def stretch_y(objs):
 QUILT_PERIOD = 0.0   # > 0: seams baked where a "Quilt" colour attribute is set (clothing)
 QUILT_WIDTH = 0.008
 QUILT_DARK = 0.5
+QUILT_PUFF = 0.0    # > 0: each padded band shades darker toward its seams (rounded puff read in the diffuse)
 NOISE_SCALE = (34.0, 5.0, 34.0)   # painted-stroke noise: stretched along the body (fur); cloth sets a coarser, even one
 RAMP_LO = (0.78, 0.78, 0.8, 1)
 RAMP_HI = (1.15, 1.15, 1.18, 1)
@@ -779,12 +780,20 @@ def bake_texture(body, size=1024):
         # thin dark bands every QUILT_PERIOD m of object Z, only where the "Quilt" attribute marks padded cloth
         aq = nt.nodes.new("ShaderNodeVertexColor")
         aq.layer_name = "Quilt"
-        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
-        nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
         md = nt.nodes.new("ShaderNodeMath")
         md.operation = "PINGPONG"   # triangle wave 0..p/2 .. 0 over each period
         md.inputs[1].default_value = QUILT_PERIOD * 0.5
-        nt.links.new(sep.outputs["Z"], md.inputs[0])
+        if body.data.attributes.get("QuiltU") is not None:
+            # seams run across the limb, not across world Z (a hanging sleeve got tilted stripes): a per-vertex
+            # coordinate measured along the torso / arm axis
+            qu = nt.nodes.new("ShaderNodeAttribute")
+            qu.attribute_type = "GEOMETRY"
+            qu.attribute_name = "QuiltU"
+            nt.links.new(qu.outputs["Fac"], md.inputs[0])
+        else:
+            sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+            nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+            nt.links.new(sep.outputs["Z"], md.inputs[0])
         lt = nt.nodes.new("ShaderNodeMath")
         lt.operation = "LESS_THAN"
         lt.inputs[1].default_value = QUILT_WIDTH * 0.5
@@ -806,6 +815,36 @@ def bake_texture(body, size=1024):
         nt.links.new(mq2.outputs["Value"], mixq.inputs["Factor"])
         nt.links.new(final, mixq.inputs["A"])
         final = mixq.outputs["Result"]
+        if QUILT_PUFF > 0.0:
+            v = nt.nodes.new("ShaderNodeMath")          # 0 at a seam .. 1 mid-band
+            v.operation = "MULTIPLY"
+            v.inputs[1].default_value = 2.0 / QUILT_PERIOD
+            v.use_clamp = True
+            nt.links.new(md.outputs["Value"], v.inputs[0])
+            iv = nt.nodes.new("ShaderNodeMath")
+            iv.operation = "SUBTRACT"
+            iv.inputs[0].default_value = 1.0
+            nt.links.new(v.outputs["Value"], iv.inputs[1])
+            sq = nt.nodes.new("ShaderNodeMath")          # (1 - v)^2: rounded, dark only close to the seam
+            sq.operation = "POWER"
+            sq.inputs[1].default_value = 2.0
+            nt.links.new(iv.outputs["Value"], sq.inputs[0])
+            mk = nt.nodes.new("ShaderNodeMath")
+            mk.operation = "MULTIPLY"
+            nt.links.new(sq.outputs["Value"], mk.inputs[0])
+            nt.links.new(bwq.outputs["Val"], mk.inputs[1])
+            am = nt.nodes.new("ShaderNodeMath")
+            am.operation = "MULTIPLY_ADD"                # 1 - PUFF * mask * (1-v)^2
+            am.inputs[1].default_value = -QUILT_PUFF
+            am.inputs[2].default_value = 1.0
+            nt.links.new(mk.outputs["Value"], am.inputs[0])
+            mp = nt.nodes.new("ShaderNodeMix")
+            mp.data_type = "RGBA"
+            mp.blend_type = "MULTIPLY"
+            mp.inputs["Factor"].default_value = 1.0
+            nt.links.new(final, mp.inputs["A"])
+            nt.links.new(am.outputs["Value"], mp.inputs["B"])
+            final = mp.outputs["Result"]
     nt.links.new(final, emit.inputs["Color"])
     nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
     tex = nt.nodes.new("ShaderNodeTexImage")

@@ -4229,11 +4229,12 @@ func _hittest() -> void:
 			for sp: Dictionary in low:
 				if sp["zone"] == "legs":
 					legcount += 1
-			var c0: Vector3 = leg.global_transform * Vector3(0.0, -0.42 if akind == "wolf" else -0.62, 0.0)
+			var probe_y: float = {"wolf": -0.42, "deer": -0.40, "bear": -0.28}[akind]   # = the lower HitZones leg sphere
+			var c0: Vector3 = leg.global_transform * Vector3(0.0, probe_y, 0.0)
 			var side: Vector3 = leg.global_transform.basis.x.normalized()
 			var rz := HitZones.ray(an, c0 - side * 3.0, side, 10.0)
 			leg.rotation.x = 0.6
-			var c1: Vector3 = leg.global_transform * Vector3(0.0, -0.42 if akind == "wolf" else -0.62, 0.0)
+			var c1: Vector3 = leg.global_transform * Vector3(0.0, probe_y, 0.0)
 			a_ok = legcount == 8 and String(rz.get("zone", "")) == "legs" and c0.distance_to(c1) > 0.12
 			print("HITTEST ", akind, " limbs: spheres_legs=", legcount, " zone=", rz.get("zone", "-"), " swing=", c0.distance_to(c1), " ok=", a_ok)
 		else:

@@ -21,6 +21,8 @@ const V3_YAW_WALK := 1.6     # max yaw rate while walking (rad/s): a faster turn
 var _v3_last_yaw := 0.0
 var turn_rate := 0.0
 const V3_ONCE := ["attack", "hit", "death"]
+const ACTOR_LAYER := 2   # visual layer for characters: decals project on layer 1 (ground, buildings) only
+const V3_LOOPS := ["idle", "shamble", "chase", "bash", "dormant", "turn_l", "turn_r", "crawl", "feed"]
 static var use_v3 := true
 var v3 := false
 var _shadow_meshes: Array[MeshInstance3D] = []
@@ -41,6 +43,21 @@ const DOOR_BASH_DPS := 10.0
 const BREAK_DPS := 6.0            # vs glass / planks at a window
 const VAULT_S := 1.4
 const CORPSE_LIFE_S := 300.0
+# feeding (v3, PZ eaters): an idle infected that smells a kill shambles over, kneels and feeds - distracted (sight
+# notices at FEED_NOTICE x the rate, quiet noises are missed), tearing a portion off every FEED_BITE_S
+const FEED_SCAN_S := 2.0
+const FEED_BITE_S := 20.0
+const FEED_SATE := 3             # portions before it gets up and wanders off
+const FEED_REACH := 0.62         # knees this far from the kill (the feed clip's hands grip 0.62 m ahead)
+const FEED_NOTICE := 0.35
+const FEED_SMELL_MAX := 45.0
+var feeding := false
+var _feed: Node3D = null
+var _feed_scan := 0.0
+var _feed_bite := 0.0
+var _feed_n := 0
+var _feed_walk := 0.0
+var _sated := 0.0
 
 static var night_factor := 0.0
 static var player_lit := false     # player's flashlight / weapon light on: seen from far, even at night
@@ -156,10 +173,11 @@ func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, cbs: Array, 
 	v3 = clips != null and clips.has_animation("shamble")
 	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		_shadow_meshes.append(mi)
+		mi.layers = ACTOR_LAYER   # off layer 1: the track / footprint decals (cull_mask 1) painted a kneeling feeder's legs
 	if v3:
 		anim = clips
 		anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL   # advanced by the AI tick
-		for n in ["idle", "shamble", "chase", "bash"]:
+		for n in V3_LOOPS:   # (glTF clips import as one-shots: a crawler / turner / feeder froze after one cycle)
 			if anim.has_animation(n): anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 		anim.play("idle"); clip = "idle"; _v3_last_yaw = rotation.y
 	elif clips!=null:clips.stop()
@@ -200,6 +218,7 @@ func activate(p: Vector3, seed_value: int, k: int = 0) -> void:
 	_dead_t=0;_death_progress=0;_death_start_joints.clear();_death_floor_cache.clear();remove_from_group("bodies")
 	state = State.IDLE
 	speed_now = 0.0
+	feeding = false; _feed = null; _sated = 0.0; _feed_scan = _rng.randf() * FEED_SCAN_S
 	grabs = 0
 	_state_t = 0.0
 	_cd = 0.0
@@ -288,6 +307,8 @@ func on_noise(pos: Vector3, _radius_in: float, _source: Object) -> void:
 		_last_seen_t = 0.0
 		_set_state(State.CHASE)
 		return
+	if feeding and _radius < 100.0 and global_position.distance_to(pos) > _radius * 0.5:
+		return   # busy at a kill: only a loud or close noise lifts its head
 	if state != State.CHASE:
 		_set_state(State.INVESTIGATE)
 
@@ -307,6 +328,77 @@ func _release() -> void:
 func _set_state(s: State) -> void:
 	state = s
 	_state_t = 0.0
+	if s != State.IDLE:
+		feeding = false
+		_feed = null
+
+
+## Nearest kill with meat left whose scent reaches us (deer / wolves / bears: the "carcasses" group).
+func _smell_kill() -> Node3D:
+	var best: Node3D = null
+	var bd := FEED_SMELL_MAX
+	for cn in get_tree().get_nodes_in_group("carcasses"):
+		var c := cn as Node3D
+		if c == null or c.is_queued_for_deletion() or not Carcass.has_meat(c):
+			continue
+		var d := c.global_position.distance_to(global_position)
+		if d < bd and Carcass.smelled_by(c, global_position):
+			bd = d
+			best = c
+	return best
+
+
+## Idle: find / walk to / feed at a kill. Returns the wanted speed, or -1 when it is not about food.
+func _feed_tick(delta: float) -> float:
+	if crawling or not v3:
+		return -1.0
+	if _feed == null or not is_instance_valid(_feed) or _feed.is_queued_for_deletion() or not Carcass.has_meat(_feed):
+		_feed = null
+		feeding = false
+		if _sated > 0.0:
+			return -1.0
+		_feed_scan -= delta
+		if _feed_scan > 0.0:
+			return -1.0
+		_feed_scan = FEED_SCAN_S
+		_feed = _smell_kill()
+		if _feed == null:
+			return -1.0
+		_feed_n = 0
+		_feed_walk = 0.0
+	var c := _feed.global_position
+	var to := Vector3(c.x - global_position.x, 0.0, c.z - global_position.z)
+	var d := to.length()
+	if not feeding:
+		_feed_walk += delta
+		if _feed_walk > 60.0:   # can't get there (a fence, a wall): give up for a while
+			_feed = null
+			_sated = 120.0
+			return -1.0
+		if d > FEED_REACH + 0.15:
+			_target = c - to / maxf(d, 0.001) * FEED_REACH
+			return IDLE_SPEED
+		feeding = true
+		_feed_bite = FEED_BITE_S * _rng.randf_range(0.6, 1.0)
+	_face(c, delta, 2.0)
+	_feed_bite -= delta
+	if _feed_bite <= 0.0:
+		_feed_bite = FEED_BITE_S
+		_feed_n += 1
+		var sp := Carcass.species_of(_feed)
+		var full := int(Carcass.SPECIES[sp].meat_n) if Carcass.SPECIES.has(sp) else 1
+		var sc := Carcass.scavenged(_feed) + 1.0
+		_feed.set_meta("scavenged", sc)
+		if sc >= float(full):
+			var done: Dictionary = _feed.get_meta("done", {})
+			done["meat"] = true
+			_feed.set_meta("done", done)
+		if _feed_n >= FEED_SATE or sc >= float(full):
+			feeding = false
+			_feed = null
+			_sated = 900.0
+			_pick_wander()
+	return 0.0
 
 
 func _pick_wander() -> void:
@@ -504,6 +596,7 @@ func _tick(delta: float) -> void:
 	_state_t += delta
 	_cd = maxf(0.0, _cd - delta)
 	_stagger = maxf(0.0, _stagger - delta)
+	_sated = maxf(0.0, _sated - delta)
 	var dist := sqrt(d2)
 	var want := 0.0
 	var tp0 := Time.get_ticks_usec() if prof_on else 0
@@ -513,7 +606,7 @@ func _tick(delta: float) -> void:
 		if dist < POINT_BLANK:
 			awareness = 1.0
 		else:
-			awareness = minf(1.0, awareness + NOTICE_RATE * player_vis * sk * delta)
+			awareness = minf(1.0, awareness + NOTICE_RATE * player_vis * sk * delta * (FEED_NOTICE if feeding else 1.0))
 	else:
 		awareness = maxf(0.0, awareness - AWARE_DECAY * delta)
 	var sees := sk > 0.0 and (awareness >= 1.0 or state == State.CHASE)
@@ -533,8 +626,11 @@ func _tick(delta: float) -> void:
 				_set_state(State.INVESTIGATE)
 	match state:
 		State.IDLE:
+			var fw := _feed_tick(delta)
 			var dd := Vector2(_target.x - global_position.x, _target.z - global_position.z).length()
-			if dd < 1.0 or _state_t > 10.0:
+			if fw >= 0.0:
+				want = fw
+			elif dd < 1.0 or _state_t > 10.0:
 				if _state_t > 3.0:
 					_pick_wander()
 					_state_t = 0.0
@@ -775,6 +871,8 @@ func _animate_v3(delta: float) -> void:
 	if crawling:
 		want = "crawl"
 		scale = clampf(travel / float(V3_SPEED["crawl"]), 0.2, 2.0) if travel > 0.02 else 0.0
+	elif feeding and travel < 0.08:
+		want = "feed"
 	elif _attack_windup >= 0.0:
 		want = "attack"
 		scale = 0.45 / 0.35   # the clip's bite lands at 45 % of its second; the windup is 0.35 s
@@ -787,7 +885,7 @@ func _animate_v3(delta: float) -> void:
 		want = "turn_l" if turn_rate > 0.0 else "turn_r"   # + yaw = a left turn seen from above
 		scale = clampf(absf(turn_rate) / V3_TURN_W, 0.6, 3.0)
 	if want != clip:
-		anim.play(want, 0.15 if want in ["shamble", "chase", "turn_l", "turn_r"] else 0.25)   # short blends: a long one slid the boots
+		anim.play(want, 0.6 if "feed" in [want, clip] else (0.15 if want in ["shamble", "chase", "turn_l", "turn_r"] else 0.25))   # kneeling down / getting up: a slow blend   # short blends: a long one slid the boots
 		var from_loco := clip in ["shamble", "chase"]
 		clip = want
 		if want == "attack": anim.seek(0.0, true)

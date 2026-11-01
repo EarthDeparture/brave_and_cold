@@ -257,10 +257,137 @@ def c_crawl(t):
     d = _rise_pose(0.0)
     d["hip"] = (-84.0, 0.02, 0.16 + 0.015 * max(l, r))
     d["rot"] = merge({"spine1": R("spine1", 0.0, 4.0 * l), "spine2": R("spine2", -6.0, 3.0 * l), "chest": R("chest", -4.0),
-                      "neck": R("neck", -45.0, 6.0 * l), "head": R("head", -15.0), "jaw": R("jaw", down=20.0 + 6.0 * l)},
+                      "neck": R("neck", -58.0, 6.0 * l), "head": R("head", -22.0), "jaw": R("jaw", down=20.0 + 6.0 * l)},
                      arms(120.0 + 45.0 * l, 120.0 + 45.0 * r, 30.0 - 25.0 * l, 30.0 - 25.0 * r, HANG - 10.0, HANG - 10.0))
     d["fk"] = {"thigh.L": 0.0, "thigh.R": 0.0, "shin.L": 0.0, "shin.R": 0.0, "foot.L": -45.0, "foot.R": -45.0}
+    d["post"] = lambda rig: crawl_hands(rig, t)
     return d
+
+
+# crawl hands: FK arm swings slid the palms over the snow while the body dragged forward at a constant 0.19 m/s.
+# Now each hand is planted for CRAWL_B of the cycle (its rig-space Y falls back at exactly the body's travel, so in
+# the world it stays put) and swung forward, lifted, for the rest; a numeric 3-angle arm solve reaches it.
+CRAWL_B = 0.55
+CRAWL_REACH = (0.30, 0.95, 0.055)   # |x|, front y, wrist height of a planted hand (rig space, body at the origin)
+CRAWL_LIFT = 0.10
+_crawl_prev = {}
+
+
+def crawl_hand_target(t, side):
+    p = (t + (0.0 if side == "L" else 0.5)) % 1.0
+    x, yf, z = CRAWL_REACH
+    if p < CRAWL_B:
+        y = yf - CRAWL_D * p
+        dz = 0.0
+    else:
+        u = (p - CRAWL_B) / (1.0 - CRAWL_B)
+        y = yf - CRAWL_D * CRAWL_B * (1.0 - ss(u))
+        dz = CRAWL_LIFT * math.sin(math.pi * u)
+    return Vector(((1.0 if side == "L" else -1.0) * x, y, z + dz))
+
+
+def _setrot(rig, name, r):
+    k = -1.0 if name in rig.old_flip else 1.0
+    rig.pb[name].rotation_euler = (math.radians(r[0] * k), math.radians(r[1]), math.radians(r[2] * k))
+
+
+def crawl_hands(rig, t):
+    for side in ("L", "R"):
+        planted = (t + (0.0 if side == "L" else 0.5)) % 1.0 < CRAWL_B
+        e, he = arm_reach(rig, side, crawl_hand_target(t, side),
+                          Vector((0.0, 0.10, -0.035)) if planted else Vector((0.0, 0.07, -0.07)), _crawl_prev)
+        CRAWL_ERR[0] = max(CRAWL_ERR[0], e)
+        CRAWL_HERR[0] = max(CRAWL_HERR[0], he)
+    rig.upd()
+
+
+def arm_reach(rig, side, tgt, hand_dir, prev):
+    """Numeric 3-angle arm solve: wrist (forearm tail) onto tgt (rig space), then the hand pointed along hand_dir.
+    prev carries the last solution per side (frame-to-frame continuity, no flips). Returns (wrist err, hand err)."""
+    mw = rig.pb["root"].id_data.matrix_world
+    ua, fa = "upperarm." + side, "forearm." + side
+    x = list(prev.get(side, (60.0, HANG - 10.0, 40.0)))
+
+    def err(v):
+        _setrot(rig, ua, R(ua, v[0], v[1]))
+        _setrot(rig, fa, R(fa, v[2]))
+        rig.upd()
+        w = mw @ rig.pb[fa].tail
+        return (w - tgt).length + 0.002 * max(0.0, abs(v[1]) - 45.0)
+    e = err(x)
+    step = 16.0
+    while step > 0.2:
+        moved = False
+        for i in range(3):
+            for sg in (1.0, -1.0):
+                y = list(x)
+                y[i] += sg * step
+                if i == 2:
+                    y[2] = max(0.0, min(140.0, y[2]))
+                ey = err(y)
+                if ey < e - 1e-6:
+                    x, e, moved = y, ey, True
+        if not moved:
+            step *= 0.5
+    err(x)
+    prev[side] = tuple(x)
+    # hand: e.g. flat on the snow pointing ahead when planted, fingers hooked down while it swings forward
+    # (a fixed +fwd angle pointed the fingers at the sky with the forearm lying flat)
+    hn = "hand." + side
+    wr = mw @ rig.pb[fa].tail
+    ht = wr + hand_dir.normalized() * rig.pb[hn].length
+    best = None
+    for ang in range(-120, 121, 4):
+        for lat in (-20.0, 0.0, 20.0):
+            _setrot(rig, hn, R(hn, float(ang), lat))
+            rig.upd()
+            e2 = ((mw @ rig.pb[hn].tail) - ht).length
+            if best is None or e2 < best[0]:
+                best = (e2, ang, lat)
+    _setrot(rig, hn, R(hn, float(best[1]), best[2]))
+    rig.upd()
+    return e, best[0]
+
+
+CRAWL_ERR = [0.0]
+CRAWL_HERR = [0.0]
+
+
+FEED_N = 72
+
+
+def c_feed(t):
+    """Kneeling over a kill (PZ eaters): hunched on its knees, both hands pulling at the body in front, the head
+    dipping in to tear, jaw working; a jerk back as a mouthful comes away. Loops."""
+    w = 2 * math.pi * t
+    dip = 0.5 - 0.5 * math.cos(2 * w)                 # two bites per loop
+    tear = pulse(t, 0.38, 0.48) + pulse(t, 0.88, 0.98)  # the jerk back
+    l = math.sin(w)
+    r = math.sin(w + 2.2)
+    d = {"hip": (-60.0, 0.0, 0.44),
+         "rot": merge({"spine1": R("spine1", 6.0 + 4.0 * dip, 3.0 * l), "spine2": R("spine2", 8.0 + 6.0 * dip),
+                       "chest": R("chest", 4.0 * dip - 6.0 * tear),
+                       "neck": R("neck", -22.0 + 38.0 * dip - 22.0 * tear, 8.0 * l), "head": R("head", 18.0 * dip - 14.0 * tear),
+                       "jaw": R("jaw", down=8.0 + 16.0 * abs(math.sin(3 * w)))},
+                      arms(70.0 + 18.0 * l, 64.0 + 18.0 * r, 40.0 - 20.0 * l, 46.0 - 20.0 * r, HANG - 14.0, HANG - 16.0)),
+         "fk": {"thigh.L": 58.0, "thigh.R": 50.0, "shin.L": -100.0, "shin.R": -96.0, "foot.L": -35.0, "foot.R": -30.0}}
+    d["rot"]["spine1"] = R("spine1", 6.0 + 16.0 * dip - 8.0 * tear, 3.0 * l)   # the dip is in the back, not the hips
+    d["rot"]["spine2"] = R("spine2", 8.0 + 18.0 * dip - 8.0 * tear)
+
+    def post(rig):
+        for side, ph in (("L", l), ("R", r)):
+            sx = 1.0 if side == "L" else -1.0
+            tg = Vector((sx * (0.15 + 0.03 * ph), 0.62 + 0.05 * ph - 0.10 * tear, FEED_BODY_Z + 0.03 * max(0.0, ph) + 0.14 * tear))
+            e, he = arm_reach(rig, side, tg, Vector((-sx * 0.3, 0.6, -0.8)), _feed_prev)
+            FEED_ERR[0] = max(FEED_ERR[0], e)
+        rig.upd()
+    d["post"] = post
+    return d
+
+
+FEED_BODY_Z = 0.16   # top of the kill lying in front of the knees (hands grip here, never sink into the snow)
+FEED_ERR = [0.0]
+_feed_prev = {}
 
 
 CLIPS = {
@@ -276,6 +403,7 @@ CLIPS = {
     "turn_l": (TURN_N, True, _turn(1)),
     "turn_r": (TURN_N, True, _turn(-1)),
     "crawl": (CRAWL_N, True, c_crawl),
+    "feed": (FEED_N, True, c_feed),
 }
 CLIP_SPEED = {"shamble": WALK_S / (WALK_B * WALK_N / FPS), "chase": CHASE_S / (CHASE_B * CHASE_N / FPS),
               "turn": A.turn_rate(TURN_N), "crawl": CRAWL_D / (CRAWL_N / FPS)}
@@ -324,12 +452,45 @@ def author(ao):
                 fall_root(rig, d)
             else:
                 worst = max(worst, rig.pose(d))
+            if "post" in d:
+                rig.upd()
+                d["post"](rig)
             rig.key(f)
         act.use_frame_range = True
         act.frame_start = 0
         act.frame_end = n
         act.use_cyclic = loop
         rep[name] = round(worst, 3)
+    # crawl check: a planted hand's world Y (rig Y + body travel) must hold still
+    ao.animation_data.action = bpy.data.actions["crawl"]
+    scn = bpy.context.scene
+    v = CLIP_SPEED["crawl"]
+    slide = 0.0
+    for side in ("L", "R"):
+        ph0 = 0.0 if side == "L" else 0.5
+        ys = []
+        for f in range(CRAWL_N):
+            t = f / CRAWL_N
+            if (t + ph0) % 1.0 < CRAWL_B - 0.02:
+                scn.frame_set(f)
+                ys.append(ao.matrix_world @ ao.pose.bones["forearm." + side].tail)
+                ys[-1] = ys[-1].y + v * f / FPS
+            else:
+                if len(ys) > 1:
+                    slide = max(slide, max(ys) - min(ys))
+                ys = []
+        if len(ys) > 1:
+            slide = max(slide, max(ys) - min(ys))
+    print("INF3 crawl hand slide %.3f m (solve err %.3f m, hand err %.3f m)" % (slide, CRAWL_ERR[0], CRAWL_HERR[0]))
+    rep["crawl_slide"] = round(slide, 3)
+    ao.animation_data.action = bpy.data.actions["feed"]
+    lo = []
+    for f in (0, 18, 36, 54):
+        scn.frame_set(f)
+        pbs = ao.pose.bones
+        lo.append(tuple(round((ao.matrix_world @ pbs[b].head).z, 3) for b in ("shin.L", "shin.R", "toe.L", "toe.R"))
+                  + (round((ao.matrix_world @ pbs["hand.L"].tail).z, 3), round((ao.matrix_world @ pbs["hand.L"].tail).y, 3)))
+    print("INF3 feed knees/toes/handz/handy", lo, "reach err %.3f" % FEED_ERR[0])
     ao.animation_data.action = None
     rig.reset()
     return rep

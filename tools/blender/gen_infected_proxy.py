@@ -40,13 +40,23 @@ ob.matrix_world = body.matrix_world.copy()
 def lin(c):
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 uv = me.uv_layers.active.data
-ca = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+# alpha = 1 on the parka (the "Quilt" mask, carried through the posed copy): the crowd shader re-tints only that,
+# per instance, so the far ring is not one navy coat repeated 200 times
+qm = me.color_attributes.get("Quilt")
+qd = [c.color[0] for c in qm.data] if qm is not None else None
+ca = me.color_attributes.new("ProxyCol", "FLOAT_COLOR", "CORNER")
 for li, l in enumerate(me.loops):
     u, v = uv[li].uv
     x = min(W - 1, max(0, int(u * W)))
     y = min(H - 1, max(0, int(v * H)))
     i = (y * W + x) * 4
-    ca.data[li].color = (lin(px[i]), lin(px[i + 1]), lin(px[i + 2]), 1.0)
+    q = 1.0 if (qd is not None and qd[li] > 0.5) else 0.0
+    ca.data[li].color = (lin(px[i]), lin(px[i + 1]), lin(px[i + 2]), q)
+for nm in [c.name for c in me.color_attributes if c.name != "ProxyCol"]:
+    me.color_attributes.remove(me.color_attributes[nm])
+me.color_attributes.active_color = me.color_attributes["ProxyCol"]
+me.color_attributes.render_color_index = 0
+print("INFPROXY parka corners", sum(1 for c in ca.data if c.color[3] > 0.5), "of", len(ca.data), "base", M.PARKA)
 # decimate
 g.activate(ob)
 dc = ob.modifiers.new("dec", "DECIMATE")
