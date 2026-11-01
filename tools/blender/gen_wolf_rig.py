@@ -682,6 +682,14 @@ def stretch_y(objs):
 
 
 # ---------------------------------------------------------------- painted texture bake
+QUILT_PERIOD = 0.0   # > 0: seams baked where a "Quilt" colour attribute is set (clothing)
+QUILT_WIDTH = 0.008
+QUILT_DARK = 0.5
+NOISE_SCALE = (34.0, 5.0, 34.0)   # painted-stroke noise: stretched along the body (fur); cloth sets a coarser, even one
+RAMP_LO = (0.78, 0.78, 0.8, 1)
+RAMP_HI = (1.15, 1.15, 1.18, 1)
+
+
 def bake_texture(body, size=1024):
     activate(body)
     bpy.ops.object.mode_set(mode="EDIT")
@@ -701,7 +709,7 @@ def bake_texture(body, size=1024):
     tc = nt.nodes.new("ShaderNodeTexCoord")
     # painted strokes: noise stretched along the body (object Y) and down the legs (object Z), plus voronoi dabs
     mp = nt.nodes.new("ShaderNodeMapping")
-    mp.inputs["Scale"].default_value = (34.0, 5.0, 34.0)
+    mp.inputs["Scale"].default_value = NOISE_SCALE
     nz = nt.nodes.new("ShaderNodeTexNoise")
     nz.inputs["Scale"].default_value = 3.0
     nz.inputs["Detail"].default_value = 6.0
@@ -712,9 +720,9 @@ def bake_texture(body, size=1024):
     vo.inputs["Scale"].default_value = 2.2
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].position = 0.30
-    ramp.color_ramp.elements[0].color = (0.78, 0.78, 0.8, 1)
+    ramp.color_ramp.elements[0].color = RAMP_LO
     ramp.color_ramp.elements[1].position = 0.75
-    ramp.color_ramp.elements[1].color = (1.15, 1.15, 1.18, 1)
+    ramp.color_ramp.elements[1].color = RAMP_HI
     mixv = nt.nodes.new("ShaderNodeMix")
     mixv.data_type = "RGBA"
     mixv.blend_type = "MULTIPLY"
@@ -765,7 +773,40 @@ def bake_texture(body, size=1024):
     bw = nt.nodes.new("ShaderNodeRGBToBW")
     nt.links.new(vo.outputs["Color"], bw.inputs["Color"])
     nt.links.new(bw.outputs["Val"], mix2.inputs["B"])
-    nt.links.new(mix2.outputs["Result"], emit.inputs["Color"])
+    final = mix2.outputs["Result"]
+    if body.data.color_attributes.get("Quilt") is not None and QUILT_PERIOD > 0.0:
+        # stitched seams painted in texture space (a 9 mm line vanished between the vertices of a 9k-tri mesh):
+        # thin dark bands every QUILT_PERIOD m of object Z, only where the "Quilt" attribute marks padded cloth
+        aq = nt.nodes.new("ShaderNodeVertexColor")
+        aq.layer_name = "Quilt"
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+        md = nt.nodes.new("ShaderNodeMath")
+        md.operation = "PINGPONG"   # triangle wave 0..p/2 .. 0 over each period
+        md.inputs[1].default_value = QUILT_PERIOD * 0.5
+        nt.links.new(sep.outputs["Z"], md.inputs[0])
+        lt = nt.nodes.new("ShaderNodeMath")
+        lt.operation = "LESS_THAN"
+        lt.inputs[1].default_value = QUILT_WIDTH * 0.5
+        nt.links.new(md.outputs["Value"], lt.inputs[0])
+        bwq = nt.nodes.new("ShaderNodeRGBToBW")
+        nt.links.new(aq.outputs["Color"], bwq.inputs["Color"])
+        mq = nt.nodes.new("ShaderNodeMath")
+        mq.operation = "MULTIPLY"
+        nt.links.new(lt.outputs["Value"], mq.inputs[0])
+        nt.links.new(bwq.outputs["Val"], mq.inputs[1])
+        mq2 = nt.nodes.new("ShaderNodeMath")
+        mq2.operation = "MULTIPLY"
+        mq2.inputs[1].default_value = QUILT_DARK
+        nt.links.new(mq.outputs["Value"], mq2.inputs[0])
+        mixq = nt.nodes.new("ShaderNodeMix")
+        mixq.data_type = "RGBA"
+        mixq.blend_type = "MIX"
+        mixq.inputs["B"].default_value = (0.0, 0.0, 0.0, 1.0)
+        nt.links.new(mq2.outputs["Value"], mixq.inputs["Factor"])
+        nt.links.new(final, mixq.inputs["A"])
+        final = mixq.outputs["Result"]
+    nt.links.new(final, emit.inputs["Color"])
     nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = img

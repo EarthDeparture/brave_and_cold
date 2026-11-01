@@ -37,9 +37,9 @@ func run() -> void:
 	for light in [["noon", 12.0], ["dusk", 17.0]]:
 		w.clock.hour = float(light[1]); w.weather.set_state(0, true); w.weather.locked = true
 		w.sky_rig.apply_hour(float(light[1]))
-		for dist in [3.5, 8.0, 20.0]:
+		for dist in [1.4, 3.5, 8.0, 20.0]:
 			c.global_position = p - fwd * dist + Vector3(0, 1.6, 0)
-			c.look_at(p + Vector3(0, 1.0 if dist < 5 else 0.9, 0), Vector3.UP)
+			c.look_at(p + Vector3(0, 1.55 if dist < 2 else (1.0 if dist < 5 else 0.9), 0), Vector3.UP)
 			c.make_current()
 			await frames(20)
 			root.get_texture().get_image().save_png("res://shots/infected_v3/%s_%02d.png" % [light[0], int(dist)])

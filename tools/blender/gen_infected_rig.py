@@ -34,15 +34,15 @@ PARKAS = [(0.050, 0.058, 0.036),   # olive drab
           (0.14, 0.062, 0.022),    # road-crew orange (dirty)
           (0.032, 0.032, 0.033)]   # charcoal
 PANTS = [(0.030, 0.036, 0.050), (0.042, 0.038, 0.031), (0.020, 0.020, 0.023), (0.050, 0.046, 0.038)]
-TOQUES = [(0.065, 0.016, 0.014), (0.04, 0.04, 0.045), (0.16, 0.14, 0.11), (0.03, 0.06, 0.11), None]
+TOQUES = [(0.065, 0.016, 0.014), (0.04, 0.04, 0.045), (0.018, 0.034, 0.02), (0.02, 0.03, 0.05), None]   # (a beige one read as a bald skull)
 PARKA = PARKAS[VARIANT % len(PARKAS)]
 PANT = PANTS[(VARIANT * 3 + 1) % len(PANTS)]
 TOQUE = TOQUES[(VARIANT * 2) % len(TOQUES)]
 HAIR = (0.03, 0.022, 0.015)
-SKIN = (0.095, 0.10, 0.098)        # grey-green pallor (not living pink); 0.19 read near-white in the game sun
-SKIN_DARK = (0.035, 0.034, 0.042)  # bruised / sunken
+SKIN = (0.055, 0.06, 0.057)        # grey-green pallor (not living pink); 0.095 still read chalk-white at 1.4 m in the sun
+SKIN_DARK = (0.018, 0.018, 0.023)  # bruised / sunken
 EYE = (0.015, 0.012, 0.012)        # dark sockets
-BLOOD = (0.045, 0.005, 0.004)      # old, dark, almost black-red (bright red read as paint)
+BLOOD = (0.022, 0.0045, 0.0035)    # old, dark, almost black-red (0.045 still read as bright paint in the sun)
 BOOT = (0.030, 0.022, 0.015)
 SOLE = (0.02, 0.02, 0.02)
 LINER = (0.13, 0.12, 0.10)         # fleece cuff / hood lining (grubby)
@@ -55,7 +55,11 @@ B = [
     ((0, 0.0, 0.86), (0.22, 0.17, 0.09), 0, 0),         # parka skirt over the hips
     ((0, 0.0, 0.78), (0.215, 0.165, 0.06), 0, 0),       # parka hem (mid-thigh, TLD long parka)
     ((0, 0.015, 1.10), (0.205, 0.155, 0.17), 0, 0),     # belly under the parka
-    ((0, 0.02, 1.29), (0.225, 0.165, 0.15), 0, 0),      # chest (padded)
+    ((0, 0.012, 1.27), (0.235, 0.17, 0.19), 0, 0),      # chest: one round padded mass (separate pec / shoulder
+                                                        # blobs read as a muscled bare torso at 1.4 m)
+    ((0, 0.162, 1.12), (0.02, 0.012, 0.30), 0, 0),      # zip placket (raised strip)
+    ((0, 0.075, 1.485), (0.092, 0.035, 0.05), 0, 0),    # stand-up collar, front
+    ((0, 0.003, 1.695), (0.104, 0.117, 0.024), 0, 0),   # toque cuff (folded band)
     ((0, -0.02, 1.38), (0.21, 0.14, 0.09), 0, 0),       # upper back
     ((0, -0.075, 1.49), (0.15, 0.10, 0.065), 0, 0),     # hood bunched behind the neck
     ((0, 0.035, 1.47), (0.11, 0.09, 0.055), 0, 0),      # collar
@@ -71,10 +75,9 @@ for sx in (1, -1):
     B += [
         ((sx * 0.072, 0.075, 1.605), (0.032, 0.03, 0.03), 0, 0),          # cheekbone
         ((sx * 0.094, 0.005, 1.625), (0.016, 0.028, 0.034), 0, 0),        # ear
-        ((sx * 0.20, 0.0, 1.405), (0.105, 0.11, 0.09), 0, 0),             # padded shoulder
-        ((sx * 0.29, 0.005, 1.27), (0.072, 0.078, 0.16), 0, -30 * sx),   # upper arm (A-pose 30 deg)
-        ((sx * 0.37, 0.012, 1.135), (0.068, 0.072, 0.065), 0, -30 * sx), # elbow
-        ((sx * 0.44, 0.03, 1.00), (0.062, 0.066, 0.14), 0, -30 * sx),    # forearm (sleeve)
+        ((sx * 0.19, 0.0, 1.39), (0.092, 0.10, 0.075), 0, 0),             # padded shoulder (low, rounded)
+        ((sx * 0.077, 0.0, 1.49), (0.035, 0.07, 0.05), 0, 0),              # collar sides
+        ((sx * 0.12, 0.152, 1.0), (0.062, 0.013, 0.028), 0, 0),           # pocket flap
         ((sx * 0.495, 0.04, 0.885), (0.062, 0.064, 0.045), 0, -30 * sx), # cuff
         ((sx * 0.53, 0.058, 0.80), (0.024, 0.045, 0.05), 0, -30 * sx),   # hand (bare, grey; back of the hand)
         ((sx * 0.105, 0.0, 0.76), (0.098, 0.108, 0.21), 0, 0),           # thigh (bulky work / snow pants)
@@ -87,6 +90,13 @@ for sx in (1, -1):
     ]
 
 
+for sx in (1, -1):   # sleeve: an even padded tube (four separate arm blobs read as biceps / forearm muscles)
+    a, b = Vector((sx * 0.215, 0.0, 1.40)), Vector((sx * 0.49, 0.038, 0.895))
+    for i in range(11):
+        u = i / 10.0
+        c = a.lerp(b, u)
+        r = 0.074 - 0.010 * u + 0.004 * math.exp(-((u - 0.5) / 0.12) ** 2)   # slight fullness at the elbow
+        B.append(((c.x, c.y, c.z), (r, r * 1.05, 0.07), 0, -30 * sx))
 NEG = [((0.037, 0.118, 1.638), (0.026, 0.03, 0.018)), ((-0.037, 0.118, 1.638), (0.026, 0.03, 0.018)),
        ((0.0, 0.128, 1.573), (0.032, 0.022, 0.011))]
 for sx in (1, -1):   # fingers (four, curled together) and a thumb, instead of one mitten blob
@@ -181,10 +191,10 @@ def body_colour(p, n):
                 if d < 1.7:
                     c = mix(SKIN_DARK, c, (d - 1.0) / 0.7)
             # mouth: blood smeared round it and down the chin
-            dm = math.hypot(x / 0.05, (z - 1.575) / 0.028)
+            dm = math.hypot(x / 0.038, (z - 1.575) / 0.022)
             if dm < 1.0:
                 return mix(BLOOD, (0.05, 0.01, 0.01), 0.3)
-            if z < 1.59 and ax < 0.06 and blood_noise(p) > 0.45:
+            if z < 1.585 and ax < 0.045 and blood_noise(p) > 0.55:
                 return BLOOD
             if 1.6 < z < 1.62 and ax > 0.05:                       # sallow under the cheekbone
                 c = mix(c, SKIN_DARK, 0.25)
@@ -206,6 +216,11 @@ def body_colour(p, n):
         c = mix(c, ZIP, 0.4)
     if 0.10 < ax < 0.19 and y > 0.1 and 0.95 < z < 1.06:             # hand-warmer pockets (a shade darker)
         c = mix(c, (0, 0, 0), 0.25)
+    # quilting: stitched seams every 9 cm round the body and down the sleeves, a yoke seam across the shoulders
+    if 1.33 < z < 1.338:
+        c = mix(c, (0, 0, 0), 0.45)
+    if 0.11 < y < 0.2 and 0.06 < ax < 0.18 and 0.97 < z < 1.03:      # pocket flap edge
+        c = mix(c, (0, 0, 0), 0.3)
     if 0.735 < z < 0.765:                                            # hem band
         c = mix(c, (0, 0, 0), 0.3)
     # blood: a dried bib under the chin soaked into the collar and chest, a few long streaks below it
@@ -219,6 +234,18 @@ def body_colour(p, n):
     if z < 0.9:
         c = mix(c, (0.04, 0.035, 0.03), 0.25 * (1.0 - (z - 0.735) / 0.165))
     return c
+
+
+def is_quilted(p):
+    """Padded parka body and sleeves (seams are baked there in texture space, see g.QUILT_PERIOD)."""
+    ax = abs(p.x)
+    if p.z < 0.77 or p.z > 1.45:
+        return False
+    if ax > 0.47 and p.z < 0.93:            # cuffs
+        return False
+    if ax < 0.03 and p.y > 0.1:              # zip placket
+        return False
+    return True
 
 
 def body_mottle(p, n):
@@ -263,17 +290,54 @@ g.BASE = PARKA
 g.DARK = (0.03, 0.03, 0.03)
 g.MOTTLE = (0.45, 0.50, 0.55)      # frost dusting
 g.CAM_K = 2.0
+g.QUILT_PERIOD = 0.09
+g.QUILT_WIDTH = 0.007
+g.QUILT_DARK = 0.45
+g.NOISE_SCALE = (9.0, 9.0, 9.0)    # cloth: even, coarse mottling (the fur stretch read as a fine knit grid)
+g.RAMP_LO = (0.90, 0.90, 0.91, 1)
+g.RAMP_HI = (1.07, 1.07, 1.08, 1)
 g.HEAD_TGT = Vector((0, 0.05, 1.62))
 g.PAW_TGT = Vector((0.5, 0.05, 0.8))
+
+
+def fill_unweighted(body):
+    """Heat weights skip detached islands (a pocket flap, a finger tip the remesh split off): the glTF export then
+    binds them to a 'neutral_bone' and they hang in the air while the body moves. Give each such vertex the weights
+    of the nearest weighted one."""
+    from mathutils.kdtree import KDTree
+    me = body.data
+    gn = {vg.index: vg.name for vg in body.vertex_groups}
+    weighted = [v for v in me.vertices if any(ge.weight > 1e-4 for ge in v.groups)]
+    empty = [v for v in me.vertices if not any(ge.weight > 1e-4 for ge in v.groups)]
+    if not empty:
+        print("INF3 unweighted 0")
+        return
+    kd = KDTree(len(weighted))
+    for i, v in enumerate(weighted):
+        kd.insert(v.co, i)
+    kd.balance()
+    for v in empty:
+        _co, i, _d = kd.find(v.co)
+        for ge in weighted[i].groups:
+            if ge.weight > 1e-4:
+                body.vertex_groups[gn[ge.group]].add([v.index], ge.weight, "REPLACE")
+    print("INF3 unweighted", len(empty), "filled from nearest")
 
 
 def build_model():
     g.clear()
     body = build_body()
     g.paint_body(body)
+    me = body.data
+    qa = me.color_attributes.new("Quilt", "FLOAT_COLOR", "CORNER")
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            q = 1.0 if is_quilted(me.vertices[me.loops[li].vertex_index].co) else 0.0
+            qa.data[li].color = (q, q, q, 1.0)
     rig = g.build_armature()
     body = g.bind(body, [], None, rig)
     body.name = "infected_mesh"
+    fill_unweighted(body)
     g.bake_texture(body)
     return rig, body
 
@@ -315,7 +379,7 @@ if __name__ == "__main__":
     for p in rig.pose.bones:
         p.rotation_euler = (0, 0, 0)
         p.location = (0, 0, 0)
-    for nm in ("Col", "Mot"):
+    for nm in ("Col", "Mot", "Quilt"):
         ca = body.data.color_attributes.get(nm)
         if ca: body.data.color_attributes.remove(ca)
     bpy.ops.object.select_all(action="DESELECT")

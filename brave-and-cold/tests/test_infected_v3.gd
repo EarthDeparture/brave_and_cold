@@ -36,6 +36,13 @@ func run() -> void:
 		zi.set_process(false)
 		variants[zi._model.scene_file_path] = true
 	check(variants.size() >= 3, "spawns cover several wardrobe variants (%d)" % variants.size())
+	var bones_ok := true
+	for v in Zombie.V3_VARIANTS:
+		var inst: Node3D = (load(Zombie.MODEL_V3 % v) as PackedScene).instantiate()
+		var sk3: Skeleton3D = inst.find_children("*", "Skeleton3D", true, false)[0]
+		if sk3.get_bone_count() != 24 or sk3.find_bone("neutral_bone") >= 0: bones_ok = false; print("  variant ", v, " bones ", sk3.get_bone_count())
+		inst.free()
+	check(bones_ok, "every variant is fully weighted: 24 bones, no exporter 'neutral_bone' (unweighted islands hang still)")
 	# clip picks follow the state and the real travel speed
 	z.speed_now = 0.0; z._gait_speed = -1.0; z._animate(0.1)
 	check(z.clip == "idle", "standing still: idle (%s)" % z.clip)
