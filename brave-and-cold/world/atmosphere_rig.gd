@@ -22,7 +22,7 @@ func setup(sun_light: DirectionalLight3D, environment: Environment, sky_material
 	env.sky.process_mode = Sky.PROCESS_MODE_REALTIME
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 0.95
-	env.ambient_light_sky_contribution = 0.28
+	env.ambient_light_sky_contribution = 0.12   # (was 0.28: the deep-blue sky dye pushed shadowed snow to cobalt)
 	env.fog_sky_affect = 0.0
 	env.fog_aerial_perspective = 0.0
 	env.ssao_enabled = true
@@ -102,10 +102,12 @@ func apply_hour(h: float) -> void:
 	material.set_shader_parameter("moon_strength",(1.0-day)*(1.0-o))
 	material.set_shader_parameter("coverage",c)
 	material.set_shader_parameter("overcast",o)
-	env.ambient_light_color = Color(0.23,0.31,0.49).lerp(Color(0.43,0.59,0.78),day)
+	# day shadow fill: TLD's shadowed snow on a clear day is a light cyan-blue (~h198 s0.31 v0.79 in the ref), ours
+	# read cobalt (h216 s0.56 v0.70). Cyan-er, less saturated fill; night stays deep blue.
+	env.ambient_light_color = Color(0.23,0.31,0.49).lerp(Color(0.60,0.75,0.80),day)
 	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.48,0.45,0.59),warm*0.35)
 	env.ambient_light_color = env.ambient_light_color.lerp(grey,o*0.60)
-	env.ambient_light_energy = lerpf(0.23,0.57,day)+o*day*0.20
+	env.ambient_light_energy = lerpf(0.23,0.72,day)+o*day*0.20
 	env.fog_light_color = horizon.lerp(shade,0.12)
 	env.fog_density = (0.00055 + warm*0.0002)*(1.0+o*1.4+precipitation*18.0)
 	env.fog_light_energy = 0.8
