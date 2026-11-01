@@ -14,7 +14,12 @@ const MODEL := "res://assets/infected/detail/winter_worker_detail.glb"
 ## a wardrobe variant from their seed. use_v3 = false restores the old worker + procedural joint drivers.
 const MODEL_V3 := "res://assets/infected/v3/infected_v3_%d.glb"
 const V3_VARIANTS := 4
-const V3_SPEED := {"shamble": 0.78, "chase": 2.0}   # = infected_anim CLIP_SPEED (30 fps authored)
+const V3_SPEED := {"shamble": 0.78, "chase": 2.0, "crawl": 0.19}   # = infected_anim CLIP_SPEED (30 fps authored)
+const V3_TURN_W := 0.81      # infected_anim turn_rate: yaw (rad/s) the turn_l / turn_r steps carry at 1x
+const V3_TURN_STEP := 0.45   # standing and turning faster than this: it steps round (no sliding round on planted boots)
+const V3_YAW_WALK := 1.6     # max yaw rate while walking (rad/s): a faster turn twists the planted boots over the snow
+var _v3_last_yaw := 0.0
+var turn_rate := 0.0
 const V3_ONCE := ["attack", "hit", "death"]
 static var use_v3 := true
 var v3 := false
@@ -156,7 +161,7 @@ func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, cbs: Array, 
 		anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL   # advanced by the AI tick
 		for n in ["idle", "shamble", "chase", "bash"]:
 			if anim.has_animation(n): anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
-		anim.play("idle"); clip = "idle"
+		anim.play("idle"); clip = "idle"; _v3_last_yaw = rotation.y
 	elif clips!=null:clips.stop()
 	if _skin!=null:_skin.reset_bone_poses()
 	for mi:MeshInstance3D in _model.find_children("*","MeshInstance3D",true,false):
@@ -212,7 +217,7 @@ func activate(p: Vector3, seed_value: int, k: int = 0) -> void:
 	_last_seen_t = 0.0
 	_attack_windup=-1;_apply_coat(seed_value)
 	if v3:
-		_once_t = 0.0; anim.speed_scale = 1.0; anim.play("idle", 0.0); clip = "idle"
+		_once_t = 0.0; anim.speed_scale = 1.0; anim.play("idle", 0.0); clip = "idle"; _v3_last_yaw = rotation.y; turn_rate = 0.0
 	_gait_speed=-1
 	_gait.reset()
 	for joint:Node3D in _arms+_legs+_knees+_elbows:
@@ -676,7 +681,14 @@ func _face(p: Vector3, delta: float, rate: float) -> void:
 	if v3 and clip == "rise" and _once_t > 0.0:
 		return   # getting up off the ground: turning would sweep the lying body round over the snow
 	var d := p - global_position
-	rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.z), minf(1.0, delta * rate))
+	if not v3:
+		rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.z), minf(1.0, delta * rate))
+		return
+	# v3: turns are capped to what the feet can carry - stepping round on the spot (turn clips), or a walking turn
+	var step := wrapf(atan2(-d.x, -d.z) - rotation.y, -PI, PI) * minf(1.0, delta * rate)
+	# walking: the turn radius stays above ~0.8 m (a tighter turn twists the planted boots over the snow)
+	var cap := (clampf(speed_now / 0.8, 0.6, V3_YAW_WALK * 1.9) if speed_now > 0.12 else V3_TURN_W * (3.0 if state == State.CHASE else 2.5)) * delta
+	rotation.y += clampf(step, -cap, cap)
 
 
 func _move(want: float, delta: float) -> void:
@@ -696,6 +708,15 @@ func _move(want: float, delta: float) -> void:
 				_near_cabins.append(cbn)
 	var mult := _mcache * _cold_mult() * (0.35 if crawling else 1.0) * (0.9 if kind == Kind.HEAVY else 1.0)
 	speed_now = lerpf(speed_now, want * mult, minf(1.0, delta * 5.0))
+	if v3 and speed_now > 0.03:
+		# a walker does not swing round on its planted boots: facing well away from where it wants to go, it slows
+		# and steps round on the spot first (turn clips), then sets off - a slow turning arc otherwise
+		var dt := Vector2(_target.x - pos.x, _target.z - pos.z)
+		if dt.length_squared() > 0.04:
+			var off := absf(wrapf(atan2(-dt.x, -dt.y) - rotation.y, -PI, PI))
+			speed_now *= clampf((1.3 - off) / 0.7, 0.0, 1.0)
+			if speed_now <= 0.03:
+				_face(_target, delta, 4.0)
 	if speed_now > 0.03:
 		_face(_target, delta, 4.0)
 		var fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
@@ -742,13 +763,19 @@ func _play_once(n: String) -> void:
 ## v3: clips picked by state, playback scaled by actual travel speed so planted boots hold the ground.
 func _animate_v3(delta: float) -> void:
 	var travel := speed_now if _gait_speed < 0 else minf(_gait_speed, speed_now)
+	var yr := wrapf(rotation.y - _v3_last_yaw, -PI, PI) / maxf(delta, 0.0001)
+	_v3_last_yaw = rotation.y
+	turn_rate = lerpf(turn_rate, yr, minf(1.0, delta * 10.0))
 	if _once_t > 0.0:
 		_once_t -= delta
 		_v3_advance(delta)
 		return
 	var want := "idle"
 	var scale := 1.0
-	if _attack_windup >= 0.0:
+	if crawling:
+		want = "crawl"
+		scale = clampf(travel / float(V3_SPEED["crawl"]), 0.2, 2.0) if travel > 0.02 else 0.0
+	elif _attack_windup >= 0.0:
 		want = "attack"
 		scale = 0.45 / 0.35   # the clip's bite lands at 45 % of its second; the windup is 0.35 s
 	elif _bo != null or _bdoor:
@@ -756,11 +783,18 @@ func _animate_v3(delta: float) -> void:
 	elif travel > 0.08 or _vault_t >= 0.0:
 		want = "chase" if (state == State.CHASE and travel > 1.3) or _vault_t >= 0.0 else "shamble"
 		scale = clampf(travel / float(V3_SPEED[want]), 0.15, 2.2) if _vault_t < 0.0 else 1.2   # (a 0.45 floor slid the boots 25 cm when wading)
-		if crawling: scale = clampf(travel / 0.3, 0.3, 1.2)
+	elif absf(turn_rate) > V3_TURN_STEP and _vault_t < 0.0:
+		want = "turn_l" if turn_rate > 0.0 else "turn_r"   # + yaw = a left turn seen from above
+		scale = clampf(absf(turn_rate) / V3_TURN_W, 0.6, 3.0)
 	if want != clip:
-		anim.play(want, 0.25)
+		anim.play(want, 0.15 if want in ["shamble", "chase", "turn_l", "turn_r"] else 0.25)   # short blends: a long one slid the boots
+		var from_loco := clip in ["shamble", "chase"]
 		clip = want
 		if want == "attack": anim.seek(0.0, true)
+		elif want in ["shamble", "chase"] and not from_loco:
+			# set off from standing at the cycle point where the left boot is planted under the body and the right is
+			# swinging: the blend then only lifts a foot instead of dragging both from the rest pose (slid 25 cm)
+			anim.seek(anim.get_animation(want).length * (0.31 if want == "shamble" else 0.25), true)
 	anim.speed_scale = scale
 	_v3_advance(delta)
 
@@ -955,8 +989,9 @@ func _make_crawler() -> void:
 	for lg in _legs:
 		if lg != null:
 			lg.visible = false
-	_model.position.y = -0.55
-	_model.rotation.x = 0.35
+	if not v3:
+		_model.position.y = -0.55
+		_model.rotation.x = 0.35
 	if _skin != null:
 		for side:String in (["thigh.L","thigh.R"] if v3 else ["skin_zombie_leg_l","skin_zombie_leg_r"]):
 			var bone:=_skin.find_bone(side)

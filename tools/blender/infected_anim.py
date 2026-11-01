@@ -228,6 +228,41 @@ def hip_root(rig, d):
     rig.pb["root"].location = loc
 
 
+A.TURN_STEP_ANG = 0.60   # a biped turns in bigger bites per step than the quadrupeds (feet sit close to the pivot)
+TURN_N = 36
+
+
+def _turn(sgn):
+    base = A.turn_clip(sgn, TURN_N, lift=0.07, look=20.0, bend=3.0)
+    def fn(t):
+        d = base(t)
+        rot = {k: v for k, v in d["rot"].items() if k in SIGN}   # (the quadruped rig's neck1 / neck2 / tail / ears)
+        rot["neck"] = R("neck", 18.0, 10.0 * sgn)
+        rot["head"] = R("head", 4.0, 8.0 * sgn)
+        rot["jaw"] = R("jaw", down=12.0)
+        rot.update(arms(6.0, 6.0, 14.0, 18.0))
+        d["rot"] = rot
+        return d
+    return fn
+
+
+CRAWL_N, CRAWL_D = 48, 0.30   # one arm-over-arm cycle pulls the body this far
+
+
+def c_crawl(t):
+    """Legless crawler: face down, dragging itself by the arms, head up toward its prey."""
+    w = 2 * math.pi * t
+    l = math.sin(w)
+    r = math.sin(w + math.pi)
+    d = _rise_pose(0.0)
+    d["hip"] = (-84.0, 0.02, 0.16 + 0.015 * max(l, r))
+    d["rot"] = merge({"spine1": R("spine1", 0.0, 4.0 * l), "spine2": R("spine2", -6.0, 3.0 * l), "chest": R("chest", -4.0),
+                      "neck": R("neck", -45.0, 6.0 * l), "head": R("head", -15.0), "jaw": R("jaw", down=20.0 + 6.0 * l)},
+                     arms(120.0 + 45.0 * l, 120.0 + 45.0 * r, 30.0 - 25.0 * l, 30.0 - 25.0 * r, HANG - 10.0, HANG - 10.0))
+    d["fk"] = {"thigh.L": 0.0, "thigh.R": 0.0, "shin.L": 0.0, "shin.R": 0.0, "foot.L": -45.0, "foot.R": -45.0}
+    return d
+
+
 CLIPS = {
     "idle": (72, True, c_idle),
     "shamble": (WALK_N, True, c_shamble),
@@ -238,8 +273,12 @@ CLIPS = {
     "death": (48, False, c_death),
     "dormant": (120, True, c_dormant),
     "rise": (54, False, c_rise),
+    "turn_l": (TURN_N, True, _turn(1)),
+    "turn_r": (TURN_N, True, _turn(-1)),
+    "crawl": (CRAWL_N, True, c_crawl),
 }
-CLIP_SPEED = {"shamble": WALK_S / (WALK_B * WALK_N / FPS), "chase": CHASE_S / (CHASE_B * CHASE_N / FPS)}
+CLIP_SPEED = {"shamble": WALK_S / (WALK_B * WALK_N / FPS), "chase": CHASE_S / (CHASE_B * CHASE_N / FPS),
+              "turn": A.turn_rate(TURN_N), "crawl": CRAWL_D / (CRAWL_N / FPS)}
 
 
 def fall_root(rig, d):
