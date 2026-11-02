@@ -11,6 +11,7 @@ const CUSTOM_DIR := "user://music/"
 const CUSTOM_NAMES := ["menu_theme.mp3", "menu_theme.ogg", "menu_theme.wav"]
 const TRIM_DB := -7.0         # player trim: the master is mixed hot (-17.8 LUFS, peaks -0.2 dBFS); -7 dB puts it at
                               # ~-25 LUFS at full slider, sitting over the menu wind instead of on top of the UI clicks
+const CUSTOM_TRIM_DB := -9.5  # a local reference file: measured -15.3 LUFS (2.5 dB hotter than the main theme)
 const FADE_IN_S := 4.0
 const LOOP_FADE_IN_S := 2.5
 const LOOP_GAP_S := 1.5
@@ -19,6 +20,7 @@ static var current: MenuMusic
 var gain := 0.0               # 0..1 amplitude envelope (tweened linearly in amplitude, not in dB)
 var _fade: Tween
 var _leaving := false
+var _trim := TRIM_DB
 
 
 static func ensure_bus() -> void:
@@ -39,6 +41,7 @@ func _ready() -> void:
 	bus = "Music"
 	current = self
 	stream = pick_stream()
+	_trim = TRIM_DB if stream == null or stream.resource_path == STREAM else CUSTOM_TRIM_DB
 	finished.connect(_on_finished)
 	_apply_gain(0.0)
 	if stream != null:
@@ -72,6 +75,7 @@ func switch_theme() -> void:
 	await fade_to(0.0, 0.8).finished
 	if _leaving or not is_inside_tree(): return
 	stream = pick_stream()
+	_trim = TRIM_DB if stream == null or stream.resource_path == STREAM else CUSTOM_TRIM_DB
 	if stream != null:
 		play()
 		fade_to(1.0, 2.0)
@@ -83,7 +87,7 @@ func _exit_tree() -> void:
 
 func _apply_gain(g: float) -> void:
 	gain = g
-	volume_db = TRIM_DB + linear_to_db(maxf(g, 0.00001))
+	volume_db = _trim + linear_to_db(maxf(g, 0.00001))
 
 
 func fade_to(target: float, secs: float) -> Tween:

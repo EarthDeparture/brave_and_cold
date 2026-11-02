@@ -28,7 +28,7 @@ func run() -> void:
 	Settings.menu_theme = "custom"
 	var fallback := MenuMusic.pick_stream()
 	check(MenuMusic.custom_path() != "" or (fallback != null and fallback.resource_path == MenuMusic.STREAM), "custom theme picked without a file falls back to the shipped theme")
-	Settings.menu_theme = keep_theme
+	Settings.menu_theme = "main"   # (the player's settings may pick a custom file; this test checks the shipped theme)
 	var menu: Node = (load("res://ui/main_menu.tscn") as PackedScene).instantiate()
 	root.add_child(menu)
 	await process_frame
