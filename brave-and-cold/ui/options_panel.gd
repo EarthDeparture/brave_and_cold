@@ -24,6 +24,26 @@ func _init() -> void:
 		Settings.music = v
 		Settings.apply())
 	_slider(grid, "Mouse sensitivity", 0.0005, 0.006, Settings.sensitivity, func(v: float) -> void: Settings.sensitivity = v)
+	grid.add_child(_label("Menu theme"))
+	var theme_btn := OptionButton.new()
+	theme_btn.add_theme_font_override("font", MenuStyle.item_font()); theme_btn.add_theme_font_size_override("font_size", 18)
+	theme_btn.add_theme_color_override("font_color", MenuStyle.TEXT); theme_btn.add_theme_color_override("font_hover_color", MenuStyle.BRIGHT)
+	var tflat := StyleBoxFlat.new(); tflat.bg_color = Color(1, 1, 1, 0.06); tflat.content_margin_left = 12; tflat.content_margin_right = 12
+	tflat.content_margin_top = 4; tflat.content_margin_bottom = 4
+	var tflat_h := tflat.duplicate() as StyleBoxFlat; tflat_h.bg_color = Color(1, 1, 1, 0.12); tflat_h.border_color = MenuStyle.OCHRE; tflat_h.border_width_left = 2
+	for k in ["normal", "pressed"]: theme_btn.add_theme_stylebox_override(k, tflat)
+	for k in ["hover", "focus"]: theme_btn.add_theme_stylebox_override(k, tflat_h)
+	theme_btn.add_item("Brave and Cold")
+	theme_btn.add_item("Custom file")
+	var has_custom := MenuMusic.custom_path() != ""
+	theme_btn.set_item_disabled(1, not has_custom)
+	theme_btn.tooltip_text = "Custom: put menu_theme.mp3 / .ogg / .wav in %s" % ProjectSettings.globalize_path(MenuMusic.CUSTOM_DIR)
+	theme_btn.selected = 1 if Settings.menu_theme == "custom" and has_custom else 0
+	theme_btn.custom_minimum_size = Vector2(260, 0)
+	theme_btn.item_selected.connect(func(i: int) -> void:
+		Settings.menu_theme = "custom" if i == 1 else "main"
+		if MenuMusic.current != null: MenuMusic.current.switch_theme())
+	grid.add_child(theme_btn)
 	grid.add_child(_label("Graphics"))
 	var gfx := OptionButton.new()
 	gfx.add_theme_font_override("font", MenuStyle.item_font()); gfx.add_theme_font_size_override("font_size", 18)

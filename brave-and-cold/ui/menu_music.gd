@@ -4,7 +4,11 @@ extends AudioStreamPlayer
 ## the title screen opens, and fades out when you start / continue (it is re-parented to the tree root so the fade
 ## finishes across the scene change instead of being cut when the menu is freed). The track ends on ~6 s of decay;
 ## when it finishes it waits a breath and comes back in with a softer fade (the theme starts at full level).
-const STREAM := "res://assets/audio/music/main_theme.mp3"
+const STREAM := "res://assets/audio/music/main_theme.mp3"   # the shipped theme (always the fallback)
+## A reference / trial theme the player drops in locally (never shipped, never in the repo):
+##   %APPDATA%/Godot/app_userdata/brave and cold/music/menu_theme.mp3 (or .ogg / .wav), chosen in Options
+const CUSTOM_DIR := "user://music/"
+const CUSTOM_NAMES := ["menu_theme.mp3", "menu_theme.ogg", "menu_theme.wav"]
 const TRIM_DB := -7.0         # player trim: the master is mixed hot (-17.8 LUFS, peaks -0.2 dBFS); -7 dB puts it at
                               # ~-25 LUFS at full slider, sitting over the menu wind instead of on top of the UI clicks
 const FADE_IN_S := 4.0
@@ -34,14 +38,43 @@ func _ready() -> void:
 	ensure_bus()
 	bus = "Music"
 	current = self
-	if ResourceLoader.exists(STREAM):
-		stream = load(STREAM)
-		if stream is AudioStreamMP3: (stream as AudioStreamMP3).loop = false
+	stream = pick_stream()
 	finished.connect(_on_finished)
 	_apply_gain(0.0)
 	if stream != null:
 		play()
 		fade_to(1.0, FADE_IN_S)
+
+
+static func custom_path() -> String:
+	for n in CUSTOM_NAMES:
+		if FileAccess.file_exists(CUSTOM_DIR + n): return CUSTOM_DIR + n
+	return ""
+
+
+static func pick_stream() -> AudioStream:
+	var s: AudioStream = null
+	var cp := custom_path()
+	if Settings.menu_theme == "custom" and cp != "":
+		if cp.ends_with(".mp3"): s = AudioStreamMP3.load_from_file(cp)
+		elif cp.ends_with(".ogg"): s = AudioStreamOggVorbis.load_from_file(cp)
+		else: s = AudioStreamWAV.load_from_file(cp)
+	if s == null and ResourceLoader.exists(STREAM):
+		s = load(STREAM)
+	if s is AudioStreamMP3: (s as AudioStreamMP3).loop = false
+	if s is AudioStreamOggVorbis: (s as AudioStreamOggVorbis).loop = false
+	return s
+
+
+## Options changed the theme: fade the current one out, swap, fade the new one in.
+func switch_theme() -> void:
+	if _leaving: return
+	await fade_to(0.0, 0.8).finished
+	if _leaving or not is_inside_tree(): return
+	stream = pick_stream()
+	if stream != null:
+		play()
+		fade_to(1.0, 2.0)
 
 
 func _exit_tree() -> void:

@@ -4,6 +4,7 @@ extends RefCounted
 
 const PATH := "user://settings.cfg"
 static var master := 0.8        # 0..1
+static var menu_theme := "main" # "main" = Troy's theme (always kept), "custom" = a local file in user://music/
 static var music := 0.7         # 0..1, Music bus (menu theme): default = MenuMusic.TRIM_DB - 3 dB, under the master
 static var sensitivity := 0.002  # radians per pixel
 static var dev_menu := false      # developer menu available (toggle key: backtick)
@@ -26,6 +27,7 @@ static func load_all() -> void:
 	if c.load(PATH) == OK:
 		master = float(c.get_value("audio", "master", master))
 		music = clampf(float(c.get_value("audio", "music", music)), 0.0, 1.0)
+		menu_theme = String(c.get_value("audio", "menu_theme", menu_theme))
 		sensitivity = float(c.get_value("controls", "sensitivity", sensitivity))
 		dev_menu = bool(c.get_value("debug", "dev_menu", dev_menu))
 		graphics = String(c.get_value("video", "graphics", graphics))
@@ -43,6 +45,7 @@ static func save_all() -> void:
 	var c := ConfigFile.new()
 	c.set_value("audio", "master", master)
 	c.set_value("audio", "music", music)
+	c.set_value("audio", "menu_theme", menu_theme)
 	c.set_value("controls", "sensitivity", sensitivity)
 	c.set_value("debug", "dev_menu", dev_menu)
 	c.set_value("video", "graphics", graphics)
