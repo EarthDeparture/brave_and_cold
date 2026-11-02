@@ -117,7 +117,9 @@ func run() -> void:
 	var loaded_pickup:ItemPickup=get_nodes_in_group("pickups").filter(func(p:ItemPickup)->bool:return p.id=="beans")[0]
 	check(absf(loaded_pickup.global_position.y-(loaded.fire_lookout.global_position.y+FireLookout.DECK_Y))<.01,"loading retains dropped item elevation")
 	check(loaded.opening.pantry.count("beans")==4,"loading preserves pantry without double spawn")
-	var legacy:Dictionary=loaded._save_data();legacy.erase("opening")
+	# (2026-11-02: a save that only lost its "opening" block now gets the story rebuilt - test_save_isolation; a save
+	# that records survival mode keeps the legacy survival world)
+	var legacy:Dictionary=loaded._save_data();legacy.erase("opening");legacy["mode"]="survival"
 	loaded.queue_free();await process_frame;await process_frame
 	SaveGame.pending=legacy
 	var old:Node3D=load("res://world/game_world.gd").new();root.add_child(old)
@@ -125,7 +127,7 @@ func run() -> void:
 		await process_frame
 		if old.hud!=null:break
 	freeze(old)
-	check(old.opening==null,"save without opening state retains legacy survival")
+	check(old.opening==null,"survival-mode save without opening state retains legacy survival")
 	old.queue_free();await process_frame;await process_frame
 	print("LOOKOUT_OPENING_TEST failures=",failures)
 	quit(1 if failures else 0)

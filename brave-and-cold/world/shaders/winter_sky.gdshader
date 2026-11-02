@@ -66,7 +66,7 @@ vec4 clouds(vec3 d) {
 	float n = shape * 0.86 + wisps * 0.14;
 	float threshold = 0.67 - coverage * 0.28;
 	float density = smoothstep(threshold-0.015,threshold+0.032,n);
-	density = mix(density, max(density,0.90), smoothstep(0.72,1.0,overcast));
+	density = mix(density, max(density,0.90), smoothstep(0.62,0.86,overcast));
 	vec2 light_vector = normalize(sun_direction.xz+vec2(0.0001));
 	float toward_light = fbm(p + light_vector * 0.28);
 	float depth = smoothstep(threshold,threshold+0.20,n);
@@ -91,7 +91,7 @@ vec4 clouds(vec3 d) {
 		col = mix(col,cloud_light,silver);
 		col = mix(col,cloud_light,high*0.10);
 		density = smoothstep(threshold-0.045,threshold+0.065,n);
-		float storm_deck = smoothstep(0.72,1.0,overcast);
+		float storm_deck = smoothstep(0.62,0.86,overcast);   // cloudy (0.80) is already a near-closed grey deck
 		density = mix(density,max(density,0.82+shape*0.12),storm_deck);
 		density = max(density,high*0.20*(1.0-overcast));
 	}

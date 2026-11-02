@@ -4,6 +4,7 @@ extends RefCounted
 
 const PATH := "user://settings.cfg"
 static var master := 0.8        # 0..1
+static var music := 0.7         # 0..1, Music bus (menu theme): default = MenuMusic.TRIM_DB - 3 dB, under the master
 static var sensitivity := 0.002  # radians per pixel
 static var dev_menu := false      # developer menu available (toggle key: backtick)
 ## Graphics preset. Measured 2026-10-07, GTX 1080 Ti 1080p logging-forest walk (GPU ms):
@@ -24,6 +25,7 @@ static func load_all() -> void:
 	var c := ConfigFile.new()
 	if c.load(PATH) == OK:
 		master = float(c.get_value("audio", "master", master))
+		music = clampf(float(c.get_value("audio", "music", music)), 0.0, 1.0)
 		sensitivity = float(c.get_value("controls", "sensitivity", sensitivity))
 		dev_menu = bool(c.get_value("debug", "dev_menu", dev_menu))
 		graphics = String(c.get_value("video", "graphics", graphics))
@@ -40,6 +42,7 @@ static func load_all() -> void:
 static func save_all() -> void:
 	var c := ConfigFile.new()
 	c.set_value("audio", "master", master)
+	c.set_value("audio", "music", music)
 	c.set_value("controls", "sensitivity", sensitivity)
 	c.set_value("debug", "dev_menu", dev_menu)
 	c.set_value("video", "graphics", graphics)
@@ -50,6 +53,10 @@ static func save_all() -> void:
 
 static func apply() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master, 0.0001)))
+	MenuMusic.ensure_bus()
+	var mb := AudioServer.get_bus_index("Music")
+	AudioServer.set_bus_volume_db(mb, linear_to_db(maxf(music, 0.0001)))
+	AudioServer.set_bus_mute(mb, music <= 0.001)
 
 
 ## Renderer-wide parts of the preset. Scene parts (SSAO, forest shadow proxies) are read by

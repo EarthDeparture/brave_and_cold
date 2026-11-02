@@ -24,6 +24,7 @@ var excluded := 0
 var exclude: Callable  # (x, z) -> bool: skip trees here (roads, buildings)
 const TRUNK_CELL := 8.0
 var _trunks: Dictionary = {}  # Vector2i cell -> Array of Vector3(x, z, radius)
+var _obst: Dictionary = {}    # F1 understory solids (rocks, deadfall, stumps): same grid, never chopped or sight-blocking
 var _near_insts: Array[GeometryInstance3D] = []  # lod0 per chunk/variant
 var _far_insts: Array[GeometryInstance3D] = []   # lod1 card crowns
 var _shadow_proxies: Array[GeometryInstance3D] = []
@@ -188,7 +189,14 @@ func trunks_on_segment(ax: float, az: float, bx: float, bz: float) -> int:
 	return n
 
 
-## Push a circle (x,z,r) out of any trunk it overlaps. Returns corrected xz.
+func add_obstacle(x: float, z: float, r: float) -> void:
+	var ck := Vector2i(int(floor(x / TRUNK_CELL)), int(floor(z / TRUNK_CELL)))
+	if not _obst.has(ck):
+		_obst[ck] = []
+	(_obst[ck] as Array).append(Vector3(x, z, r))
+
+
+## Push a circle (x,z,r) out of any trunk (or understory solid) it overlaps. Returns corrected xz.
 func resolve_trunks(x: float, z: float, r: float) -> Vector2:
 	var p := Vector2(x, z)
 	var cx := int(floor(x / TRUNK_CELL))
@@ -204,7 +212,30 @@ func resolve_trunks(x: float, z: float, r: float) -> Vector2:
 				var l := d.length()
 				if l < minr:
 					p = Vector2(t.x, t.y) + (d / maxf(l, 0.0001)) * minr if l > 0.0001 else p + Vector2(minr, 0)
+	if _obst.is_empty():
+		return p
+	for oz in range(-1, 2):
+		for ox in range(-1, 2):
+			var arr2 = _obst.get(Vector2i(cx + ox, cz + oz))
+			if arr2 == null:
+				continue
+			for t: Vector3 in (arr2 as Array):
+				var d := p - Vector2(t.x, t.y)
+				var minr: float = t.z + r
+				var l := d.length()
+				if l < minr:
+					p = Vector2(t.x, t.y) + (d / maxf(l, 0.0001)) * minr if l > 0.0001 else p + Vector2(minr, 0)
 	return p
+
+
+var clearing_skipped := 0
+var grove_added := 0
+
+
+static func _hash01(a: int, b: int) -> float:
+	var h := (a * 73856093) ^ (b * 19349663)
+	h = (h ^ (h >> 13)) * 1274126177
+	return float((h ^ (h >> 16)) & 0xFFFFFF) / 16777216.0
 
 
 func build(t: Terrain3D, seed_value: int = 1337) -> void:
@@ -267,6 +298,14 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 	habitat.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	habitat.frequency = 0.0035
 	habitat.fractal_octaves = 2
+	# F1 clumps and clearings (TLD: stands broken by openings, tight groves): a stateless noise + position hash, so
+	# the scatter RNG's rolls - and every saved felled-tree key - stay exactly as before
+	var clump := FastNoiseLite.new()
+	clump.seed = seed_value + 911
+	clump.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	clump.frequency = 0.022
+	clump.fractal_octaves = 2
+	var clumped := true   # every profile: tree roots (saves, collision, sight) must not depend on graphics options
 	_mat = mat
 	# chunk key -> per-variant transform arrays
 	var buckets := {}
@@ -307,6 +346,11 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 			var vi := roll % BASE_VARIANT_COUNT
 			if variant_count > BASE_VARIANT_COUNT:
 				vi = _winter_variant(roll, habitat.get_noise_2d(wx, wz), h, slope.get_pixel(px, py).r * 90.0, height_m)
+			var cn := clump.get_noise_2d(wx, wz) if clumped else 0.0
+			var hsh := _hash01(ix, iy)
+			if clumped and hsh > smoothstep(-0.55, -0.15, cn):
+				clearing_skipped += 1
+				continue   # an opening in the stand (no RNG consumed after this point: later trees are unchanged)
 			if not buckets.has(key):
 				var arrays: Array = []
 				for unused in range(variant_count): arrays.append([])
@@ -317,6 +361,28 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 			if not _trunks.has(ck):
 				_trunks[ck] = []
 			(_trunks[ck] as Array).append(Vector3(wx, wz, 0.12 + 0.012 * height_m))
+			if clumped and cn > 0.22 and _hash01(iy + 7919, ix + 104729) < 0.65:
+				# grove core: a younger tree crowded in beside this one (hash-placed, deterministic)
+				var a2 := _hash01(ix * 31 + 7, iy * 17 + 3) * TAU
+				var d2 := 1.7 + 1.3 * _hash01(ix + 3, iy + 5)
+				var x2 := wx + cos(a2) * d2
+				var z2 := wz + sin(a2) * d2
+				var h2: float = terrain.data.get_height(Vector3(x2, 0, z2))
+				if not is_nan(h2) and not (exclude.is_valid() and exclude.call(x2, z2)):
+					var hm2 := height_m * (0.55 + 0.3 * _hash01(ix + 11, iy + 13))
+					var b2 := Basis(Vector3.UP, a2 * 3.7).scaled(Vector3(hm2 * 1.05, hm2, hm2 * 1.05))
+					var key2 := Vector2i(int(floor((x2 + half) / _chunk_m)), int(floor((z2 + half) / _chunk_m)))
+					if not buckets.has(key2):
+						var arrays2: Array = []
+						for unused in range(variant_count): arrays2.append([])
+						buckets[key2] = arrays2
+					buckets[key2][vi].append(Transform3D(b2, Vector3(x2, h2 - 0.15, z2)))
+					tree_count += 1
+					grove_added += 1
+					var ck2 := Vector2i(int(floor(x2 / TRUNK_CELL)), int(floor(z2 / TRUNK_CELL)))
+					if not _trunks.has(ck2):
+						_trunks[ck2] = []
+					(_trunks[ck2] as Array).append(Vector3(x2, z2, 0.12 + 0.012 * hm2))
 
 	if not baked.is_empty():
 		_fill_baked(buckets, variant_count)
@@ -367,7 +433,7 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 				add_child(proxy)
 			_mms[Vector3i(key.x, key.y, vi)] = pair
 	print("FOREST_EXCL ", excluded)
-	print("FOREST_TREES ", tree_count, " chunks ", buckets.size())
+	print("FOREST_TREES ", tree_count, " chunks ", buckets.size(), " clearing_skipped ", clearing_skipped, " grove_added ", grove_added)
 	if variant_count > BASE_VARIANT_COUNT:
 		var counts := {}
 		for key: Vector3i in _mms: counts[VARIANTS[key.z]] = int(counts.get(VARIANTS[key.z], 0)) + (_mms[key][0] as MultiMesh).instance_count

@@ -67,7 +67,7 @@ func apply_hour(h: float) -> void:
 	env.ambient_light_energy = lerpf(pa[10], pb[10], t)
 
 	if weather != null:
-		var o := weather.overcast
+		var o := weather.gloom()   # the legacy rig keeps its balanced look (WX1 raised the visual overcast)
 		var day := clampf(sun.light_energy / 1.5, 0.0, 1.0)
 		var gray := Color(0.60, 0.64, 0.70) * (0.22 + 0.78 * day)
 		gray.a = 1.0
@@ -101,5 +101,5 @@ func gameplay_darkness_at(h: float) -> float:
 			a=_keys[i]; b=_keys[i+1]; break
 	var t := smoothstep(0.0,1.0,(h-float(a[0]))/maxf(float(b[0])-float(a[0]),0.001))
 	var energy := lerpf(a[1][3],b[1][3],t)
-	if weather != null: energy*=1.0-0.75*weather.overcast
+	if weather != null: energy*=1.0-0.75*weather.gloom()
 	return clampf(1.0-energy/0.7,0.0,1.0)

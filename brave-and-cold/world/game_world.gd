@@ -13,6 +13,7 @@ var sky_rig: SkyRig
 var clock := GameClock.new()
 var weather := Weather.new()
 var snowfall: SnowFall
+var understory: ForestUnderstory
 var weather_presentation: Node3D
 var road: RoadNet
 var huts: Array = []
@@ -157,6 +158,10 @@ func _ready() -> void:
 		forest.progress = _sub_progress(0.17, 0.41, "Growing the timber")
 		await forest.build(terrain)
 		forest.progress = Callable()
+		if environment_detail_enabled and opts.get("understory", "1") == "1":
+			understory = ForestUnderstory.new()
+			add_child(understory)
+			understory.build(forest, terrain)
 		if opts.get('plants', '1') == '1':
 			await _stage(0.41, "Scattering brush")
 			plants = PlantField.new()
@@ -251,7 +256,7 @@ func _ready() -> void:
 	SaveGame.pending = {}
 	var loading := not sv.is_empty()
 	opening_state = LookoutAssignment.new()
-	opening_state.enabled = opts.get("lookout","1") != "0" and opts.get("opening","assignment") != "survival" and (not loading or sv.has("opening"))
+	opening_state.enabled = story_enabled(opts, loading, sv)
 	if loading and sv.has("opening"): opening_state.restore(sv.opening.get("state",{}))
 	elif opening_state.enabled: opening_state.new_run(int(opts.get("opening_seed",Time.get_unix_time_from_system())))
 	var baseline_pace: bool = opts.get("opening_pace", "winter") == "baseline"
@@ -536,6 +541,8 @@ func _build_fire_lookout(opts: Dictionary) -> void:
 		fire_lookout.position.y = stair_ground + 0.03
 	fire_lookout.build_foundations(terrain)
 	fire_lookout.build_access_path(terrain)
+	if understory != null and fire_lookout.site != null:
+		understory.prune_polyline(fire_lookout.site.path.points_world_xyz, 2.0)
 	if fire_lookout.access_ribbon!=null:player.walk_ribbons.append(fire_lookout.access_ribbon)
 	player.spatial_structures.append(fire_lookout)
 	fire_lookout.event.connect(_on_opening_event)
@@ -3573,6 +3580,13 @@ func _deertest_step(delta: float) -> void:
 		inv.add('knife')
 		rifle_up = true
 		aim_override = true
+		# a clear line of fire: trunks stop bullets, and the F1 groves can stand in the default heading
+		for k in 36:
+			var fy := player.yaw + deg_to_rad(10.0 * k)
+			var fp := player.position + Vector3(-sin(fy), 0.0, -cos(fy)) * 40.0
+			if forest == null or forest.trunks_on_segment(player.position.x, player.position.z, fp.x, fp.z) == 0:
+				player.yaw = fy
+				break
 		var fwd := Vector3(-sin(player.yaw), 0.0, -cos(player.yaw))
 		var dp := player.position + fwd * 40.0
 		dp.y = terrain.data.get_height(dp)
@@ -3873,7 +3887,7 @@ func _advance_rooms(gs: float) -> void:
 	var outside := clock.ambient_c()
 	var day := 1.0 - sky_rig.gameplay_night_factor if sky_rig != null else 0.0
 	for g: Greenhouse in greenhouses:
-		g.light = Farming.light_factor(day, weather.overcast if weather != null else 0.0)
+		g.light = Farming.light_factor(day, weather.gloom() if weather != null else 0.0)
 		if g.room != null: g.room.sun = g.light
 	for c: RoomClimate in _rooms_unsettled: c.settle(outside)
 	_rooms_unsettled.clear()
@@ -4069,6 +4083,15 @@ func _safe_to_save() -> bool:
 	return true
 
 
+## A save without the lookout story is only a survival-mode world if it says so ("mode"). Older saves never
+## recorded the mode, and a story save that lost its "opening" block (one was overwritten by a test-run world)
+## must get its lookout home, fence, stove, weather station and work orders back - rebuilt fresh - not vanish.
+static func story_enabled(o: Dictionary, loading: bool, sv: Dictionary) -> bool:
+	if o.get("lookout", "1") == "0" or o.get("opening", "assignment") == "survival":
+		return false
+	return not (loading and not sv.has("opening") and String(sv.get("mode", "")) == "survival")
+
+
 func save_game() -> bool:
 	if inv == null or player.dead or player.airborne or _sl_on:
 		return false
@@ -4201,6 +4224,7 @@ func _save_data() -> Dictionary:
 		'injury': player.injury.to_dict(),
 		'deer': _alive_list(deer),
 		'felled': forest.felled.keys() if forest != null else [],
+		'mode': 'story' if opening_state != null and opening_state.enabled else 'survival',
 		'logs': _log_list(),
 		'carcasses': _carcass_list(),
 		'tracks': animal_tracks.log.to_dict(player.global_position) if animal_tracks != null else {},

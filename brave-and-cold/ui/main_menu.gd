@@ -36,6 +36,7 @@ var _load_stage: Label
 const LOAD_BAR_W := 420.0
 var _black: ColorRect
 var _wind: AudioStreamPlayer
+var _music: MenuMusic
 var _starting := false
 # M6 live backdrop: stills first, then the real 3D scene (MenuDiorama) fades in when built.
 var _base: ColorRect
@@ -75,6 +76,8 @@ func _ready() -> void:
 	create_tween().tween_property(_main, "modulate:a", 1.0, 1.4).set_delay(0.7)
 	MenuStyle.quiet_until_ms = Time.get_ticks_msec() + 700  # no tick for the opening auto-focus
 	_wind = AudioStreamPlayer.new(); _wind.stream = Sfx.get_stream("wind"); _wind.volume_db = -40.0; add_child(_wind); _wind.play()
+	if not "autostart" in OS.get_cmdline_user_args() and not "autocontinue" in OS.get_cmdline_user_args():
+		_music = MenuMusic.new(); add_child(_music)   # fades in from silence with the title (4 s)
 	create_tween().tween_property(_wind, "volume_db", -16.0, 2.5)
 	if not _items.is_empty(): _items[0].grab_focus.call_deferred()
 	for a in OS.get_cmdline_user_args():
@@ -295,7 +298,7 @@ func _save_note() -> String:
 	if ck.has("day"): parts.append("Day %d" % int(ck.day))
 	if ck.has("hour"):
 		var h := float(ck.hour); parts.append("%02d:%02d" % [int(h) % 24, int(fmod(h, 1.0) * 60.0)])
-	var mt := FileAccess.get_modified_time(SaveGame.PATH)
+	var mt := FileAccess.get_modified_time(SaveGame.path())
 	if mt > 0:
 		var d := Time.get_datetime_dict_from_unix_time(mt + int(Time.get_time_zone_from_system().get("bias", 0)) * 60)
 		var months := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -401,6 +404,7 @@ func _start() -> void:
 	if _starting: return
 	_starting = true
 	MenuStyle.sound(self, "start")
+	if _music != null: _music.leave()   # 1.6 s fade-out, carried over the scene change (finishes before the world build)
 	if _live and _layers.size() > LOOKOUT_STILL:
 		# The loading screen keeps the still: the lookout still is the same shot as the live
 		# camera, so cross back to it (0.4 s) and drop the 3D scene before the world loads.
@@ -440,12 +444,17 @@ func _start() -> void:
 			await get_tree().process_frame
 		var packed := ResourceLoader.load_threaded_get(GAME) as PackedScene
 		print("LOAD_STAGE scene %d ms" % (Time.get_ticks_msec() - t0))
+		# the world build holds the main thread for seconds: the music must be silent before it starts, or the
+		# fade tween stalls and the theme hangs at half volume through the first build stages
+		while MenuMusic.current != null and is_instance_valid(MenuMusic.current) and MenuMusic.current.gain > 0.001:
+			await get_tree().process_frame
 		if packed != null:
 			get_tree().change_scene_to_packed(packed)
 			return
 	get_tree().change_scene_to_file(GAME)
 
 func _quit() -> void:
+	if _music != null: _music.fade_to(0.0, 0.5)
 	var tw := create_tween(); tw.tween_property(_black, "modulate:a", 1.0, 0.5)
 	await tw.finished
 	get_tree().quit()

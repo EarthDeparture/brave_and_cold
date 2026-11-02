@@ -122,6 +122,9 @@ func _process(delta: float) -> void:
 	_pm.gravity = Vector3(wd.x * 0.35, -0.5 - 0.6 * p, wd.y * 0.35)
 	_pm.initial_velocity_max = 3.6 + weather.wind * 0.12
 	global_position = follow.global_position + Vector3(0.0, 6.0, 0.0) - Vector3(wd.x, 0.0, wd.y) * 0.6
+	if _winter_material != null:
+		_winter_material.set_shader_parameter("wind_vel", Vector3(wd.x, -1.5 - 2.0 * p, wd.y))
+		_winter_material.set_shader_parameter("streak", clampf((weather.wind - 5.0) / 12.0, 0.0, 1.0))
 	if _far != null:
 		_far.emitting = emitting
 		_far.amount_ratio = amount_ratio

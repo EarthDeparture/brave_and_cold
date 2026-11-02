@@ -94,8 +94,21 @@ def build(name,cfg,far):
  seed,tiers,radius,droop,start,load=cfg;rng=random.Random(seed);m=Mesh(name)
  lean=Vector((.045 if seed==3079 else rng.uniform(-.015,.015),rng.uniform(-.012,.012),0))
  def trunk(z):return Vector((0,0,z))+lean*z*z
- zs=[0,.25,.50,.75,1]
- m.loft([trunk(z) for z in zs],[.016*(1-z*.97) for z in zs],(*BARK,.10),4 if far else 8)
+ # F2: root flare (a straight post read as a planted pole) and 10 sides near
+ zs=[0,.012,.03,.25,.50,.75,1]
+ flare=lambda z:1.0+0.9*math.exp(-z/.011)
+ m.loft([trunk(z) for z in zs],[.016*(1-z*.97)*flare(z) for z in zs],(*BARK,.10),4 if far else 10)
+ if not far:
+  # F2: dead lower branches - the bare grey twig stubs that bristle on the lower trunk of every TLD spruce
+  first=start-.02
+  for k in range(int(rng.uniform(9,14))):
+   z=rng.uniform(.07,max(.08,first))
+   ang=rng.uniform(0,math.tau)
+   length=rng.uniform(.025,.075)*(1.0-z*.6)
+   d=Vector((math.cos(ang),math.sin(ang),-rng.uniform(.15,.55))).normalized()
+   a=trunk(z)+Vector((math.cos(ang),math.sin(ang),0))*.010
+   kink=a+d*length*.55+Vector((0,0,rng.uniform(-.01,.006)))
+   m.loft([a,kink,a+d*length],[.0028,.0016,.0004],(*BARK,.10),3)
  for tier in range(tiers):
   f=tier/(tiers-1);z=start+(.94-start)*f
   profile=(math.sin((f*.84+.13)*math.pi)**.72 if seed==1031 else (1-f)**.82)

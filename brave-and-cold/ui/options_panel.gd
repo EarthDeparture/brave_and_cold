@@ -20,6 +20,9 @@ func _init() -> void:
 		Settings.master = v
 		Settings.apply())
 	_first = vol
+	_slider(grid, "Music volume", 0.0, 1.0, Settings.music, func(v: float) -> void:
+		Settings.music = v
+		Settings.apply())
 	_slider(grid, "Mouse sensitivity", 0.0005, 0.006, Settings.sensitivity, func(v: float) -> void: Settings.sensitivity = v)
 	grid.add_child(_label("Graphics"))
 	var gfx := OptionButton.new()

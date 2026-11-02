@@ -1,6 +1,9 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 uniform vec3 flake_tint = vec3(0.8,0.86,0.93);
+// WX1: wind-driven snow smears into streaks along the wind (a blizzard read as a still white fog with no snow in it)
+uniform vec3 wind_vel = vec3(0.0);   // world m/s
+uniform float streak = 0.0;          // 0 = round flakes .. 1 = full storm streaks
 // The player's torch / weapon light (GameWorld._update_beams): flakes inside the cone catch it. This is how a beam
 // reads in falling snow - a sparkling cone of lit flakes - far more than any haze shaft.
 global uniform vec4 player_lamp_pos;   // xyz, w = strength (0 off)
@@ -32,6 +35,19 @@ void vertex() {
 		MODEL_MATRIX[3]);
 	MODELVIEW_MATRIX = VIEW_MATRIX * facing;
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+	if (streak > 0.001) {
+		// view-space billboard stretched along the wind as it crosses the screen (exposure blur)
+		vec3 cv = (VIEW_MATRIX * vec4(flake_position, 1.0)).xyz;
+		vec3 wv = (VIEW_MATRIX * vec4(wind_vel, 0.0)).xyz;
+		vec2 w2 = wv.xy / max(-cv.z, 0.5);   // screen-space angular speed
+		float wl = length(w2);
+		vec2 ax = wl > 0.0001 ? w2 / wl : vec2(1.0, 0.0);
+		vec2 pp = vec2(-ax.y, ax.x);
+		float s = length(MODEL_MATRIX[0].xyz);
+		float len = 1.0 + streak * min(wl * 2.2, 9.0);
+		vec2 off = ax * VERTEX.x * s * len + pp * VERTEX.y * s * (1.0 + 0.35 * streak);
+		POSITION = PROJECTION_MATRIX * vec4(cv + vec3(off, 0.0), 1.0);
+	}
 }
 void fragment() {
 	for (int i=0;i<16;i++) {

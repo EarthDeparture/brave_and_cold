@@ -81,8 +81,8 @@ func apply_hour(h: float) -> void:
 	var horizon := Color(0.074,0.104,0.175).lerp(Color(0.66,0.79,0.88),day)
 	horizon = horizon.lerp(Color(0.66,0.45,0.46),warm*0.55)
 	var grey := Color(0.070,0.085,0.125).lerp(Color(0.54,0.61,0.68),day)
-	zenith = zenith.lerp(grey.darkened(0.22),o*0.87)
-	horizon = horizon.lerp(grey.lightened(0.08),o*0.90)
+	zenith = zenith.lerp(grey.darkened(0.22),minf(1.0,o*1.05))   # (x0.87 left a blue tint in a full overcast)
+	horizon = horizon.lerp(grey.lightened(0.08),minf(1.0,o*1.05))
 	var lit := Color(0.10,0.135,0.22).lerp(Color(0.94,0.96,0.97),day)
 	lit = lit.lerp(Color(1.0,0.69,0.44),warm*0.8)
 	var shade := Color(0.037,0.052,0.10).lerp(Color(0.36,0.46,0.60),day)
@@ -109,7 +109,14 @@ func apply_hour(h: float) -> void:
 	env.ambient_light_color = env.ambient_light_color.lerp(grey,o*0.60)
 	env.ambient_light_energy = lerpf(0.23,0.72,day)+o*day*0.20
 	env.fog_light_color = horizon.lerp(shade,0.12)
-	env.fog_density = (0.00055 + warm*0.0002)*(1.0+o*1.4+precipitation*18.0)
+	# a storm is a grey-white wall, not a white page: darker fog so the driven snow reads against it
+	var storm := 1.0-smoothstep(60.0,500.0,weather.visibility if weather != null else 6000.0)
+	env.fog_light_color = env.fog_light_color.lerp(grey.darkened(0.12),storm*0.7)
+	var vis := weather.visibility if weather != null else 6000.0
+	# aerial haze, or the storm: exponential fog reaching ~95 % at the weather's visibility (3 / vis)
+	env.fog_density = maxf((0.00055 + warm*0.0002)*(1.0+o*1.4), 3.0/maxf(vis,1.0))
+	# in falling snow the sky is hidden by the same fog (fog_sky_affect 0 kept a blue sky above a blizzard)
+	env.fog_sky_affect = 1.0-smoothstep(60.0,900.0,vis)
 	env.fog_light_energy = 0.8
 	var haze := env.fog_light_color.srgb_to_linear()*env.fog_light_energy
 	material.set_shader_parameter("haze_color",Vector3(haze.r,haze.g,haze.b))

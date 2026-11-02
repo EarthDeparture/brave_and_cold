@@ -69,7 +69,7 @@ func home_point(p: Vector3) -> Vector3:
 	return world.fire_lookout.to_global(p + Vector3.UP * FireLookout.DECK_Y)
 func build(w: Node3D, assignment: LookoutAssignment, saved: Dictionary = {}) -> void:
 	world = w; state = assignment
-	state.solar_overcast=world.weather.overcast
+	state.solar_overcast=world.weather.gloom()
 	_audio_captions=state.audio_clips
 	var tower: FireLookout = world.fire_lookout
 	boundary = RefugeBoundary.new(); tower.add_child(boundary); boundary.build(world.terrain)
@@ -186,7 +186,7 @@ func starting_gear(baseline_pace := false) -> void:
 	world._say("Your charged walkie is on the desk. Take it to hear dispatch and public news outside.")
 	update_presentation()
 func advance(game_s: float) -> void:
-	state.advance_to(world.clock.total_game_s,world.weather.overcast,world.weather.precip)
+	state.advance_to(world.clock.total_game_s,world.weather.gloom(),world.weather.precip)
 	fire.advance(game_s)
 	if world.has_method("air_at"): pantry.spoilage_rate = Spoilage.rate_c(world.air_at(world.fire_lookout.to_global(Vector3(0, FireLookout.DECK_Y + 1.0, 0))))  # the lookout room's air (the shelf sits in the wall margin)
 	pantry.tick(game_s)
