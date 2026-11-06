@@ -68,6 +68,7 @@ func run() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("only="): only = a.trim_prefix("only=")
 	root.size = Vector2i(1600, 900); SaveGame.pending = {}; seed(20261029)
+	Settings.load_all(); Settings.graphics = "quality"   # reviews compare on the Quality preset (tests no longer read the player's settings)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	w = load("res://world/game_world.gd").new(); root.add_child(w)
 	for f in 1200:

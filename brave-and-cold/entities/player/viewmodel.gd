@@ -36,6 +36,7 @@ const ROLLS_L := [-45.0, -30.0, -15.0, 0.0, 15.0, 30.0, 45.0]
 const SLIDES_L := [0.0, -0.05, -0.10, -0.15]
 const MAG_ROT := Vector3(-45.0, -15.0, 0.0)   # deg (x, y, z) about the palm, magazine hand (swept: 53 -> 21 deg)
 const BOLT_CANT := 12.0            # deg the rifle rolls (bolt side up) while the bolt is worked
+const AXE_SCALE := 1.0             # was 1.2: a 0.62 m hatchet filled a quarter of the frame; 0.52 m is a real camp hatchet
 const AXE_CLAMP := 0.0             # hatchet: no clamp - the authored hammer grip reads right (side / top reviewed);
                                   # the bend metric (rig +Z) does not hold for ToolGrip and reads ~90 deg
 const ROLLS_KNOB := [-30.0, -15.0, 0.0, 15.0, 30.0]   # bolt hand: past this it rolls over the scope eyepiece
@@ -474,7 +475,12 @@ func _pose_watch(k:float)->void:
 	var target:=Transform3D(Basis(x,z.cross(x),z),wrist)
 	_left.transform=target;_left.pose("Fist","Open",.20)
 	_aim_sleeve(_sl_l,target,Vector3.ZERO,elbow)
-	watch.transform=target*Transform3D(Basis.IDENTITY,Vector3(0,0,.026))
+	# H1: the forearm now runs to the IK elbow, not along the hand's +Z, so the strap rides the real forearm axis
+	# (in the hand frame it hung off the wrist as a loose ring)
+	var fe: Vector3 = ik.l.get("elbow", target * Vector3(0, 0, .3))
+	var fz := (fe - target.origin).normalized()
+	var fx := (target.basis.x - fz * target.basis.x.dot(fz)).normalized()
+	watch.transform = Transform3D(Basis(fx, fz.cross(fx), fz), target.origin + fz * .030)
 	if game_clock!=null:
 		watch_hour.rotation.y=-TAU*fposmod(game_clock.hour,12)/12
 		watch_minute.rotation.y=-TAU*fposmod(game_clock.hour,1)
@@ -667,7 +673,7 @@ func _pose_axe(base: Transform3D) -> void:
 	var shoulder := Vector3(0.20, -0.30, 0.12)
 	var rot := Basis(Vector3.RIGHT, deg_to_rad(a.x)) * Basis(Vector3.UP, deg_to_rad(a.y)) * Basis(Vector3.BACK, deg_to_rad(-a.y * 0.8))
 	var w := base * _about(shoulder, rot) * Transform3D(rest, Vector3(0.24, -0.13, -0.40))
-	_axe.transform = w.scaled_local(Vector3.ONE * 1.2)
+	_axe.transform = w.scaled_local(Vector3.ONE * AXE_SCALE)
 	_right.transform = w * Transform3D(Basis(Vector3.DOWN, Vector3.FORWARD, Vector3.RIGHT), AXE_WRIST)
 	_right.pose("ToolGrip")
 	# the hand may turn about / slide along the handle (tool +Y) to suit the arm

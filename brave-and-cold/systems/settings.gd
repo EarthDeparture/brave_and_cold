@@ -3,6 +3,10 @@ extends RefCounted
 ## Persistent user settings (user://settings.cfg).
 
 const PATH := "user://settings.cfg"
+const TEST_PATH := "user://test_settings.cfg"   # P7: test / review runs never read or write the player's settings
+
+static func path() -> String:
+	return TEST_PATH if SaveGame.is_test_run() and not OS.get_cmdline_user_args().has("user_settings") else PATH
 static var master := 0.8        # 0..1
 static var menu_theme := "main" # "main" = Troy's theme (always kept), "custom" = a local file in user://music/
 static var music := 0.7         # 0..1, Music bus (menu theme): default = MenuMusic.TRIM_DB - 3 dB, under the master
@@ -24,7 +28,7 @@ static func load_all() -> void:
 		return
 	_loaded = true
 	var c := ConfigFile.new()
-	if c.load(PATH) == OK:
+	if c.load(path()) == OK:
 		master = float(c.get_value("audio", "master", master))
 		music = clampf(float(c.get_value("audio", "music", music)), 0.0, 1.0)
 		menu_theme = String(c.get_value("audio", "menu_theme", menu_theme))
@@ -33,6 +37,8 @@ static func load_all() -> void:
 		graphics = String(c.get_value("video", "graphics", graphics))
 		track_hints = bool(c.get_value("gameplay", "track_hints", track_hints))
 		stealth_eye = bool(c.get_value("gameplay", "stealth_eye", stealth_eye))
+	for a: String in OS.get_cmdline_user_args():   # explicit override for probes / reviews
+		if a.begins_with("graphics="): graphics = a.substr(9)
 	if not GRAPHICS.has(graphics):
 		graphics = "balanced"
 	for arg: String in OS.get_cmdline_user_args():   # benchmarks / captures: graphics=quality
@@ -51,7 +57,7 @@ static func save_all() -> void:
 	c.set_value("video", "graphics", graphics)
 	c.set_value("gameplay", "track_hints", track_hints)
 	c.set_value("gameplay", "stealth_eye", stealth_eye)
-	c.save(PATH)
+	c.save(path())
 
 
 static func apply() -> void:

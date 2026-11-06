@@ -22,6 +22,10 @@ func run() -> void:
 	check(not GW.story_enabled({}, true, {"mode": "survival"}), "a real survival save stays survival")
 	check(not GW.story_enabled({"opening": "survival"}, false, {}), "opening=survival runs stay survival")
 	check(GW.story_enabled({}, true, {"opening": {}, "mode": "story"}), "a story save keeps its story")
+	var cfg_before := FileAccess.get_modified_time(Settings.PATH) if FileAccess.file_exists(Settings.PATH) else -1
+	Settings.load_all(); Settings.save_all()
+	var cfg_after := FileAccess.get_modified_time(Settings.PATH) if FileAccess.file_exists(Settings.PATH) else -1
+	check(Settings.path() == Settings.TEST_PATH and cfg_before == cfg_after, "a test run reads and writes %s, never the player's settings.cfg" % Settings.path())
 	SaveGame.delete()
 	print("SAVE_ISOLATION_TEST checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures else 0)

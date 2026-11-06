@@ -4,6 +4,7 @@ render_mode cull_disabled;
 uniform vec3 haze_color = vec3(0.7, 0.78, 0.86);
 uniform float haze_density = 0.0001;
 uniform float haze_floor = 0.0;
+uniform float night = 0.0;   // far moonlit snow read brighter than the night sky: dim it and sink it into the haze
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -19,9 +20,10 @@ void fragment() {
 	float speck = mix(1.0, 0.60 + 0.80 * vn(wp.xz * 0.09), forest);
 	float strata = mix(1.0, 0.75 + 0.5 * vn(vec2(wp.y * 0.08, wp.x * 0.002 + wp.z * 0.002)), smoothstep(0.45, 0.30, lum) * (1.0 - forest));
 	ALBEDO = COLOR.rgb * broad * speck * strata;
+	ALBEDO *= mix(1.0, 0.42, night);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	float d = length(VERTEX);
-	float k = max(1.0 - exp(-d * haze_density), haze_floor);
+	float k = max(max(1.0 - exp(-d * haze_density), haze_floor), 0.45 * night);
 	FOG = vec4(haze_color, k);
 }

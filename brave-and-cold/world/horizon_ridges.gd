@@ -106,7 +106,9 @@ func _process(_dt: float) -> void:
 	# falling snow / storm: the far land is gone (its haze never matched the fogged-out sky: a flat pale band)
 	visible = env.fog_density < 0.0015
 	if not visible: return
-	var c := env.fog_light_color * env.fog_light_energy * 0.88   # the scene fog colour reads brighter than the graded sky horizon
+	var nk := 1.0 - smoothstep(0.30, 0.60, env.ambient_light_energy)
+	var c := env.fog_light_color * env.fog_light_energy * 0.88 * lerpf(1.0, 0.40, nk)   # fog colour reads brighter than the graded sky horizon (night most)
 	_mat.set_shader_parameter("haze_color", Vector3(c.r, c.g, c.b))
 	_mat.set_shader_parameter("haze_density", env.fog_density * HAZE_SCALE)
+	_mat.set_shader_parameter("night", 1.0 - smoothstep(0.30, 0.60, env.ambient_light_energy))
 	_mat.set_shader_parameter("haze_floor", 1.0 - exp(-env.fog_density * 2400.0) if env.fog_density > 0.004 else 0.0)   # storms still bury them

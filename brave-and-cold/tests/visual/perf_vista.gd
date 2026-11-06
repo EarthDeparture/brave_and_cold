@@ -4,6 +4,7 @@ var w: Node3D
 func _initialize() -> void: call_deferred("run")
 func run() -> void:
 	root.size = Vector2i(1600, 900); SaveGame.pending = {}
+	Settings.load_all(); Settings.graphics = "quality"   # reviews compare on the Quality preset (tests no longer read the player's settings)
 	w = load("res://world/game_world.gd").new(); root.add_child(w)
 	for f in 1500:
 		await process_frame

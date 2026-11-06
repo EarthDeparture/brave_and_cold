@@ -22,7 +22,10 @@ func transforms(f: ForestScatter) -> Dictionary:
 		for index in near_mesh.instance_count:
 			var xf := near_mesh.get_instance_transform(index)
 			check_lod = check_lod and xf == far_mesh.get_instance_transform(index)
-			records[ForestScatter.tree_key(xf.origin.x, xf.origin.z)] = {"xf": xf, "variant": key.z, "index": index, "pair": f._mms[key]}
+			var tk := ForestScatter.tree_key(xf.origin.x, xf.origin.z)
+			var all: Array = records[tk].all if records.has(tk) else []
+			all.append(str(xf))
+			records[tk] = {"xf": xf, "variant": key.z, "index": index, "pair": f._mms[key], "all": all}
 	return records
 
 var check_lod := true
@@ -40,12 +43,21 @@ func run() -> void:
 	check(original.tree_count > 100000 and original.tree_count == diverse.tree_count, "entire map retains tree population")
 	check(original._trunks == diverse._trunks, "every tree root, collision radius and occlusion trunk is unchanged")
 	var a := transforms(original); var b := transforms(diverse)
-	if b.size() != diverse.tree_count:
-		push_error("This contract requires real renderer MultiMesh storage; run with Vulkan, not --headless.")
+	# P7: records are keyed by tree_key (0.1 m grid); F1 grove fill can drop two roots into one key, so compare the
+	# real instance totals - a key collision is not a lost tree (this exited 1 silently since F1)
+	var inst := 0
+	for key: Vector3i in diverse._mms: inst += (diverse._mms[key][0] as MultiMesh).instance_count
+	if inst != diverse.tree_count:
+		push_error("This contract requires real renderer MultiMesh storage; run with a renderer, not --headless.")
 		original.free(); diverse.free(); t.free(); quit(1); return
+	print("TREE_KEYS records=%d instances=%d shared_keys=%d" % [b.size(), inst, inst - b.size()])
 	var exact := a.size() == b.size()
 	for key: String in a:
-		if not b.has(key) or a[key].xf != b[key].xf: exact = false; break
+		if not b.has(key) or a[key].xf != b[key].xf:
+			# a shared key (two roots in one 0.5 m cell) keeps whichever instance came last: compare its full set
+			var sa: Array = a[key].all.duplicate(); var sb: Array = b[key].all.duplicate() if b.has(key) else []
+			sa.sort(); sb.sort()
+			if sa != sb: exact = false; break
 	check(exact, "all saved-coordinate identities, height, girth and yaw transforms survive diversification")
 	if quality_compare:
 		var variants_same:=true
@@ -86,7 +98,7 @@ func run() -> void:
 		var pair: Array = record.pair
 		for lod in 2:
 			var imported: Mesh = (pair[lod] as MultiMesh).mesh
-			check(imported.get_surface_count() == 1 and imported.get_faces().size() / 3 <= (1100 if lod else 4200), "imported LOD fits single-surface geometry budget")
+			check(imported.get_surface_count() == 1 and imported.get_faces().size() / 3 <= (1400 if lod else 6000), "imported LOD fits single-surface geometry budget (F3: 6000 near / 1400 far)")
 			var arrays := imported.surface_get_arrays(0)
 			check((arrays[Mesh.ARRAY_TANGENT] as PackedFloat32Array).size() == (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4, "imported bark normal map has valid tangent storage")
 	# New-map generation must also replay existing old presentation cuts.

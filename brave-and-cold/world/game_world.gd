@@ -281,6 +281,8 @@ func _ready() -> void:
 	_place_cabin(home)
 	_build_hamlet(home)
 	_build_store()
+	if opts.get('town', '1') == '1':   # P6: poles + lines, wrecks, oil tank, mailboxes, fence along the road corridor
+		town = preload("res://world/town_dressing.gd").new(); town.name = "TownDressing"; add_child(town); town.build(self)
 	_build_huts()
 	_build_ice_holes()
 	if not loading and (not instant_bullets or opts.has('rifles')): _place_rifle_caches()
@@ -1214,6 +1216,7 @@ func _loot_store(st: Store, i: int) -> void:
 	_say('Found: ' + ', '.join(got))
 
 
+var town = null   # P6 TownDressing
 var hamlet_plan: Array = []   # [{x, z, yaw}] planned BEFORE the forest so trees keep out of it
 var hamlet_extra: Array = []  # [{kind, x, z, yaw}] woodshed / outhouse
 var outbuildings: Array = []

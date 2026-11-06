@@ -94,7 +94,7 @@ func run() -> void:
 			var local:Vector3=inverse*(vm._right.transform*point)
 			if absf(local.y)>.04:continue
 			var radial:float=pow(pow(absf(local.x/.0122),2.4)+pow(absf((local.z-.002)/.0168),2.4),1/2.4)
-			var distance:float=(radial-1)*.0122*1.2
+			var distance:float=(radial-1)*.0122*vm.AXE_SCALE
 			penetration=maxf(penetration,-distance)
 			if absf(distance)<.004:touching+=1
 		print("NEW_SHAFT_CONTACT gloves=",gloved," overlap_m=",penetration," contact_vertices=",touching)
