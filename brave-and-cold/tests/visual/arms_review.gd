@@ -107,4 +107,5 @@ func run() -> void:
 		vm.swing(true); vm.freeze_t = 0.30; vm._swing_t = 0.30; await frames(4); await shot("axe_swing"); vm.freeze_t = -1.0; vm._swing_t = -1.0
 		vm.mode = "fists"; vm._cur = "fists"; await frames(20); await shot("fists_idle")
 		vm.torch_on = true; await frames(20); await shot("torch"); vm.torch_on = false
+		vm.mode = "none"; vm._cur = "none"; vm.watch_override = true; await frames(150); await shot("watch_empty"); vm.watch_override = false
 	quit(0)

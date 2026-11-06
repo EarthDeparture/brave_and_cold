@@ -150,6 +150,12 @@ func _ready() -> void:
 	_su_r = _sl_r.duplicate() as MeshInstance3D; add_child(_su_r)
 	_su_l = _sl_l.duplicate() as MeshInstance3D; add_child(_su_l)
 	_axe = _pick(AXE, "vm_axe")
+	# P1: forged head (ground bevel, hammer scale, rust) - the uniform glossy steel mirrored the sky as a blue block
+	for i in _axe.mesh.get_surface_count():
+		var am := _axe.get_surface_override_material(i)
+		if am != null and am.resource_name == "vm_steel":
+			var hm := ShaderMaterial.new(); hm.shader = preload("res://entities/player/vm_axe_head.gdshader"); hm.resource_name = "vm_axe_head"
+			_axe.set_surface_override_material(i, hm)
 	_hammer = _pick("res://assets/survival_props/work_hammer.glb", "work_hammer")
 	_hammer.visible = false
 	_rifle = WeaponPresentation.new(); add_child(_rifle); _rifle.set_weapon(weapon_id)
@@ -210,6 +216,14 @@ func _take_part(root: Node, node_name: String) -> MeshInstance3D:
 	found.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(found)
 	return found
+
+
+## P1: bring a lowered / holstered hand or tool straight up (an attack from the empty view swings at once,
+## rising from below instead of waiting for the lower-then-raise equip cycle)
+func raise_now(m: String) -> void:
+	if _cur == m: return
+	mode = m; _cur = m
+	_equip = minf(_equip, 0.35)
 
 
 func swing(has_axe: bool, speed := 1.0) -> void:
@@ -384,7 +398,8 @@ func _process(delta: float) -> void:
 	var inspecting:bool=(watch_override or Input.is_physical_key_pressed(KEY_T)) and not player.ui_open and not working and player.aim_k<.1 and _swing_t<0 and _fire_t<0
 	_watch_k=move_toward(_watch_k,1.0 if inspecting else 0.0,delta*3.5)
 	base.origin.y-=_watch_k*.52
-	var shown := work_kind if working else (_cur if _equip > 0.0 else "")
+	# P1: "none" = empty view (TLD shows no hands until something is used)
+	var shown := work_kind if working else (_cur if _equip > 0.0 and _cur != "none" else "")
 	_hammer.visible = shown == "hammer"
 	_axe.visible = shown in ["axe", "split", "chop"]
 	_rifle.visible = shown == "rifle"
@@ -415,11 +430,11 @@ func _process(delta: float) -> void:
 	if _torch != null: _torch.visible = holding_torch
 	if holding_torch: _pose_torch(base)
 	elif torch_beam != null and not torch_on: pass
-	_su_r.visible = _sl_r.visible and _right.visible
-	_su_l.visible = _sl_l.visible and _left.visible
 	watch.visible=_watch_k>.01 and not player.ui_open
 	if watch.visible:
 		_pose_watch(_watch_k)
+	_su_r.visible = _sl_r.visible and _right.visible
+	_su_l.visible = _sl_l.visible and _left.visible
 
 ## Left hand holding the flashlight low and forward, beam toward the view centre; the fist's
 ## knuckle line is tilted down from the beam (wrist bent), forearm runs down and back to the elbow.

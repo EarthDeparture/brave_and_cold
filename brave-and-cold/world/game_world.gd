@@ -2845,6 +2845,8 @@ func _attack() -> void:
 	var axe := inv.count("axe") > 0
 	_attack_cd = 0.9 if axe else 0.7
 	swing_n += 1
+	melee_up_t = MELEE_LOWER_S
+	viewmodel.raise_now("axe" if axe else "fists")
 	viewmodel.swing(axe)
 	var dmg := (AXE_DAMAGE * lerpf(0.5, 1.0, inv.condition("axe")) if axe else FIST_DAMAGE)
 	noise_bus.emit_noise(player.position, NoiseBus.RADIUS_AXE if axe else 10.0, player)
@@ -4447,10 +4449,19 @@ func _print_state() -> void:
 	print('STATE pos=(%.1f,%.1f) hp=%.0f cal=%.0f core=%.2f hour=%.2f wood=%d matches=%d worn=%s fires=%d fuel=%.0f wolves=%d zombies=%d deer=%d deer0hp=%.0f' % [player.position.x, player.position.z, player.health, needs.calories, body.core, clock.hour, inv.count('wood') if inv else -1, inv.count('matches') if inv else -1, inv.jacket() if inv else '?', campfires.size(), campfires[0].fuel_s if campfires.size() > 0 else -1.0, wolves.size(), zombies.size(), deer.size(), deer[0].hp if deer.size() > 0 else -1.0])
 
 
+## P1: hands / hatchet stay down (empty view, TLD) until used; they lower again after this long idle
+const MELEE_LOWER_S := 6.0
+var melee_up_t := 0.0
+var _vm_prev_ms := 0
 func _update_viewmodel() -> void:
 	if viewmodel == null:
 		return
-	var m := 'fists'
+	var now_ms := Time.get_ticks_msec()
+	melee_up_t = maxf(0.0, melee_up_t - minf(0.25, float(now_ms - _vm_prev_ms) / 1000.0)); _vm_prev_ms = now_ms
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not rifle_up and player != null and not player.ui_open:
+		melee_up_t = maxf(melee_up_t, 2.0)   # guard raises the fists / hatchet
+	if player != null and player.struggling: melee_up_t = maxf(melee_up_t, 1.0)   # a struggle shows the hands
+	var m := 'fists' if melee_up_t > 0.0 else 'none'
 	player.needs=needs
 	viewmodel.game_clock=clock
 	viewmodel.glove_item = String(inv.extra.get('hands', '')) if inv != null else ''
@@ -4459,7 +4470,7 @@ func _update_viewmodel() -> void:
 		if rifle_up and inv.count('rifle') > 0:
 			m = 'rifle'
 		elif inv.count('axe') > 0:
-			m = 'axe'
+			m = 'axe' if melee_up_t > 0.0 else 'none'
 		var rid := inv.rifle_id()
 		if rid != '' and viewmodel.weapon_id != rid: viewmodel.weapon_id = rid
 		if rid != '': player.aim_fovs = RifleDB.zoom(rid)
@@ -4475,6 +4486,7 @@ func _run_vmtest() -> void:
 		inv.add('rifle')
 		inv.add('ammo', 5)
 		rifle_up = true
+	melee_up_t = 1e9   # captures show the raised tool
 	_update_viewmodel()
 	viewmodel._cur = viewmodel.mode
 	viewmodel._equip = 1.0
