@@ -37,7 +37,8 @@ void fragment(){
         float grain=sin(UV.x*114.0+sin(UV.y*13.0)*1.4)*sin(UV.x*41.0+UV.y*2.0);
         ALBEDO=COLOR.rgb*(.86+.14*grain);
     }else{
-        vec2 bark_uv=vec2(.02+UV.x*.46+step(.15,surface_kind)*.5,UV.y);
+        // P5b: two bark tiles round the trunk (one stretched the plates 2.5x wide: cartoon pebbles)
+        vec2 bark_uv=vec2(.02+fract(UV.x*2.0)*.46+step(.15,surface_kind)*.5,UV.y*1.6);
         ALBEDO=COLOR.rgb*texture(diversity_bark,bark_uv).rgb;
         NORMAL_MAP=texture(diversity_bark_normal,bark_uv).rgb;
     }

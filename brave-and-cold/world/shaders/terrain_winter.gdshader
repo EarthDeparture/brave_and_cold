@@ -73,6 +73,10 @@ uniform float fm_near = 500.0;
 uniform float fm_far = 1400.0;
 uniform float treeline = 780.0;
 uniform vec3 forest_color : source_color = vec3(0.11, 0.145, 0.15);
+uniform vec2 wind_dir = vec2(0.8, 0.6);
+uniform float ripple_amp = 0.045;
+uniform float sastrugi_amp = 0.070;
+uniform float sparkle_k = 0.0;   // set from the sun each frame (GameWorld)
 uniform float blend_sharpness : hint_range(0, 1) = 0.5;
 uniform bool flat_terrain_normals = false;
 uniform bool enable_projection = true;
@@ -685,6 +689,37 @@ void fragment() {
 	ROUGHNESS = roughness;
 	SPECULAR = 1. - mat.normal_rough.a;
 	// Repack final normal map value.
+	// ---- P5b snow micro-relief: wind ripples (fine, wind-aligned, warped) + sastrugi (broad, sharp-crested),
+	// only on bright snow, faded out by 140 m; plus view-dependent sparkle in sun. Smooth snow read as a white page.
+	{
+		float lum = dot(ALBEDO, vec3(0.299, 0.587, 0.114));
+		// open snow at distance: scattered scrub (willow, alder, buried saplings) so open ground is not a blank page
+		float fk_o = smoothstep(160.0, 650.0, v_vertex_xz_dist);
+		vec2 cuv2 = (v_vertex.xz + vec2(map_half)) / (2.0 * map_half);
+		if (fk_o > 0.001 && all(greaterThanEqual(cuv2, vec2(0.0))) && all(lessThanEqual(cuv2, vec2(1.0)))) {
+			float sh = smoothstep(0.64, 0.80, texture(noise_texture, v_vertex.xz * 0.11).r) * smoothstep(0.40, 0.68, texture(noise_texture, v_vertex.xz * 0.006 + 0.4).r);
+			ALBEDO = mix(ALBEDO, vec3(0.19, 0.17, 0.15), sh * fk_o * 0.6 * smoothstep(0.6, 0.8, lum));
+		}
+		float snow_m = smoothstep(0.55, 0.75, lum) * smoothstep(140.0, 40.0, v_vertex_xz_dist) * clamp(w_normal.y * 2.0 - 0.6, 0.0, 1.0);
+		if (snow_m > 0.001) {
+			vec2 wd = normalize(wind_dir);
+			vec2 xz = v_vertex.xz;
+			float warp = texture(noise_texture, xz * 0.013).r * 6.0;
+			float ph1 = dot(xz, wd) * 2.6 + warp;                         // ripples ~2.4 m apart
+			vec2 g1 = cos(ph1) * 2.6 * wd;
+			float ph2 = dot(xz, vec2(-wd.y, wd.x)) * 0.31 + texture(noise_texture, xz * 0.004).r * 9.0;
+			float sharp = pow(0.5 + 0.5 * sin(ph2), 3.0);                    // sastrugi: broad, sharp-crested
+			vec2 g2 = cos(ph2) * 0.31 * vec2(-wd.y, wd.x) * 3.0 * sharp;
+			vec2 g = (g1 * ripple_amp + g2 * sastrugi_amp) * snow_m;
+			mat.normal_rough.x -= g.x;
+			mat.normal_rough.z -= g.y;
+			// sparkle: sparse ice glints that twinkle as the eye moves (cell hash x view direction)
+			vec3 vdir = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz);
+			vec2 cell = floor(xz * 28.0);
+			float h = fract(sin(dot(cell + floor(vdir.xz * 40.0), vec2(12.9898, 78.233))) * 43758.5453);
+			EMISSION += vec3(1.0, 0.98, 0.94) * step(0.9985, h) * sparkle_k * smoothstep(40.0, 5.0, v_vertex_xz_dist) * snow_m;
+		}
+	}
 	NORMAL_MAP = fma(normalize(mat.normal_rough.xzy), vec3(0.5), vec3(0.5));
 	NORMAL_MAP_DEPTH = mat.normal_map_depth;
 
