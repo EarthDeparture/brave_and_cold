@@ -9,9 +9,22 @@ const POLE_STEP := 18       # road points (~2.5 m each): ~45 m between poles
 const POLE_OFF := 7.5
 var _rng := RandomNumberGenerator.new()
 var props: Array[Dictionary] = []   # {kind, pos, yaw} for tests / loot
+## Zomboid-style searchable spots on the wrecks: [StorageChest, label, local point]. Contents seeded once, saved.
+var stashes: Array = []
+const LOOT := {
+	"glovebox": [["matches", 1, 3], ["flare", 1, 1], ["flashlight", 1, 1], ["cell_batteries", 1, 2], ["rag", 1, 2], ["screwdriver", 1, 1]],
+	"bed": [["duct_tape", 1, 1], ["nails", 4, 12], ["plank", 1, 2], ["empty_bottle", 1, 2], ["lamp_oil", 1, 1], ["rag", 1, 3]],
+	"trunk": [["beans", 1, 2], ["clean_water", 1, 1], ["empty_bottle", 1, 2], ["bandage", 1, 2], ["flare", 1, 1], ["matches", 1, 2]],
+}
+const SEARCH_SPOTS := {
+	"wreck_pickup": [["glovebox", "Search glovebox", Vector3(0.8, 1.0, 0.0)], ["bed", "Search truck bed", Vector3(-1.6, 1.0, 0.0)]],
+	"wreck_sedan": [["glovebox", "Search glovebox", Vector3(0.6, 0.9, 0.0)], ["trunk", "Search trunk", Vector3(-1.9, 0.85, 0.0)]],
+}
+var _saved: Dictionary = {}
 
-func build(w: Node, seed_value := 9177) -> void:
+func build(w: Node, saved: Dictionary = {}, seed_value := 9177) -> void:
 	_rng.seed = seed_value
+	_saved = saved
 	var road = w.road
 	if road == null or road.points.size() < 60: return
 	var pts: Array[Vector2] = road.points
@@ -89,6 +102,15 @@ func _place(w: Node, kind: String, pos: Vector3, yaw: float, extra := Basis(), p
 		else:
 			var b := BoxShape3D.new(); b.size = box; cs.shape = b; cs.position.y = box.y * 0.5
 	props.append({"kind": kind, "pos": pos, "yaw": yaw})
+	for spot: Array in SEARCH_SPOTS.get(kind, []):
+		var c := StorageChest.new(); c.visual_enabled = false; c.listed = false
+		c.label = String(spot[1]).trim_prefix("Search ").to_upper()
+		add_child(c); c.global_position = root.global_transform * (spot[2] as Vector3)
+		var key := "%s_%d_%s" % [kind, stashes.size(), spot[0]]
+		var sv: Dictionary = _saved.get("stash", {})
+		if sv.has(key): c.load_dict(sv[key])
+		else: _fill(c, String(spot[0]))
+		stashes.append([c, String(spot[1]), key])
 
 ## Three sagging conductors between consecutive pole tops (parabolic sag ~1.1 m over 45 m), as thin crossed ribbons
 ## (2.5 cm): 1-px lines shimmered and vanished past 30 m.
@@ -113,3 +135,24 @@ func _lines(tops: Array[Vector3]) -> void:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+
+## Two or three draws from the spot's table (own RNG: the world's roots and saved keys never move).
+func _fill(c: StorageChest, table: String) -> void:
+	var t: Array = LOOT[table]
+	for k in _rng.randi_range(2, 3):
+		var e: Array = t[_rng.randi_range(0, t.size() - 1)]
+		c.put(String(e[0]), _rng.randi_range(int(e[1]), int(e[2])), _rng.randf_range(0.45, 0.9), 0.0)
+
+func to_dict() -> Dictionary:
+	var st := {}
+	for s: Array in stashes: st[s[2]] = (s[0] as StorageChest).to_dict()
+	return {"stash": st}
+
+## Interaction candidates (GameWorld._cands): aim at a wreck's door / bed / trunk within 2 m.
+func cands(w: Node, out: Array) -> void:
+	for s: Array in stashes:
+		var c: StorageChest = s[0]
+		if not w._aim_ok(c.global_position, 2.2, 0.9): continue
+		var label: String = s[1] + (" (empty)" if c.is_empty() else "")
+		out.append({"m": w._lm, "d": c.global_position.distance_to(w.player.position), "text": label, "act": func() -> void: w.gear.open_chest(c)})

@@ -282,7 +282,7 @@ func _ready() -> void:
 	_build_hamlet(home)
 	_build_store()
 	if opts.get('town', '1') == '1':   # P6: poles + lines, wrecks, oil tank, mailboxes, fence along the road corridor
-		town = preload("res://world/town_dressing.gd").new(); town.name = "TownDressing"; add_child(town); town.build(self)
+		town = preload("res://world/town_dressing.gd").new(); town.name = "TownDressing"; add_child(town); town.build(self, sv.get("town", {}) if loading else {})
 	_build_huts()
 	_build_ice_holes()
 	if not loading and (not instant_bullets or opts.has('rifles')): _place_rifle_caches()
@@ -1959,6 +1959,7 @@ func _update_prompt() -> void:
 		cands.append({"pos": wb, "r": 2.2, "m": _lm, "d": wb.distance_to(player.position), "text": "Gunsmith at the workbench",
 					  "act": func() -> void: open_gunsmith(inv.rifle_id(), true)})
 	_chest_cands(cands)
+	if town != null: town.cands(self, cands)   # P6 wreck gloveboxes / beds / trunks
 	_forage_cands(cands)
 	_snare_cands(cands)
 	for g: Greenhouse in greenhouses:
@@ -4220,6 +4221,7 @@ func _save_data() -> Dictionary:
 		'huts': huts.map(func(h: Hut) -> Dictionary: return h.state_dict()),
 		'holes': ice_holes.map(func(h: IceHole) -> Dictionary: return h.to_dict()),
 		'chests': chests.map(func(c: StorageChest) -> Dictionary: return c.to_dict()),
+		'town': town.to_dict() if town != null else {},
 		'cellar': root_cellar.to_dict() if root_cellar != null else {},
 		'stores': stores.map(func(s: Store) -> Dictionary: return s.state_dict()),
 		'greenhouses': greenhouses.map(func(g: Greenhouse) -> Dictionary: return g.state_dict()),

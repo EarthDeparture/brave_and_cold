@@ -58,7 +58,11 @@ class Mesh:
         if cap_top:
             self.poly(rings[-1], cc)
 
-    def finish(self, name):
+    def finish(self, name, smooth=False):
+        if smooth:   # W3: weld the lathe rings and split only hard edges, so cast iron reads round, not 16-sided
+            bmesh.ops.remove_doubles(self.bm, verts=self.bm.verts, dist=0.0005)
+            hard = [e for e in self.bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(38)]
+            bmesh.ops.split_edges(self.bm, edges=hard)
         mesh = bpy.data.meshes.new(name)
         self.bm.to_mesh(mesh)
         self.bm.free()
@@ -66,7 +70,7 @@ class Mesh:
             mesh.color_attributes.active_color = mesh.color_attributes[0]
             mesh.color_attributes.render_color_index = 0
         for p in mesh.polygons:
-            p.use_smooth = False
+            p.use_smooth = smooth
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.collection.objects.link(obj)
         return obj
@@ -94,19 +98,34 @@ def box_stove():
     return m.finish("box_stove")
 
 
+NICKEL = (0.24, 0.24, 0.23)   # worn nickel trim bands (TLD's pot-bellies carry bright trim)
+
+
 def pot_belly():
+    """W3: 40-sided cast body with a rounded belly, nickel bands, a domed top with a finial, framed fire door with
+    a mica window (the ember quad sits on it), an ash door, three curved cabriole legs on a floor plate."""
     m = Mesh()
-    for k in range(3):                    # three cast legs
+    for k in range(3):                    # cabriole legs: three tapering segments kicking outward
         a = math.pi / 2 + k * 2 * math.pi / 3
-        m.box(math.cos(a) * 0.20, math.sin(a) * 0.20, 0.07, 0.05, 0.05, 0.14, IRON)
-    m.lathe(0, 0, [(0.21, 0.14), (0.25, 0.20), (0.29, 0.34), (0.29, 0.50), (0.24, 0.66), (0.20, 0.72)], IRON, sides=16)
-    m.lathe(0, 0, [(0.30, 0.335), (0.30, 0.355)], IRON_EDGE, sides=16, cap_top=False, cap_bottom=False)  # belly band
-    m.lathe(0, 0, [(0.25, 0.72), (0.25, 0.75)], IRON_EDGE, sides=16)                                    # top plate
-    m.box(0, -0.27, 0.40, 0.20, 0.03, 0.16, DOOR)                  # door (ember window sits on it)
-    m.box(0.12, -0.29, 0.40, 0.025, 0.02, 0.05, IRON_EDGE)         # latch
-    m.lathe(0, 0, [(0.075, 0.75), (0.075, 0.82)], IRON_EDGE, sides=10)
-    pipe(m, 0, 0, 0.82, 2.90)
-    return m.finish("pot_belly")
+        cx, cy = math.cos(a), math.sin(a)
+        for t, (r, z, w) in enumerate([(0.17, 0.12, 0.05), (0.20, 0.07, 0.045), (0.235, 0.025, 0.04)]):
+            m.box(cx * r, cy * r, z, w, w, 0.055, IRON)
+    belly = [(0.17, 0.13), (0.215, 0.16), (0.255, 0.21), (0.282, 0.27), (0.295, 0.34), (0.296, 0.42), (0.288, 0.50),
+             (0.268, 0.57), (0.240, 0.63), (0.215, 0.68), (0.205, 0.72)]
+    m.lathe(0, 0, belly, IRON, sides=40)
+    for z in (0.20, 0.335, 0.555):                                                      # nickel bands
+        lo = max((q for q in belly if q[1] <= z), key=lambda q: q[1]); hi = min((q for q in belly if q[1] >= z), key=lambda q: q[1])
+        r = lo[0] + (hi[0] - lo[0]) * ((z - lo[1]) / max(hi[1] - lo[1], 1e-6)) + 0.002
+        m.lathe(0, 0, [(r, z), (r + 0.005, z + 0.008), (r + 0.001, z + 0.018)], NICKEL, sides=40, cap_top=False, cap_bottom=False)
+    m.lathe(0, 0, [(0.205, 0.72), (0.245, 0.725), (0.250, 0.745), (0.20, 0.765), (0.12, 0.78), (0.08, 0.79)], IRON_EDGE, sides=40)  # domed top
+    m.lathe(0, 0, [(0.30, 0.10), (0.30, 0.115)], IRON_EDGE, sides=40)                  # floor plate
+    m.box(0, -0.285, 0.40, 0.23, 0.03, 0.19, NICKEL)               # door frame
+    m.box(0, -0.30, 0.40, 0.20, 0.02, 0.16, DOOR)                  # fire door (ember window sits on it)
+    m.box(0.12, -0.32, 0.40, 0.02, 0.025, 0.06, NICKEL)            # latch handle
+    m.box(0, -0.24, 0.17, 0.14, 0.03, 0.06, DOOR)                  # ash door
+    m.lathe(0, 0, [(0.075, 0.79), (0.08, 0.80), (0.075, 0.84)], IRON_EDGE, sides=20)
+    pipe(m, 0, 0, 0.84, 2.90)
+    return m.finish("pot_belly", True)
 
 
 def export(obj, path):

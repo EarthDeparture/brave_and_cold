@@ -479,8 +479,11 @@ func _pose_watch(k:float)->void:
 	# (in the hand frame it hung off the wrist as a loose ring)
 	var fe: Vector3 = ik.l.get("elbow", target * Vector3(0, 0, .3))
 	var fz := (fe - target.origin).normalized()
-	var fx := (target.basis.x - fz * target.basis.x.dot(fz)).normalized()
-	watch.transform = Transform3D(Basis(fx, fz.cross(fx), fz), target.origin + fz * .030)
+	# dial up toward the eye (it sat a quarter turn round the wrist): rolled about the forearm
+	var to_eye := -target.origin
+	var fy := (to_eye - fz * to_eye.dot(fz)).normalized()
+	var fx := fy.cross(fz).normalized()
+	watch.transform = Transform3D(Basis(fx, fy, fz), target.origin + fz * .030)
 	if game_clock!=null:
 		watch_hour.rotation.y=-TAU*fposmod(game_clock.hour,12)/12
 		watch_minute.rotation.y=-TAU*fposmod(game_clock.hour,1)
@@ -680,6 +683,15 @@ func _pose_axe(base: Transform3D) -> void:
 	# (hatchet: the authored hammer grip wraps the handle; rolling it on the handle opened the fingers, so the
 	#  arm solve only places the elbow here - the wrist is cocked as a real upright hatchet grip is)
 	var arm := base * _about(shoulder, rot)
+	# W3: at the real hatchet size (1.0) the authored fist stood ~2 mm off the thinner handle; close each finger
+	# onto the handle's oval section (the hand does not roll: rolling it opened the fist)
+	if not dbg.has("nowrap"):
+		var ht := _axe.transform.orthonormalized()
+		var hax := (ht.basis * Vector3.UP).normalized()
+		var pp := _right.transform * PALM
+		var hc := ht.origin + hax * hax.dot(pp - ht.origin)
+		var g := global_transform
+		_right.wrap("ToolGrip", g * hc, g.basis * hax, g.basis * (ht.basis * Vector3.BACK).normalized(), .0122 * AXE_SCALE, .0168 * AXE_SCALE)
 	_aim_sleeve(_sl_r, _right.transform, Vector3.ZERO, arm * Vector3(0.48, -0.56, 0.30), _axe, AXE_CLAMP)
 
 

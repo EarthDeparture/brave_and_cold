@@ -57,10 +57,14 @@ func _init() -> void:
 		gfx.add_item(preset.capitalize())
 	gfx.selected = Settings.GRAPHICS.find(Settings.graphics)
 	gfx.custom_minimum_size = Vector2(260, 0)
+	var gnote := MenuStyle.text(Settings.graphics_note(Settings.graphics), MenuStyle.body_font(), 13, MenuStyle.MUTED)
+	gnote.name = "GraphicsNote"
 	gfx.item_selected.connect(func(i: int) -> void:
 		Settings.graphics = Settings.GRAPHICS[i]
+		gnote.text = Settings.graphics_note(Settings.graphics)
 		Settings.apply_graphics(get_viewport()))   # SSAO and tree shadow casters follow on the next load
 	grid.add_child(gfx)
+	grid.add_child(Control.new()); grid.add_child(gnote)
 	grid.add_child(_label("Developer menu"))
 	var dev := CheckButton.new()
 	dev.text = "` key in game"

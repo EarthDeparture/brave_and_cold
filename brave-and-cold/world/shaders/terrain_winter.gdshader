@@ -711,6 +711,9 @@ void fragment() {
 			float sharp = pow(0.5 + 0.5 * sin(ph2), 3.0);                    // sastrugi: broad, sharp-crested
 			vec2 g2 = cos(ph2) * 0.31 * vec2(-wd.y, wd.x) * 3.0 * sharp;
 			vec2 g = (g1 * ripple_amp + g2 * sastrugi_amp) * snow_m;
+			// under a high sun the normal relief alone vanished: a faint trough shade on the lee faces (<=4 %)
+			float trough = (0.5 - 0.5 * sin(ph1)) * 0.6 + (1.0 - sharp) * 0.4;
+			ALBEDO *= 1.0 - 0.04 * trough * snow_m;
 			mat.normal_rough.x -= g.x;
 			mat.normal_rough.z -= g.y;
 			// sparkle: sparse ice glints that twinkle as the eye moves (cell hash x view direction)

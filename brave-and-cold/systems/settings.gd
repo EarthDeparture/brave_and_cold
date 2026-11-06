@@ -28,7 +28,8 @@ static func load_all() -> void:
 		return
 	_loaded = true
 	var c := ConfigFile.new()
-	if c.load(path()) == OK:
+	var first_run := c.load(path()) != OK
+	if not first_run:
 		master = float(c.get_value("audio", "master", master))
 		music = clampf(float(c.get_value("audio", "music", music)), 0.0, 1.0)
 		menu_theme = String(c.get_value("audio", "menu_theme", menu_theme))
@@ -39,6 +40,7 @@ static func load_all() -> void:
 		stealth_eye = bool(c.get_value("gameplay", "stealth_eye", stealth_eye))
 	for a: String in OS.get_cmdline_user_args():   # explicit override for probes / reviews
 		if a.begins_with("graphics="): graphics = a.substr(9)
+	if first_run and not SaveGame.is_test_run(): graphics = recommended_graphics(RenderingServer.get_video_adapter_name())
 	if not GRAPHICS.has(graphics):
 		graphics = "balanced"
 	for arg: String in OS.get_cmdline_user_args():   # benchmarks / captures: graphics=quality
@@ -93,3 +95,20 @@ static func ssao_enabled() -> bool:
 
 static func forest_shadow_proxies() -> bool:
 	return graphics == "performance"
+
+
+## P8: first-run preset from the GPU (Troy's PC ran Performance and saw the stripped look: no SSAO, no near tree
+## shadows). Generation-aware, conservative: unknown hardware gets Balanced, integrated graphics Performance.
+static func recommended_graphics(adapter: String) -> String:
+	var a := adapter.to_lower()
+	if a.contains("intel") or a.contains("uhd") or a.contains("iris") or a.contains("vega 8") or a.contains("radeon(tm) graphics"): return "performance"
+	for hi in ["rtx 30", "rtx 40", "rtx 50", "rx 68", "rx 69", "rx 77", "rx 78", "rx 79", "rx 90", "arc b"]:
+		if a.contains(hi): return "quality"
+	return "balanced"
+
+## What each preset gives up (Options shows it under the picker).
+static func graphics_note(preset: String) -> String:
+	match preset:
+		"performance": return "Turns off ambient occlusion and near-tree shadows; FXAA instead of MSAA; 2048 sun shadows."
+		"quality": return "Everything on: 4096 sun shadows, MSAA 4x, ambient occlusion."
+	return "Recommended: ambient occlusion and tree shadows on, 2048 sun shadows, MSAA 2x."

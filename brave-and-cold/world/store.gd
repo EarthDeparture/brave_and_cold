@@ -81,6 +81,13 @@ func setup(terrain: Terrain3D, x: float, z: float, yaw_deg: float) -> bool:
 		_dressing=(load("res://assets/store_supported/store_dressing.glb") as PackedScene).instantiate();add_child(_dressing)
 		for node:MeshInstance3D in identity.find_children("*","MeshInstance3D",true,false):node.visibility_range_end=220
 		for node:MeshInstance3D in _dressing.find_children("*","MeshInstance3D",true,false):node.visibility_range_end=85
+		# W3: the printed matches / medical cartons read as blank white cubes under the store lamp: carton board
+		for node:MeshInstance3D in _dressing.find_children("*","MeshInstance3D",true,false):
+			for si in node.mesh.get_surface_count():
+				var sm:=node.mesh.surface_get_material(si) as StandardMaterial3D
+				if sm!=null and sm.resource_name in ["graphic_matches","graphic_medical","graphic_ledger"]:
+					var cb:=sm.duplicate() as StandardMaterial3D;cb.albedo_color=Color(.80,.70,.55) if sm.resource_name!="graphic_ledger" else Color(.86,.82,.72);cb.roughness=.9
+					node.set_surface_override_material(si,cb)
 		update_loot_visuals()
 	return true
 

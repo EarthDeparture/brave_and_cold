@@ -35,5 +35,15 @@ func run() -> void:
 	check(inside, "every prop stands in the road corridor or a cleared lot, clear of trunks")
 	var bodies: int = t.find_children("*", "StaticBody3D", true, false).size()
 	check(bodies >= int(kinds.get("power_pole", 0)) + 3, "poles, wrecks and tank block walkers (%d bodies)" % bodies)
+	# W3 Zomboid search: every wreck has two seeded stashes, searchable, and they survive a save
+	check(t.stashes.size() == 4, "4 searchable stashes on the 2 wrecks (%d)" % t.stashes.size())
+	var c0: StorageChest = t.stashes[0][0]
+	check(not c0.is_empty(), "a glovebox holds something on a new game")
+	var t2 = load("res://world/town_dressing.gd").new(); w.add_child(t2)
+	c0.contents.clear(); var d: Dictionary = t.to_dict()
+	t2.build(w, d)
+	var c1: StorageChest = t2.stashes[0][0]
+	check(c1.is_empty(), "an emptied glovebox stays empty after save / load")
+	check(Settings.recommended_graphics("NVIDIA GeForce GTX 1080 Ti") == "balanced" and Settings.recommended_graphics("NVIDIA GeForce RTX 4070") == "quality" and Settings.recommended_graphics("Intel(R) UHD Graphics 620") == "performance", "first-run graphics preset follows the GPU")
 	print("TOWN_DRESSING_TEST failures=", failures)
 	quit(1 if failures else 0)

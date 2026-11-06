@@ -7,6 +7,7 @@ const CHUNK := 128
 var _chunk_m := CHUNK
 const SPACING := 5.0
 const MIN_CANOPY_M := 6.0
+const LOD_FADE := 15.0
 const VIS_END := 1800.0   # P4: far crowns reach the far hills (700 m left them bare white domes); 2600 cost ~3 ms worst view, the terrain forest-mass carries the rest
 var near_end := 140.0
 const BASE_VARIANT_COUNT := 3
@@ -411,12 +412,16 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 				inst.material_override = mat
 				if lod == 0:
 					_near_insts.append(inst)
+					# W3: dithered cross-fade over 15 m (a hard switch popped whole 64 m chunks at once, and both
+					# LODs were drawn together for 10 m)
 					inst.visibility_range_end = near_end
-					inst.visibility_range_end_margin = 20.0
-					inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+					inst.visibility_range_end_margin = LOD_FADE
+					inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 				else:
 					_far_insts.append(inst)
-					inst.visibility_range_begin = near_end - 10.0
+					inst.visibility_range_begin = near_end + LOD_FADE
+					inst.visibility_range_begin_margin = LOD_FADE
+					inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 					inst.visibility_range_end = _vis_end()
 				inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lod == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(inst)
@@ -528,7 +533,7 @@ func set_view_scale(s: float) -> void:
 	if absf(s - view_scale) < 0.01: return
 	view_scale = s
 	for inst in _near_insts: inst.visibility_range_end = near_end * s
-	for inst in _far_insts: inst.visibility_range_begin = near_end * s - 10.0
+	for inst in _far_insts: inst.visibility_range_begin = near_end * s + LOD_FADE
 	for inst in _shadow_proxies: inst.visibility_range_end = near_end * s + 20.0
 
 
