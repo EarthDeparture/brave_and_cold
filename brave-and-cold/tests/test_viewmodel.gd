@@ -17,7 +17,8 @@ func pose(mode_name: String, swing_time := -1.0, fire_time := -1.0, aim := 0.0) 
 		vm.fire(); vm.freeze_t = fire_time
 	vm._process(0.0)
 func cuff_ok() -> bool:
-	return absf(vm._right.position.distance_to(vm._sl_r.position)-.05)<.0001 and (not vm._left.visible or absf(vm._left.position.distance_to(vm._sl_l.position)-.05)<.0001)
+	# H1: the sleeve cuff sits 4 cm up the forearm from the wrist (was 5 cm on the old fixed-elbow sleeves)
+	return absf(vm._right.position.distance_to(vm._sl_r.position)-.04)<.0001 and (not vm._left.visible or absf(vm._left.position.distance_to(vm._sl_l.position)-.04)<.0001)
 func skin_vertices(hand: SurvivorHandRig,gloved:=false) -> PackedVector3Array:
 	var mesh := hand.glove if gloved else hand.bare
 	var arrays := mesh.mesh.surface_get_arrays(0)

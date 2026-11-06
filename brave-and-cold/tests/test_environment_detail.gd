@@ -81,7 +81,8 @@ func run() -> void:
 	for mode in ["fists","axe","rifle"]:
 		vm.mode=mode;vm._cur=mode;vm._equip=1.0;vm.freeze_t=0
 		vm._process(0)
-		check(absf(vm._right.position.distance_to(vm._sl_r.position)-.050)<.0001 and (not vm._left.visible or absf(vm._left.position.distance_to(vm._sl_l.position)-.050)<.0001),"cloth cuffs retain the anatomical rig's 5cm forearm overlap in "+mode)
+		# H1 arms: the sleeve cuff sits 4 cm up the forearm (5 cm on the old fixed-elbow sleeves)
+		check(absf(vm._right.position.distance_to(vm._sl_r.position)-.040)<.0001 and (not vm._left.visible or absf(vm._left.position.distance_to(vm._sl_l.position)-.040)<.0001),"cloth cuffs retain the anatomical rig's 4cm forearm overlap in "+mode)
 	var presentation_assets := ResourceLoader.load("res://data/terrain/terrain_environment_assets.tres","",ResourceLoader.CACHE_MODE_IGNORE) as Terrain3DAssets
 	var material_count: int = presentation_assets.get_texture_count()
 	var original_assets := load("res://data/terrain/terrain_winter_assets.tres") as Terrain3DAssets

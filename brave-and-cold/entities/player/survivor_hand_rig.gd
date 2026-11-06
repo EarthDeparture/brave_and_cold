@@ -181,11 +181,32 @@ func _inside(p: Vector3, c: Vector3, r: Vector3, u: Vector3, hw: float, hh: floa
 	var x := d.dot(r) / hw; var y := d.dot(u) / hh
 	return x * x + y * y < 1.0
 
+## Direction (global) the forearm would point if the wrist were straight for the current hand-bone pose: the hand
+## bone's frame with its rest offset to the forearm removed, -Y (bones run elbow -> wrist). The arm solve keeps the
+## real elbow close to this. Call after pose() and before align_forearm().
+func neutral_elbow_dir() -> Vector3:
+	var hb := skeleton.find_bone("hand")
+	var fb := skeleton.get_bone_global_pose(hb).basis.orthonormalized() * skeleton.get_bone_rest(hb).basis.orthonormalized().inverse()
+	return (skeleton.global_basis.orthonormalized() * (fb * Vector3.DOWN)).normalized()
+
+
+## Neutral-forearm frame (global basis) for decomposing a wrist bend into its two axes.
+func neutral_forearm_basis() -> Basis:
+	var hb := skeleton.find_bone("hand")
+	var fb := skeleton.get_bone_global_pose(hb).basis.orthonormalized() * skeleton.get_bone_rest(hb).basis.orthonormalized().inverse()
+	return skeleton.global_basis.orthonormalized() * fb
+
+
 ## Bend the independent forearm toward the sleeve without moving finger contact.
 func align_forearm(elbow_local: Vector3) -> void:
 	var forearm := skeleton.find_bone("forearm")
 	var wrist := skeleton.find_bone("hand")
 	var hand_global := skeleton.get_bone_global_pose(wrist)
-	var turn := Transform3D(Basis(Quaternion(Vector3.BACK,elbow_local.normalized())),Vector3.ZERO)
+	# from the forearm's *current* direction (BACK at rest, turned by the grip pose), not always from BACK: a grip
+	# that rotates the forearm left the skin forearm pointing off to the side of its sleeve (H1)
+	var rest_g := skeleton.get_bone_global_rest(forearm).basis.orthonormalized()
+	var cur_g := skeleton.get_bone_global_pose(forearm).basis.orthonormalized()
+	var cur := ((cur_g * rest_g.inverse()) * Vector3.BACK).normalized()
+	var turn := Transform3D(Basis(Quaternion(cur,elbow_local.normalized())),Vector3.ZERO)
 	skeleton.set_bone_global_pose(forearm,turn*skeleton.get_bone_global_pose(forearm))
 	skeleton.set_bone_global_pose(wrist,hand_global)

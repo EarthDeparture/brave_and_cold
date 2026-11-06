@@ -7,69 +7,69 @@
     "near": 4200,
     "far": 1100
   },
-  "native_sha256": "3f0e5946af74fedd0e446b1ccbdeeb5948c5425358a79ab08ef7ea228e5ea354",
+  "native_sha256": "827fea7cbce00f613075608dc3f89698992d9d0762bdd238fd4860f67b89d41f",
   "texture_sha256": "8ab8be2a8c30ee0e66613c430eba23e9808444a377b3bb80bae153c6cc2284bf",
-  "generator_sha256": "92b3f9965887b5c2dd839a6f5f5cb04c8e59393d6519550d5315c008d6725433",
+  "generator_sha256": "00a4364b3b8665bc5090af8b654925b10858202735c3db66650cc13983a4ab45",
   "models": [
     {
       "name": "spruce_a",
-      "triangles": 3592,
-      "sha256": "1cc82eaf3048419db25e722596ec4c00d4a41b6ae4d12ca5ea4bd787e1e5611f"
+      "triangles": 3958,
+      "sha256": "c9dcf98714522de0035a0e2d097eabe5f88793981320b4ace34b1230e6150c54"
     },
     {
       "name": "spruce_a_far",
-      "triangles": 338,
-      "sha256": "87a0bd0a11b22d5607b378ea0db78f3b1e432257b48072b8a1af93b3c8095748"
+      "triangles": 354,
+      "sha256": "759d60b6ec45688b65ade246a9532bf4706def40b47adc02c5688cf844863e49"
     },
     {
       "name": "spruce_b",
-      "triangles": 3340,
-      "sha256": "d1695147bb32507bb833ae014a9bf3acef87faeee12a0700b42871dc10e5ded9"
+      "triangles": 3648,
+      "sha256": "a81515cd0a8d0e789cf36209f08def064e402380198de962df0c879b41d0edf9"
     },
     {
       "name": "spruce_b_far",
-      "triangles": 310,
-      "sha256": "af152cb69a3f98a308ea75cfb474547dba8fd492600436cdf76a7386f621c078"
+      "triangles": 326,
+      "sha256": "846d9498bacfc0dc89f0a3bb18e844e4db4b68e5158700884cbb5251137e4a14"
     },
     {
       "name": "spruce_c",
-      "triangles": 3396,
-      "sha256": "5fc91a8dd48b04851f48803c0edf43c60428329e3b3783da96a04af653c082c2"
+      "triangles": 3726,
+      "sha256": "7504b78348321e00a8be7d7d338172693dbeaab734b781d97e4ef692d076dd64"
     },
     {
       "name": "spruce_c_far",
-      "triangles": 324,
-      "sha256": "b26a296b86f98619b2d1a0a8a7169e4e9d30ebc42cddaa43001cca14ba200e38"
+      "triangles": 340,
+      "sha256": "4df60bb55bcfcb40e8ee3cbcd43867a4c38cb5d229fb9ba521edfd489e748ebf"
     },
     {
       "name": "snow_pine_open",
-      "triangles": 2552,
-      "sha256": "64a64707dd65d7ddbb88693805f90db966d58f1e56268ed896c7e6ee85ddc1d7"
+      "triangles": 2938,
+      "sha256": "87c75f625ebce793f93294aca5ca21c34a90713dd9dc809c538a1b30fb916af2"
     },
     {
       "name": "snow_pine_open_far",
-      "triangles": 238,
-      "sha256": "b914d79d9d2fd980b1781d761fc83f7cf6a2c764cc7340fbae4e81f38099f35f"
+      "triangles": 254,
+      "sha256": "917ebb3ae1137fa6ab94b48e47ab5c8d04bf8aa86cb3ebc3b2e8ad61459a622f"
     },
     {
       "name": "snow_fir_full",
-      "triangles": 3916,
-      "sha256": "e2f351d1f71a68d6bd1b69cf1be996f2964ddd6da977f3b189b5491387e2a449"
+      "triangles": 4188,
+      "sha256": "b2260b82ab17cc26b7b61809972cb4ac02d45598f5d7d28026bc5d1aecc100d1"
     },
     {
       "name": "snow_fir_full_far",
-      "triangles": 374,
-      "sha256": "d58bb96fbd324b77bb6622b2bf13183d915824c77e418ce68d6026a184ad9f51"
+      "triangles": 390,
+      "sha256": "2ffd49a69bba7a9a63ed80986971e85dc2b5df8fed2392d9b4c27c75fc468067"
     },
     {
       "name": "snow_spruce_wind",
-      "triangles": 3628,
-      "sha256": "950dc1d4d6c1ae48191e8d15185d045416c2a8f6643d2306321c1c84b6517c17"
+      "triangles": 3756,
+      "sha256": "e04273c89e979ac15cfe123f8733a966724448dd89195d9c63911d595ba8a532"
     },
     {
       "name": "snow_spruce_wind_far",
-      "triangles": 342,
-      "sha256": "151a1b14ea8c831e152374db0453e19bac90044a50133c3d41bca4ed8d281605"
+      "triangles": 358,
+      "sha256": "8a4896c25c69f2ca04a55663b0513c6ab285bda25c99c153437e313173e9cca9"
     }
   ]
 }

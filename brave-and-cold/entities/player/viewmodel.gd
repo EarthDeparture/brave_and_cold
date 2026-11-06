@@ -16,6 +16,42 @@ const SLEEVE_LENGTH := 0.52
 const SLEEVE_R := Vector3.BACK
 const SLEEVE_L := Vector3.BACK
 const FIST_ROLL := -12.0
+## H1 arms: real two-bone arms from fixed shoulders (camera space, metres). The old sleeves ran from the wrist to a
+## fixed "elbow" 30 cm *behind* the eye, so every forearm was one long pole out of the screen corner and the hand had
+## to bend 60-90 deg at the wrist to meet the weapon. Now: shoulder -> elbow -> wrist with anatomical lengths; the elbow
+## swivel is chosen each frame to keep the wrist inside its range (flex/extension, radial/ulnar deviation).
+const SHOULDER_R := Vector3(0.19, -0.26, 0.06)
+const SHOULDER_L := Vector3(-0.19, -0.26, 0.06)
+const UPPER_ARM := 0.30
+const FOREARM := 0.265
+const SHOULDER_REACH := 0.09      # scapula protraction toward a far hand before the arm would have to stretch
+const FLEX_LIM := 50.0            # comfortable wrist flexion / extension (deg)
+const DEV_LIM := 22.0             # comfortable radial / ulnar deviation (deg)
+const BEND_MAX := 26.0            # most a wrist may visibly bend: past it the hand turns about the palm toward the arm
+const PALM := Vector3(0.0, 0.0, -0.065)   # palm centre in hand-rig space (wrist at the origin, fingers toward -Z)
+const CLAMP_MAX := 10.0           # the clamp is a last resort: more than this and the hand visibly leaves the grip
+const GRIP_PIVOT := Vector3(0.0, -0.032, -0.060)  # centre of the held wood, behind the palm (rig space)
+const ROLLS_R := [-45.0, -30.0, -15.0, 0.0, 15.0, 30.0, 45.0]
+const ROLLS_L := [-45.0, -30.0, -15.0, 0.0, 15.0, 30.0, 45.0]
+const SLIDES_L := [0.0, -0.05, -0.10, -0.15]
+const MAG_ROT := Vector3(-45.0, -15.0, 0.0)   # deg (x, y, z) about the palm, magazine hand (swept: 53 -> 21 deg)
+const BOLT_CANT := 12.0            # deg the rifle rolls (bolt side up) while the bolt is worked
+const AXE_CLAMP := 0.0             # hatchet: no clamp - the authored hammer grip reads right (side / top reviewed);
+                                  # the bend metric (rig +Z) does not hold for ToolGrip and reads ~90 deg
+const ROLLS_KNOB := [-30.0, -15.0, 0.0, 15.0, 30.0]   # bolt hand: past this it rolls over the scope eyepiece
+const ROLLS_BOLT := [-60.0, -45.0, -30.0, -15.0, 0.0, 15.0, 30.0, 45.0, 60.0]
+var dbg := {}                     # review flags: nofit / nowrap / noclamp
+var ik := {"r": {}, "l": {}}      # last solve per arm (tests / debug): elbow, shoulder, flex, dev, stretch, shift
+var _swivel := {"r": 0.25, "l": 0.25}
+var _fit := {"r": Vector2.ZERO, "l": Vector2.ZERO}   # smoothed grip roll (deg) / slide (m): no frame-to-frame pops
+var _fit_goal := {"r": Vector2.ZERO, "l": Vector2.ZERO}
+var _fit_age := {"r": 99, "l": 2}  # frames since the roll / slide grid was searched (staggered L / R)
+const FIT_EVERY := 5               # full grid search every N frames per hand (it cost ~2.5 ms a frame every frame)
+var _ak := 0.0                    # aim blend this frame (ADS shoulder / elbow)
+const SHOULDER_R_ADS := Vector3(0.13, -0.20, 0.10)   # aimed: butt in the shoulder pocket, shoulder rolled in and up
+var _base := Transform3D.IDENTITY
+var _su_r: MeshInstance3D         # upper-arm sleeves (elbow -> shoulder)
+var _su_l: MeshInstance3D
 const AIM_POS := Vector3(0.0, -0.098, -0.16)   # rear sight 0.35 m ahead of the eye, sight line on the view axis
 const BOLT_ORIGIN := Vector3(0.0, 0.046, 0.06)
 
@@ -111,6 +147,8 @@ func _ready() -> void:
 	var sleeves := "res://assets/environment_detail/viewmodel/winter_sleeves.glb" if detail_enabled else HANDS
 	_sl_r = _pick(sleeves, "vm_sleeve_r")
 	_sl_l = _pick(sleeves, "vm_sleeve_l")
+	_su_r = _sl_r.duplicate() as MeshInstance3D; add_child(_su_r)
+	_su_l = _sl_l.duplicate() as MeshInstance3D; add_child(_su_l)
 	_axe = _pick(AXE, "vm_axe")
 	_hammer = _pick("res://assets/survival_props/work_hammer.glb", "work_hammer")
 	_hammer.visible = false
@@ -337,6 +375,7 @@ func _process(delta: float) -> void:
 	off.y -= (1.0 - e) * 0.5
 	off += Vector3(0.025, -0.045, 0.0) * _sprint_k
 	var base := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-12.0) * _sprint_k) * Basis(Vector3.UP, deg_to_rad(_sway.x * 60.0)), off)
+	_base = base; _ak = 0.0
 	if _work_tail >= 0:
 		_work_tail -= delta
 		work_elapsed += delta
@@ -376,6 +415,8 @@ func _process(delta: float) -> void:
 	if _torch != null: _torch.visible = holding_torch
 	if holding_torch: _pose_torch(base)
 	elif torch_beam != null and not torch_on: pass
+	_su_r.visible = _sl_r.visible and _right.visible
+	_su_l.visible = _sl_l.visible and _left.visible
 	watch.visible=_watch_k>.01 and not player.ui_open
 	if watch.visible:
 		_pose_watch(_watch_k)
@@ -405,7 +446,8 @@ func _pose_torch(base: Transform3D) -> void:
 	var tz := -beam; var ty := (Vector3.UP - tz * tz.dot(Vector3.UP)).normalized()
 	var tb := Basis(ty.cross(tz), ty, tz)
 	_torch.transform = base * Transform3D(tb, fist - tb * Vector3(0, 0, .040))
-	_aim_sleeve(_sl_l, _left.transform, Vector3.ZERO, base * Vector3(-.40, -.62, .16))
+
+	_aim_sleeve(_sl_l, _left.transform, Vector3.ZERO, base * Vector3(-.40, -.62, .16), _torch)
 
 func _pose_watch(k:float)->void:
 	_left.visible=true;_sl_l.visible=true
@@ -422,16 +464,178 @@ func _pose_watch(k:float)->void:
 		watch_hour.rotation.y=-TAU*fposmod(game_clock.hour,12)/12
 		watch_minute.rotation.y=-TAU*fposmod(game_clock.hour,1)
 
-func _aim_sleeve(sl: MeshInstance3D, hand: Transform3D, wrist: Vector3, elbow: Vector3) -> void:
+## Forearm + upper-arm sleeves for a hand. The elbow comes from the arm solve (the old fixed elbow argument is
+## ignored: it was the cause of the bent wrists).
+func _aim_sleeve(sl: MeshInstance3D, hand: Transform3D, wrist: Vector3, _old_elbow: Vector3, carry: Node3D = null, clamp_max := -1.0) -> void:
+	var side := "r" if sl == _sl_r else "l"
+	var rig := _right if sl == _sl_r else _left
+	var elbow := _solve_arm(side, hand)
+	# Wrist clamp: no arm can reach the grip without a wrist bent past BEND_MAX -> the hand (and what it carries)
+	# turns about the palm toward the forearm. Two passes: turning the hand moves the wrist, which moves the elbow.
+	if clamp_max < 0.0: clamp_max = 0.0 if carry is MeshInstance3D else CLAMP_MAX
+	for it in (0 if dbg.has("noclamp") or clamp_max <= 0.0 else 3):
+		var bend: float = ik[side].bend
+		if bend <= BEND_MAX: break
+		var ed := (elbow - hand.origin).normalized()
+		var ax := _nd.cross(ed)
+		if ax.length() < 1e-5: break
+		var rb := Basis(ax.normalized(), deg_to_rad(minf(bend - BEND_MAX, clamp_max)))
+		var pivot := hand * PALM
+		var turn := Transform3D(rb, pivot - rb * pivot)
+		hand = turn * hand
+		rig.transform = hand
+		if carry != null: carry.transform = turn * carry.transform
+		elbow = _solve_arm(side, hand)
 	var wp := hand * wrist
 	var along := elbow - wp
-	var rig := _right if sl == _sl_r else _left
 	rig.align_forearm(hand.affine_inverse()*elbow)
-	var cuff := wp+along.normalized()*.050
+	var cuff := wp+along.normalized()*.040
 	along = elbow-cuff
 	var q := Quaternion(Vector3.BACK, along.normalized())
-	var b := Basis(q).scaled_local(Vector3(1.28, 1.28, along.length() / SLEEVE_LENGTH))
+	var b := Basis(q).scaled_local(Vector3(1.28, 1.28, (along.length() + 0.03) / SLEEVE_LENGTH))
 	sl.transform = Transform3D(b, cuff)
+	# upper arm: a fuller sleeve from just below the elbow to the shoulder (mostly out of view, it closes the arm)
+	var up := _su_r if side == "r" else _su_l
+	var sh: Vector3 = ik[side].shoulder
+	var e0 := elbow + (elbow - sh).normalized() * 0.035
+	var ua := sh - e0
+	var ub := Basis(Quaternion(Vector3.BACK, ua.normalized())).scaled_local(Vector3(1.55, 1.55, ua.length() / SLEEVE_LENGTH))
+	up.transform = Transform3D(ub, e0)
+
+
+## Wrist bend (deg) for an elbow, measured on the real hand bone: x / y = bend about the neutral forearm's two
+## cross axes (one is flexion-extension, the other radial-ulnar deviation), z = total bend.
+var _nd := Vector3.BACK               # neutral elbow direction (viewmodel space) of the hand being solved
+var _nb := Basis.IDENTITY             # neutral forearm frame (viewmodel space)
+var _nbi := Basis.IDENTITY
+func wrist_angles(wrist: Vector3, elbow: Vector3) -> Vector3:
+	var e := (elbow - wrist).normalized()
+	var f := _nbi * e                 # neutral = (0, -1, 0)
+	return Vector3(rad_to_deg(atan2(f.x, -f.y)), rad_to_deg(atan2(f.z, -f.y)), rad_to_deg(_nd.angle_to(e)))
+
+
+static func _wrist_cost(a: Vector3) -> float:
+	var fx := a.x / FLEX_LIM; var dv := a.y / FLEX_LIM
+	var c := fx * fx + dv * dv
+	if a.z > DEV_LIM * 1.6: c += 10.0 * pow(a.z / (DEV_LIM * 1.6) - 1.0, 2.0)
+	return c
+
+
+## Elbow candidates on the swivel circle for shoulder s and wrist w. Returns [centre, u, v, h, stretch, s].
+func _arm_circle(side: String, w: Vector3) -> Array:
+	var sx := 1.0 if side == "r" else -1.0
+	var s := _base * (SHOULDER_R.lerp(SHOULDER_R_ADS, _ak) if side == "r" else SHOULDER_L)
+	var to := w - s; var d := to.length()
+	var reach := (UPPER_ARM + FOREARM) * 0.985
+	var shift := 0.0
+	if d > reach:
+		shift = minf(SHOULDER_REACH, d - reach)
+		s += to / d * shift; to = w - s; d = to.length()
+	var stretch := maxf(1.0, d / reach)
+	var l1 := UPPER_ARM * stretch; var l2 := FOREARM * stretch
+	d = clampf(d, absf(l1 - l2) + 0.01, l1 + l2 - 0.002)
+	var n := to.normalized()
+	var a := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+	var h := sqrt(maxf(l1 * l1 - a * a, 0.0))
+	var ref := (_base.basis * Vector3(sx * 0.45, -1.0, 0.15)).normalized()   # elbows hang down, a little out and back
+	var u := (ref - n * n.dot(ref)).normalized()
+	var v := n.cross(u).normalized() * sx                                   # +swivel lifts the elbow outward
+	return [s + n * a, u, v, h, stretch, s, shift]
+
+
+## Elbows hang: one level with the shoulder reads as a chicken wing, and a forearm that runs past the face
+## (bolt cycling) puts the camera inside the sleeve.
+func _elbow_cost(e: Vector3, w: Vector3, sh: Vector3) -> float:
+	var c := 0.0
+	var up := e.y - (sh.y - 0.12 + 0.10 * _ak)
+	if up > 0.0: c += 25.0 * up * up / 0.01 * 0.1 * (1.0 - 0.6 * _ak)
+	var eye := _base.origin
+	var seg := e - w
+	var u := clampf((eye - w).dot(seg) / maxf(seg.length_squared(), 1e-6), 0.0, 1.0)
+	var dist := (w + seg * u - eye).length()
+	if dist < 0.16: c += 40.0 * pow((0.16 - dist) / 0.16, 2.0)
+	return c
+
+
+## Best elbow for this hand: swivel searched for the most natural wrist, gently preferring a hanging elbow.
+func _best_swivel(side: String, hand: Transform3D, circ: Array, refine := true) -> Vector2:
+	var c: Vector3 = circ[0]; var u: Vector3 = circ[1]; var v: Vector3 = circ[2]; var h: float = circ[3]
+	var sh: Vector3 = circ[5]
+	var best := 1e9; var best_t := 0.0
+	var t := -1.2
+	while t <= 1.9:
+		var e := c + (u * cos(t) + v * sin(t)) * h
+		var cost := _wrist_cost(wrist_angles(hand.origin, e)) + 0.35 * t * t + _elbow_cost(e, hand.origin, sh)
+		if cost < best: best = cost; best_t = t
+		t += 0.15
+	if not refine: return Vector2(best_t, best)
+	var lo := best_t - 0.15
+	t = lo
+	while t <= best_t + 0.15:
+		var e := c + (u * cos(t) + v * sin(t)) * h
+		var cost := _wrist_cost(wrist_angles(hand.origin, e)) + 0.35 * t * t + _elbow_cost(e, hand.origin, sh)
+		if cost < best: best = cost; best_t = t
+		t += 0.03
+	return Vector2(best_t, best)
+
+
+## H1 grip fit: a hand on a gun / handle may turn about the held wood (roll about `axis` through the wood centre
+## behind the palm) and slide along it; pick the roll / slide whose best arm gives the most natural wrist, with
+## gentle preferences for the authored roll, no slide and no arm stretch. The fingers keep wrapping the wood.
+func _fit_hand(side: String, hand: Transform3D, axis: Vector3, rolls: Array, slides: Array, line_o := Vector3.INF, pivot_l := GRIP_PIVOT) -> Transform3D:
+	var rig := _right if side == "r" else _left
+	rig.transform = hand
+	if dbg.has("nofit"): return hand
+	var inv := global_basis.orthonormalized().inverse()
+	var hbi := hand.basis.orthonormalized().inverse()
+	var nd_l := hbi * (inv * rig.neutral_elbow_dir())
+	var nb_l := hbi * (inv * rig.neutral_forearm_basis())
+	var ax := axis.normalized()
+	var pivot := hand * pivot_l
+	if line_o != Vector3.INF:   # a handle: turn about its real centre line (nearest point to the palm)
+		var pp := hand * PALM
+		pivot = line_o + ax * ax.dot(pp - line_o)
+	var best := 1e9; var best_rs: Vector2 = _fit_goal[side]
+	_fit_age[side] = int(_fit_age[side]) + 1
+	var search := freeze_t >= 0.0 or int(_fit_age[side]) >= FIT_EVERY
+	if search: _fit_age[side] = 0
+	for sl: float in (slides if search else []):
+		for r: float in rolls:
+			var rb := Basis(ax, deg_to_rad(r))
+			var t := Transform3D(rb, pivot - rb * pivot) * hand
+			t.origin += ax * sl
+			_nd = (t.basis * nd_l).normalized(); _nb = t.basis * nb_l; _nbi = _nb.inverse()
+			var circ := _arm_circle(side, t.origin)
+			var sv := _best_swivel(side, t, circ, false)
+			var st: float = circ[4]
+			var cost := sv.y + 0.35 * pow(r / 60.0, 2.0) + 0.6 * pow(sl / 0.15, 2.0) + 12.0 * pow(st - 1.0, 2.0)
+			if cost < best: best = cost; best_rs = Vector2(r, sl)
+	_fit_goal[side] = best_rs
+	var k := 1.0 if freeze_t >= 0.0 else clampf(get_process_delta_time() * 12.0, 0.0, 1.0)
+	_fit[side] = (_fit[side] as Vector2).lerp(best_rs, k)
+	var fr: Vector2 = _fit[side]
+	var fb := Basis(ax, deg_to_rad(fr.x))
+	var best_t := Transform3D(fb, pivot - fb * pivot) * hand
+	best_t.origin += ax * fr.y
+	rig.transform = best_t
+	return best_t
+
+
+func _solve_arm(side: String, hand: Transform3D) -> Vector3:
+	var rig := _right if side == "r" else _left
+	var inv := global_basis.orthonormalized().inverse()
+	_nd = (inv * rig.neutral_elbow_dir()).normalized()
+	_nb = inv * rig.neutral_forearm_basis()
+	_nbi = _nb.inverse()
+	var circ := _arm_circle(side, hand.origin)
+	var sv := _best_swivel(side, hand, circ)
+	var k := 1.0 if freeze_t >= 0.0 else clampf(get_process_delta_time() * 14.0, 0.0, 1.0)
+	_swivel[side] = lerpf(float(_swivel[side]), sv.x, k)
+	var tt := float(_swivel[side])
+	var e: Vector3 = circ[0] + ((circ[1] as Vector3) * cos(tt) + (circ[2] as Vector3) * sin(tt)) * float(circ[3])
+	var wa := wrist_angles(hand.origin, e)
+	ik[side] = {"elbow": e, "shoulder": circ[5], "wrist": hand.origin, "flex": wa.x, "dev": wa.y, "bend": wa.z, "stretch": circ[4], "shift": circ[6], "cost": sv.y}
+	return e
 
 
 ## Hand whose forearm axis points at a hidden elbow (so cuff and sleeve always line up), twisted about that axis.
@@ -451,8 +655,11 @@ func _pose_axe(base: Transform3D) -> void:
 	_axe.transform = w.scaled_local(Vector3.ONE * 1.2)
 	_right.transform = w * Transform3D(Basis(Vector3.DOWN, Vector3.FORWARD, Vector3.RIGHT), AXE_WRIST)
 	_right.pose("ToolGrip")
+	# the hand may turn about / slide along the handle (tool +Y) to suit the arm
+	# (hatchet: the authored hammer grip wraps the handle; rolling it on the handle opened the fingers, so the
+	#  arm solve only places the elbow here - the wrist is cocked as a real upright hatchet grip is)
 	var arm := base * _about(shoulder, rot)
-	_aim_sleeve(_sl_r, _right.transform, Vector3.ZERO, arm * Vector3(0.48, -0.56, 0.30))
+	_aim_sleeve(_sl_r, _right.transform, Vector3.ZERO, arm * Vector3(0.48, -0.56, 0.30), _axe, AXE_CLAMP)
 
 
 func equip_weapon(id: String) -> void:
@@ -508,9 +715,18 @@ func _pose_rifle(base: Transform3D) -> void:
 	var mag := tan(deg_to_rad(Player.AIM_FOV*.5))/tan(deg_to_rad(player.cam.fov*.5))
 	# v3: cheek on the comb, eye ~22 cm behind the trigger (v2 art sat 30 cm out, stock ahead of the eye)
 	var aimed := Vector3(0,-_rifle.aim_height(),(-.22 if _rifle.is_v3() else -.30)-.17*clampf(mag-1,0,1.8))
-	var hip := Vector3(.14,-.20,-.40) if _rifle.is_v3() else Vector3(.10,-.17,-.42)
+	# H1 low ready: butt tucked under the shoulder (it hung 40 cm out at shoulder height, both arms straight out),
+	# muzzle a touch low and toward the centre line
+	var hip := Vector3(.12,-.255,-.32) if _rifle.is_v3() else Vector3(.10,-.17,-.42)
 	var rpos := hip.lerp(aimed,ak)
-	var rb := Basis(Vector3.UP,deg_to_rad((8.0 if _rifle.is_v3() else 24.0)*(1-ak)))
+	var rb := Basis(Vector3.UP,deg_to_rad((6.0 if _rifle.is_v3() else 24.0)*(1-ak))) * Basis(Vector3.RIGHT, deg_to_rad(-4.0 * (1 - ak)))
+	# H1 bolt work: the rifle goes out and cants a little so the bolt hand works at arm's length (with the low
+	# ready the knob sat ~15 cm from the eye and the hand filled a third of the screen)
+	var cyc_k := 0.0
+	if cycle >= 0 and not _rifle.is_lever_action():
+		cyc_k = _sstep(cycle/.16) if cycle < .16 else (1.0-_sstep((cycle-.78)/.12) if cycle > .78 else 1.0)
+	rpos += Vector3(-.01, -.03, -.10) * cyc_k * (1.0 - .5 * ak)
+	rb = rb * Basis(Vector3.FORWARD, deg_to_rad(BOLT_CANT * cyc_k))
 	var butt := rpos+Vector3(0,0,.38)
 	var recoil := _about(butt,Basis(Vector3.RIGHT,deg_to_rad(lerpf(7,4,ak)*kick)))
 	var w := base*recoil*Transform3D(rb,rpos)
@@ -543,6 +759,11 @@ func _pose_rifle(base: Transform3D) -> void:
 		# Keep the fingers at the actual moving magazine, including withdrawal.
 		var mag_pose := mag_hand*Transform3D(Basis(Vector3.FORWARD,Vector3.LEFT,Vector3.UP),Vector3(-.061,.045,.018))
 		mag_pose.origin += mag_hand.basis*_rifle.contact_offset("magazine","left")
+		# H1: a fixed turn of the hand about its palm, in the magazine's frame (so the contact stays exact):
+		# the authored magazine hand bent the wrist ~56 deg against the new arm
+		var mr: Vector3 = dbg.get("magrot", MAG_ROT)
+		var mrb := Basis.from_euler(mr * (PI / 180.0))
+		mag_pose = mag_pose * Transform3D(mrb, PALM - mrb * PALM)
 		left = support.interpolate_with(mag_pose,left_mix)
 		left.origin += w.basis*Vector3(-.10,-.035,0)*sin(PI*left_mix)
 		left_grip = "Magazine"
@@ -555,10 +776,13 @@ func _pose_rifle(base: Transform3D) -> void:
 	if reach > 0:
 		var bolt := _rifle.socket_transform("BoltHand")*Transform3D(_bolt_weapon_basis(),Vector3(.066,.047,.043))
 		bolt.origin += _rifle.socket_transform("BoltHand").basis*_rifle.contact_offset("bolt","right")
+		# H1: the knob sits inside the loose fist (where held wood sits), not 5 cm under a flat palm
+		bolt.origin += _rifle.socket_transform("BoltHand").origin - bolt * GRIP_PIVOT
 		right = trigger.interpolate_with(bolt,reach)
 		right.origin += w.basis*Vector3(.115,.035,.025)*sin(PI*reach)
 	_right.transform = right
-	_right.pose("Trigger" if _rifle.is_pistol_grip() else "StockGrip","PinchReady",reach,.55*sin(PI*reach))
+	# bolt: the authored Bolt grip round the knob (PinchReady left the fingers splayed flat in front of the camera)
+	_right.pose("Trigger" if _rifle.is_pistol_grip() else "StockGrip","Bolt",reach,.15*sin(PI*reach))
 	if reach == 0 and _fire_t >= 0 and _fire_t < .22 and _kick > .5:
 		var press := sin(PI*_fire_t/.22)
 		_right.pose("Trigger" if _rifle.is_pistol_grip() else "StockGrip","PistolFire" if _rifle.is_pistol_grip() else "StockFire",press)
@@ -567,12 +791,23 @@ func _pose_rifle(base: Transform3D) -> void:
 		_right.position += _rifle.socket_transform("HandR").basis*_rifle.contact_offset("hold","right")
 		_right.pose("StockGrip","ToolGrip",sin(PI*cycle/.9)*.6)
 	_left.transform = left; _left.pose("ForeGrip",left_grip,left_mix,.45*sin(PI*left_mix))
+	var gun_axis := (w.basis * Vector3.FORWARD).normalized()
+	_ak = ak
+	if not (_rifle.is_lever_action() and cycle >= 0):
+		# grip hand turns about the wrist wood; on the bolt it turns about the knob in the fingers (it bent 54 deg)
+		_right.transform = _fit_hand("r", _right.transform, gun_axis, ROLLS_R if reach < .02 else ROLLS_KNOB, [0.0])
+	if left_mix < .02:
+		left = _fit_hand("l", _left.transform, gun_axis, ROLLS_L, SLIDES_L)
+	elif left_grip == "PinchReady":   # loading-gate hand turns about its pinch (the gate reach bent 76 deg);
+		# a magazine hand stays exactly on the moving magazine (its authored pose already bends ~25 deg)
+		left = _fit_hand("l", _left.transform, gun_axis, ROLLS_BOLT, [0.0], Vector3.INF, GRIP_PIVOT.lerp(PALM, left_mix))
 	if not fe.is_empty() and left_mix < .02:
 		_wrap(_left, "ForeGrip", fe, ["index", "middle", "ring", "little", "thumb"])
 	if not wr.is_empty() and reach < .02 and not (_rifle.is_lever_action() and cycle >= 0):
 		_wrap(_right, "Trigger" if _rifle.is_pistol_grip() else "StockGrip", wr, ["middle", "ring", "little", "thumb"])
 	_aim_sleeve(_sl_r,_right.transform,Vector3.ZERO,base*Vector3(.46,-.56,.32))
-	_aim_sleeve(_sl_l,left,Vector3.ZERO,base*Vector3(-.46,-.58,.28))
+	# a hand on the moving magazine stays exactly on it: no wrist clamp while it holds it
+	_aim_sleeve(_sl_l,_left.transform,Vector3.ZERO,base*Vector3(-.46,-.58,.28),null,CLAMP_MAX*(1.0-left_mix) if left_grip=="Magazine" else -1.0)
 	_flash.position = _rifle.socket_transform("Muzzle").origin
 
 ## ---- v3 hand placement on the real wood (weapon mesh cross-sections) + finger-curl wrap.
@@ -595,6 +830,16 @@ func _support_on(sec: Dictionary) -> Transform3D:
 	var z := -(fing - y * y.dot(fing)).normalized()
 	var b := Basis(y.cross(z), y, z)
 	return Transform3D(b, p - b * Vector3(0, -0.013, -0.050))
+
+## Close the fingers around a round handle along the tool's +Y (axe, hammer, torch body), nearest the palm.
+func _wrap_handle(rig: SurvivorHandRig, grip: String, tool: Transform3D, r: float, along := Vector3.UP) -> void:
+	var ax := (tool.basis * along).normalized()
+	var pp := rig.transform * PALM
+	var c := tool.origin + ax * ax.dot(pp - tool.origin)
+	var up := ax.cross(Vector3.RIGHT if absf(ax.x) < 0.9 else Vector3.UP).normalized()
+	var g := global_transform
+	rig.wrap(grip, g * c, g.basis * ax, g.basis * up, r, r)
+
 
 func _wrap(rig: SurvivorHandRig, grip: String, sec: Dictionary, fingers: Array) -> void:
 	var m := global_transform * _model_vm()
@@ -678,7 +923,7 @@ func _pose_work(base: Transform3D) -> void:
 	tool.transform = w.scaled_local(Vector3.ONE*1.2)
 	_right.transform = w*Transform3D(Basis(Vector3.DOWN,Vector3.FORWARD,Vector3.RIGHT),AXE_WRIST)
 	_right.pose("ToolGrip")
-	_aim_sleeve(_sl_r,_right.transform,Vector3.ZERO,base*_about(shoulder,rot)*Vector3(.48,-.56,.30))
+	_aim_sleeve(_sl_r,_right.transform,Vector3.ZERO,base*_about(shoulder,rot)*Vector3(.48,-.56,.30),tool)
 
 func queue_treatment(id:String)->void:
 	if id=="bandage":treatment_pending="treat"
@@ -701,4 +946,5 @@ func _pose_consumable(base:Transform3D)->void:
 		_aim_sleeve(_sl_l,_left.transform,Vector3.ZERO,base*Vector3(-.46,-.57,.22))
 		_right.transform=_free_hand(1,Vector3(.11-.07*lift,-.25+.025*sin(t*TAU*2),-.43),Vector3(.46,-.57,.25),-35,base);_right.pose("Shaft","Support",.2)
 		_roll.visible=true;_roll.transform=_right.transform*Transform3D(Basis.IDENTITY,Vector3(0,-.075,-.075))
-	_aim_sleeve(_sl_r,_right.transform,Vector3.ZERO,base*Vector3(.49,-.57,.25))
+	# the clamp turns flask / bandage with the hand, so the fitted grip stays on them
+	_aim_sleeve(_sl_r,_right.transform,Vector3.ZERO,base*Vector3(.49,-.57,.25),_bottle if work_kind=="drink" else _roll,CLAMP_MAX)
