@@ -3575,6 +3575,7 @@ func _deertest_step(delta: float) -> void:
 	_dt += delta
 	if not _dt_spawned:
 		_dt_spawned = true
+		seed(20261106)   # P7: shot spread + deer AI repeatable (it failed ~1 in 3 runs on spread draws)
 		inv = Inventory.new(body)
 		inv.needs = needs
 		inv.add('rifle')
@@ -3597,14 +3598,15 @@ func _deertest_step(delta: float) -> void:
 		print('DT deer at 40m')
 	var d0: Deer = deer[0]
 	_attack_cd = maxf(0.0, _attack_cd - delta)
-	if _dt > 2.0 and d0.state != Deer.State.DEAD and _attack_cd <= 0.0 and inv.count('ammo') > 0:
+	# fire only once the sights are up: from the hip the spread is 2.2 deg (1.5 m at 40 m) and the test was a coin flip
+	if _dt > 2.0 and player.aim_k > 0.9 and d0.state != Deer.State.DEAD and _attack_cd <= 0.0 and inv.count('ammo') > 0:
 		var to := d0.global_position + Vector3(0, 0.9, 0) - player.cam.global_position
 		player.yaw = atan2(-to.x, -to.z)
 		player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
 		_attack()
 	if int(_dt) != _dt_last:
 		_dt_last = int(_dt)
-		print('DT t=%d state=%d dist=%.1f hp=%.0f ammo=%d' % [_dt_last, d0.state, d0.global_position.distance_to(player.position), d0.hp, inv.count('ammo')])
+		print('DT t=%d state=%d dist=%.1f hp=%.0f ammo=%d aim=%.2f' % [_dt_last, d0.state, d0.global_position.distance_to(player.position), d0.hp, inv.count('ammo'), player.aim_k])
 	if d0.state == Deer.State.DEAD and _dt > 3.0:
 		player.position = d0.global_position + Vector3(1.0, 0.0, 0.0)
 		player.yaw = PI * 0.5   # face the carcass (-x)

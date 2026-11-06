@@ -1,0 +1,56 @@
+class_name ColorGrade
+extends RefCounted
+## P2 / R2: TLD-style painterly grade as a 3D LUT on the Environment (applied after tonemapping, display space).
+## Desaturated, lavender-cool shadows, warm creamy highlights, lifted blacks, a soft shoulder so sunlit snow
+## stops clipping to page-white. It reads the whole frame, so world materials keep their own values.
+const SIZE := 33
+const SAT := 0.80
+const LIFT := 0.025
+const SHADOW_TINT := Vector3(0.008, -0.002, 0.026)    # lavender (more red read magenta in night blacks)
+const HIGHLIGHT_TINT := Vector3(0.040, 0.020, -0.030) # warm cream
+const WARM := Vector3(1.035, 1.0, 0.955)              # white balance toward TLD's warm paper light (mid / high)
+const CONTRAST := 0.18
+const SHOULDER := 0.90                                 # above this, values compress (snow keeps texture)
+
+static func grade(c: Vector3, k := 1.0) -> Vector3:
+	var l := c.dot(Vector3(0.2126, 0.7152, 0.0722))
+	var mx0 := maxf(c.x, maxf(c.y, c.z))
+	var sat0 := (mx0 - minf(c.x, minf(c.y, c.z))) / maxf(mx0, 0.001)
+	# strongly saturated colours (the clear sky) lose more: TLD's sky is a pale, dusty blue
+	var g := Vector3(l, l, l).lerp(c, SAT * (1.0 - 0.22 * smoothstep(0.35, 0.7, sat0)))
+	var ws := smoothstep(0.0, 0.12, l) * (1.0 - smoothstep(0.12, 0.5, l))   # mid shadows, not the blacks
+	var wh := smoothstep(0.50, 1.0, l)
+	g += SHADOW_TINT * ws + HIGHLIGHT_TINT * wh
+	# warm only what is tinted (sunlit, sky-blue): a grey overcast went yellow-grey with a flat shift
+	var chroma := maxf(c.x, maxf(c.y, c.z)) - minf(c.x, minf(c.y, c.z))
+	g = g.lerp(g * WARM, smoothstep(0.25, 0.8, l) * smoothstep(0.03, 0.14, chroma))
+	# snow in shade (mid values, blue-dominant) keeps TLD's lavender-blue instead of greying out with the desat
+	var cool := clampf((c.z - c.x) * 4.0, 0.0, 1.0)
+	var wm := smoothstep(0.35, 0.55, l) * (1.0 - smoothstep(0.72, 0.88, l))
+	var csat := chroma / maxf(maxf(c.x, maxf(c.y, c.z)), 0.001)
+	g += Vector3(0.012, -0.004, 0.030) * wm * cool * (1.0 - smoothstep(0.25, 0.45, csat))   # not the sky
+	# a gentle S back: desat + lift + shoulder flattened the trunks against the snow
+	g = g.lerp(g * g * (Vector3(3.0, 3.0, 3.0) - 2.0 * g), CONTRAST)
+	g = g * (1.0 - LIFT) + Vector3(0.90, 0.95, 1.0) * LIFT
+	for i in 3:
+		if g[i] > SHOULDER: g[i] = SHOULDER + (g[i] - SHOULDER) * 0.45
+	g = c.lerp(g, k)
+	return g.clamp(Vector3.ZERO, Vector3.ONE)
+
+static func lut(k := 1.0) -> ImageTexture3D:
+	var imgs: Array[Image] = []
+	for b in SIZE:
+		var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGB8)
+		for gi in SIZE:
+			for r in SIZE:
+				var c := grade(Vector3(r, gi, b) / float(SIZE - 1), k)
+				img.set_pixel(r, gi, Color(c.x, c.y, c.z))
+		imgs.append(img)
+	var t := ImageTexture3D.new()
+	t.create(Image.FORMAT_RGB8, SIZE, SIZE, SIZE, false, imgs)
+	return t
+
+static func apply(env: Environment, k := 1.0) -> void:
+	env.adjustment_enabled = k > 0.0
+	env.adjustment_brightness = 1.0; env.adjustment_contrast = 1.0; env.adjustment_saturation = 1.0
+	env.adjustment_color_correction = lut(k) if k > 0.0 else null

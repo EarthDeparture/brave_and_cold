@@ -3,6 +3,7 @@ extends SkyRig
 ## Art-directed winter sky. Legacy gameplay darkness is evaluated by SkyRig,
 ## independently of the two continuous celestial lights used for rendering.
 const SKY_SHADER := preload("res://world/shaders/winter_sky.gdshader")
+const GRADE := preload("res://world/color_grade.gd")
 var material := ShaderMaterial.new()
 var moon: DirectionalLight3D
 var cloud_offset := Vector2.ZERO
@@ -34,7 +35,13 @@ func setup(sun_light: DirectionalLight3D, environment: Environment, sky_material
 	env.ssao_ao_channel_affect = 0.0
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 0.65
-	sun.shadow_blur = 1.6
+	# P2: tight near cascades. With the default splits over 300 m the first cascade was coarse (~20 cm texels):
+	# tree shadows on snow were soft blobs, and the 1.6 soft-filter disk drew a fine diagonal hatch in them.
+	sun.directional_shadow_split_1 = 0.04
+	sun.directional_shadow_split_2 = 0.12
+	sun.directional_shadow_split_3 = 0.35
+	sun.directional_shadow_blend_splits = true
+	sun.shadow_blur = 1.0
 	moon = DirectionalLight3D.new()
 	moon.name = "WinterMoon"
 	moon.light_color = Color(0.53,0.66,0.90)
@@ -48,6 +55,8 @@ func setup(sun_light: DirectionalLight3D, environment: Environment, sky_material
 	Settings.load_all()
 	Settings.apply_graphics(get_viewport())   # shadow atlas, soft filter and MSAA follow the graphics preset
 	env.ssao_enabled = Settings.ssao_enabled()
+	# P2 / R2: painterly grade (desaturated, lavender shadows, warm cream highlights, soft snow shoulder)
+	GRADE.apply(env, 0.0 if OS.get_cmdline_user_args().has("nograde") else 1.0)
 
 func _process(delta: float) -> void:
 	if weather != null:
@@ -76,7 +85,8 @@ func apply_hour(h: float) -> void:
 	sun.visible = sun.light_energy > 0.002
 	moon.light_energy = (1.0-day)*0.18*(1.0-o*0.87)*smoothstep(0.0,8.0,-elevation)
 	moon.visible = moon.light_energy > 0.002
-	var zenith := Color(0.025,0.039,0.090).lerp(Color(0.12,0.31,0.58),day)
+	# P2: day zenith less saturated (0.12,0.31,0.58 read as a digital-blue sky; TLD is a pale, dusty blue)
+	var zenith := Color(0.025,0.039,0.090).lerp(Color(0.18,0.33,0.53),day)
 	zenith = zenith.lerp(Color(0.22,0.17,0.34),warm*0.66)
 	var horizon := Color(0.074,0.104,0.175).lerp(Color(0.66,0.79,0.88),day)
 	horizon = horizon.lerp(Color(0.66,0.45,0.46),warm*0.55)
