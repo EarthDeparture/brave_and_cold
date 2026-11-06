@@ -103,6 +103,8 @@ func _ready() -> void:
 	if opts.get('atmosphere', 'winter') != 'baseline':
 		terrain_assets = 'res://data/terrain/terrain_environment_assets.tres' if environment_detail_enabled else 'res://data/terrain/terrain_winter_assets.tres'
 	terrain = WorldEnvironmentBuilder.terrain(self, MAP, terrain_assets)
+	if opts.get('atmosphere', 'winter') != 'baseline' and opts.get('ridges', '1') == '1':
+		var hr = preload("res://world/horizon_ridges.gd").new(); hr.name = "HorizonRidges"; hr.env = env; add_child(hr); hr.build()   # P4
 	# Staged loading yields frames before the player camera exists; Terrain3D would log
 	# "Cannot find the active camera" and stop its physics process. Hold it until setup.
 	terrain.set_physics_process(false)

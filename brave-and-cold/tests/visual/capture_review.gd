@@ -61,7 +61,7 @@ func valley_dir(o: Vector3) -> Vector3:
 	return best
 
 func want(id: String) -> bool:
-	return only == "" or only == id
+	return only == "" or only == id or (only.ends_with("*") and id.begins_with(only.trim_suffix("*")))
 
 func run() -> void:
 	create_timer(400).timeout.connect(func() -> void: push_error("review capture timeout"); quit(2))

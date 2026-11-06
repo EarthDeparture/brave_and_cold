@@ -11,8 +11,8 @@ const NAMES: Array[String] = ["Clear", "Cloudy", "Light snow", "Snowfall", "Bliz
 # WX1: TLD "cloudy" is a flat grey dome (0.55 overcast left a blue sky with puffs); a TLD blizzard is a whiteout
 # under ~20 m (precip x 18 fog left ~270 m of clear view and a blue sky above the storm)
 const TBL: Array = [
-	[2.0, 0.0, 0.0, 0.0, 1.0, 0.35, 6000.0],
-	[4.0, -1.5, 0.0, 0.80, 1.5, 0.92, 2600.0],
+	[2.0, 0.0, 0.0, 0.0, 1.0, 0.35, 14000.0],   # P4: clear air sees the far ridges (6 km fog washed 1.5 km hills to white)
+	[4.0, -1.5, 0.0, 0.80, 1.5, 0.92, 4500.0],
 	[5.5, -2.5, 0.3, 0.86, 3.0, 0.95, 420.0],
 	[9.0, -5.0, 0.65, 0.92, 7.0, 0.98, 130.0],
 	[19.0, -10.0, 1.0, 1.0, 24.0, 1.0, 18.0],
@@ -142,7 +142,7 @@ func from_dict(d: Dictionary) -> void:
 		overcast = clampf(float(blend[3]),0.0,1.0)
 		fog_mult = maxf(float(blend[4]),0.0)
 		coverage = clampf(float(blend[5]),0.0,1.0)
-		if blend.size() >= 7: visibility = clampf(float(blend[6]), 5.0, 8000.0)
+		if blend.size() >= 7: visibility = clampf(float(blend[6]), 5.0, 20000.0)
 	if d.has("rng_seed") and d.has("rng_state"):
 		_rng.seed = int(String(d.rng_seed))
 		_rng.state = int(String(d.rng_state))

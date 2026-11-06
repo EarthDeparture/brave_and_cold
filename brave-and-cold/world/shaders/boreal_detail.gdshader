@@ -9,6 +9,7 @@ uniform sampler2D diversity_bark_normal : hint_normal, filter_linear_mipmap_anis
 uniform vec2 wind_direction=vec2(0.8,0.6);
 uniform float wind_speed=4.0;
 uniform float wind_phase=0.0;
+uniform float far_mass=0.75;
 varying float surface_kind;
 void vertex(){
     surface_kind=COLOR.a;
@@ -40,6 +41,10 @@ void fragment(){
         ALBEDO=COLOR.rgb*texture(diversity_bark,bark_uv).rgb;
         NORMAL_MAP=texture(diversity_bark_normal,bark_uv).rgb;
     }
+    // P4: forest mass at distance. Far crowns were snow-white cards that the haze lifted further, so forested
+    // hills read as bare white domes; TLD's distant stands read as dark, slightly blue-green masses.
+    float far_k=smoothstep(220.0,900.0,-VERTEX.z)*far_mass;
+    ALBEDO=mix(ALBEDO,ALBEDO*vec3(.40,.46,.45)+vec3(.025,.035,.04),far_k);
     ALPHA_SCISSOR_THRESHOLD=.35;
     ALPHA_ANTIALIASING_EDGE=.30;
     ALPHA_TEXTURE_COORDINATE=UV;

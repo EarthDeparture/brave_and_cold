@@ -124,7 +124,7 @@ func apply_hour(h: float) -> void:
 	env.fog_light_color = env.fog_light_color.lerp(grey.darkened(0.12),storm*0.7)
 	var vis := weather.visibility if weather != null else 6000.0
 	# aerial haze, or the storm: exponential fog reaching ~95 % at the weather's visibility (3 / vis)
-	env.fog_density = maxf((0.00055 + warm*0.0002)*(1.0+o*1.4), 3.0/maxf(vis,1.0))
+	env.fog_density = maxf((0.00022 + warm*0.00012)*(1.0+o*2.2), 3.0/maxf(vis,1.0))   # P4: thinner clear-day haze (layered ridges)
 	# in falling snow the sky is hidden by the same fog (fog_sky_affect 0 kept a blue sky above a blizzard)
 	env.fog_sky_affect = 1.0-smoothstep(60.0,900.0,vis)
 	env.fog_light_energy = 0.8

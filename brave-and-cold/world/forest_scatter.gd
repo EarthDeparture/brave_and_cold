@@ -7,7 +7,7 @@ const CHUNK := 128
 var _chunk_m := CHUNK
 const SPACING := 5.0
 const MIN_CANOPY_M := 6.0
-const VIS_END := 700.0
+const VIS_END := 1800.0   # P4: far crowns reach the far hills (700 m left them bare white domes); 2600 cost ~3 ms worst view, the terrain forest-mass carries the rest
 var near_end := 140.0
 const BASE_VARIANT_COUNT := 3
 const VARIANTS := ["spruce_a", "spruce_b", "spruce_c", "snow_pine_open", "snow_fir_full", "snow_spruce_wind", "snow_snag", "winter_birch"]
@@ -417,7 +417,7 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 				else:
 					_far_insts.append(inst)
 					inst.visibility_range_begin = near_end - 10.0
-					inst.visibility_range_end = VIS_END
+					inst.visibility_range_end = _vis_end()
 				inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lod == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(inst)
 				pair.append(mm)
@@ -530,3 +530,10 @@ func set_view_scale(s: float) -> void:
 	for inst in _near_insts: inst.visibility_range_end = near_end * s
 	for inst in _far_insts: inst.visibility_range_begin = near_end * s - 10.0
 	for inst in _shadow_proxies: inst.visibility_range_end = near_end * s + 20.0
+
+
+## Far-crown reach (perf probes pass forest_vis=<m>; default covers the whole tile from the lookout)
+static func _vis_end() -> float:
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("forest_vis="): return float(a.substr(11))
+	return VIS_END

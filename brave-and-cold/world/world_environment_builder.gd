@@ -49,4 +49,16 @@ static func terrain(parent: Node, map_dir: String, assets_path: String) -> Terra
 	t.material.set_shader_param("enable_macro_variation", true)
 	t.material.set_shader_param("macro_variation1", Color(0.88, 0.93, 1.0))
 	t.material.set_shader_param("macro_variation2", Color(1.0, 0.97, 0.98))
+	var vs := OS.get_cmdline_user_args()
+	if not vs.has("dbg_nomass"):
+		t.material.shader_override = load("res://world/shaders/terrain_winter.gdshader")
+		t.material.shader_override_enabled = true
+		var cimg := MapIO.load_png(map_dir.replace("data/terrain", "data/maps") + "/canopy.png")
+		t.material.set_shader_param("canopy_map", ImageTexture.create_from_image(cimg))
 	return t
+
+
+static func _arg_f(args: PackedStringArray, key: String, d: float) -> float:
+	for a: String in args:
+		if a.begins_with(key): return float(a.substr(key.length()))
+	return d
