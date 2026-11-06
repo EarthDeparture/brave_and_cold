@@ -269,7 +269,7 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 	if detail_enabled:
 		# The denser authored crowns are needed at walking distance. Use their
 		# matching, snow-loaded far silhouettes sooner than the legacy bank.
-		near_end = 100.0 if crown_quality_enabled else 140.0
+		near_end = (85.0 if crown_quality_enabled else 140.0) * _near_k()   # F3 crowns are ~30 % heavier: hand over to far cards at 85 m (was 100)
 		var surface := ShaderMaterial.new()
 		surface.shader = preload("res://world/shaders/boreal_detail.gdshader")
 		surface.set_shader_parameter("bough_albedo", preload("res://assets/environment_detail/textures/bough_albedo.png"))
@@ -537,3 +537,8 @@ static func _vis_end() -> float:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("forest_vis="): return float(a.substr(11))
 	return VIS_END
+
+static func _near_k() -> float:
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("forest_near_k="): return float(a.substr(14))
+	return 1.0

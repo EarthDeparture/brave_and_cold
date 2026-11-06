@@ -50,7 +50,7 @@ def finish(bm, name, colfn):
     col = bm.loops.layers.color.new("Color")
     for f in bm.faces:
         for lp in f.loops:
-            c = colfn(lp.vert.co, f.normal, f)
+            c = colfn(lp.vert.co, lp.vert.normal, f)   # P5b: smooth vertex normal (face normals painted every facet a different rock/snow tone)
             lp[col] = (c[0], c[1], c[2], 1.0)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
@@ -78,7 +78,7 @@ def export(ob):
 def boulder(name, seed, size, flat, bury):
     rng = random.Random(seed)
     bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
+    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1.0)   # P5b: 320 faces read as a faceted gem
     off = Vector((rng.random() * 50, rng.random() * 50, rng.random() * 50))
     for v in bm.verts:
         d = v.co.normalized()
@@ -102,7 +102,7 @@ def boulder(name, seed, size, flat, bury):
         if n.z < -0.2:
             base = mix(base, ROCK_DARK, 0.6)
         base = mix(base, LICHEN, max(0.0, noise.noise(p * 5.0 + off * 2.0)) * 0.6 * (1.0 - abs(n.z)))
-        s = snow_k(n, p, seed, 0.55, 0.20) * (0.6 + 0.4 * min(1.0, (p.z / max(zmax, 0.01)) + 0.4))
+        s = snow_k(n, p, seed, 0.42, 0.24) * (0.7 + 0.3 * min(1.0, (p.z / max(zmax, 0.01)) + 0.4))   # P5b: a real cap
         return mix(base, mix(SNOW_SHADE, SNOW, max(0.0, n.z)), s)
     return finish(bm, name, colfn)
 
