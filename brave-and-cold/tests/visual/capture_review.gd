@@ -152,7 +152,20 @@ func run() -> void:
 		var cm: Cabin = w.cabins[1]
 		setup_time(23.0, Weather.S.CLEAR)
 		cm.fire.set_fuel(0.0); cm.refresh_fire()
-		view(cm.to_global(Vector3(1.8, Cabin.FLOOR_LOCAL_Y + Player.EYE, 1.9)), cm.to_global(Vector3(-1.5, Cabin.FLOOR_LOCAL_Y + 0.6, -1.2)), 72); await shot("cabin_moon")
+		# look at the floor inside the first window: the moon pool must be there
+		var win: Opening = null
+		for o: Opening in cm.openings:
+			if o.kind == "window": win = o; break
+		if win != null:
+			var inward: Vector3 = -(win.transform.basis.z).normalized()
+			var pool: Vector3 = win.position + inward * 2.2; pool.y = Cabin.FLOOR_LOCAL_Y
+			var eye: Vector3 = win.position + inward * 4.2; eye.y = Cabin.FLOOR_LOCAL_Y + Player.EYE
+			view(cm.to_global(eye), cm.to_global(pool), 72)
+		else:
+			view(cm.to_global(Vector3(1.8, Cabin.FLOOR_LOCAL_Y + Player.EYE, 1.9)), cm.to_global(Vector3(-1.5, Cabin.FLOOR_LOCAL_Y + 0.6, -1.2)), 72)
+		await shot("cabin_moon")
+		if probe:
+			for sp: SpotLight3D in cm.interior._spots: print("MOONPROBE spot e=", snappedf(sp.light_energy, 0.01), " vis=", sp.visible, " col=", sp.light_color, " sh=", sp.shadow_enabled)
 	if want("threat_hud"):
 		setup_time(15.0, Weather.S.CLOUDY, true)
 		var p0: Array = path[165]; var p1: Array = path[175]

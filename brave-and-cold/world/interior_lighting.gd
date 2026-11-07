@@ -21,6 +21,8 @@ var fill_energy := 2.0
 var fire_energy := 1.0   # W10: a lit stove left the cabin a near-black red box; TLD firelit rooms read warm
 var _spots: Array[SpotLight3D] = []
 var _fill: OmniLight3D
+var _moon: Array[SpotLight3D] = []   # W11: framed moon squares (from outside, through the opening, shadowed)
+var _moon_open: Array = []
 var _fire_fill: OmniLight3D
 
 ## room_center / fire_local are in the owner's local space; this node sits at the owner origin.
@@ -41,6 +43,21 @@ func build(p_openings: Array, room_center: Vector3, room_radius: float, p_fire: 
 		spot.shadow_enabled = shadows > 0; shadows -= 1
 		spot.shadow_blur = 2.5
 		_fade(spot); _spots.append(spot)
+	# W11 moon squares: the inside pools are wide soft cones (a whole-floor glow at night, no window shape).
+	# Moonlight through a window is a crisp pale square on the floor: a narrow shadowed spot outside the
+	# opening, aimed down through it, so the walls cut the beam to the window's shape. Two per building.
+	for o: Opening in openings.slice(0, 2):
+		var inward2: Vector3 = -(o.transform.basis.z).normalized()
+		var ms := SpotLight3D.new(); add_child(ms)
+		var mfrom: Vector3 = o.position - inward2 * 2.6 + Vector3.UP * 1.9
+		var maim: Vector3 = o.position + inward2 * 1.6 + Vector3.DOWN * 1.4
+		ms.transform = Transform3D(Basis.looking_at(maim - mfrom, Vector3.UP), mfrom)
+		ms.spot_angle = 26.0; ms.spot_angle_attenuation = 0.5
+		ms.spot_range = 9.0; ms.spot_attenuation = 0.4
+		ms.light_color = Color(.55, .66, .95); ms.light_specular = 0.05
+		ms.shadow_enabled = true; ms.shadow_blur = 1.2; ms.shadow_bias = 0.03
+		ms.light_energy = 0.0; ms.visible = false
+		_fade(ms); _moon.append(ms); _moon_open.append(o)
 	_fill = OmniLight3D.new(); add_child(_fill)
 	_fill.position = room_center; _fill.omni_range = room_radius * 1.6; _fill.omni_attenuation = 0.7
 	_fill.shadow_enabled = false; _fill.light_specular = 0.0; _fade(_fill)
@@ -63,7 +80,7 @@ func update(day: float, overcast: float, precip: float) -> void:
 	# W10: moonlight. At night every pool went to 0 and a cabin without a fire was a black box (TLD: cold blue
 	# window squares on the floor on a clear night, enough to find the door)
 	var moon := (1.0 - day) * (1.0 - overcast) * (1.0 - precip)
-	direct += 0.32 * moon
+	direct += 0.12 * moon   # faint bounce; the framed squares (_moon) carry the moonlight
 	var through := 0.0
 	for i in _spots.size():
 		var k: float = (openings[i] as Opening).open_fraction()
@@ -72,6 +89,9 @@ func update(day: float, overcast: float, precip: float) -> void:
 		spot.light_color = sky
 		spot.light_energy = spot_energy * direct * k
 		spot.visible = spot.light_energy > 0.01
+	for i in _moon.size():
+		var me := 10.0 * moon * (_moon_open[i] as Opening).open_fraction()
+		_moon[i].light_energy = me; _moon[i].visible = me > 0.05
 	var open := clampf(through / maxf(1.0, float(openings.size())), 0.0, 1.0)
 	_fill.light_color = sky.lerp(BOUNCE_TINT, 0.35)
 	_fill.light_energy = fill_energy * (0.12 + 0.88 * day * (1.0 - 0.25 * overcast)) * (0.30 + 0.70 * open)

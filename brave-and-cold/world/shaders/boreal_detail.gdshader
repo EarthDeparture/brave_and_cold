@@ -37,6 +37,10 @@ void fragment(){
         // W6: mip-aware alpha. Averaged mips drop the needle sprays' alpha under the cutoff, so from ~80 m the
         // crowns dissolved and the trees read as bare telephone poles with a tuft on top.
         ALPHA=bough.a*(1.0+max(lod,0.0)*.28);
+        // W11: a card seen edge-on smears its texture into streaks (the close-bough stretch): fade it out as it
+        // turns side-on - the crossed partner card covers that view. Near only (far crowns need every card).
+        float edge_on=abs(dot(normalize(NORMAL),normalize(VIEW)));
+        ALPHA*=mix(smoothstep(.10,.32,edge_on),1.0,smoothstep(12.0,30.0,-VERTEX.z));
     }else if(surface_kind>=.8){
         ALBEDO=COLOR.rgb;
     }else if(surface_kind<=.05){

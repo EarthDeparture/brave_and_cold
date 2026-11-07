@@ -223,7 +223,7 @@ func _build_dust() -> void:
 	m.albedo_texture = gt   # round soft mote, not a square
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(0.95, 0.88, 0.76, 0.55)
+	m.albedo_color = Color(0.70, 0.65, 0.58, 0.30)   # W11: read as stars / snowflakes in a dark room
 	m.roughness = 1.0
 	q.material = m
 	p.draw_pass_1 = q
