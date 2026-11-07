@@ -126,7 +126,17 @@ func _enable_model_vertex_colors() -> void:
 				var wood := ShaderMaterial.new()
 				wood.shader = preload("res://world/shaders/winter_timber.gdshader")
 				wood.set_shader_parameter("grain", preload("res://assets/environment_detail/textures/timber_alb.png"))
+				if mesh.name == "lookout_trim":   # W9b: the painted window frames / posts fill every vista: weathered, not plastic
+					wood.set_shader_parameter("grime", 1.2); wood.set_shader_parameter("floor_y", -1000.0)
 				mesh.set_surface_override_material(surface, wood)
+			# W9b: the painted steel frame, posts and rail read as flat grey-blue plastic slabs across every vista
+			# from the deck - weathered: soot / rust-water streaks running down, the paint dulled
+			if detail_enabled and mesh.name == "lookout_metal":
+				var steel := ShaderMaterial.new()
+				steel.shader = preload("res://world/shaders/winter_timber.gdshader")
+				steel.set_shader_parameter("grain", preload("res://assets/environment_detail/textures/timber_alb.png"))
+				steel.set_shader_parameter("grime", 1.6); steel.set_shader_parameter("floor_y", -1000.0)
+				mesh.set_surface_override_material(surface, steel)
 
 
 ## Warm cab windows from outside at dusk / night: desk lamp always, stronger with the
