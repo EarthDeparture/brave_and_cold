@@ -171,6 +171,15 @@ func run() -> void:
 			await process_frame
 			view(ce, staged.global_position + Vector3.UP * 1.45, 55)
 		await shot("zombie_close")
+		if probe:
+			var gp: Vector3 = staged.global_position
+			print("ZPROBE pos=", gp, " ground=", w.player.ground_at(gp.x, gp.z))
+			for sk: Skeleton3D in staged.find_children("*", "Skeleton3D", true, false):
+				for bi in sk.get_bone_count():
+					var bn := sk.get_bone_name(bi).to_lower()
+					if bn.contains("foot") or bn.contains("toe") or bn.contains("ankle"):
+						var bp := sk.global_transform * sk.get_bone_global_pose(bi).origin
+						print("ZPROBE bone ", sk.get_bone_name(bi), " y=", snappedf(bp.y, 0.01), " above_ground=", snappedf(bp.y - w.player.ground_at(bp.x, bp.z), 0.01))
 		staged.set_process(false); staged.set_physics_process(false)
 		setup_time(22.5, Weather.S.CLEAR)
 		staged = w._new_zombie(zp, 71928); await frames(10); staged.set_process(false); staged.set_physics_process(false); staged.global_position = zp; staged.rotation.y = atan2(hd.x, hd.z)
