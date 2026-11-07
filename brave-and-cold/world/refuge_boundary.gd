@@ -5,7 +5,8 @@ static var instances:Array=[]
 const BOUNDS:=Rect2(-12,-10,20,17)
 var gate_open:=false # Requested endpoint; collision follows gate_k instead.
 const GATE_SWING_S:=1.25
-var gate_k:=0.0
+var gate_k:=0.0 # -1 swung in (into the compound) .. 0 latched .. 1 swung out
+var gate_dir:=1.0 # the side the leaf swings to this time: away from whoever opened it
 var gate_blocked:=false
 var gate_moving:=false
 var actor_provider:Callable
@@ -53,21 +54,30 @@ func build(t:Terrain3D)->void:
 	_gate=Node3D.new();_gate.position=ground_local(.4,7);add_child(_gate)
 	var gate_mesh:Node3D=(load("res://assets/route_detail/compound_gate.glb") as PackedScene).instantiate();_gate.add_child(gate_mesh)
 func toggle_gate()->void:
-	gate_open=not gate_open;_start_motion()
+	gate_open=not gate_open
+	# 11-07: it always swung out, into anyone opening it from the trail side (they had to stand in the swing
+	# and it stalled on them). A two-way field gate: it swings away from the person at the latch.
+	if gate_open and absf(gate_k)<.02 and actor_provider.is_valid():
+		var actors:Array=actor_provider.call()
+		if not actors.is_empty():
+			var who:=to_local((actors[0] as Dictionary).pos)   # [0] = the player
+			if who.y<5 and who.y>-2:gate_dir=-1.0 if who.z>7.0 else 1.0
+	_start_motion()
 	gate_sound.emit("gate_latch",gate_point())
 	gate_sound.emit("gate_hinge",gate_point())
 func _start_motion()->void:
 	_gate_from=gate_k;_gate_time=0;gate_blocked=false
-	_gate_duration=GATE_SWING_S*absf((1.0 if gate_open else 0.0)-gate_k)
+	_gate_duration=GATE_SWING_S*absf(_target()-gate_k)
 	gate_moving=_gate_duration>.00001
 func sync_gate()->void:
-	gate_k=1.0 if gate_open else 0.0;gate_moving=false;gate_blocked=false
+	gate_k=_target();gate_moving=false;gate_blocked=false
 	if _gate!=null:_gate.rotation.y=-PI*.5*gate_k
-func gate_state()->Dictionary:return {"open":gate_open,"fraction":gate_k}
+func _target()->float:return gate_dir if gate_open else 0.0
+func gate_state()->Dictionary:return {"open":gate_open,"fraction":gate_k,"dir":gate_dir}
 func restore_gate(saved:Dictionary)->void:
-	gate_open=bool(saved.get("open",gate_open));gate_k=clampf(float(saved.get("fraction",1 if gate_open else 0)),0,1)
+	gate_open=bool(saved.get("open",gate_open));gate_dir=float(saved.get("dir",1.0));gate_k=clampf(float(saved.get("fraction",gate_dir if gate_open else 0)),-1,1)
 	_gate.rotation.y=-PI*.5*gate_k;_start_motion()
-func is_latched()->bool:return not gate_open and not gate_moving and gate_k<=.00001
+func is_latched()->bool:return not gate_open and not gate_moving and absf(gate_k)<=.00001
 func leaf_end(fraction:float)->Vector2:
 	var angle:float=PI*.5*fraction;return Vector2(.4+3*cos(angle),7+3*sin(angle))
 func _process(delta:float)->void:advance_gate(delta)
@@ -79,11 +89,11 @@ func advance_gate(delta:float)->void:
 		var step:=minf(left,1.0/120);left-=step
 		var t:=minf(_gate_duration,_gate_time+step)
 		var phase:=smoothstep(0.0,1.0,t/_gate_duration)
-		var proposed:=lerpf(_gate_from,1.0 if gate_open else 0.0,phase)
+		var proposed:=lerpf(_gate_from,_target(),phase)
 		if _sweep_occupied(gate_k,proposed,actors):gate_blocked=true;return
 		gate_k=proposed;_gate_time=t;_gate.rotation.y=-PI*.5*gate_k
 		if t>=_gate_duration:
-			gate_moving=false;gate_k=1.0 if gate_open else 0.0
+			gate_moving=false;gate_k=_target()
 			_gate.rotation.y=-PI*.5*gate_k
 			gate_sound.emit("gate_stop" if gate_open else "gate_latch",gate_point())
 func _sweep_occupied(before:float,after:float,actors:Array)->bool:
@@ -99,7 +109,13 @@ func _sweep_occupied(before:float,after:float,actors:Array)->bool:
 			# Existing contact may move away; advancing into an actor pauses the leaf.
 			if distance<radius and distance<old_distance-.000001:return true
 	return false
-func gate_point()->Vector3:return to_global(ground_local(1.9,7)+Vector3.UP)
+## The latch/handle on the swinging leaf itself (11-06: the prompt stayed in the empty opening once the gate was
+## open). 70 % out from the hinge, at hand height, following the leaf as it swings.
+func gate_point()->Vector3:
+	var e:=Vector2(.4,7).lerp(leaf_end(gate_k),.70)
+	return to_global(ground_local(e.x,e.y)+Vector3.UP*.95)
+## Fixed centre of the gateway (creature proximity for the swing sweep - must not move with the leaf).
+func gate_centre()->Vector3:return to_global(ground_local(1.9,7)+Vector3.UP)
 func contains_ground(point:Vector3)->bool:
 	var p:=to_local(point);return BOUNDS.grow(-.5).has_point(Vector2(p.x,p.z)) and p.y<5
 func floor_at_world(_p:Vector3,_h:float=NAN)->float:return NAN

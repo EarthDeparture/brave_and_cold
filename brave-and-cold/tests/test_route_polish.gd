@@ -33,7 +33,7 @@ func run()->void:
  var fraction:=gate.gate_k;gate.toggle_gate()
  check(gate.gate_k==fraction,"mid-swing reversal keeps continuous leaf position")
  gate.advance_gate(.7);check(gate.is_latched() and gate.gate_k==0,"reverse swing returns to a latched refuge")
- actor_rows=[{"pos":gate.to_global(Vector3(2.2,1,8.2)),"radius":.30}]
+ actor_rows=[{"pos":gate.to_global(Vector3(2,1,0)),"radius":.30},{"pos":gate.to_global(Vector3(2.2,1,8.2)),"radius":.30}]   # [0] the player, inside
  gate.toggle_gate();gate.advance_gate(2)
  check(gate.gate_blocked and gate.gate_k>0 and gate.gate_k<1,"occupied sweep pauses before pushing the actor")
  var blocked:=gate.gate_k;gate.advance_gate(4)
@@ -47,6 +47,26 @@ func run()->void:
  gate.toggle_gate();gate.advance_gate(2)
  check(gate.gate_k==1,"upstairs actors do not obstruct the ground gate")
  actor_rows.clear()
+ # W7 (Troy 11-07): the prompt sits on the swinging leaf, and the gate swings away from whoever opens it
+ gate.gate_open=false;gate.sync_gate()
+ var hp:Vector3=gate.to_local(gate.gate_point())
+ check(absf(hp.z-7)<.05 and hp.x>1.5 and hp.x<3.4,"closed: gate prompt on the leaf, near the latch end (%.2f,%.2f)"%[hp.x,hp.z])
+ actor_rows=[{"pos":gate.to_global(Vector3(2.3,1,8.0)),"radius":.30}]
+ gate.toggle_gate();gate.advance_gate(2)
+ check(gate.gate_k<-.99,"opened from the trail side it swings in, away from the player (k %.2f)"%gate.gate_k)
+ hp=gate.to_local(gate.gate_point())
+ check(absf(hp.x-.4)<.05 and hp.z<5.5,"open: the prompt follows the leaf (%.2f,%.2f), not the empty gateway"%[hp.x,hp.z])
+ actor_rows=[{"pos":gate.to_global(Vector3(2.1,1,3.8)),"radius":.30}]
+ gate.toggle_gate();gate.advance_gate(2)
+ check(gate.is_latched(),"closes again from inside")
+ actor_rows=[{"pos":gate.to_global(Vector3(1.9,1,5.2)),"radius":.30}]
+ gate.toggle_gate();gate.advance_gate(2)
+ check(gate.gate_k>.99,"opened from inside it swings out")
+ hp=gate.to_local(gate.gate_point())
+ check(absf(hp.x-.4)<.05 and hp.z>8.5,"open outward: prompt on the leaf (%.2f,%.2f)"%[hp.x,hp.z])
+ var st2:=gate.gate_state();gate.gate_open=false;gate.sync_gate();gate.restore_gate(st2)
+ check(gate.gate_open and absf(gate.gate_k-1)<.001,"swing side survives save/load")
+ actor_rows.clear();gate.gate_dir=1.0;gate.gate_open=true;gate.sync_gate()   # left open (out) for the trail walk below
  for name:String in ["gate_latch","gate_hinge","gate_stop"]:
   check(Sfx.get_stream(name)!=null,"original positional gate foley loads: "+name)
  var a:=RoadNet.new();var b:=RoadNet.new()

@@ -80,7 +80,7 @@ func build(w: Node3D, assignment: LookoutAssignment, saved: Dictionary = {}) -> 
 		for group:String in ["hostile","prey"]:
 			for actor:Node3D in get_tree().get_nodes_in_group(group):
 				if actor.has_method("is_dead") and actor.call("is_dead"):continue
-				if actor.global_position.distance_squared_to(boundary.gate_point())<36:
+				if actor.global_position.distance_squared_to(boundary.gate_centre())<36:
 					actors.append({"pos":actor.global_position,"radius":.50})
 		return actors
 	boundary.gate_sound.connect(func(id:String,at:Vector3)->void:world.audio.play_at(id,at,-10,1,3,22))
