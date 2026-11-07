@@ -14,6 +14,8 @@ var _hour := 12.0
 var aurora := 0.0   # 0..1, set by AmbientLife (sky curtains + a green cast on moonlight and ambient)
 const MOON_COLOR := Color(0.53,0.66,0.90)
 
+var _dev_sunk := 1.0
+var _dev_ambk := 1.0
 func setup(sun_light: DirectionalLight3D, environment: Environment, sky_material: ProceduralSkyMaterial) -> void:
 	super.setup(sun_light,environment,sky_material)
 	material.shader = SKY_SHADER
@@ -23,6 +25,11 @@ func setup(sun_light: DirectionalLight3D, environment: Environment, sky_material
 	env.sky.process_mode = Sky.PROCESS_MODE_REALTIME
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 0.95
+	for a: String in OS.get_cmdline_user_args():   # look-dev overrides (review captures)
+		if a.begins_with("exposure="): env.tonemap_exposure = float(a.trim_prefix("exposure="))
+		if a.begins_with("twhite="): env.tonemap_white = float(a.trim_prefix("twhite="))
+		if a.begins_with("sunk="): _dev_sunk = float(a.trim_prefix("sunk="))
+		if a.begins_with("ambk="): _dev_ambk = float(a.trim_prefix("ambk="))
 	env.ambient_light_sky_contribution = 0.12   # (was 0.28: the deep-blue sky dye pushed shadowed snow to cobalt)
 	env.fog_sky_affect = 0.0
 	env.fog_aerial_perspective = 0.0
@@ -82,11 +89,13 @@ func apply_hour(h: float) -> void:
 	var precipitation := weather.precip if weather != null else 0.0
 	sun.light_color = Color(1.0,0.95,0.83).lerp(Color(1.0,0.61,0.34),warm)
 	sun.light_energy = smoothstep(0.0,7.0,elevation)*(1.45-warm*0.55)*(1.0-o*0.93)
+	sun.light_energy *= _dev_sunk
 	sun.visible = sun.light_energy > 0.002
 	moon.light_energy = (1.0-day)*0.18*(1.0-o*0.87)*smoothstep(0.0,8.0,-elevation)
 	moon.visible = moon.light_energy > 0.002
 	# P2: day zenith less saturated (0.12,0.31,0.58 read as a digital-blue sky; TLD is a pale, dusty blue)
-	var zenith := Color(0.025,0.039,0.090).lerp(Color(0.18,0.33,0.53),day)
+	# W5: TLD's clear zenith is a pale, chalky blue; (0.18,0.33,0.53) read as a deep digital blue looking up
+	var zenith := Color(0.025,0.039,0.090).lerp(Color(0.27,0.38,0.52),day)
 	zenith = zenith.lerp(Color(0.22,0.17,0.34),warm*0.66)
 	var horizon := Color(0.074,0.104,0.175).lerp(Color(0.66,0.79,0.88),day)
 	horizon = horizon.lerp(Color(0.66,0.45,0.46),warm*0.55)
@@ -118,6 +127,7 @@ func apply_hour(h: float) -> void:
 	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.48,0.45,0.59),warm*0.35)
 	env.ambient_light_color = env.ambient_light_color.lerp(grey,o*0.60)
 	env.ambient_light_energy = lerpf(0.23,0.72,day)+o*day*0.20
+	env.ambient_light_energy *= _dev_ambk
 	env.fog_light_color = horizon.lerp(shade,0.12)
 	# a storm is a grey-white wall, not a white page: darker fog so the driven snow reads against it
 	var storm := 1.0-smoothstep(60.0,500.0,weather.visibility if weather != null else 6000.0)

@@ -26,11 +26,14 @@ void fragment(){
     NORMAL_MAP=vec3(.5,.5,1.0);
     if(surface_kind>=.3 && surface_kind<.8){
         vec4 bough;
-        if(surface_kind>.70){bough=texture(diversity_far_albedo,UV);}
-        else if(surface_kind>.55){bough=texture(diversity_albedo,UV);}
-        else {vec2 spray_uv=UV;if(crown_spray_atlas){spray_uv.x=UV.x*.5+step(.51,surface_kind)*.5;}bough=texture(bough_albedo,spray_uv);}
+        float lod;
+        if(surface_kind>.70){bough=texture(diversity_far_albedo,UV);lod=textureQueryLod(diversity_far_albedo,UV).x;}
+        else if(surface_kind>.55){bough=texture(diversity_albedo,UV);lod=textureQueryLod(diversity_albedo,UV).x;}
+        else {vec2 spray_uv=UV;if(crown_spray_atlas){spray_uv.x=UV.x*.5+step(.51,surface_kind)*.5;}bough=texture(bough_albedo,spray_uv);lod=textureQueryLod(bough_albedo,spray_uv).x;}
         ALBEDO=bough.rgb;
-        ALPHA=bough.a;
+        // W6: mip-aware alpha. Averaged mips drop the needle sprays' alpha under the cutoff, so from ~80 m the
+        // crowns dissolved and the trees read as bare telephone poles with a tuft on top.
+        ALPHA=bough.a*(1.0+max(lod,0.0)*.28);
     }else if(surface_kind>=.8){
         ALBEDO=COLOR.rgb;
     }else if(surface_kind<=.05){

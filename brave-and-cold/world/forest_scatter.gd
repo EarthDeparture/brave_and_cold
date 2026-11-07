@@ -231,6 +231,7 @@ func resolve_trunks(x: float, z: float, r: float) -> Vector2:
 
 var clearing_skipped := 0
 var grove_added := 0
+var steep_added := 0
 
 
 static func _hash01(a: int, b: int) -> float:
@@ -385,6 +386,55 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 						_trunks[ck2] = []
 					(_trunks[ck2] as Array).append(Vector3(x2, z2, 0.12 + 0.012 * hm2))
 
+	# W6 steep stands: the lidar canopy says the 34-48 deg valley walls are forested (98 % of those cells), but the
+	# main pass skips >34 deg, which left the walls behind the hamlet as bare grey bedrock. A separate pass with its
+	# own RNG (the main RNG's rolls and every saved felled-tree key stay as before): sparser, shorter, weathered trees.
+	steep_added = 0
+	var srng := RandomNumberGenerator.new()
+	srng.seed = seed_value + 4409
+	for iy in range(gx if baked.is_empty() else 0):
+		for ix in range(gx):
+			var px := int((ix + srng.randf()) * SPACING)
+			var py := int((iy + srng.randf()) * SPACING)
+			var keep := srng.randf()
+			var roll := srng.randi()
+			if px >= size_m or py >= size_m:
+				continue
+			var sd: float = slope.get_pixel(px, py).r * 90.0
+			if sd <= 34.0 or sd > 48.0:
+				continue
+			var c_m: float = canopy.get_pixel(px, py).r * 40.0
+			if c_m < MIN_CANOPY_M or _near_water(water, px, py):
+				continue
+			# rock breaks the stand up more as it steepens (TLD walls: dark spruce between snow-held ledges)
+			if keep > clampf((c_m - MIN_CANOPY_M) / 10.0 + 0.25, 0.0, 1.0) * lerpf(0.85, 0.45, (sd - 34.0) / 14.0):
+				continue
+			var wx := float(px - half) + 0.5
+			var wz := float(py - half) + 0.5
+			if exclude.is_valid() and exclude.call(wx, wz):
+				continue
+			var h: float = terrain.data.get_height(Vector3(wx, 0, wz))
+			if is_nan(h):
+				continue
+			var height_m := clampf(c_m * (0.75 + 0.25 * float(roll % 1000) / 1000.0), 5.0, 22.0)
+			var b := Basis(Vector3.UP, float(roll % 6283) / 1000.0).scaled(Vector3(height_m * 1.0, height_m, height_m * 1.0))
+			var vi := roll % BASE_VARIANT_COUNT
+			if variant_count > BASE_VARIANT_COUNT:
+				vi = _winter_variant(roll, habitat.get_noise_2d(wx, wz), h, sd, height_m)
+			var key := Vector2i(int(floor((wx + half) / _chunk_m)), int(floor((wz + half) / _chunk_m)))
+			if not buckets.has(key):
+				var arrays: Array = []
+				for unused in range(variant_count): arrays.append([])
+				buckets[key] = arrays
+			# sunk deeper: on a 40 deg face the downhill side of the trunk would float at -0.15
+			buckets[key][vi].append(Transform3D(b, Vector3(wx, h - 0.6, wz)))
+			tree_count += 1
+			steep_added += 1
+			var ck := Vector2i(int(floor(wx / TRUNK_CELL)), int(floor(wz / TRUNK_CELL)))
+			if not _trunks.has(ck):
+				_trunks[ck] = []
+			(_trunks[ck] as Array).append(Vector3(wx, wz, 0.12 + 0.012 * height_m))
+
 	if not baked.is_empty():
 		_fill_baked(buckets, variant_count)
 	_meshes = meshes
@@ -438,7 +488,7 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 				add_child(proxy)
 			_mms[Vector3i(key.x, key.y, vi)] = pair
 	print("FOREST_EXCL ", excluded)
-	print("FOREST_TREES ", tree_count, " chunks ", buckets.size(), " clearing_skipped ", clearing_skipped, " grove_added ", grove_added)
+	print("FOREST_TREES ", tree_count, " chunks ", buckets.size(), " clearing_skipped ", clearing_skipped, " grove_added ", grove_added, " steep_added ", steep_added)
 	if variant_count > BASE_VARIANT_COUNT:
 		var counts := {}
 		for key: Vector3i in _mms: counts[VARIANTS[key.z]] = int(counts.get(VARIANTS[key.z], 0)) + (_mms[key][0] as MultiMesh).instance_count

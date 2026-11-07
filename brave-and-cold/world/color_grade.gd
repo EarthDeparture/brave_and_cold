@@ -10,7 +10,7 @@ const SHADOW_TINT := Vector3(0.008, -0.002, 0.026)    # lavender (more red read 
 const HIGHLIGHT_TINT := Vector3(0.040, 0.020, -0.030) # warm cream
 const WARM := Vector3(1.035, 1.0, 0.955)              # white balance toward TLD's warm paper light (mid / high)
 const CONTRAST := 0.18
-const SHOULDER := 0.90                                 # above this, values compress (snow keeps texture)
+const SHOULDER := 0.70                                 # first knee (see the two-knee shoulder in grade())
 
 static func grade(c: Vector3, k := 1.0) -> Vector3:
 	var l := c.dot(Vector3(0.2126, 0.7152, 0.0722))
@@ -32,8 +32,12 @@ static func grade(c: Vector3, k := 1.0) -> Vector3:
 	# a gentle S back: desat + lift + shoulder flattened the trunks against the snow
 	g = g.lerp(g * g * (Vector3(3.0, 3.0, 3.0) - 2.0 * g), CONTRAST)
 	g = g * (1.0 - LIFT) + Vector3(0.90, 0.95, 1.0) * LIFT
+	# W6 two-knee shoulder: ACES already squeezes sunlit snow into the top ~4 % (0.95-0.99), and the old
+	# 0.86 knee x0.38 flattened that to +-1 level - noon snow was one flat white. Now the 0.70-0.90 band gives
+	# way (x0.70) so the top band can keep a x0.90 slope: snow gradation survives, max stays 0.93 (not page-white).
 	for i in 3:
-		if g[i] > SHOULDER: g[i] = SHOULDER + (g[i] - SHOULDER) * 0.45
+		if g[i] > 0.90: g[i] = 0.84 + (g[i] - 0.90) * 0.90
+		elif g[i] > SHOULDER: g[i] = SHOULDER + (g[i] - SHOULDER) * 0.70
 	g = c.lerp(g, k)
 	return g.clamp(Vector3.ZERO, Vector3.ONE)
 

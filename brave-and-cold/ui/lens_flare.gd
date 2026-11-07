@@ -192,7 +192,7 @@ func _draw() -> void:
 			var gp: Vector2 = sp + axis * float(g[0])
 			var gr: float = unit * float(g[1]) * (0.7 + 0.3 * sz)
 			var gc: Color = g[2]
-			_c.draw_texture_rect(_hex, Rect2(gp - Vector2(gr, gr), Vector2(gr, gr) * 2.0), false, Color(gc.r * col.r, gc.g * col.g, gc.b * col.b, 0.075 * k))
+			_c.draw_texture_rect(_hex, Rect2(gp - Vector2(gr, gr), Vector2(gr, gr) * 2.0), false, Color(gc.r * col.r, gc.g * col.g, gc.b * col.b, 0.035 * k))   # W6: halved - a hexagon sat on the noon snow like a smudge
 	var dm := _dirt_rect.material as ShaderMaterial   # grime on the glass catches the light, tinted by the brightest source
 	if dirt_k > 0.02 and not sources.is_empty():
 		var c0: Color = sources[0]["col"]

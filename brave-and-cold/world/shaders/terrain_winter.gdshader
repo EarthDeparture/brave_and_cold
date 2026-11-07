@@ -689,6 +689,33 @@ void fragment() {
 	ROUGHNESS = roughness;
 	SPECULAR = 1. - mat.normal_rough.a;
 	// Repack final normal map value.
+	// ---- W5 steep faces: the valley walls (>~25 deg, too steep for the tree scatter) read as one smooth grey
+	// sheet of bedrock texture. TLD's steep slopes are snow held on ledges between dark rock bands, with the odd
+	// clinging spruce. Rock strata follow height; ledges keep their snow; sparse dark specks for clinging trees.
+	{
+		float steep = 1.0 - smoothstep(0.80, 0.93, w_normal.y);
+		float near_k = smoothstep(12.0, 40.0, v_vertex_xz_dist);
+		if (steep * near_k > 0.001) {
+			vec2 xz = v_vertex.xz;
+			float band = texture(noise_texture, vec2(v_vertex.y * 0.045, dot(xz, vec2(0.004, 0.003)))).r;
+			float band2 = texture(noise_texture, vec2(v_vertex.y * 0.13 + 0.3, dot(xz, vec2(0.011, -0.007)))).r;
+			vec3 rock = mix(vec3(0.15, 0.15, 0.16), vec3(0.36, 0.36, 0.37), band * 0.7 + band2 * 0.3);
+			float ledge = smoothstep(0.46, 0.62, texture(noise_texture, xz * 0.031 + vec2(v_vertex.y * 0.021)).r);
+			float rk = steep * near_k * (1.0 - ledge) * 0.9;
+			ALBEDO = mix(ALBEDO, rock, rk);
+			float cling = smoothstep(0.70, 0.78, texture(noise_texture, xz * 0.19 + 2.3).r) * steep * near_k * 0.85;
+			ALBEDO = mix(ALBEDO, vec3(0.06, 0.09, 0.08), cling);
+		}
+	}
+	// ---- W5 snow value at noon: broad +-6 % patches (5-25 m) and softer drift-shade, so sunlit open snow is not
+	// a single flat white
+	{
+		float lum2 = dot(ALBEDO, vec3(0.299, 0.587, 0.114));
+		float sn = smoothstep(0.6, 0.8, lum2) * smoothstep(0.6, 0.85, w_normal.y);
+		float pat = texture(noise_texture, v_vertex.xz * 0.045).r * 0.65 + texture(noise_texture, v_vertex.xz * 0.012 + 0.7).r * 0.35;
+		ALBEDO *= 1.0 - sn * (0.04 + 0.13 * smoothstep(0.35, 0.75, pat));
+		ALBEDO = mix(ALBEDO, ALBEDO * vec3(0.95, 0.97, 1.02), sn * smoothstep(0.5, 0.8, pat));   // cooler in the hollows
+	}
 	// ---- P5b snow micro-relief: wind ripples (fine, wind-aligned, warped) + sastrugi (broad, sharp-crested),
 	// only on bright snow, faded out by 140 m; plus view-dependent sparkle in sun. Smooth snow read as a white page.
 	{

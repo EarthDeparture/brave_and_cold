@@ -16,6 +16,8 @@ func run() -> void:
 	var gs := G.grade(snow)
 	check(gs.x - gs.z > snow.x - snow.z + 0.02, "sunlit snow turns warmer (cream), not page-blue")
 	check(gs.y < 0.95, "bright snow rolls off below clipping (keeps texture)")
+	var hi := G.grade(Vector3(0.97, 0.97, 0.97)).y - G.grade(Vector3(0.93, 0.93, 0.93)).y
+	check(hi > 0.025, "W6: the sunlit-snow band (ACES 0.93-0.97) keeps its gradation (%.3f)" % hi)
 	var black := G.grade(Vector3.ZERO)
 	check(black.length() > 0.01 and black.length() < 0.06 and absf(black.x - black.z) < 0.02, "blacks lift slightly, with no magenta cast")
 	var shade := Vector3(0.52, 0.62, 0.74)

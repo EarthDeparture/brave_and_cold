@@ -119,7 +119,10 @@ def build(name,cfg,far):
  for tier in range(tiers):
   f=tier/(tiers-1);z=start+(.95-start)*f+rng.uniform(-.012,.012)
   profile=(math.sin((f*.84+.13)*math.pi)**.72 if seed==1031 else (1-f)**.86)
-  reach=radius*profile*rng.uniform(.88,1.08)+.005
+  # W6: the (1-f)^.86 taper left the top ~20 % as bare trunk with a tuft cap (a telephone pole from 60 m):
+  # a spruce spire stays clothed - floor the reach, closing only over the last 8 %
+  profile=max(profile,.24*min(1.0,(1-f)/.08))
+  reach=radius*1.10*profile*rng.uniform(.88,1.08)+.005
   for j in range(per):
    angle=tier*2.399+j*math.tau/per+rng.uniform(-.30,.30)
    stretch=(.70+.30*(1+math.cos(angle))) if seed==3079 else 1
@@ -133,8 +136,8 @@ def build(name,cfg,far):
    load_p=load*(.45+.75*f)                                # sheltered lower skirt carries less snow
    has_snow=rng.random()<load_p
    for tilt in ([-.30] if far else [-.30,.95]):
-    m.needles(a.lerp(m_,.10),m_,width*1.7,tilt,far,has_snow)
-    m.needles(m_,tip,width*1.5,tilt,far,has_snow)
+    m.needles(a.lerp(m_,.10),m_,width*1.95,tilt,far,has_snow)   # W6: wider sprays - the trunk showed through every crown
+    m.needles(m_,tip,width*1.7,tilt,far,has_snow)
    if has_snow:
     # 1-3 broken clumps along the upper surface; gaps leave green showing between them
     n_cl=1 if far else rng.choice([1,2,2,3])
@@ -146,8 +149,8 @@ def build(name,cfg,far):
      m.snow(pa+lift,pb+lift,width*rng.uniform(.32,.50),length*rng.uniform(.08,.13),far,tier*7+j*3+k)   # narrower, rounder lumps
  for j in range(3):
   angle=j*math.tau/3
-  a=trunk(.93);b=trunk(1)+Vector((math.cos(angle)*.008,math.sin(angle)*.008,0))
-  m.needles(a,b,.03,angle,far)
+  a=trunk(.90);b=trunk(1)+Vector((math.cos(angle)*.004,math.sin(angle)*.004,0))
+  m.needles(a,b,.022,angle,far)   # W6: slimmer leader, overlapping the top whorl (it read as a cap)
  return m.finish()
 
 entries=[]

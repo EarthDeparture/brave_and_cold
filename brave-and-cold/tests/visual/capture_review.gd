@@ -13,6 +13,7 @@ func frames(n: int) -> void:
 	for i in n: await process_frame
 	await RenderingServer.frame_post_draw
 
+var probe := false
 func view(eye: Vector3, target: Vector3, fov := 70.0) -> void:
 	w.player.frozen = true
 	w.player.sim_on = false
@@ -47,6 +48,20 @@ func shot(id: String) -> void:
 	await frames(40)
 	root.get_texture().get_image().save_png(OUT + id + ".png")
 	print("REVIEW_CAPTURE ", id)
+	if probe:
+		var cam: Camera3D = root.get_viewport().get_camera_3d()
+		for sp: Vector2 in [Vector2(150, 300), Vector2(300, 250), Vector2(500, 300), Vector2(700, 300), Vector2(900, 330), Vector2(1200, 330)]:
+			var o := cam.project_ray_origin(sp); var dn := cam.project_ray_normal(sp)
+			var t := 1.0
+			while t < 6000.0:
+				var q := o + dn * t
+				var gh: float = w.terrain.data.get_height(q)
+				if not is_nan(gh) and q.y < gh:
+					var nrm: Vector3 = w.terrain.data.get_normal(q)
+					print("PROBE ", id, " ", sp, " dist ", snappedf(t, 1), " at ", q.snapped(Vector3.ONE), " slope ", snappedf(rad_to_deg(acos(clampf(nrm.y, -1, 1))), 0.1))
+					break
+				t += maxf(1.0, t * 0.01)
+			if t >= 6000.0: print("PROBE miss ", sp, " o ", o, " dn ", dn, " h0 ", w.terrain.data.get_height(o + dn * 300.0))
 
 func valley_dir(o: Vector3) -> Vector3:
 	var best := Vector3.FORWARD; var lo := INF
@@ -61,12 +76,14 @@ func valley_dir(o: Vector3) -> Vector3:
 	return best
 
 func want(id: String) -> bool:
+	if only.contains(","): return id in only.split(",")
 	return only == "" or only == id or (only.ends_with("*") and id.begins_with(only.trim_suffix("*")))
 
 func run() -> void:
 	create_timer(400).timeout.connect(func() -> void: push_error("review capture timeout"); quit(2))
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("only="): only = a.trim_prefix("only=")
+		if a == "probe": probe = true
 	root.size = Vector2i(1600, 900); SaveGame.pending = {}; seed(20261029)
 	Settings.load_all(); Settings.graphics = "quality"   # reviews compare on the Quality preset (tests no longer read the player's settings)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
