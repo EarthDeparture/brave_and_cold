@@ -148,6 +148,11 @@ func run() -> void:
 		setup_time(22.0, Weather.S.SNOW)
 		cn.fire.set_fuel(7200.0); cn.refresh_fire()
 		view(cn.to_global(Vector3(1.8, Cabin.FLOOR_LOCAL_Y + Player.EYE, 1.9)), cn.to_global(Vector3(-1.5, Cabin.FLOOR_LOCAL_Y + 0.6, -1.2)), 72); await shot("cabin_night")
+	if want("cabin_moon"):   # W10: clear night, no fire - moonlight through the windows only
+		var cm: Cabin = w.cabins[1]
+		setup_time(23.0, Weather.S.CLEAR)
+		cm.fire.set_fuel(0.0); cm.refresh_fire()
+		view(cm.to_global(Vector3(1.8, Cabin.FLOOR_LOCAL_Y + Player.EYE, 1.9)), cm.to_global(Vector3(-1.5, Cabin.FLOOR_LOCAL_Y + 0.6, -1.2)), 72); await shot("cabin_moon")
 	if want("threat_hud"):
 		setup_time(15.0, Weather.S.CLOUDY, true)
 		var p0: Array = path[165]; var p1: Array = path[175]
@@ -174,6 +179,8 @@ func run() -> void:
 		if probe:
 			var gp: Vector3 = staged.global_position
 			print("ZPROBE pos=", gp, " ground=", w.player.ground_at(gp.x, gp.z))
+			var dc := staged.get_node_or_null("ContactShadow") as Decal
+			print("ZPROBE decal=", dc, " gxf=", dc.global_transform if dc else null, " vis=", dc.is_visible_in_tree() if dc else null, " size=", dc.size if dc else null)
 			for sk: Skeleton3D in staged.find_children("*", "Skeleton3D", true, false):
 				for bi in sk.get_bone_count():
 					var bn := sk.get_bone_name(bi).to_lower()

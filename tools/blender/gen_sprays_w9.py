@@ -35,21 +35,21 @@ def bough(seed):
                 u = k / 12
                 a = ang + bend * u * u
                 seg.append((base[0] + math.cos(a) * L * u, base[1] + math.sin(a) * L * u))
-            dc.line(seg, fill=(28, 38, 30, 255), width=max(6, int(14 * (1 - t * .5))), joint='curve')
+            dc.line(seg, fill=(28, 38, 30, 255), width=max(14, int(30 * (1 - t * .5))), joint='curve')   # solid needle mass along the branchlet
             tips.append((seg[-1], ang))
             # needles: thin, dense, radiating forward from the branchlet, longer mid-branch
-            for k in range(1, 48):
-                u = k / 48
+            for k in range(1, 27):
+                u = k / 27
                 px = seg[0][0] + (seg[-1][0] - seg[0][0]) * u; py = seg[0][1] + (seg[-1][1] - seg[0][1]) * u
                 a0 = ang + bend * u * u
                 for s2 in (-1, 1, 0):
                     if s2 == 0 and r.random() < .5: continue
                     na = a0 + s2 * r.uniform(.45, 1.05) + r.uniform(-.12, .12)
-                    nl = S * r.uniform(.012, .024) * (1.0 - .45 * u) * (1.15 if s2 == 0 else 1.0)
+                    nl = S * r.uniform(.014, .026) * (1.0 - .45 * u) * (1.15 if s2 == 0 else 1.0)
                     e = (px + math.cos(na) * nl, py + math.sin(na) * nl)
                     lt = .25 + .75 * u * r.uniform(.6, 1.0)     # interior dark, tips lighter
                     c = (int(30 + 42 * lt + r.randint(-4, 4)), int(46 + 52 * lt + r.randint(-4, 5)), int(38 + 34 * lt + r.randint(-4, 4)), 255)
-                    d.line([(px, py), e], fill=c, width=r.choice((3, 3, 4, 5)))
+                    d.line([(px, py), e], fill=c, width=r.choice((8, 9, 10, 11)))   # W10: >=2 texels at 1024 - sub-pixel needles sparkled up close (TLD boughs are painterly, not hair-fine)
     d.line(pts, fill=(78, 62, 46, 255), width=14, joint='curve')
     out = Image.alpha_composite(core, im)
     return out, tips
@@ -70,10 +70,13 @@ def snow_layer(spray, seed):
         d.ellipse((x - rx, y - ry, x + rx, y + ry), fill=(226, 232, 240, 255))
     sh = sh.filter(ImageFilter.GaussianBlur(6)); lay = lay.filter(ImageFilter.GaussianBlur(5))
     # break the clumps with noise so they are not bubbles
-    nz = np.asarray(Image.effect_noise((S // 8, S // 8), 64).resize((S, S), Image.Resampling.BICUBIC)).astype(np.float32) / 255.0
+    # smooth patch noise (raw effect_noise is per-texel: the snow read as salt-and-pepper)
+    nz = gaussian_filter(np.random.default_rng(seed).random((S // 16, S // 16)).astype(np.float32), 1.6)
+    nz = np.asarray(Image.fromarray(nz).resize((S, S), Image.Resampling.BICUBIC))
+    nz = (nz - nz.min()) / max(nz.max() - nz.min(), 1e-4)
     for L in (sh, lay):
         la = np.asarray(L).astype(np.float32)
-        la[..., 3] *= np.clip((nz - .26) * 2.6, 0, 1) * np.clip(a * 1.6, 0, 1)
+        la[..., 3] *= np.clip((nz - .32) * 3.0, 0, 1) * np.clip(a * 1.6, 0, 1)
         L.paste(Image.fromarray(la.astype(np.uint8)))
     return Image.alpha_composite(sh, lay)
 

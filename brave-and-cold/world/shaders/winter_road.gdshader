@@ -7,8 +7,10 @@ uniform sampler2D powder_normal : filter_linear_mipmap_anisotropic, repeat_enabl
 uniform sampler2D spatial_fields : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float fresh_snow = 0.0;
 uniform float route_length = 2558.0;
+#include "res://world/shaders/contact_shade.gdshaderinc"
 varying vec2 ground_xz;
-void vertex(){ground_xz=(MODEL_MATRIX*vec4(VERTEX,1.0)).xz;}
+varying vec3 ground_w;
+void vertex(){ground_w=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;ground_xz=ground_w.xz;}
 void fragment(){
  // Metric UV: lateral metres and cumulative centreline distance. No camera swimming.
  vec2 metre=UV;
@@ -46,7 +48,7 @@ void fragment(){
  float end_edge=smoothstep(0.0,8.0,metre.y)*smoothstep(0.0,8.0,route_length-metre.y);
  float road_weight=side_edge*end_edge;
  vec3 edge_powder=texture(powder_albedo,ground_xz*.12).rgb;
- ALBEDO=colour;
+ ALBEDO=colour*(1.0-.38*contact_shade(ground_w));   // W10
  ALPHA=road_weight;
  float polished=wear*(1.0-cover)*smoothstep(.35,.65,broad.g);
  ROUGHNESS=mix(.87,.53,polished);

@@ -314,7 +314,7 @@ func _build_stove_fire() -> void:
 	_fire_light.position = STOVE_LOCAL + Vector3(0.0, FLOOR_LOCAL_Y + 0.55, 0.5)
 	_fire_light.light_color = Color(1.0, 0.62, 0.36)  # amber, less red
 	_fire_light.light_energy = 0.0
-	_fire_light.omni_range = 6.0
+	_fire_light.omni_range = 7.5
 	_fire_light.shadow_enabled = true
 	add_child(_fire_light)
 
@@ -546,7 +546,7 @@ func _process(delta: float) -> void:
 	if glow > 0.0:
 		var fl := 0.75 + 0.25 * sin(_t * 11.0) * sin(_t * 7.3) + 0.1 * sin(_t * 23.0)
 		_set_ember(clampf(fl * glow, 0.0, 1.2))
-		_fire_light.light_energy = 1.7 * fl * glow
+		_fire_light.light_energy = 3.0 * fl * glow   # W10: 1.7 left a lit cabin a black-red box (dark log albedo)
 	else:
 		_set_ember(0.0)
 		_fire_light.light_energy = 0.0

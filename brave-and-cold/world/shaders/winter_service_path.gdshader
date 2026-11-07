@@ -9,8 +9,10 @@ uniform float half_width = 1.0;
 uniform float route_length = 570.0;
 uniform bool runoff_mode = false;
 uniform float fresh_snow = 0.0;
+#include "res://world/shaders/contact_shade.gdshaderinc"
 varying vec2 ground_xz;
-void vertex(){ground_xz=(MODEL_MATRIX*vec4(VERTEX,1.0)).xz;}
+varying vec3 ground_w;
+void vertex(){ground_w=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;ground_xz=ground_w.xz;}
 void fragment(){
  vec4 field=texture(spatial_fields,ground_xz*vec2(.028,.041));
  vec4 breakup=texture(spatial_fields,UV*vec2(.31,.19)+vec2(.13,.58));
@@ -30,7 +32,7 @@ void fragment(){
  float rib=(1.0-smoothstep(.06,.14,abs(fract((UV.y+UV.x*.26)/.32)-.5)))*travelled*resolved;
  colour*=1.0-rib*.025+(grit.r-.35)*.12*resolved*travelled;
  if(runoff_mode) colour=mix(snow.rgb,grit.rgb*.68,travelled*.85);
- ALBEDO=colour;
+ ALBEDO=colour*(1.0-.38*contact_shade(ground_w));   // W10
  ALPHA=inset*ends*COLOR.a;
  ROUGHNESS=mix(.97,.76,travelled*(1.0-fresh_snow));
  SPECULAR=.16;

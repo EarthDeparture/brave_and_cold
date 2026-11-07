@@ -605,6 +605,13 @@ func _process(delta: float) -> void:
 	if prof_on: _prof_t = Time.get_ticks_usec()
 	_frames += 1
 	_update_viewmodel()
+	if _frames % 2 == 0 and player != null:   # W10 contact shade under actors
+		var acts: Array = []
+		for grp: Array in [[zombies, 0.62], [wolves, 0.85], [bears, 1.35], [deer, 0.95]]:
+			for a in grp[0]:
+				if is_instance_valid(a) and (a as Node3D).visible:
+					acts.append([(a as Node3D).global_position, grp[1]])
+		ContactShadow.update(player.global_position, acts)
 	if terrain != null and _frames % 6 == 0:   # P5b snow: sparkle follows the sun, ripples the wind
 		terrain.material.set_shader_param("sparkle_k", (clampf(sun.light_energy, 0.0, 1.5) * 1.1) if sun != null and sun.visible else 0.0)
 		if weather != null: terrain.material.set_shader_param("wind_dir", weather.wind_dir)

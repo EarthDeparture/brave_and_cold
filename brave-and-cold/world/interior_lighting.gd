@@ -18,7 +18,7 @@ var openings: Array = []
 var fire: FireSource
 var spot_energy := 9.0  # tuned in shots/interiors (dark painted timber albedo needs it)
 var fill_energy := 2.0
-var fire_energy := 0.55
+var fire_energy := 1.0   # W10: a lit stove left the cabin a near-black red box; TLD firelit rooms read warm
 var _spots: Array[SpotLight3D] = []
 var _fill: OmniLight3D
 var _fire_fill: OmniLight3D
@@ -58,7 +58,12 @@ func _fade(light: Light3D) -> void:
 ## day 0..1 (1 = full daylight), overcast 0..1, precip 0..1.
 func update(day: float, overcast: float, precip: float) -> void:
 	var sky := SKY_NIGHT.lerp(SUN_DAY.lerp(SKY_OVERCAST, overcast), day)
+	sky = sky.lerp(Color(.50, .62, .92), (1.0 - day) * (1.0 - overcast) * .6)   # W10 moonlight: pale blue, not navy
 	var direct := day * (1.0 - 0.35 * overcast) * (1.0 - 0.30 * precip)
+	# W10: moonlight. At night every pool went to 0 and a cabin without a fire was a black box (TLD: cold blue
+	# window squares on the floor on a clear night, enough to find the door)
+	var moon := (1.0 - day) * (1.0 - overcast) * (1.0 - precip)
+	direct += 0.32 * moon
 	var through := 0.0
 	for i in _spots.size():
 		var k: float = (openings[i] as Opening).open_fraction()

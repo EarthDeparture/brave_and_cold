@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_mix,depth_draw_opaque,cull_back,diffuse_burley,specular_schlick_ggx,skip_vertex_transform;
+#include "res://world/shaders/contact_shade.gdshaderinc"
 
 /* The terrain depends on this shader to function. Don't change most things in vertex() or 
  * terrain normal calculations in fragment(). You probably only want to customize the 
@@ -762,6 +763,7 @@ void fragment() {
 			EMISSION += vec3(1.0, 0.98, 0.94) * step(0.9985, h) * sparkle_k * smoothstep(40.0, 5.0, v_vertex_xz_dist) * snow_m;
 		}
 	}
+	ALBEDO *= 1.0 - 0.38 * contact_shade(v_vertex);   // W10
 	NORMAL_MAP = fma(normalize(mat.normal_rough.xzy), vec3(0.5), vec3(0.5));
 	NORMAL_MAP_DEPTH = mat.normal_map_depth;
 

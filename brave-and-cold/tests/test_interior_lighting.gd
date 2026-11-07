@@ -28,11 +28,12 @@ func run() -> void:
 	check(cb.interior.window_count() == cb.openings.size() and store.interior.window_count() == 4, "one daylight pool per window")
 	var shadowed := 0
 	for s in store.interior._spots: shadowed += 1 if s.shadow_enabled else 0
-	check(shadowed <= 2 and store.interior._spots.all(func(s: SpotLight3D) -> bool: return s.distance_fade_enabled), "shadow-casting pools are capped and all lights fade with distance")
+	check(shadowed <= 4 and store.interior._spots.all(func(s: SpotLight3D) -> bool: return s.distance_fade_enabled), "shadow-casting pools are capped (W9: store 4, measured ~0 ms) and all lights fade with distance")
 	cb.interior.update(1.0, 0.0, 0.0); var noon := spot_sum(cb.interior); var fill_noon: float = cb.interior._fill.light_energy
 	cb.interior.update(1.0, 1.0, 0.8); var storm := spot_sum(cb.interior)
 	cb.interior.update(0.0, 0.0, 0.0); var night := spot_sum(cb.interior)
-	check(noon > storm and storm > 0.0 and night == 0.0 and cb.interior._fill.light_energy < fill_noon * 0.2, "daylight pools follow sky: bright noon > storm > none at night; fill falls to moonlight")
+	cb.interior.update(0.0, 1.0, 0.8); var storm_night := spot_sum(cb.interior)
+	check(noon > storm and storm > 0.0 and night > 0.0 and night < noon * 0.4 and storm_night == 0.0 and cb.interior._fill.light_energy < fill_noon * 0.2, "pools follow sky: noon > storm; clear night = faint moon pools (W10), storm night none; fill falls")
 	var o: Opening = cb.openings[0]
 	cb.interior.update(1.0, 0.0, 0.0); var before: float = cb.interior._spots[0].light_energy
 	o.curtain = true; cb.interior.update(1.0, 0.0, 0.0)
