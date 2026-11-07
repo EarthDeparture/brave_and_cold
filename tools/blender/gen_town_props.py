@@ -116,8 +116,28 @@ def vehicle(name, seed, paint, kind):
         glass = [[(0.92, 1.02), (0.45, 1.42), (-0.15, 1.44), (-0.15, 1.02)], [(-0.25, 1.02), (-0.25, 1.44), (-0.82, 1.44), (-1.40, 1.02)]]
         wheels = (1.42, -1.45)
     prism(bm, prof, -W, W, 1, 0.07)
+    # W8d: a real body, not an extruded profile - tumblehome (greenhouse leans in), plan taper at the nose and
+    # tail, smooth-shaded panels over the bevels (flat facets read as a block)
+    belt = 1.08 if kind == "pickup" else 0.98
+    roof = max(z for _, z in prof); xmax = max(x for x, _ in prof); xmin = min(x for x, _ in prof)
+    for v in list(bm.verts):
+        x, y, z = v.co
+        k = 1.0
+        if z > belt: k *= 1.0 - 0.15 * min(1.0, (z - belt) / max(roof - belt, 0.01))
+        e = max((x - (xmax - 0.55)) / 0.55, ((xmin + 0.45) - x) / 0.45, 0.0)
+        k *= 1.0 - 0.07 * min(1.0, e) ** 1.6
+        k *= 1.0 + 0.025 * math.sin(math.pi * max(0.0, min(1.0, (z - 0.42) / (belt - 0.42))))   # door-panel swell
+        v.co.y = y * k
+    for f in list(bm.faces): f.smooth = True
     for g in glass:
-        panel(bm, g, -W - 0.012, 2, -1); panel(bm, g, W + 0.012, 2, 1)
+        gz = sum(z for _, z in g) / len(g)
+        gk = 1.0 - 0.15 * min(1.0, max(0.0, gz - belt) / max(roof - belt, 0.01))
+        for sy in (-1, 1):
+            vs = []
+            for gx_, gz_ in g:
+                kk = 1.0 - 0.15 * min(1.0, max(0.0, gz_ - belt) / max(roof - belt, 0.01))
+                vs.append(bm.verts.new((gx_, sy * (W * kk + 0.012), gz_)))
+            f = bm.faces.new(vs if sy > 0 else vs[::-1]); f[bm.faces.layers.int["tag"]] = 2
     if kind == "pickup":
         # an open bed: floor, two side walls, front wall, tailgate (the old flat top read as a sedan trunk)
         prism(bm, [(-2.62, 0.42), (-0.66, 0.42), (-0.66, 0.80), (-2.62, 0.80)], -W, W, 1, 0.04)
@@ -130,20 +150,22 @@ def vehicle(name, seed, paint, kind):
         for x in wheels:
             c = cyl(bm, (x, sx * (W - 0.06), 0.36), 0.38, 0.26, "y", 3, 20)
             for f in {f for v in c["verts"] for f in v.link_faces}: f.smooth = True
+            rim = cyl(bm, (x, sx * (W - 0.05), 0.36), 0.20, 0.27, "y", 4, 16)   # steel rim / hubcap in the tyre
+            for f in {f for v in rim["verts"] for f in v.link_faces}: f.smooth = True
             # wheel well: a dark arch just proud of the body side, so the tyre sits in an opening
             arch = [(x + 0.50 * math.cos(a), 0.36 + 0.50 * math.sin(a)) for a in [math.pi * k / 10 for k in range(11)]]
-            panel(bm, arch, sx * (W + 0.004), 5, sx)
+            panel(bm, arch, sx * (W + 0.004), 10, sx)   # W8d: shaded paint, not black (it read as a black smile on the drift)
     # seats and headrests behind the glass (empty dark glass read as a solid block)
     gx = glass[0][2][0]
     box(bm, (gx - 0.30, 0, 1.02), (0.12, 2 * W - 0.30, 0.55), 5)
     box(bm, (gx - 0.30, 0, 1.36), (0.10, 2 * W - 0.70, 0.16), 5)
     xf = max(x for x, _ in prof); xr = min(x for x, _ in prof) if kind != "pickup" else -2.66
-    box(bm, (xf + 0.05, 0, 0.55), (0.12, 2 * W + 0.04, 0.16), 4)            # front bumper (chrome)
-    box(bm, (xr - 0.05, 0, 0.55), (0.12, 2 * W + 0.04, 0.16), 4)            # rear bumper
+    box(bm, (xf + 0.05, 0, 0.55), (0.12, 2 * W - 0.02, 0.16), 4, 0.04)      # front bumper (chrome)
+    box(bm, (xr - 0.05, 0, 0.55), (0.12, 2 * W - 0.02, 0.16), 4, 0.04)      # rear bumper
     for sy in (-1, 1):
         cyl(bm, (xf + 0.02, sy * (W - 0.22), 0.86), 0.09, 0.05, "x", 4, 10)  # headlights
         box(bm, (xr - 0.01, sy * (W - 0.15), 0.90), (0.04, 0.20, 0.12), 9)    # tail lights
-        box(bm, (glass[0][0][0] - 0.05, sy * (W + 0.10), 1.30), (0.06, 0.16, 0.12), 4)   # mirrors
+        box(bm, (glass[0][0][0] - 0.05, sy * (W + 0.10), 1.30), (0.06, 0.16, 0.12), 4, 0.02)   # mirrors
         panel(bm, [(glass[0][0][0] - 0.04, 0.55), (glass[0][0][0] - 0.02, 1.15), (glass[0][0][0] - 0.06, 1.15), (glass[0][0][0] - 0.08, 0.55)], sy * (W + 0.006), 5, sy)   # door seam
     # a winter of snow: the drift it sits in, lifted on the windward side, and a thick roof / hood load
     drift(bm, 7.4 if kind == "pickup" else 6.6, 4.2, 0.55 + 0.12 * rng.random(), seed)   # wider, lower: blends into the ground
@@ -155,10 +177,28 @@ def vehicle(name, seed, paint, kind):
     for x0, x1, z in loads:   # a settled slab, flat on top with a soft rounded edge (spheres read as domes)
         cx = (x0 + x1) * 0.5; hx = abs(x1 - x0)
         th = 0.12 + 0.05 * rng.random()
-        r = box(bm, (cx, 0, z + th * 0.5 - 0.01), (hx * 1.03, 2 * W + 0.05, th), 8, 0.045)
+        # W8d: as wide as the (tumblehomed / tapered) panel under it, crowned and smooth - wider flat boards
+        # overhung the narrowed roof like lids
+        zk = 1.0 - 0.15 * min(1.0, max(0.0, z - belt) / max(roof - belt, 0.01))
+        hw = W * zk - 0.03
+        before = set(bm.faces)
+        r = box(bm, (cx, 0, z + th * 0.5 - 0.01), (hx * 0.98, 2 * hw, th), 8)
+        edges = list({e for v in r["verts"] for e in v.link_edges})
+        bmesh.ops.subdivide_edges(bm, edges=edges, cuts=5, use_grid_fill=True)
+        verts = {v for f in bm.faces if f not in before for v in f.verts}
+        top = z + th - 0.011
+        for v in verts:
+            u = min(1.0, abs(v.co.y) / hw); w_ = min(1.0, abs(2.0 * (v.co.x - cx) / (hx * 0.98)))
+            edge = max(u, w_)
+            if v.co.z > z + th * 0.5:   # crown the top, roll the rim down onto the panel
+                v.co.z = top + th * 0.45 * (1.0 - edge ** 2.5) - th * 0.55 * max(0.0, edge - 0.82) / 0.18
+            v.co.x += (rng.random() - 0.5) * 0.01
+        for f in {f for v in verts for f in v.link_faces}:
+            f.smooth = True; f[bm.faces.layers.int["tag"]] = 8
     def colfn(p, n, tag):
         if tag == 8: return mix(SNOW_SHADE, SNOW, 0.55 + 0.45 * max(0.0, n.z))
         if tag == 9: base = (0.35, 0.05, 0.04)
+        elif tag == 10: return tuple(c * 0.42 for c in mix(paint, RUST, 0.35))
         elif tag == 2: base = GLASS
         elif tag == 3: base = TIRE
         elif tag == 4: base = CHROME
@@ -222,7 +262,7 @@ def oil_tank(name, seed):
     return finish(bm, name, colfn)
 
 clear()
-vehicle("wreck_pickup", 5, (0.22, 0.27, 0.32), "pickup")      # faded blue
+vehicle("wreck_pickup", 5, (0.30, 0.38, 0.46), "pickup")      # faded blue (0.22 read near-black in game: linear vertex colour)
 vehicle("wreck_sedan", 9, (0.38, 0.12, 0.09), "sedan")        # faded red
 power_pole("power_pole", 3)
 fence("fence_rail", 4)

@@ -165,6 +165,14 @@ func run() -> void:
 		setup_time(22.5, Weather.S.CLEAR)
 		staged = w._new_zombie(zp, 71928); await frames(10); staged.set_process(false); staged.set_physics_process(false); staged.global_position = zp; staged.rotation.y = atan2(hd.x, hd.z)
 		view(ee, zp + Vector3.UP * 1.3, 70); await shot("zombie_night")
+	for car in ["wreck_pickup", "wreck_sedan"]:
+		if not want("car_" + car.trim_prefix("wreck_")) or w.get("town") == null: continue
+		var cn: Node3D = (w.town as Node).find_child(car, true, false)
+		if cn == null: continue
+		setup_time(13.0, Weather.S.CLOUDY)
+		var side := cn.global_transform.basis.z.normalized(); var fwd := cn.global_transform.basis.x.normalized()
+		var e := eye_at(cn.global_position + side * 4.2 + fwd * 2.6)
+		view(e, cn.global_position + Vector3(0, 0.8, 0), 62); await shot("car_" + car.trim_prefix("wreck_"))
 	if want("birch_far") or want("birch_near"):
 		# W8: nearest winter birch to the lookout trail, seen from 70 m and 14 m (far LOD read as a white pole)
 		# eye on the open trail, birch 35-60 m off it (inside the stand the view was a spruce bough)
