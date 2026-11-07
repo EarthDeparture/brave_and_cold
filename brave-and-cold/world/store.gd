@@ -88,8 +88,33 @@ func setup(terrain: Terrain3D, x: float, z: float, yaw_deg: float) -> bool:
 				if sm!=null and sm.resource_name in ["graphic_matches","graphic_medical","graphic_ledger"]:
 					var cb:=sm.duplicate() as StandardMaterial3D;cb.albedo_color=Color(.80,.70,.55) if sm.resource_name!="graphic_ledger" else Color(.86,.82,.72);cb.roughness=.9
 					node.set_surface_override_material(si,cb)
+		_fill_shelves()
 		update_loot_visuals()
 	return true
+
+## W4: TLD stores are crowded - rows of tins two deep, gaps where people already took some. The authored stock
+## stood one tin per bay, so a back row (toward the wall) and a sideways neighbour are copied from it, each kept
+## or dropped by a seeded roll; they live under ShelfStock so looting the shelf still empties all of it.
+func _fill_shelves()->void:
+	var stock:=_dressing.find_child("ShelfStock",true,false) as MeshInstance3D
+	if stock==null or stock.mesh==null:return
+	# the tins only (steel bodies + printed labels), not the cartons
+	var tins:=ArrayMesh.new()
+	for si in stock.mesh.get_surface_count():
+		var m:=stock.mesh.surface_get_material(si)
+		if m!=null and (m.resource_name=="aged_steel" or m.resource_name.begins_with("graphic_") and m.resource_name.ends_with("beans")):
+			tins.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,stock.mesh.surface_get_arrays(si));tins.surface_set_material(tins.get_surface_count()-1,m)
+	for off:Vector3 in [Vector3(.14,0,0),Vector3(.07,0,-.085)]:   # a neighbour and one behind: full rows read as an untouched shop, gaps as a picked-over one
+		var c:=MeshInstance3D.new();c.mesh=tins;stock.add_child(c)
+		c.position=off
+		c.visibility_range_end=85
+	# loose paper on the floor (receipts, a torn notice) - an empty, swept floor read as a set, not a looted store
+	var rng:=RandomNumberGenerator.new();rng.seed=7742
+	var pm:=StandardMaterial3D.new();pm.albedo_color=Color(.46,.43,.36);pm.roughness=.95;pm.cull_mode=BaseMaterial3D.CULL_DISABLED
+	for k in 7:
+		var q:=MeshInstance3D.new();var qm:=PlaneMesh.new();qm.size=Vector2(rng.randf_range(.12,.24),rng.randf_range(.16,.30));q.mesh=qm;q.material_override=pm
+		add_child(q);q.position=Vector3(rng.randf_range(-HX+.5,HX-.6),FLOOR_LOCAL_Y+.004+k*.0004,rng.randf_range(-HZ+.6,HZ-.8));q.rotation.y=rng.randf()*TAU
+		q.visibility_range_end=40
 
 func update_loot_visuals()->void:
 	if _dressing==null:return
