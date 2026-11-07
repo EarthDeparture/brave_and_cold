@@ -168,7 +168,7 @@ def vehicle(name, seed, paint, kind):
         box(bm, (glass[0][0][0] - 0.05, sy * (W + 0.10), 1.30), (0.06, 0.16, 0.12), 4, 0.02)   # mirrors
         panel(bm, [(glass[0][0][0] - 0.04, 0.55), (glass[0][0][0] - 0.02, 1.15), (glass[0][0][0] - 0.06, 1.15), (glass[0][0][0] - 0.08, 0.55)], sy * (W + 0.006), 5, sy)   # door seam
     # a winter of snow: the drift it sits in, lifted on the windward side, and a thick roof / hood load
-    drift(bm, 7.4 if kind == "pickup" else 6.6, 4.2, 0.55 + 0.12 * rng.random(), seed)   # wider, lower: blends into the ground
+    drift(bm, 7.4 if kind == "pickup" else 6.6, 4.2, 0.88 + 0.06 * rng.random(), seed)   # W12: deep enough to bury the tyre tops (black arcs read as a smile on the drift)
     # roof / hood / bed loads: flat slabs on each horizontal run of the profile, rounded edges drooping over
     loads = [(glass[0][1][0] + 0.04, glass[1][2][0] - 0.02, max(z for _, z in prof))]
     loads.append((1.10, xf - 0.10, 1.10 if kind == "pickup" else 0.95))

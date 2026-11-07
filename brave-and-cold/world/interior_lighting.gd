@@ -23,6 +23,7 @@ var _spots: Array[SpotLight3D] = []
 var _fill: OmniLight3D
 var _moon: Array[SpotLight3D] = []   # W11: framed moon squares (from outside, through the opening, shadowed)
 var _moon_open: Array = []
+var _no_moon := OS.get_cmdline_user_args().has("no_moon")   # perf A/B
 var _fire_fill: OmniLight3D
 
 ## room_center / fire_local are in the owner's local space; this node sits at the owner origin.
@@ -91,7 +92,7 @@ func update(day: float, overcast: float, precip: float) -> void:
 		spot.visible = spot.light_energy > 0.01
 	for i in _moon.size():
 		var me := 10.0 * moon * (_moon_open[i] as Opening).open_fraction()
-		_moon[i].light_energy = me; _moon[i].visible = me > 0.05
+		_moon[i].light_energy = me; _moon[i].visible = me > 0.05 and not _no_moon
 	var open := clampf(through / maxf(1.0, float(openings.size())), 0.0, 1.0)
 	_fill.light_color = sky.lerp(BOUNCE_TINT, 0.35)
 	_fill.light_energy = fill_energy * (0.12 + 0.88 * day * (1.0 - 0.25 * overcast)) * (0.30 + 0.70 * open)

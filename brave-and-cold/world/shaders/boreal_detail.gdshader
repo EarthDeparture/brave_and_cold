@@ -41,6 +41,9 @@ void fragment(){
         // turns side-on - the crossed partner card covers that view. Near only (far crowns need every card).
         float edge_on=abs(dot(normalize(NORMAL),normalize(VIEW)));
         ALPHA*=mix(smoothstep(.10,.32,edge_on),1.0,smoothstep(12.0,30.0,-VERTEX.z));
+        // W12: a bough card under ~1.5 m is a magnified texture (soft dark blobs with round holes looking up
+        // through a crown): let the camera pass through it like a real bough brushed aside
+        ALPHA*=smoothstep(.45,1.5,-VERTEX.z);
     }else if(surface_kind>=.8){
         ALBEDO=COLOR.rgb;
     }else if(surface_kind<=.05){

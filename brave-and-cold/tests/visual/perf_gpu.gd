@@ -32,6 +32,9 @@ func run() -> void:
 		"deck": [lo + Vector3(0, FireLookout.DECK_Y + 1.7, 2.2), lo + Vector3(0, FireLookout.DECK_Y - 8, 102)],
 		"trail": [Vector3(a[0], w.player.ground_at(a[0], a[2]) + 1.7, a[2]), Vector3(b[0], w.player.ground_at(b[0], b[2]) + 0.5, b[2])],
 	}
+	var hc: Cabin = w.cabins[2]
+	views["hamlet_night"] = [hc.to_global(Vector3(6.0, 0, 14.0)) + Vector3(0, 1.7, 0), hc.to_global(Vector3(-2.0, 1.8, 0))]
+	views["cabin_in_night"] = [hc.to_global(Vector3(1.0, Cabin.FLOOR_LOCAL_Y + 1.7, 1.0)), hc.to_global(Vector3(-1.5, Cabin.FLOOR_LOCAL_Y + 0.4, -1.2))]
 	if not w.stores.is_empty():
 		var st: Store = w.stores[0]
 		var se: Vector3 = st.to_global(Vector3(0.0, 0.0, Store.HZ - 1.0)); se.y = st.global_position.y + Store.FLOOR_LOCAL_Y + 1.7
@@ -39,6 +42,9 @@ func run() -> void:
 	w.clock.hour = 12.0; w.weather.lock_state(Weather.S.CLEAR); w.weather.advance(240, 0); w.sky_rig.apply_hour(12.0)
 	for vn: String in views:
 		var e: Vector3 = views[vn][0]; var t: Vector3 = views[vn][1]
+		var night: bool = vn.ends_with("night")
+		w.clock.hour = 23.0 if night else 12.0; w.sky_rig.apply_hour(w.clock.hour)
+		if night: e.y = w.player.ground_at(e.x, e.z) + 1.7 if vn == "hamlet_night" else e.y
 		w.player.frozen = true; w.player.sim_on = false; w.player.position = e; w.player._ready_ground = true
 		w.player.cam.position = Vector3.ZERO; w.player.cam.look_at(t); w.terrain.set_camera(w.player.cam)
 		var variants := ["base", "no_ssao", "sun_shadow_off"] if OS.get_cmdline_user_args().has("quick") else ["base", "msaa2", "msaa0", "no_ssao", "sun_shadow_off", "shadow_1024", "shadow_dist_150", "no_fog_vol"]
