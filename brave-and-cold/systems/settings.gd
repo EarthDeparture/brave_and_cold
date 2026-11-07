@@ -73,8 +73,16 @@ static func apply() -> void:
 ## Renderer-wide parts of the preset. Scene parts (SSAO, forest shadow proxies) are read by
 ## AtmosphereRig / ForestScatter through the helpers below.
 static func apply_graphics(vp: Viewport) -> void:
-	var q := graphics == "quality"
-	RenderingServer.directional_shadow_atlas_set_size(4096 if q else 2048, true)
+	# W8c: 4096 cost 13.5 ms GPU on the forest trail (46 -> 32 ms, 1080 Ti) for shadows that barely differ
+	# (TLD shadows are soft anyway); the card ran flat out at 99 % / 84 C, which is where the TDR freezes came from
+	var atlas := 2048
+	for arg: String in OS.get_cmdline_user_args():   # look-dev A/B
+		if arg.begins_with("shadow_atlas="): atlas = int(arg.substr(13))
+	RenderingServer.directional_shadow_atlas_set_size(atlas, true)
+	# W8c: cap. Troy's 240 Hz screen let vsync run interiors and menus at 200+ fps - the GPU never got a rest
+	# (99 % / 84 C before the device-removed freezes). 120 keeps it smooth and leaves headroom.
+	var scripted := OS.get_cmdline_args().has("-s") or OS.get_cmdline_args().has("--script")   # tests / benchmarks run free
+	if not scripted and (Engine.max_fps == 0 or Engine.max_fps > 120): Engine.max_fps = 120
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if graphics != "performance" else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	if vp != null:
 		match graphics:
@@ -94,6 +102,8 @@ static func ssao_enabled() -> bool:
 
 
 static func forest_shadow_proxies() -> bool:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("shadow_proxies="): return arg.substr(15) == "1"
 	return graphics == "performance"
 
 
@@ -110,5 +120,5 @@ static func recommended_graphics(adapter: String) -> String:
 static func graphics_note(preset: String) -> String:
 	match preset:
 		"performance": return "Turns off ambient occlusion and near-tree shadows; FXAA instead of MSAA; 2048 sun shadows."
-		"quality": return "Everything on: 4096 sun shadows, MSAA 4x, ambient occlusion."
+		"quality": return "Everything on: MSAA 4x, ambient occlusion, soft high sun shadows."
 	return "Recommended: ambient occlusion and tree shadows on, 2048 sun shadows, MSAA 2x."

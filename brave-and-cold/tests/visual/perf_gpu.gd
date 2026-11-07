@@ -1,0 +1,55 @@
+extends SceneTree
+## W8c GPU cost per feature: fixed views x runtime toggles, GPU ms from the renderer's own timer (not frame
+## time, which vsync / CPU hide). -> PERFGPU view variant gpu_ms cpu_ms draws prims
+var w: Node3D
+func _initialize() -> void: call_deferred("run")
+
+func measure(vp: RID, n := 90) -> Array:
+	var g := 0.0; var c := 0.0
+	for f in 30: await process_frame
+	for f in n:
+		await process_frame
+		g += RenderingServer.viewport_get_measured_render_time_gpu(vp); c += RenderingServer.viewport_get_measured_render_time_cpu(vp)
+	return [g / n, c / n]
+
+func run() -> void:
+	root.size = Vector2i(1920, 1080); SaveGame.pending = {}
+	Settings.load_all(); Settings.graphics = "quality"
+	w = load("res://world/game_world.gd").new(); root.add_child(w)
+	for f in 1500:
+		await process_frame
+		if w.opening != null and bool(w.get("built")): break
+	w.out_path = ""; w.hud.hide()
+	var vp := root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	var env: Environment = w.get_viewport().world_3d.environment if w.get_viewport().world_3d.environment != null else null
+	for we in root.find_children("*", "WorldEnvironment", true, false): env = (we as WorldEnvironment).environment
+	var sun: DirectionalLight3D = w.sun
+	var lo: Vector3 = w.fire_lookout.global_position
+	var path: Array = w.fire_lookout.site.path.points_world_xyz
+	var a: Array = path[75]; var b: Array = path[104]
+	var views := {
+		"deck": [lo + Vector3(0, FireLookout.DECK_Y + 1.7, 2.2), lo + Vector3(0, FireLookout.DECK_Y - 8, 102)],
+		"trail": [Vector3(a[0], w.player.ground_at(a[0], a[2]) + 1.7, a[2]), Vector3(b[0], w.player.ground_at(b[0], b[2]) + 0.5, b[2])],
+	}
+	w.clock.hour = 12.0; w.weather.lock_state(Weather.S.CLEAR); w.weather.advance(240, 0); w.sky_rig.apply_hour(12.0)
+	for vn: String in views:
+		var e: Vector3 = views[vn][0]; var t: Vector3 = views[vn][1]
+		w.player.frozen = true; w.player.sim_on = false; w.player.position = e; w.player._ready_ground = true
+		w.player.cam.position = Vector3.ZERO; w.player.cam.look_at(t); w.terrain.set_camera(w.player.cam)
+		var variants := ["base", "msaa2", "msaa0", "no_ssao", "sun_shadow_off", "shadow_1024", "shadow_dist_150", "no_fog_vol"]
+		for v: String in variants:
+			root.msaa_3d = Viewport.MSAA_4X; env.ssao_enabled = true; sun.shadow_enabled = true
+			RenderingServer.directional_shadow_atlas_set_size(2048, true); sun.directional_shadow_max_distance = 300.0
+			match v:
+				"msaa2": root.msaa_3d = Viewport.MSAA_2X
+				"msaa0": root.msaa_3d = Viewport.MSAA_DISABLED
+				"no_ssao": env.ssao_enabled = false
+				"sun_shadow_off": sun.shadow_enabled = false
+				"shadow_1024": RenderingServer.directional_shadow_atlas_set_size(1024, true)
+				"shadow_dist_150": sun.directional_shadow_max_distance = 150.0
+				"no_fog_vol": env.volumetric_fog_enabled = false
+			var r: Array = await measure(vp)
+			print("PERFGPU %s %s gpu_ms=%.2f cpu_ms=%.2f draws=%d prims=%d" % [vn, v, r[0], r[1],
+				int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))])
+	quit()
