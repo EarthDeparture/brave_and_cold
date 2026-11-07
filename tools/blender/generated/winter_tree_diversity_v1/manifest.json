@@ -2,7 +2,7 @@
   "schema": 1,
   "origin": "Original project-authored Blender/Python geometry and original Pillow twig/bark atlases",
   "reference_use": "Winter silhouette, age, crown openness and deadwood guidance only; no extracted pixels or downloaded meshes",
-  "reference_sha256": "38409afd49bb3c04306d0bd1af3039c350a54685811f01f514d84e4afb68a69a",
+  "reference_sha256": null,
   "units": "Metres. Export meshes normalised to 1 m upright height. Existing canopy scales to 6-26 m; linked native preview instances are 18 m high.",
   "axes": "Blender +Z up; exported Godot +Y up. Origin is ground-root centre, all GLB node transforms identity.",
   "collision": "No physics in exports. Runtime existing trunk circles are retained; foliage/twigs never block walking.",
@@ -17,7 +17,7 @@
       1024
     ]
   },
-  "native_sha256": "2efbd9f862eded1d6a8e4c3fe497cc40aaca14fcb82a18c59e38bf1a0c3b86d6",
+  "native_sha256": "4c44754e8d61e2cf622590b9df50585e12e75b0509285b2242187dfcb421e7d9",
   "models": [
     {
       "name": "snow_pine_open",
@@ -216,23 +216,23 @@
       "family": "winter_birch",
       "lod": 0,
       "seed": 5107,
-      "triangles": 1814,
-      "vertices": 1059,
+      "triangles": 1856,
+      "vertices": 1143,
       "bounds_blender": [
         [
-          -0.23041586577892303,
-          0.22034810483455658
+          -0.26384037733078003,
+          0.2703171670436859
         ],
         [
-          -0.17681024968624115,
-          0.22282195091247559
+          -0.23528525233268738,
+          0.2576407790184021
         ],
         [
           0.0,
           1.0000331401824951
         ]
       ],
-      "sha256": "22a5ac5cfc77dd57e477afda13674d30b9b75f70aaa6ebd77550a4713a336498",
+      "sha256": "d73e871dc42b077797b5ff16b1868703e7576f14f4f7f0dc3cab3963e054f79b",
       "description": "Leafless northern birch, pale scarred bark and snow on branching crotches"
     },
     {
@@ -240,23 +240,23 @@
       "family": "winter_birch",
       "lod": 1,
       "seed": 5107,
-      "triangles": 808,
-      "vertices": 500,
+      "triangles": 836,
+      "vertices": 556,
       "bounds_blender": [
         [
-          -0.230350062251091,
-          0.22032226622104645
+          -0.2513972222805023,
+          0.265341192483902
         ],
         [
-          -0.17683899402618408,
-          0.22277016937732697
+          -0.22666394710540771,
+          0.24992214143276215
         ],
         [
           0.0,
           1.0000306367874146
         ]
       ],
-      "sha256": "c1d4b84848cecf4bad2de3951e0c06ae9d3d98b29e821d2c2ad1a88d9ae07307",
+      "sha256": "1d488b1f1ebfd8ad2e085924eaff4f382d9f4e1a820cd54499fc6f7d92f5ded8",
       "description": "Leafless northern birch, pale scarred bark and snow on branching crotches"
     }
   ]

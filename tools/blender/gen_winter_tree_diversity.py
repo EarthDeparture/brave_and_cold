@@ -133,6 +133,21 @@ class Mesh:
             ids.append(self.vertex(point, (1, 1, 1, .72 if far else .65), ((tu + t) * .5, (tv + (.05 + v * .90 if far else .15 + v * .70)) * .5)))
         self.f.append(tuple(ids))
 
+    def twig_haze(self, root, tip, width, tilt):
+        # W8: birch crowns. Leafless twigs are sub-pixel past ~40 m, so the far birch was a bare white pole.
+        # A card the shader fills with fine procedural twigs (vertex alpha .25), fading to a soft haze at range.
+        axis = (tip - root).normalized()
+        cross = Vector((-axis.y, axis.x, 0)).normalized()
+        if cross.length < .5: cross = Vector((1, 0, 0))
+        vertical = axis.cross(cross).normalized()
+        side = cross * math.cos(tilt) + vertical * math.sin(tilt)
+        ids = []
+        for t, v in [(0, 0), (1, 0), (1, 1), (0, 1)]:
+            point = root.lerp(tip, t) + side * (v - .5) * width * (.35 + .65 * t)
+            point.z = min(point.z, .998)   # keep the 1 m root-normalised height
+            ids.append(self.vertex(point, (.55, .50, .46, .25), (t, v)))
+        self.f.append(tuple(ids))
+
     def cap(self, root, tip, width, depth, far):
         axis = (tip - root).normalized()
         cross = Vector((-axis.y, axis.x, 0)).normalized()
@@ -305,6 +320,9 @@ def build_birch(name, cfg, far):
             m.tube([a, b, c], [.0014, .0008, .00025], bark, 3 if far else 4, True)
             if not far:
                 m.tube([b, b + Vector((-.02 * side, .025, .034))], [.00065, .00020], bark, 3, True)
+        crown_tip = points[-1] + Vector((0, 0, .05)); crown_tip.z = min(crown_tip.z, .995)
+        for tilt in ([0.0, 1.5708] if far else [0.0, 1.0472, 2.0944]):
+            m.twig_haze(points[1], crown_tip, .20, tilt)
         if snow:
             for j in range(2):
                 offset = Vector((0, 0, .0035))

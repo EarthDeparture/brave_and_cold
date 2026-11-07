@@ -165,6 +165,27 @@ func run() -> void:
 		setup_time(22.5, Weather.S.CLEAR)
 		staged = w._new_zombie(zp, 71928); await frames(10); staged.set_process(false); staged.set_physics_process(false); staged.global_position = zp; staged.rotation.y = atan2(hd.x, hd.z)
 		view(ee, zp + Vector3.UP * 1.3, 70); await shot("zombie_night")
+	if want("birch_far") or want("birch_near"):
+		# W8: nearest winter birch to the lookout trail, seen from 70 m and 14 m (far LOD read as a white pole)
+		# eye on the open trail, birch 35-60 m off it (inside the stand the view was a spruce bough)
+		var bp := Vector3.INF; var be := Vector3.ZERO; var bd := INF
+		var trail: Array = w.fire_lookout.site.path.points_world_xyz
+		for key: Vector3i in w.forest._mms:
+			if key.z != 7: continue
+			var mm: MultiMesh = w.forest._mms[key][0]
+			for i in mm.instance_count:
+				var o := mm.get_instance_transform(i).origin
+				for k in range(0, w.road.points.size(), 4):
+					var rp: Vector2 = w.road.points[k]
+					var dd := Vector2(o.x, o.z).distance_to(rp)
+					if dd > 30.0 and dd < 110.0 and absf(dd - 55.0) < absf(bd - 55.0): bd = dd; bp = o; be = Vector3(rp.x, 0, rp.y)
+		print("BIRCH_VIEW d=", bd, " at ", bp)
+		if bp != Vector3.INF:
+			setup_time(11.0, Weather.S.CLOUDY)
+			if want("birch_far"):
+				view(eye_at(be), bp + Vector3(0, 6, 0), 50); await shot("birch_far")
+			if want("birch_near"):
+				view(eye_at(be.lerp(bp, 0.72)), bp + Vector3(0, 7, 0), 60); await shot("birch_near")
 	if want("gear"):
 		setup_time(13.0, Weather.S.CLOUDY, true)
 		view(t_eye, t_tgt, 70)

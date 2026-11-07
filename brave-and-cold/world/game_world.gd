@@ -608,6 +608,8 @@ func _process(delta: float) -> void:
 	if terrain != null and _frames % 6 == 0:   # P5b snow: sparkle follows the sun, ripples the wind
 		terrain.material.set_shader_param("sparkle_k", (clampf(sun.light_energy, 0.0, 1.5) * 1.1) if sun != null and sun.visible else 0.0)
 		if weather != null: terrain.material.set_shader_param("wind_dir", weather.wind_dir)
+		# W8: flat (overcast / dusk) light - the snow relief has to live in albedo, normals read nothing
+		terrain.material.set_shader_param("flat_light", 1.0 - clampf((sun.light_energy if sun != null and sun.visible else 0.0) / 1.1, 0.0, 1.0))
 	_update_optic(delta)
 	if prof_on: _pm('viewmodel')
 	_t += delta

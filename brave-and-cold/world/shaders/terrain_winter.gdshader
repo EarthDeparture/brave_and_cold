@@ -77,6 +77,7 @@ uniform vec2 wind_dir = vec2(0.8, 0.6);
 uniform float ripple_amp = 0.045;
 uniform float sastrugi_amp = 0.070;
 uniform float sparkle_k = 0.0;   // set from the sun each frame (GameWorld)
+uniform float flat_light = 0.0;  // W8: 1 = overcast / no direct sun (GameWorld)
 uniform float blend_sharpness : hint_range(0, 1) = 0.5;
 uniform bool flat_terrain_normals = false;
 uniform bool enable_projection = true;
@@ -727,7 +728,18 @@ void fragment() {
 			float sh = smoothstep(0.64, 0.80, texture(noise_texture, v_vertex.xz * 0.11).r) * smoothstep(0.40, 0.68, texture(noise_texture, v_vertex.xz * 0.006 + 0.4).r);
 			ALBEDO = mix(ALBEDO, vec3(0.19, 0.17, 0.15), sh * fk_o * 0.6 * smoothstep(0.6, 0.8, lum));
 		}
-		float snow_m = smoothstep(0.55, 0.75, lum) * smoothstep(140.0, 40.0, v_vertex_xz_dist) * clamp(w_normal.y * 2.0 - 0.6, 0.0, 1.0);
+		// W8 overcast: TLD's grey days still show the drifts - soft hollows, lee shade and slope fall-off carried in
+		// albedo (ambient-only light reads no normal relief: the 11-06 town shot was one flat sheet, std 3 levels)
+		{
+			float sn_o = smoothstep(0.55, 0.75, lum) * flat_light * smoothstep(320.0, 60.0, v_vertex_xz_dist);
+			if (sn_o > 0.001) {
+				float hol = texture(noise_texture, v_vertex.xz * 0.035).r * 0.6 + texture(noise_texture, v_vertex.xz * 0.09 + 3.3).r * 0.4;
+				float hk = smoothstep(0.30, 0.70, hol);   // continuous: the noise is low-contrast, a 0.42 cut left 85 % untouched
+				ALBEDO *= 1.0 - sn_o * (0.16 * hk + 0.10 * (1.0 - pow(clamp(w_normal.y, 0.0, 1.0), 8.0)));
+				ALBEDO = mix(ALBEDO, ALBEDO * vec3(0.94, 0.97, 1.03), sn_o * hk);   // hollows go a touch blue-grey
+			}
+		}
+		float snow_m = smoothstep(0.55, 0.75, lum) * smoothstep(mix(140.0, 220.0, flat_light), 40.0, v_vertex_xz_dist) * clamp(w_normal.y * 2.0 - 0.6, 0.0, 1.0);
 		if (snow_m > 0.001) {
 			vec2 wd = normalize(wind_dir);
 			vec2 xz = v_vertex.xz;
@@ -740,7 +752,7 @@ void fragment() {
 			vec2 g = (g1 * ripple_amp + g2 * sastrugi_amp) * snow_m;
 			// under a high sun the normal relief alone vanished: a faint trough shade on the lee faces (<=4 %)
 			float trough = (0.5 - 0.5 * sin(ph1)) * 0.6 + (1.0 - sharp) * 0.4;
-			ALBEDO *= 1.0 - 0.04 * trough * snow_m;
+			ALBEDO *= 1.0 - (0.04 + 0.08 * flat_light) * trough * snow_m;
 			mat.normal_rough.x -= g.x;
 			mat.normal_rough.z -= g.y;
 			// sparkle: sparse ice glints that twinkle as the eye moves (cell hash x view direction)
