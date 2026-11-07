@@ -60,6 +60,7 @@ func setup(terrain: Terrain3D, x: float, z: float, yaw_deg: float) -> bool:
 		if detail_enabled:
 			var timber:=ShaderMaterial.new();timber.shader=preload("res://world/shaders/winter_timber.gdshader")
 			timber.set_shader_parameter("grain",preload("res://assets/environment_detail/textures/timber_alb.png"));(mi as MeshInstance3D).material_override=timber
+			timber.set_shader_parameter("grime",1.0);timber.set_shader_parameter("floor_y",FLOOR_LOCAL_Y)
 	var t := WALL_T
 	_walls = [
 		Rect2(-HX - t, -HZ - t, 2 * HX + 2 * t, 2 * t),
