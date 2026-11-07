@@ -32,12 +32,16 @@ func run() -> void:
 		"deck": [lo + Vector3(0, FireLookout.DECK_Y + 1.7, 2.2), lo + Vector3(0, FireLookout.DECK_Y - 8, 102)],
 		"trail": [Vector3(a[0], w.player.ground_at(a[0], a[2]) + 1.7, a[2]), Vector3(b[0], w.player.ground_at(b[0], b[2]) + 0.5, b[2])],
 	}
+	if not w.stores.is_empty():
+		var st: Store = w.stores[0]
+		var se: Vector3 = st.to_global(Vector3(0.0, 0.0, Store.HZ - 1.0)); se.y = st.global_position.y + Store.FLOOR_LOCAL_Y + 1.7
+		views["store"] = [se, st.to_global(Vector3(0.0, 1.2, -Store.HZ))]
 	w.clock.hour = 12.0; w.weather.lock_state(Weather.S.CLEAR); w.weather.advance(240, 0); w.sky_rig.apply_hour(12.0)
 	for vn: String in views:
 		var e: Vector3 = views[vn][0]; var t: Vector3 = views[vn][1]
 		w.player.frozen = true; w.player.sim_on = false; w.player.position = e; w.player._ready_ground = true
 		w.player.cam.position = Vector3.ZERO; w.player.cam.look_at(t); w.terrain.set_camera(w.player.cam)
-		var variants := ["base", "msaa2", "msaa0", "no_ssao", "sun_shadow_off", "shadow_1024", "shadow_dist_150", "no_fog_vol"]
+		var variants := ["base", "no_ssao", "sun_shadow_off"] if OS.get_cmdline_user_args().has("quick") else ["base", "msaa2", "msaa0", "no_ssao", "sun_shadow_off", "shadow_1024", "shadow_dist_150", "no_fog_vol"]
 		for v: String in variants:
 			root.msaa_3d = Viewport.MSAA_4X; env.ssao_enabled = true; sun.shadow_enabled = true
 			RenderingServer.directional_shadow_atlas_set_size(2048, true); sun.directional_shadow_max_distance = 300.0

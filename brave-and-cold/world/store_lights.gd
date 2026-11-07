@@ -27,6 +27,7 @@ var _strike_t := 0.0
 var _hold := 0.0
 var _lure_t := 0.0
 var _rng := RandomNumberGenerator.new()
+var _lite := OS.get_cmdline_user_args().has("store_lite")   # perf A/B
 
 
 func setup(w: Node, s: Node3D, seed_v: int) -> void:
@@ -55,7 +56,7 @@ func setup(w: Node, s: Node3D, seed_v: int) -> void:
 	_light = OmniLight3D.new()
 	_light.light_color = Color(0.90, 0.95, 1.0); _light.omni_range = 8.5; _light.light_energy = 0.0
 	_light.omni_attenuation = 0.8
-	_light.shadow_enabled = false
+	_light.shadow_enabled = false; _light.shadow_blur = 2.0; _light.shadow_bias = 0.04
 	add_child(_light); _light.position = Vector3(0, 2.4, 0)
 	_buzz = AudioStreamPlayer3D.new()
 	_buzz.stream = _loop("res://assets/audio/ambient/fluoro_buzz.wav")
@@ -141,7 +142,9 @@ func _process(delta: float) -> void:
 	level = want if mode != "on" else move_toward(level, want, delta * 4.0)
 	if mode != "on": level = want
 	_mat.emission_energy_multiplier = 6.0 * level
-	_light.light_energy = 2.6 * level
+	_light.light_energy = 3.4 * level
+	# W8e: lit tubes cast (soft) shadow - shelves, counter and stove sat on a shadowless stage; off = no cost
+	_light.shadow_enabled = level > 0.05 and not _lite
 	if buzz_db > -79.0:
 		if not _buzz.playing: _buzz.play()
 		_buzz.volume_db = buzz_db

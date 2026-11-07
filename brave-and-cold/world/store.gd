@@ -76,7 +76,8 @@ func setup(terrain: Terrain3D, x: float, z: float, yaw_deg: float) -> bool:
 	openings.append(Opening.make(self, "window", 1.0, 0.8, Vector3(-HX, 1.5, 0.0), -90.0))
 	stove = Stove.new(); stove.build(self, "pot_belly", Vector3(-1.87, FLOOR_LOCAL_Y, -0.45), Vector3(-1.87, 4.8, -0.45), 0.0, FLOOR_LOCAL_Y + 2.85 if detail_enabled else -1.0)  # plain store.glb has its own pipe (gen_store.py)
 	interior = InteriorLighting.new(); add_child(interior)  # window pools + bounce (replaces the flat fill)
-	interior.build(openings, Vector3(0, FLOOR_LOCAL_Y + 1.7, 0), maxf(HX, HZ), stove.fire, stove.position, 2)
+	interior.fill_energy = 0.8   # W9: the shadowless centre fill flattened the shop; tubes (shadowed) and windows carry it
+	interior.build(openings, Vector3(0, FLOOR_LOCAL_Y + 1.7, 0), maxf(HX, HZ), stove.fire, stove.position, 2 if OS.get_cmdline_user_args().has("store_lite") else 4)   # W9: every window pool shadowed (unshadowed 50 deg spots lit the shelves flat)
 	if detail_enabled:
 		var identity:Node3D=(load("res://assets/route_detail/store_identity.glb") as PackedScene).instantiate();add_child(identity)
 		_dressing=(load("res://assets/store_supported/store_dressing.glb") as PackedScene).instantiate();add_child(_dressing)
@@ -160,7 +161,7 @@ func _build_door() -> void:
 
 func set_night(f: float) -> void:
 	if _fill != null:
-		_fill.light_energy = 0.9 * clampf(1.0 - f, 0.0, 1.0)
+		_fill.light_energy = 0.25 * clampf(1.0 - f, 0.0, 1.0)   # W9: a second shadowless fill (0.9) on top of the interior one
 
 
 func toggle_door() -> void:

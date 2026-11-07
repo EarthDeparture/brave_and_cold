@@ -130,6 +130,16 @@ func run() -> void:
 		setup_time(13.0, Weather.S.CLOUDY)
 		var e: Vector3 = st.to_global(Vector3(0.0, 0.0, Store.HZ - 1.0)); e.y = st.global_position.y + Store.FLOOR_LOCAL_Y + Player.EYE if "FLOOR_LOCAL_Y" in st else w.player.ground_at(e.x, e.z) + Player.EYE + 0.3
 		view(e, st.to_global(Vector3(0.0, 1.2, -Store.HZ)), 72); await shot("store_inside")
+		if probe:
+			for sl in st.find_children("*", "StoreLights", true, false): print("STORE_LIGHTS mode=", sl.get("mode"), " level=", sl.get("level"))
+			print("STORE_IL total=", st.interior.light_energy_total(), " fill=", st.interior._fill.light_energy, " spots=", st.interior._spots.map(func(x): return snappedf(x.light_energy, 0.01)))
+			var envp: Environment = null
+			for we in root.find_children("*", "WorldEnvironment", true, false): envp = (we as WorldEnvironment).environment
+			for L in root.find_children("*", "Light3D", true, false):
+				var lt := L as Light3D
+				if lt.is_visible_in_tree() and lt.light_energy > 0.01 and (lt is DirectionalLight3D or lt.global_position.distance_to(st.global_position) < 15.0):
+					print("STORE_LIGHT ", lt.get_path(), " e=", snappedf(lt.light_energy, 0.01), " sh=", lt.shadow_enabled, " ", lt.get_class())
+			print("STORE_ENV ambient=", envp.ambient_light_energy, " ssao_la=", envp.ssao_light_affect, " indoor=", w._indoor_k)
 	if want("lookout_inside"):
 		setup_time(17.8, Weather.S.FLURRY)
 		view(w.opening.home_point(Vector3(.40, Player.EYE, .25)), w.opening.home_point(Vector3(-1.45, .70, 1.05)), 72); await shot("lookout_inside")

@@ -159,8 +159,14 @@ func apply_shelter(indoor: float) -> void:
 	# outside merely because the camera crossed a doorway.
 	var k := clampf(indoor,0.0,1.0)
 	env.fog_density = _base_fog
-	env.ambient_light_energy = _base_ambient * lerpf(1.0,0.92,k)
+	# W9: Godot has no sky occlusion: the whole outdoor sky ambient (0.8) lit rooms evenly - the store read as a
+	# flat stage. Indoors most of the sky term goes; window pools, fill and fire (shadowed, directional) carry it.
+	env.ambient_light_energy = _base_ambient * lerpf(1.0,0.70,k)
 	env.ambient_light_color = _base_ambient_color.lerp(Color(0.55,0.49,0.41),0.12*k)
+	# W8e: indoors the light is mostly fill/bounce, which ignores SSAO (light_affect .05) - rooms read flat with no
+	# contact shade under shelves, tables, beds. TLD interiors are heavy in the corners.
+	env.ssao_light_affect = lerpf(0.05, 0.35, k)
+	env.ssao_intensity = lerpf(1.0, 1.7, k)
 
 func to_dict() -> Dictionary:
 	return {"cloud_offset":[cloud_offset.x,cloud_offset.y]}
