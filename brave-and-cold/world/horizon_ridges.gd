@@ -6,7 +6,7 @@ extends Node3D
 ## Render only: no collision (the refuge boundary keeps the player inside the tile).
 const RINGS := [
 	# radius m, depth m, crest base m, crest amplitude m, treeline m, seed
-	[1300.0, 1700.0, 290.0, 90.0, 620.0, 5],    # rolling forested foothills: cover the flat background plain
+	[1450.0, 1550.0, 255.0, 70.0, 620.0, 5],    # rolling forested foothills: cover the flat background plain (W11: 1300/290 stood 600 m from the hamlet as a ~25 deg wall)
 	[2700.0, 2400.0, 380.0, 220.0, 620.0, 11],
 	[4600.0, 3200.0, 440.0, 340.0, 720.0, 23],
 	[7600.0, 4400.0, 540.0, 520.0, 860.0, 37],
