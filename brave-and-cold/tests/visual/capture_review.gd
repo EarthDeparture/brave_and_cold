@@ -105,7 +105,7 @@ func run() -> void:
 	var a: Array = path[75]; var b: Array = path[104]
 	var t_eye := eye_at(Vector3(a[0], 0, a[2]))
 	var t_tgt := t_eye + (Vector3(b[0], 0, b[2]) - Vector3(a[0], 0, a[2])).normalized() * 15.0 + Vector3(0, -1.6, 0)
-	for v in [["trail_day", 11.0, Weather.S.CLEAR], ["trail_flurry", 14.7, Weather.S.FLURRY], ["trail_blizzard", 14.7, Weather.S.BLIZZARD], ["trail_dusk", 17.6, Weather.S.CLOUDY]]:
+	for v in [["trail_day", 11.0, Weather.S.CLEAR], ["trail_flurry", 14.7, Weather.S.FLURRY], ["trail_blizzard", 14.7, Weather.S.BLIZZARD], ["trail_dusk", 17.6, Weather.S.CLOUDY], ["trail_overcast", 12.5, Weather.S.CLOUDY]]:
 		if not want(v[0]): continue
 		setup_time(v[1], v[2]); view(t_eye, t_tgt, 70); await shot(v[0])
 	if want("forest_side"):

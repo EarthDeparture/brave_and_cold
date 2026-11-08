@@ -173,6 +173,15 @@ void sky() {
 		vec3 base = atmosphere(d);
 		float veil = coverage * smoothstep(0.0,0.45,d.y);
 		COLOR = mix(base, mix(cloud_shadow,cloud_light,0.42),veil*0.70);
+		// W16 directional overcast: the ambient used to come from all directions at one level, so under a
+		// grey sky the snow had no up/side difference and its relief vanished. Overcast sky luminance runs
+		// ~3:1 zenith:horizon (CIE overcast), and the ground below returns a dimmer, bluer bounce: faces
+		// that look up are lit, faces that turn away fall off - drifts, ripples and hollows read again.
+		float cie = mix(1.0, (1.0 + 2.0 * max(d.y, 0.0)) / 3.0 * 1.45, overcast * daylight);
+		COLOR *= cie;
+		if (d.y < 0.0) {
+			COLOR = mix(COLOR, haze_color * vec3(0.78, 0.86, 1.0) * 0.46, smoothstep(0.0, -0.25, d.y) * overcast * daylight);
+		}
 		// The aurora lights the snow a little green (cheap: no curtains in the radiance pass).
 		COLOR += vec3(0.01, 0.05, 0.03) * aurora * (1.0-daylight) * (1.0-overcast) * smoothstep(0.0, 0.6, d.y);
 	} else {

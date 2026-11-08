@@ -77,6 +77,7 @@ uniform vec3 forest_color : source_color = vec3(0.11, 0.145, 0.15);
 uniform vec2 wind_dir = vec2(0.8, 0.6);
 uniform float ripple_amp = 0.045;
 uniform float sastrugi_amp = 0.070;
+uniform float dune_amp = 1.2;   // W16: wind drifts, m of (normal-only) relief
 uniform float sparkle_k = 0.0;   // set from the sun each frame (GameWorld)
 uniform float flat_light = 0.0;  // W8: 1 = overcast / no direct sun (GameWorld)
 uniform float blend_sharpness : hint_range(0, 1) = 0.5;
@@ -738,6 +739,38 @@ void fragment() {
 				float hk = smoothstep(0.30, 0.70, hol);   // continuous: the noise is low-contrast, a 0.42 cut left 85 % untouched
 				ALBEDO *= 1.0 - sn_o * (0.16 * hk + 0.10 * (1.0 - pow(clamp(w_normal.y, 0.0, 1.0), 8.0)));
 				ALBEDO = mix(ALBEDO, ALBEDO * vec3(0.94, 0.97, 1.03), sn_o * hk);   // hollows go a touch blue-grey
+			}
+		}
+		// W16 drift swells: TLD's open snow is never a plane - wind-built swells ~15-25 m long across the wind,
+		// ~60 m along the crest. Normal relief only (the 1 m heightmap is smoothed); with the overcast sky now
+		// lighting from above (winter_sky cubemap) these read on grey days as well as in sun.
+		{
+			float dk = smoothstep(0.55, 0.75, lum) * smoothstep(260.0, 30.0, v_vertex_xz_dist) * clamp(w_normal.y * 2.0 - 0.6, 0.0, 1.0);
+			if (dk > 0.001) {
+				vec2 wd = normalize(wind_dir); vec2 wp = vec2(-wd.y, wd.x);
+				vec2 p0 = v_vertex.xz;
+				// analytic drifts: crests across the wind ~20 m apart, warped, swelling/fading along the crest
+				// (a stretched noise texture read as brush streaks)
+				float warp = textureLod(noise_texture, p0 * 0.0025, 4.0).r * 5.0 + textureLod(noise_texture, p0 * 0.009 + 0.3, 3.0).r * 1.2;   // blurred mips: the texture has fine grain
+				float ph = dot(p0, wd) * 0.31 + warp;
+				float amod = smoothstep(0.28, 0.62, textureLod(noise_texture, vec2(dot(p0, wp) * 0.006, dot(p0, wd) * 0.003) + 0.5, 3.0).r);
+				// drift profile along the wind: long gentle windward rise (78 %), crest, short steep lee (22 %).
+				// Broad sine swells alone were invisible (a few % over 20 m); the lee face is what TLD's eye catches.
+				float sp = fract(ph / 6.2832);
+				float A = dune_amp * (0.35 + 0.65 * amod);
+				float L = 6.2832 / 0.31;
+				float lee_t = clamp((sp - 0.78) / 0.22, 0.0, 1.0);
+				float slope = sp < 0.78 ? A / (0.78 * L) * smoothstep(0.0, 0.25, sp) : -A / (0.22 * L) * 1.5708 * sin(3.1416 * lee_t);
+				vec2 gd = slope * wd * dk;
+				mat.normal_rough.x -= gd.x;
+				mat.normal_rough.z -= gd.y;
+				// sky occlusion in albedo (a soft sky changes irradiance little over a modest tilt): the lee face and the
+				// hollow at its foot hold blue-grey shade, strongest under cloud; the crest stays bright
+				float lee = sin(3.1416 * lee_t) * step(0.78, sp);
+				float foot = smoothstep(0.30, 0.0, sp) * 0.6;
+				float shade = max(lee, foot) * (0.35 + 0.65 * amod) * dk;
+				ALBEDO *= 1.0 - (0.05 + 0.08 * flat_light) * shade;
+				ALBEDO = mix(ALBEDO, ALBEDO * vec3(0.94, 0.97, 1.04), shade * (0.5 + 0.5 * flat_light));
 			}
 		}
 		float snow_m = smoothstep(0.55, 0.75, lum) * smoothstep(mix(140.0, 220.0, flat_light), 40.0, v_vertex_xz_dist) * clamp(w_normal.y * 2.0 - 0.6, 0.0, 1.0);

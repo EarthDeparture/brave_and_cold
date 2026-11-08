@@ -40,8 +40,14 @@ func setup(sun_light: DirectionalLight3D, environment: Environment, sky_material
 	env.ssao_detail = 0.35
 	env.ssao_light_affect = 0.05
 	env.ssao_ao_channel_affect = 0.0
-	sun.shadow_bias = 0.04
+	# W16: 0.04 left shadow acne on open snow - a faint graph-paper grid of shadow texels (since the 2048 atlas,
+	# W8c) across every flat field in sun. 0.08 cleared it in the town A/B; contact shade (W10) covers feet.
+	sun.shadow_bias = 0.08
 	sun.shadow_normal_bias = 0.65
+	for a: String in OS.get_cmdline_user_args():   # look-dev
+		if a.begins_with("sbias="): sun.shadow_bias = float(a.trim_prefix("sbias="))
+		if a.begins_with("snbias="): sun.shadow_normal_bias = float(a.trim_prefix("snbias="))
+		if a == "nosunshadow": sun.shadow_enabled = false
 	# P2: tight near cascades. With the default splits over 300 m the first cascade was coarse (~20 cm texels):
 	# tree shadows on snow were soft blobs, and the 1.6 soft-filter disk drew a fine diagonal hatch in them.
 	sun.directional_shadow_split_1 = 0.04
@@ -127,6 +133,8 @@ func apply_hour(h: float) -> void:
 	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.48,0.45,0.59),warm*0.35)
 	env.ambient_light_color = env.ambient_light_color.lerp(grey,o*0.60)
 	env.ambient_light_energy = lerpf(0.23,0.72,day)+o*day*0.20
+	# W16: under cloud the fill takes its direction from the sky (zenith-bright, dim ground): see winter_sky
+	env.ambient_light_sky_contribution = 0.12 + 0.58*o*day
 	env.ambient_light_energy *= _dev_ambk
 	env.fog_light_color = horizon.lerp(shade,0.12)
 	# a storm is a grey-white wall, not a white page: darker fog so the driven snow reads against it
