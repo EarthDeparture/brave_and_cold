@@ -41,11 +41,14 @@ box('FrontPorch',(0,.25,4.3),(3,.1,1.0),'timber',.002)
 box('RearStep',(-2.5,.25,-4.3),(2,.1,1.0),'timber',.002)
 for x in [-1.3,1.3]:box('PorchPost',(x,1.85,4.7),(.09,3.1,.09),'timber',.002)
 box('PorchCanopy',(0,3.40,4.3),(3.3,.12,1.4),'snow',.005)
-# Waiting bench and check-in desk, well outside the circulation lane.
+# Layout (Troy 11-07: the old desk sat in front of the supply doorway; the back was unreachable without the rear
+# exit). Front door -> waiting room. Reception counter faces the entrance, set between the supply (staff) door
+# and the exam door, staff space behind it. Bench against the front wall, out of every walking line.
+# Clear lanes: front door -> supply door (left of the counter), front door -> exam door (right), supply -> rear exit.
 for x in [-4.3,-3.6,-2.9]:
- for z in [2.2,2.6]:box('BenchFoot',(x,.52,z),(.06,.44,.06),'steel')
-box('BenchSeat',(-3.6,.77,2.4),(2.5,.08,.55),'timber');box('BenchBack',(-3.6,1.06,2.66),(2.5,.48,.06),'timber')
-box('CheckInDesk',(-3.2,.78,.03),(2.4,.96,.60),'cream',.018);box('DeskTop',(-3.2,1.28,.03),(2.5,.05,.66),'timber',.01)
+ for z in [3.15,3.5]:box('BenchFoot',(x,.52,z),(.06,.44,.06),'steel')
+box('BenchSeat',(-3.6,.77,3.32),(2.5,.08,.50),'timber');box('BenchBack',(-3.6,1.06,3.58),(2.5,.48,.06),'timber')
+box('CheckInDesk',(-.8,.78,.45),(1.6,.96,.56),'cream',.018);box('DeskTop',(-.8,1.28,.45),(1.7,.05,.62),'timber',.01)   # 0.8 m staff space behind, entered from the supply door
 # Exam bed, pillow, lamp, tray, sink and cabinet.
 for x in [2.5,4.4]:
  for z in [-1.6,-.8]:cyl('ExamBedLeg',(x,.3,z),(x,.89,z),.027,'steel')
@@ -80,7 +83,7 @@ box('UsedFoldedTowel',(2.10,.88,-2.80),(.29,.05,.21),'cloth',.01)
 # Original printed identity, hours and triage notice: physically mounted.
 box('SignBacking',(0,2.97,3.94),(2.8,.55,.035),'cream');label('clinic_sign',(0,2.97,3.962),(2.7,.48),'sign')
 box('NoticeBacking',(-1.1,1.75,3.95),(.62,.83,.02),'timber');label('clinic_notice',(-1.1,1.75,3.965),(.58,.78),'notice')
-box('ReceptionNotice',(-3.2,1.45,-.20),(.62,.30,.022),'timber');label('reception_notice',(-3.2,1.45,-.181),(.58,.26),'hours')
+box('ReceptionNotice',(-.8,1.75,-.635),(.62,.30,.022),'timber');label('reception_notice',(-.8,1.75,-.616),(.58,.26),'hours')
 for x in [-.42,.42]:
  box('RedCrossHorizontal',(x,2.97,3.97),(.23,.065,.025),'red') if False else None
 # Metre-scale planar UVs prevent default cube islands stretching the floor and walls.

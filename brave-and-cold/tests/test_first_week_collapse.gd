@@ -22,6 +22,24 @@ func run()->void:
  check(c.global_position.distance_to(w.stores[0].global_position)<100,"clinic is a connected town destination")
  check(w.player.cabins.has(c) and w._building_list().has(c),"clinic participates in walking, sight and projectile collision")
  check(c.stock.size()==3 and c.stock[0].count("bandage")==5,"three rooms have actual finite supply inventories")
+ # Troy 11-07: every room reachable from the front door with the rear exit shut (capsule r .35 swept walk)
+ var was_rear:=c.rear_open;c.rear_open=false
+ var reach:=func(pts:Array)->bool:
+  var at:Vector2=pts[0]
+  for i in range(1,pts.size()):
+   var to:Vector2=pts[i]
+   for k in 60:
+    var nxt:Vector2=at.move_toward(to,.05)
+    var g:=c.to_global(Vector3(nxt.x,.3,nxt.y));var r:Vector2=c.resolve(g.x,g.z,.35);var lr:=c.to_local_xz(r.x,r.y)
+    at=lr
+    if at.distance_to(to)<.06:break
+   if at.distance_to(to)>.15:return false
+  return true
+ check(reach.call([Vector2(0,4.4),Vector2(0,2.6),Vector2(-2.5,1.2),Vector2(-2.5,-1.4),Vector2(-4.1,-1.6)]),"front door -> supply room shelves without the rear exit")
+ check(reach.call([Vector2(0,4.4),Vector2(0,2.6),Vector2(.4,1.1),Vector2(2.2,1.1),Vector2(3.4,.1)]),"front door -> exam room")
+ check(reach.call([Vector2(-2.5,-1.4),Vector2(-2.0,-.3),Vector2(-.8,-.3)]),"staff space behind the reception counter, from the supply door")
+ check(reach.call([Vector2(-2.5,-1.4),Vector2(-2.5,-3.3)]),"supply room -> rear exit")
+ c.rear_open=was_rear
  var visible_ramps:=0
  for child:Node in c.get_children():
   if not child is MeshInstance3D:continue

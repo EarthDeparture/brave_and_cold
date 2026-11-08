@@ -136,6 +136,7 @@ func _process(delta: float) -> void:
 	aim_k = player.aim_k if player != null else 0.0
 	# Text layout is the costly part (~1.5 ms/frame measured). Redraw at 30 Hz unless something
 	# is animating: hold ring, aim blend, hit marker, damage flash, struggle, sleep or death.
+	if Settings.show_fps: _fps_tick(delta)
 	_redraw_t += delta
 	var live := action_t >= 0.0 or (aim_k > 0.0 and aim_k < 1.0) or _flash > 0.0 or player.struggling or player.dead or sleep_fade > 0.0 or Time.get_ticks_msec() - hit_ms < 600
 	if live or _redraw_t >= 1.0 / 30.0:
@@ -164,6 +165,8 @@ func _frac_temp() -> float:
 func _draw_ui() -> void:
 	if player == null:
 		return
+	if Settings.show_fps:
+		_draw_fps(_ui.size, _ui.size.y / 900.0)
 	if hide_ui:
 		return
 	var sz := _ui.size
@@ -463,3 +466,29 @@ func _draw_radio(sz: Vector2, k: float) -> void:
 	_ui.draw_rect(Rect2(at,Vector2(width,height)),Color(.025,.035,.04,.82))
 	DZ.text(_ui,radio_heading,at+Vector2(18,26)*k,int(16*k),Color(.62,.79,1) if radio_device=="public" else Color(1,.80,.40))
 	for i in lines.size(): DZ.text(_ui,lines[i],at+Vector2(18,51+i*23)*k,int(18*k),Color(.93,.93,.89))
+
+
+## Options -> Show FPS: averaged over half a second (a raw per-frame number flickers unreadably), plus the
+## worst frame in that window (hitches show there first) and the active graphics preset.
+var _fps_worst := 0.0
+var _fps_text := ""
+var _fps_f0 := -1
+var _fps_us0 := 0
+func _fps_tick(dt: float) -> void:   # every processed frame: catches the worst frame between readouts
+	_fps_worst = maxf(_fps_worst, dt)
+
+## Average from the engine frame counter over >=0.5 s windows (independent of how often the HUD redraws).
+func _draw_fps(sz: Vector2, k: float) -> void:
+	var f := Engine.get_frames_drawn(); var us := Time.get_ticks_usec()
+	if _fps_f0 < 0: _fps_f0 = f; _fps_us0 = us
+	var span := float(us - _fps_us0) / 1000000.0
+	if span >= 0.5 and f > _fps_f0:
+		var avg := span / float(f - _fps_f0)
+		_fps_text = "%d FPS  %.1f ms  (worst %.0f ms)  %s" % [roundi(1.0 / avg), avg * 1000.0, maxf(_fps_worst, avg) * 1000.0, Settings.graphics.capitalize()]
+		_fps_f0 = f; _fps_us0 = us; _fps_worst = 0.0
+	if _fps_text == "": return
+	var fs := int(15.0 * k)
+	var w := DZ.text_w(_fps_text, fs)
+	var pos := Vector2(sz.x - w - 18.0 * k, 26.0 * k)
+	DZ.text(_ui, _fps_text, pos + Vector2(1, 1), fs, Color(0, 0, 0, 0.55))
+	DZ.text(_ui, _fps_text, pos, fs, Color(0.92, 0.90, 0.82, 0.92))

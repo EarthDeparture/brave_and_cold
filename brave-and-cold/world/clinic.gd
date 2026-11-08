@@ -58,7 +58,7 @@ func setup(terrain:Terrain3D,x:float,z:float,yaw_deg:float)->bool:
 	position=Vector3(x,hi-.1,z);floor_y=position.y+.3
 	_dressing=(load(MODEL) as PackedScene).instantiate();add_child(_dressing)
 	for mi:MeshInstance3D in _dressing.find_children("*","MeshInstance3D",true,false):mi.visibility_range_end=160
-	_walls=[Rect2(-5.12,-3.92,1.92,.24),Rect2(-1.8,-3.92,6.92,.24),Rect2(-5.12,3.68,4.42,.24),Rect2(.7,3.68,4.42,.24),Rect2(-5.12,-3.92,.24,7.84),Rect2(4.88,-3.92,.24,7.84),Rect2(.95,-3.7,.10,4.05),Rect2(.95,1.75,.1,1.95),Rect2(-4.9,-.75,1.7,.1),Rect2(-1.8,-.75,2.75,.1),Rect2(-4.85,2.12,2.5,.62),Rect2(-4.45,-.30,2.5,.66),Rect2(2.35,-1.68,2.2,.96),Rect2(2.8,-3.65,1.9,.55),Rect2(-4.78,-2.98,1.2,.62),Rect2(1.9,-2.96,.4,.33)]
+	_walls=[Rect2(-5.12,-3.92,1.92,.24),Rect2(-1.8,-3.92,6.92,.24),Rect2(-5.12,3.68,4.42,.24),Rect2(.7,3.68,4.42,.24),Rect2(-5.12,-3.92,.24,7.84),Rect2(4.88,-3.92,.24,7.84),Rect2(.95,-3.7,.10,4.05),Rect2(.95,1.75,.1,1.95),Rect2(-4.9,-.75,1.7,.1),Rect2(-1.8,-.75,2.75,.1),Rect2(-4.85,3.05,2.5,.62),Rect2(-1.65,.14,1.7,.62),Rect2(2.35,-1.68,2.2,.96),Rect2(2.8,-3.65,1.9,.55),Rect2(-4.78,-2.98,1.2,.62),Rect2(1.9,-2.96,.4,.33)]
 	_build_door();_door_rect=Rect2(-.7,3.70,1.4,.20)
 	rear=Node3D.new();rear.position=Vector3(-3.2,.3,-3.8);add_child(rear)
 	var leaf:=MeshInstance3D.new();var bm:=BoxMesh.new();bm.size=Vector3(1.4,2.04,.07);leaf.mesh=bm;leaf.position=Vector3(.7,1.02,0);leaf.material_override=Opening.wood_material();rear.add_child(leaf)
@@ -237,8 +237,6 @@ func resolve(x: float, z: float, r: float) -> Vector2:
 	var l := to_local_xz(x, z)
 	var moved := false
 	var rects := _walls.duplicate()
-	if detail_enabled:
-		rects.append_array([Rect2(1.25,-1.3,.70,2.6),Rect2(-2.90,-1.20,.80,.60),Rect2(-2.88,.12,.56,.56),Rect2(-2.28,.62,.56,.56),Rect2(-2.70,-2.22,3.40,.36)])
 	if not door_open:
 		rects.append(_door_rect)
 	if not rear_open:rects.append(Rect2(-3.2,-3.9,1.4,.2))

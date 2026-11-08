@@ -1,17 +1,17 @@
 {
   "clinic": {
     "triangles": 17228,
-    "bytes": 2250144,
-    "sha256": "cbf5876bfd927ceabc824e136c93db453d8aed6103381e9abc44ab54736a51ca",
+    "bytes": 2249408,
+    "sha256": "8da5a1495a60eabd0375964eecb0d5870baeb9b8702f2bf7a4fb7af37d86e0cb",
     "source": "tools/blender/generated/clinic/clinic.blend",
-    "source_sha256": "07bf1acfb808e6ef996ae8743ca3199f58965ca446b90157102e15800fa85c73",
+    "source_sha256": "3c1fa8194f543125ce499f9f1942e4b94dfbaf284f519ff8aae3de7ef374745e",
     "mesh_nodes": 30
   },
   "provenance": {
     "license": "Original project-authored geometry and graphics",
     "blender": "5.2.2 LTS",
     "units": "metres",
-    "generator_sha256": "48a543b8cfdd0d05a5568bfb9ae95be01d6eda1cf3c0453234b85bcf1cf35689"
+    "generator_sha256": "005db7041807cbeefee987ce6b1cab2bb9d3d8b4fa0ccc14d00f2fdde333aea7"
   },
   "graphics": {
     "antiseptic.png": "25f87d1c10e8238e10ddfc7ecff1472b8ed7a8b4a81b713c1d77b8de334320e2",

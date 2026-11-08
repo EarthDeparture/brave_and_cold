@@ -20,6 +20,7 @@ const GRAPHICS := ["performance", "balanced", "quality"]
 static var graphics := "balanced"
 static var track_hints := true
 static var stealth_eye := true     # A5 awareness eye above the crosshair    # TLD-style read of tracks / blood when looking down at them
+static var show_fps := false   # Options: FPS / frame-time counter in the HUD corner
 static var _loaded := false
 
 
@@ -38,6 +39,7 @@ static func load_all() -> void:
 		graphics = String(c.get_value("video", "graphics", graphics))
 		track_hints = bool(c.get_value("gameplay", "track_hints", track_hints))
 		stealth_eye = bool(c.get_value("gameplay", "stealth_eye", stealth_eye))
+		show_fps = bool(c.get_value("video", "show_fps", show_fps))
 	for a: String in OS.get_cmdline_user_args():   # explicit override for probes / reviews
 		if a.begins_with("graphics="): graphics = a.substr(9)
 	if first_run and not SaveGame.is_test_run(): graphics = recommended_graphics(RenderingServer.get_video_adapter_name())
@@ -59,6 +61,7 @@ static func save_all() -> void:
 	c.set_value("video", "graphics", graphics)
 	c.set_value("gameplay", "track_hints", track_hints)
 	c.set_value("gameplay", "stealth_eye", stealth_eye)
+	c.set_value("video", "show_fps", show_fps)
 	c.save(path())
 
 

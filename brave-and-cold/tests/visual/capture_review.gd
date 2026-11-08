@@ -212,6 +212,14 @@ func run() -> void:
 		var side := cn.global_transform.basis.z.normalized(); var fwd := cn.global_transform.basis.x.normalized()
 		var e := eye_at(cn.global_position + side * 6.5 + fwd * 3.0)   # outside the drift skirt
 		view(e, cn.global_position + Vector3(0, 0.8, 0), 62); await shot("car_" + car.trim_prefix("wreck_"))
+	if (want("clinic_inside")) and w.collapse != null and w.collapse.clinic != null:
+		var cl: Clinic = w.collapse.clinic
+		setup_time(13.0, Weather.S.CLOUDY, want("clinic_inside"))
+		Settings.show_fps = true
+		if want("clinic_inside"):
+			view(cl.to_global(Vector3(0.2, Clinic.FLOOR_LOCAL_Y + Player.EYE, 3.3)), cl.to_global(Vector3(-1.6, Clinic.FLOOR_LOCAL_Y + 0.9, -2.0)), 78); await shot("clinic_inside")
+			print("FPS_OVERLAY '", w.hud._fps_text, "' show=", Settings.show_fps, " hide_ui=", w.hud.hide_ui)
+		Settings.show_fps = false
 	if want("birch_far") or want("birch_near"):
 		# W8: nearest winter birch to the lookout trail, seen from 70 m and 14 m (far LOD read as a white pole)
 		# eye on the open trail, birch 35-60 m off it (inside the stand the view was a spruce bough)
