@@ -210,7 +210,7 @@ func run() -> void:
 		if cn == null: continue
 		setup_time(13.0, Weather.S.CLOUDY)
 		var side := cn.global_transform.basis.z.normalized(); var fwd := cn.global_transform.basis.x.normalized()
-		var e := eye_at(cn.global_position + side * 4.2 + fwd * 2.6)
+		var e := eye_at(cn.global_position + side * 6.5 + fwd * 3.0)   # outside the drift skirt
 		view(e, cn.global_position + Vector3(0, 0.8, 0), 62); await shot("car_" + car.trim_prefix("wreck_"))
 	if want("birch_far") or want("birch_near"):
 		# W8: nearest winter birch to the lookout trail, seen from 70 m and 14 m (far LOD read as a white pole)

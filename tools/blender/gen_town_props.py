@@ -97,8 +97,10 @@ def drift(bm, length, width, height, seed, x0=0.0):
         k = 1.0 + 0.10 * noise.noise(d * 2.6 + off) + 0.04 * noise.noise(d * 9.0 + off)
         wind = 1.0 + 0.35 * max(0.0, d.y)                     # banked up against the windward side
         flat = z * (1.15 - 0.15 * z) if z > 0 else z           # rounded bank that runs out into the ground
-        v.co = Vector((x0 + d.x * length * 0.55 * k, d.y * width * 0.62 * k * (1.0 + 0.15 * max(0.0, d.y)),
-                       flat * height * k * wind))
+        # W13: feather the rim out into the ground - the equator ring stood as a rounded pillow lip
+        skirt = 1.0 + 0.30 * (1.0 - max(0.0, z)) ** 3 * (1.0 + 0.4 * noise.noise(d * 4.0 + off))
+        zz = flat * height * k * wind * (1.0 - 0.85 * (1.0 - max(0.0, z)) ** 4)
+        v.co = Vector((x0 + d.x * length * 0.55 * k * skirt, d.y * width * 0.62 * k * (1.0 + 0.15 * max(0.0, d.y)) * skirt, zz))
     for f in {f for v in r["verts"] for f in v.link_faces}:
         f[bm.faces.layers.int["tag"]] = 8; f.smooth = True
 
