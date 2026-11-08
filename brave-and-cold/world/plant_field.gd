@@ -72,7 +72,7 @@ func build(t: Terrain3D, exclude: Callable, map_dir := "res://data/maps/valley_b
 		counts[kind] = 0
 		var step: int = int(kd["step"])
 		for iy in range(0, size_m - step, step):
-			if progress.is_valid() and (iy / step) % 32 == 0:
+			if progress.is_valid() and (iy / step) % 4 == 0:
 				await progress.call((float(ki) + float(iy) / float(size_m)) / float(kinds.size()))
 			for ix in range(0, size_m - step, step):
 				var px := ix + rng.randi_range(0, step - 1)

@@ -45,6 +45,7 @@ static func adopt(tree: SceneTree, nodes: Array, fill: ColorRect, fill_w: float,
 	o._born_ms = Time.get_ticks_msec()
 	log_stages.clear()
 	current = o
+	o._prefetch()
 	if drift != null:   # the menu's push-in tween died with the menu; keep the camera breathing
 		o.create_tween().tween_property(drift, "scale", drift.scale * 1.03, 40.0).set_trans(Tween.TRANS_SINE)
 	return o
@@ -84,8 +85,33 @@ func _process(delta: float) -> void:
 		_close()
 
 
+## W15: the world build loads ~230 textures / sounds / shaders / models on the main thread as it
+## places things, and each load stalls the frame (the backdrop freezes). data/load_manifest.txt
+## (written by tests/visual/load_gaps.gd -- loadgaps manifest) lists them; request them all on
+## worker threads now, so by the time the build reaches each one it is already in the cache.
+const MANIFEST := "res://data/load_manifest.txt"
+var _prefetched: PackedStringArray = []
+func _prefetch() -> void:
+	if not FileAccess.file_exists(MANIFEST): return
+	for line in FileAccess.get_file_as_string(MANIFEST).split("\n", false):
+		var p := line.strip_edges()
+		if p == "" or p.begins_with("#") or ResourceLoader.has_cached(p) or not ResourceLoader.exists(p): continue
+		if ResourceLoader.load_threaded_request(p) == OK: _prefetched.append(p)
+	print("LOAD_PREFETCH ", _prefetched.size())
+
+
+## Releases the prefetch tasks (the resources stay cached while the world holds them).
+func _drop_prefetch() -> void:
+	for p in _prefetched:
+		if ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
+			ResourceLoader.load_threaded_get(p)
+	_prefetched.clear()
+
+
 func _close() -> void:
 	if is_queued_for_deletion() or process_mode == Node.PROCESS_MODE_DISABLED: return
+	_drop_prefetch()
+	get_viewport().disable_3d = false   # safety: game_world turns 3D off under the overlay while it builds
 	process_mode = Node.PROCESS_MODE_DISABLED
 	if current == self: current = null
 	var holder := get_child(0) as Control

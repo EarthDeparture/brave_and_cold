@@ -313,8 +313,8 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 	var buckets := {}
 	var gx := int(size_m / SPACING)
 	for iy in range(gx if baked.is_empty() else 0):
-		if progress.is_valid() and iy % 16 == 0:
-			await progress.call(0.85 * float(iy) / float(gx))
+		if progress.is_valid() and iy % 2 == 0:   # W15: the callback only yields once ~25 ms has piled up
+			await progress.call(0.7 * float(iy) / float(gx))
 		for ix in range(gx):
 			var px := int((ix + rng.randf()) * SPACING)
 			var py := int((iy + rng.randf()) * SPACING)
@@ -393,6 +393,8 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 	var srng := RandomNumberGenerator.new()
 	srng.seed = seed_value + 4409
 	for iy in range(gx if baked.is_empty() else 0):
+		if progress.is_valid() and iy % 2 == 0:
+			await progress.call(0.7 + 0.15 * float(iy) / float(gx))
 		for ix in range(gx):
 			var px := int((ix + srng.randf()) * SPACING)
 			var py := int((iy + srng.randf()) * SPACING)
@@ -442,7 +444,7 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 	var built_chunks := 0
 	for key in buckets:
 		built_chunks += 1
-		if progress.is_valid() and built_chunks % 48 == 0:
+		if progress.is_valid() and built_chunks % 4 == 0:
 			await progress.call(0.85 + 0.15 * float(built_chunks) / float(buckets.size()))
 		var per_variant: Array = buckets[key]
 		for vi in range(variant_count):

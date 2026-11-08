@@ -35,9 +35,11 @@ var _step_n := 0
 var _step_player: AudioStreamPlayer
 
 
+## Streams synthesised up front (game_world pre-warms these one per loading slice, W15).
+const PREWARM := ['wind', 'fire', 'gunshot', 'thud', 'groan', 'howl', 'growl', 'chop', 'crash', 'rustle', 'slice', 'glass', 'hammer', 'step00', 'step01', 'step02', 'step10', 'step11', 'step12', 'step20', 'step21', 'step22']
 func setup(p: Player, w: Node, wind: float) -> void:
 	var t0 := Time.get_ticks_msec()
-	for id in ['wind', 'fire', 'gunshot', 'thud', 'groan', 'howl', 'growl', 'chop', 'crash', 'rustle', 'slice', 'glass', 'hammer', 'step00', 'step01', 'step02', 'step10', 'step11', 'step12', 'step20', 'step21', 'step22']:
+	for id in PREWARM:
 		Sfx.get_stream(id)
 	print('AUDIO_INIT ms=', Time.get_ticks_msec() - t0)
 	player = p

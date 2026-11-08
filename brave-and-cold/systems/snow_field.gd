@@ -25,6 +25,8 @@ var interior_check: Callable = Callable()  # (x, z) -> bool; true inside a build
 var _canopy_scale := 40.0
 
 
+## W15: optional loading-screen slice (a coroutine that yields a frame once ~25 ms of work piled up).
+var slice: Callable
 func build(map_dir: String) -> void:
 	var meta = JSON.parse_string(FileAccess.get_file_as_string(map_dir + "/meta.json"))
 	size_m = int(meta["size_m"])
@@ -44,6 +46,7 @@ func build(map_dir: String) -> void:
 	noise.frequency = 0.004
 	var step := int(BASE_CELL)
 	for cy in range(_base_n):
+		if slice.is_valid() and cy % 8 == 0: await slice.call()
 		for cx in range(_base_n):
 			var px := cx * step
 			var py := cy * step

@@ -28,7 +28,7 @@ func build(map_dir: String = "res://data/maps/valley_b", field: IceField = null)
 
 	var levels: Dictionary[Vector2i, float] = {}
 	for y in range(0, n - 1, STRIDE):
-		if progress.is_valid() and (y / STRIDE) % 64 == 0:
+		if progress.is_valid() and (y / STRIDE) % 8 == 0:
 			await progress.call(0.6 * float(y) / float(n))
 		for x in range(0, n - 1, STRIDE):
 			var nx := mini(x + STRIDE, n - 1)
@@ -43,7 +43,10 @@ func build(map_dir: String = "res://data/maps/valley_b", field: IceField = null)
 		regions[cell] = 0
 	var corners: Dictionary[Vector3i, float] = {}
 	var flat: Dictionary[Vector2i, float] = {}
+	var wi := 0   # W15: keep the loading screen moving through the mesh passes too
 	for cell: Vector2i in levels:
+		wi += 1
+		if progress.is_valid() and wi % 1024 == 0: await progress.call(0.6 + 0.1 * float(wi) / float(levels.size()))
 		var coplanar := true
 		for offset in [Vector2i.ZERO, Vector2i(STRIDE, 0), Vector2i(STRIDE, STRIDE), Vector2i(0, STRIDE)]:
 			var point: Vector2i = cell + offset
@@ -61,7 +64,10 @@ func build(map_dir: String = "res://data/maps/valley_b", field: IceField = null)
 	patch_count = 0
 	var covered: Dictionary[Vector2i, bool] = {}
 	# Merge flat neighbouring cells without changing their coverage or height.
+	wi = 0
 	for cell: Vector2i in levels:
+		wi += 1
+		if progress.is_valid() and wi % 1024 == 0: await progress.call(0.7 + 0.15 * float(wi) / float(levels.size()))
 		if covered.has(cell):
 			continue
 		var yy: float = levels[cell]
@@ -90,7 +96,10 @@ func build(map_dir: String = "res://data/maps/valley_b", field: IceField = null)
 		_quad(st, top, Vector3.UP)
 		_quad(st, bottom, Vector3.DOWN)
 		patch_count += 1
+	wi = 0
 	for cell: Vector2i in levels:
+		wi += 1
+		if progress.is_valid() and wi % 1024 == 0: await progress.call(0.85 + 0.15 * float(wi) / float(levels.size()))
 		var top := _top(cell, regions[cell], corners, half, 1, 1)
 		var bottom := PackedVector3Array()
 		for v in top:

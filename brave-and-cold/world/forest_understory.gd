@@ -21,6 +21,8 @@ var forest: ForestScatter
 var _mat: StandardMaterial3D
 
 
+## W15: optional loading-screen slice (a coroutine that yields a frame once ~25 ms of work piled up).
+var slice: Callable
 func build(f: ForestScatter, t: Terrain3D, seed_value: int = 4242) -> void:
 	forest = f
 	_mat = StandardMaterial3D.new()
@@ -37,7 +39,10 @@ func build(f: ForestScatter, t: Terrain3D, seed_value: int = 4242) -> void:
 	var buckets := {}   # Vector2i chunk -> {kind: [Transform3D]}
 	var keys := forest._trunks.keys()
 	keys.sort()   # deterministic order (Dictionary order follows insertion, but be explicit)
+	var ki := 0
 	for ck in keys:
+		ki += 1
+		if slice.is_valid() and ki % 32 == 0: await slice.call()
 		for tv: Vector3 in (forest._trunks[ck] as Array):
 			if rng.randf() > PER_TREE:
 				continue
@@ -88,6 +93,7 @@ func build(f: ForestScatter, t: Terrain3D, seed_value: int = 4242) -> void:
 			buckets[key][kind].append(xf)
 			counts[kind] = int(counts.get(kind, 0)) + 1
 	for key in buckets:
+		if slice.is_valid(): await slice.call()
 		for kind in buckets[key]:
 			var arr: Array = buckets[key][kind]
 			var mm := MultiMesh.new()

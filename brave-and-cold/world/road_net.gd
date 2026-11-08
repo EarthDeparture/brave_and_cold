@@ -47,6 +47,8 @@ var _rail_bounds:Rect2
 var bridges: Array = []      # [i0, i1] inclusive point-index ranges
 
 
+## W15: optional loading-screen slice (a coroutine that yields a frame once ~25 ms of work piled up).
+var slice: Callable
 func plan(dir: String = "res://data/maps/valley_b") -> void:
 	map_dir = dir
 	var meta = JSON.parse_string(FileAccess.get_file_as_string(map_dir + "/meta.json"))
@@ -60,7 +62,9 @@ func plan(dir: String = "res://data/maps/valley_b") -> void:
 	water.convert(Image.FORMAT_L8)
 	_water = water
 	var n := size_m / CELL
+	if slice.is_valid(): await slice.call()
 	var grid := _make_grid(16.0, slope, canopy, water, n, size_m)
+	if slice.is_valid(): await slice.call()
 	var limits: Array[float] = [16.0, 22.0, 28.0, 34.0, 42.0]
 	var grids := {16.0: grid}
 	var cells: Array[Vector2i] = []
@@ -68,6 +72,7 @@ func plan(dir: String = "res://data/maps/valley_b") -> void:
 		cells.append(_snap(grid, Vector2i(int((wp.x + half) / CELL), int((wp.y + half) / CELL)), n))
 	var path: Array[Vector2] = []
 	for i in range(cells.size() - 1):
+		if slice.is_valid(): await slice.call()
 		var seg: Array = []
 		for lim in limits:
 			if not grids.has(lim):

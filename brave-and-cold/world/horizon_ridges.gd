@@ -25,6 +25,8 @@ var fringe_quads := 0
 var env: Environment
 const HAZE_SCALE := 0.42   # of the scene fog: full scene fog washed the far ranges into the sky by day
 
+## W15: optional loading-screen slice (a coroutine that yields a frame once ~25 ms of work piled up).
+var slice: Callable
 func build(center := Vector3.ZERO) -> void:
 	_mat.shader = preload("res://world/shaders/horizon_ridges.gdshader")
 	for ring: Array in RINGS:
@@ -35,6 +37,7 @@ func build(center := Vector3.ZERO) -> void:
 		mi.position = Vector3(center.x, 0.0, center.z)
 		mi.extra_cull_margin = 2000.0
 		add_child(mi)
+		if slice.is_valid(): await slice.call()
 	print("HORIZON_FRINGE quads ", fringe_quads)
 
 static func _crest(n: FastNoiseLite, a: float, base: float, amp: float) -> float:

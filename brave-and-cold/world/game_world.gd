@@ -66,10 +66,129 @@ var environment_detail_enabled := false
 ## changes frame timing. Never called after the HUD exists: _process runs once hud != null.
 var _load_t0 := 0
 var built := false   # _ready finished (with the overlay, _ready yields; `hud` exists before this)
+var _load_gaps := OS.get_cmdline_user_args().has("loadgaps")   # W15 probe: log main-thread stalls while loading
+var _load_last_us := 0
+var _load_label := ""
+## W15: called inside long build loops; yields a frame once ~25 ms of work has piled up, so the loading
+## screen (snow, drift, bar) keeps animating instead of freezing for whole seconds per stage.
+## Stage marks in build order: between two _stage calls the bar creeps toward the next mark on every
+## slice (eases to ~90 % of the way), so it never sits still while frames are still being built.
+const LOAD_MARKS: Array[float] = [0.02, 0.09, 0.17, 0.41, 0.48, 0.49, 0.52, 0.66, 0.74, 0.81, 0.86, 0.93, 0.95, 0.97, 1.0]
+var _load_f := 0.0
+var _load_slices := 0
+func _load_slice() -> void:
+	if LoadingOverlay.current == null and not _load_gaps: return
+	if Time.get_ticks_usec() - _load_last_us > 25000: await _yield_frame()
+
+var _load_step_us := 0
+## W15 step probe + slice: with loadgaps prints each step's cost, always yields once ~25 ms has piled up.
+var _load_tag := ""
+func _ls(tag: String) -> void:
+	_load_tag = tag
+	if _load_gaps:
+		var now := Time.get_ticks_usec()
+		if _load_step_us > 0 and now - _load_step_us > 30000: print("LOAD_STEP %-28s %d ms" % [tag, (now - _load_step_us) / 1000])
+		_load_step_us = now
+	await _load_slice()
+	if _load_gaps: _load_step_us = Time.get_ticks_usec()
+
+## W15: the overlay covers the screen, but once the player camera exists every loading slice also
+## drew the whole 3D valley underneath (~25-40 ms GPU per slice: 4 s of "Lighting the sky" was mostly
+## that). 3D stays off under the overlay until the last stage, which then draws a few world frames
+## behind it so the pipelines are warm before the fade.
+var _load_3d_off := false
+var _load_3d_at := 0.97
+func _load_3d(on: bool) -> void:
+	if on == not _load_3d_off: return
+	_load_3d_off = not on
+	get_viewport().disable_3d = not on
+
+## The first frame that draws the valley costs seconds (first draws: pipelines, uploads) in one
+## blocking frame. Open the view in steps (camera far 12 m -> full), one frame each, so that cost
+## lands on many short frames and the loading screen keeps moving.
+var _load_mode := "cam"
+var _load_cam: Camera3D      # "cam" mode: a 4 m camera draws the (empty) view from the first stage
+var _load_dim := false       # so each piece of the world pays its first-draw cost as it is added
+var _load_far0 := 0.0
+var _load_sss: MeshInstance3D
+func _load_begin() -> void:
+	if LoadingOverlay.current == null: return
+	if _load_mode == "off": _load_3d(false); return
+	_load_cam = Camera3D.new(); _load_cam.far = 4.0; _load_cam.near = 0.05
+	add_child(_load_cam); _load_cam.position = Vector3(0, 1500, 0); _load_cam.make_current()
+	_load_dim = true
+	# The hands' skin shader uses subsurface scattering; the first SSS material on screen switches the
+	# opaque pass to separate-specular, so every pipeline in the scene is rebuilt (measured 2.2 s in one
+	# frame once the valley existed, 5 s at the end). A skin quad goes up right after the terrain (its
+	# own frame, ~1.3 s), so the rest of the world is built straight into that pass as it is added.
+	# (From the very first frame instead: the terrain step became one 2.2 s block.)
+	if OS.get_cmdline_user_args().has("sss_early"): _load_sss_on()
+
+func _load_sss_on() -> void:
+	if _load_sss != null or _load_cam == null: return
+	_load_sss = MeshInstance3D.new(); _load_sss.mesh = QuadMesh.new(); _load_sss.position = Vector3(0, 0, -1.0)
+	var sm := ShaderMaterial.new(); sm.shader = SurvivorHandRig.SKIN_SHADER; _load_sss.material_override = sm
+	_load_cam.add_child(_load_sss)
+
+## After player.setup took the view: keep its far clip at 4 m until the warm-up ramp.
+func _load_player_cam(cam: Camera3D) -> void:
+	if not _load_dim or cam == null: return
+	_load_far0 = cam.far; cam.far = 4.0
+	if _load_sss != null: _load_sss.reparent(cam, false)
+	if _load_cam != null: _load_cam.queue_free(); _load_cam = null
+
+## The viewmodel's first frame cost ~3 s in one frame (skin shader + hand rig materials and
+## pipelines are created when the instances enter the tree). Under the overlay, add its pieces
+## one per frame first (hidden behind the 4 m camera, then freed), so the cost is split up and the
+## real viewmodel finds them warm.
+const LOAD_WARM_MODELS: Array[String] = [
+	"res://assets/models/viewmodel/anatomical_hand_rig.glb", "res://assets/models/viewmodel/hand_mittens.glb",
+	"res://assets/models/viewmodel/survivor_hand_rig.glb", "res://assets/models/viewmodel/vm_axe.glb",
+	"res://assets/models/viewmodel/vm_rifle.glb", "res://assets/weapons/v3/lights/flashlight_hand.glb",
+	"res://assets/maintenance/dressing_roll.glb", "res://assets/opening_props/field_flask.glb",
+	"res://assets/wristwatch/field_watch.glb", "res://assets/environment_detail/viewmodel/winter_sleeves.glb",
+	"res://assets/survival_props/work_hammer.glb"]
+func _load_warm_viewmodel() -> void:
+	if not _load_dim or player == null or player.cam == null: return
+	var holder := Node3D.new(); holder.position = Vector3(0, 0, -0.6); player.cam.add_child(holder)
+	for wp in LOAD_WARM_MODELS:
+		if not ResourceLoader.exists(wp): continue
+		holder.add_child((load(wp) as PackedScene).instantiate())
+		_load_tag = "warm " + wp.get_file(); await _yield_frame()
+	holder.add_child(SurvivorHandRig.new()); _load_tag = "warm SurvivorHandRig"; await _yield_frame()
+	holder.queue_free()
+	await _yield_frame()
+
+func _load_warm() -> void:
+	_load_3d(true)
+	_load_dim = false
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return
+	var far0 := _load_far0 if _load_far0 > 0.0 else cam.far
+	var sh0 := sun.directional_shadow_max_distance if sun != null else 0.0
+	var shadows0 := sun.shadow_enabled if sun != null else false
+	if sun != null: sun.shadow_enabled = false
+	for d: float in [6.0, 12.0, 25.0, 50.0, 100.0, 200.0, 400.0, 800.0, 1600.0, 3200.0]:
+		if d >= far0: break
+		cam.far = d
+		await _yield_frame()
+	if sun != null and shadows0:   # then the sun's shadow casters, near cascades first
+		sun.shadow_enabled = true
+		for d: float in [10.0, 30.0, 80.0]:
+			if d >= sh0: break
+			sun.directional_shadow_max_distance = d
+			await _yield_frame()
+		sun.directional_shadow_max_distance = sh0
+		await _yield_frame()
+	cam.far = far0
+
 func _stage(f: float, text: String) -> void:
+	if f >= _load_3d_at and (_load_3d_off or _load_dim): await _load_warm()
 	if _load_t0 == 0: _load_t0 = Time.get_ticks_msec()
 	print("LOAD_STAGE %.2f %s %d ms" % [f, text, Time.get_ticks_msec() - _load_t0])
-	if LoadingOverlay.current == null: return
+	_load_label = text
+	_load_f = f; _load_slices = 0
+	if LoadingOverlay.current == null and not _load_gaps: return
 	LoadingOverlay.report(f, text)
 	await _yield_frame()
 
@@ -78,59 +197,91 @@ func _stage(f: float, text: String) -> void:
 ## terrain, the HUD and this node's own _process skip it, so a yield in the middle of
 ## setup can never let a half-built world act (or take input).
 func _yield_frame() -> void:
+	var now := Time.get_ticks_usec()
+	if _load_gaps and _load_last_us > 0 and now - _load_last_us > 40000:
+		print("LOAD_GAP %d ms before/at '%s'" % [(now - _load_last_us) / 1000, _load_label])
 	var pm := process_mode
 	process_mode = Node.PROCESS_MODE_DISABLED
 	await get_tree().process_frame
 	process_mode = pm
+	_load_last_us = Time.get_ticks_usec()
+	if _load_gaps and _load_last_us - now > 100000:   # the drawn frame itself (first draws compile pipelines)
+		print("LOAD_FRAME %d ms at '%s' after %s" % [(_load_last_us - now) / 1000, _load_label, _load_tag])
+	if _load_f > 0.0 and _load_f < 1.0:   # the bar creeps toward the next stage mark on every frame
+		_load_slices += 1
+		var nxt := 1.0
+		for m in LOAD_MARKS:
+			if m > _load_f + 0.0001: nxt = m; break
+		LoadingOverlay.report(lerpf(_load_f, nxt, 0.9 * (1.0 - pow(0.96, _load_slices))), _load_label)
 
 
 ## Maps a sub-build's local 0..1 onto [a, b] of the overall bar (same stage label).
 ## Returns an empty Callable without an overlay, so builders run straight through.
 func _sub_progress(a: float, b: float, text: String) -> Callable:
-	if LoadingOverlay.current == null: return Callable()
+	if LoadingOverlay.current == null and not _load_gaps: return Callable()
 	return func(f: float) -> void:
 		LoadingOverlay.report(lerpf(a, b, clampf(f, 0.0, 1.0)), text)
-		await _yield_frame()
+		await _load_slice()
 
 
 func _ready() -> void:
 	Settings.load_all()
 	var opts := _args()
 	environment_detail_enabled = opts.get("detail","winter") != "baseline" and opts.get("atmosphere","winter") != "baseline"
+	for a in OS.get_cmdline_user_args(): if a.begins_with("load3d="): _load_3d_at = float(a.substr(7))   # look-dev
+	for a in OS.get_cmdline_user_args(): if a.begins_with("loadmode="): _load_mode = a.substr(9)
+	_load_begin()
 	await _stage(0.02, "Raising the valley")
 	_build_environment()
+	await _ls("_build_environment")
+	if _load_dim: _load_tag = "env frame"; await _yield_frame()   # sky / fog pipelines on their own frame
 	var terrain_assets := "res://data/terrain/terrain_assets.tres"
 	if opts.get('atmosphere', 'winter') != 'baseline':
 		terrain_assets = 'res://data/terrain/terrain_environment_assets.tres' if environment_detail_enabled else 'res://data/terrain/terrain_winter_assets.tres'
 	terrain = WorldEnvironmentBuilder.terrain(self, MAP, terrain_assets)
+	await _ls("terrain")
 	if opts.get('atmosphere', 'winter') != 'baseline' and opts.get('ridges', '1') == '1':
-		var hr = preload("res://world/horizon_ridges.gd").new(); hr.name = "HorizonRidges"; hr.env = env; add_child(hr); hr.build()   # P4
+		var hr = preload("res://world/horizon_ridges.gd").new(); hr.name = "HorizonRidges"; hr.env = env; add_child(hr); hr.slice = _load_slice; await hr.build()   # P4
 	# Staged loading yields frames before the player camera exists; Terrain3D would log
 	# "Cannot find the active camera" and stop its physics process. Hold it until setup.
 	terrain.set_physics_process(false)
+	if _load_dim: await _yield_frame(); _load_sss_on(); _load_tag = "sss on"; await _yield_frame()
 	await _stage(0.09, "Laying the roads")
 	road = RoadNet.new()
+	await _ls("roadRoadNet.new")
 	road.grading_enabled = opts.get("road_grade","smooth") != "baseline"
 	route_detail_enabled=environment_detail_enabled and opts.get("route_detail","winter")!="baseline"
 	road.detail_enabled = environment_detail_enabled and opts.get("road_detail", "winter") != "baseline"
 	add_child(road)
+	await _ls("add_childroad")
 	trailnet = TrailNet.new()
+	await _ls("trailnetTrailNet.new")
 	add_child(trailnet)
+	await _ls("add_childtrailnet")
 	if opts.get('road', '1') == '1':
-		road.plan()
+		road.slice = _load_slice
+		await road.plan()
+		road.slice = Callable()
+		await _ls("road.plan")
 	ice = IceField.new()
+	await _ls("iceIceField.new")
 	ice.load_map()
+	await _ls("ice.load_map")
 	if road.points.size() > 40 and opts.get('huts', '1') == '1':
 		var wimg := MapIO.load_png('res://data/maps/valley_b/water_mask.png')
 		wimg.convert(Image.FORMAT_L8)
 		hut_sites = Hut.find_sites(terrain, road, wimg, int(opts.get('hutn', 5)))
+		await _ls("hut_sitesHut.find_sitest")
 		if opts.get('icecamp', '1') == '1':
 			hut_sites.append_array(_plan_ice_camps())
+			await _ls("hut_sites.append_array_plan")
 		print('HUT_SITES ', hut_sites.size(), ' ', hut_sites)
 		if opts.get('hamlet', '1') == '1':
 			_plan_hamlet(wimg)
+			await _ls("_plan_hamletwimg")
 		if opts.get('store', '1') == '1':
 			_plan_store(wimg)
+			await _ls("_plan_storewimg")
 			if opts.get("clinic","1")=="1":clinic_plan=FirstWeekCollapse.plan(self,wimg)
 		for hs in hut_sites:
 			var hp := Vector2(float(hs['x']), float(hs['z']))
@@ -139,11 +290,13 @@ func _ready() -> void:
 	await _stage(0.17, "Growing the timber")
 	if opts.get("trees", "1") == "1":
 		forest = ForestScatter.new()
+		await _ls("forestForestScatter.new")
 		forest.detail_enabled = environment_detail_enabled
 		forest.diversity_enabled = opts.get("forest_diversity", "winter") != "baseline"
 		forest.crown_quality_enabled = opts.get("forest_crowns", "winter") != "baseline"
 		forest.weather = weather
 		add_child(forest)
+		await _ls("add_childforest")
 		forest.exclude = func(x: float, z: float) -> bool:
 			for hs in hut_sites:
 				if absf(x - float(hs['x'])) < 7.0 and absf(z - float(hs['z'])) < 7.0:
@@ -162,24 +315,37 @@ func _ready() -> void:
 		forest.progress = Callable()
 		if environment_detail_enabled and opts.get("understory", "1") == "1":
 			understory = ForestUnderstory.new()
+			await _ls("understoryForestUnderstor")
 			add_child(understory)
-			understory.build(forest, terrain)
+			await _ls("add_childunderstory")
+			understory.slice = _load_slice
+			await understory.build(forest, terrain)
+			understory.slice = Callable()
+			await _ls("understory.buildforestter")
 		if opts.get('plants', '1') == '1':
 			await _stage(0.41, "Scattering brush")
 			plants = PlantField.new()
+			await _ls("plantsPlantField.new")
 			add_child(plants)
+			await _ls("add_childplants")
 			plants.progress = _sub_progress(0.41, 0.48, "Scattering brush")
+			await _ls("plants.progress_sub_progr")
 			await plants.build(terrain, forest.exclude)
 			plants.progress = Callable()
+			await _ls("plants.progressCallable")
 	await _stage(0.48, "Freezing the lakes")
 	ice.activate_shoreline()
+	await _ls("ice.activate_shoreline")
 	if plants != null: print("PLANTS under ice suppressed=", plants.suppress_under_ice(ice))
 	await _stage(0.49, "Ploughing the roads")
 	road.build_mesh(terrain)
+	await _ls("road.build_meshterrain")
 	road.build_props(terrain)
+	await _ls("road.build_propsterrain")
 	await _stage(0.52, "Icing the rivers")
 	var w := WaterSurfaces.new()
 	add_child(w)
+	await _ls("add_childw")
 	w.progress = _sub_progress(0.52, 0.66, "Icing the rivers")
 	await w.build("res://data/maps/valley_b", ice)
 	w.progress = Callable()
@@ -191,12 +357,18 @@ func _ready() -> void:
 			ice_material.set_shader_parameter('ice_fields', preload('res://assets/environment_detail/textures/ice_fields.png'))
 		ice_material.set_shader_parameter('surface_noise', preload('res://assets/textures/atmosphere/cloud_fields.png'))
 	await _stage(0.66, "Drifting the snow")
-	snow.build("res://data/maps/valley_b")
+	snow.slice = _load_slice
+	await snow.build("res://data/maps/valley_b")
+	snow.slice = Callable()
+	await _ls("snow.buildresdatamaps")
 	await _stage(0.74, "Lighting the sky")
 	clock.hour = float(opts.get("hour", 16.5))
 	sky_rig = SkyRig.new() if opts.get("atmosphere", "winter") == "baseline" else preload("res://world/atmosphere_rig.gd").new()
+	await _ls("sky_rigSkyRig.newifop")
 	add_child(sky_rig)
+	await _ls("add_childsky_rig")
 	sky_rig.setup(sun, env, sky_mat)
+	await _ls("sky_rig.setupsunenvsky_")
 	if sky_rig is AtmosphereRig:
 		(sky_rig as AtmosphereRig).material.set_shader_parameter("cloud_quality",opts.get("sky_clouds","winter")!="baseline")
 	sky_rig.weather = weather
@@ -206,43 +378,65 @@ func _ready() -> void:
 			weather.lock_state(wi)
 	if not sky_rig is AtmosphereRig:
 		sky_rig.clouds = CloudLayer.new()
+		await _ls("sky_rig.cloudsCloudLayer.")
 		add_child(sky_rig.clouds)
+		await _ls("add_childsky_rig.clouds")
 	sky_rig.apply_hour(clock.hour)
+	await _ls("sky_rig.apply_hourclock.hou")
 	player = Player.new()
+	await _ls("playerPlayer.new")
 	add_child(player)
+	await _ls("add_childplayer")
 	player.setup(terrain, snow, body, noise_bus)
+	_load_player_cam(player.cam)
+	await _ls("player.setupterrainsnow")
 	terrain.set_physics_process(true)
 	snowfall = SnowFall.new()
+	await _ls("snowfallSnowFall.new")
 	add_child(snowfall)
+	await _ls("add_childsnowfall")
 	snowfall.follow = player
 	snowfall.weather = weather
 	snowfall.buildings = Callable(self, "_building_list")
+	await _ls("snowfall.buildingsCallabl")
 	if sky_rig is AtmosphereRig:
 		snowfall.enable_winter_presentation()
 		if environment_detail_enabled:
 			snowfall.enable_detail_layers()
 			weather_presentation = preload("res://world/weather_presentation.gd").new()
+			await _ls("weather_presentationprelo")
 			weather_presentation.world = self
 			add_child(weather_presentation)
+			await _ls("add_childweather_presentati")
 	player.forest = forest
 	player.ice = ice
 	player.walk_ribbons.assign([road,trailnet])
 	if sky_rig.clouds != null:
 		sky_rig.clouds.follow = player
 	sky_rig.apply_hour(clock.hour)
+	await _ls("sky_rig.apply_hourclock.hou")
 	footprints = Footprints.new()
+	await _ls("footprintsFootprints.new")
 	footprints.detail_enabled = environment_detail_enabled
 	add_child(footprints)
+	await _ls("add_childfootprints")
 	player.footprints = footprints
 	animal_tracks = AnimalTracks.new(); animal_tracks.name = "AnimalTracks"; animal_tracks.world = self; add_child(animal_tracks)
+	await _ls("animal_tracksAnimalTracks")
 	ground_drift = GroundDrift.new(); ground_drift.name = "GroundDrift"; add_child(ground_drift); ground_drift.setup(self)
+	await _ls("ground_driftGroundDrift.n")
 	drift_features = DriftFeatures.new(); drift_features.name = "DriftFeatures"; add_child(drift_features); drift_features.setup(self, ground_drift)
+	await _ls("drift_featuresDriftFeatur")
+	await _load_warm_viewmodel()
 	viewmodel = Viewmodel.new()
+	await _ls("viewmodelViewmodel.new")
 	viewmodel.player = player
 	viewmodel.game_clock=clock
 	player.needs=needs
 	viewmodel.detail_enabled = environment_detail_enabled
 	player.cam.add_child(viewmodel)
+	if _load_sss != null: _load_sss.queue_free(); _load_sss = null   # the real hands keep SSS on from here
+	await _ls("player.cam.add_childviewmod")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var home := _find_spawn()
@@ -258,6 +452,7 @@ func _ready() -> void:
 	SaveGame.pending = {}
 	var loading := not sv.is_empty()
 	opening_state = LookoutAssignment.new()
+	await _ls("opening_stateLookoutAssig")
 	opening_state.enabled = story_enabled(opts, loading, sv)
 	if loading and sv.has("opening"): opening_state.restore(sv.opening.get("state",{}))
 	elif opening_state.enabled: opening_state.new_run(int(opts.get("opening_seed",Time.get_unix_time_from_system())))
@@ -277,24 +472,36 @@ func _ready() -> void:
 	if loading:
 		sp = Vector2(float(sv['player']['x']), float(sv['player']['z']))
 	player.place(sp.x, sp.y)
+	await _ls("player.placesp.xsp.y")
 	await _stage(0.81, "Building the hamlet")
 	_place_cabin(home)
-	_build_hamlet(home)
+	await _ls("_place_cabinhome")
+	await _build_hamlet(home)
+	await _ls("_build_hamlethome")
 	_build_store()
+	await _ls("_build_store")
 	if opts.get('town', '1') == '1':   # P6: poles + lines, wrecks, oil tank, mailboxes, fence along the road corridor
 		town = preload("res://world/town_dressing.gd").new(); town.name = "TownDressing"; add_child(town); town.build(self, sv.get("town", {}) if loading else {})
-	_build_huts()
+		await _ls("townpreloadresworld")
+	await _build_huts()
+	await _ls("_build_huts")
 	_build_ice_holes()
+	await _ls("_build_ice_holes")
 	if not loading and (not instant_bullets or opts.has('rifles')): _place_rifle_caches()
 	_build_fire_lookout(opts)
+	await _ls("_build_fire_lookoutopts")
 	if plants != null:
 		for cb in cabins:
 			plants.suppress_near(cb.global_position.x, cb.global_position.z, 9.0)
+			await _ls("plants.suppress_nearcb.glob")
 		for hu in huts:
 			plants.suppress_near(hu.global_position.x, hu.global_position.z, 7.0)
+			await _ls("plants.suppress_nearhu.glob")
 	await _stage(0.86, "Waking the dead")
 	pop = Population.new()
+	await _ls("popPopulation.new")
 	add_child(pop)
+	await _ls("add_childpop")
 	pop.terrain = terrain
 	pop.player = player
 	pop.world_list = zombies
@@ -310,9 +517,12 @@ func _ready() -> void:
 	if not opts.has("wolftest") and not opts.has("zombietest") and not opts.has("deertest"):
 		if loading:
 			_restore_creatures(sv)
+			await _ls("_restore_creaturessv")
 		else:
 			_spawn_wolves(int(opts.get("wolves", 3)), home, 70.0, 140.0)
+			await _ls("_spawn_wolvesintopts.get")
 			_spawn_bears(int(opts.get("bears", 2)), home, 150.0, 320.0)
+			await _ls("_spawn_bearsintopts.getb")
 		if not loading:
 			if not opening_state.enabled: _populate(int(opts.get("zombies", 700)), home)
 			if opts.has("horde"):   # dev: a horde of N, hordedist m ahead (default 180)
@@ -329,17 +539,21 @@ func _ready() -> void:
 				var cxx := float(bk / 64) * Population.CELL - Population.HALF + Population.CELL * 0.5
 				var czz := float(bk % 64) * Population.CELL - Population.HALF + Population.CELL * 0.5
 				player.place(cxx - float(opts["popview"]), czz)
+				await _ls("player.placecxxfloatopt")
 				opts["yaw"] = "-90"
 				opts["pitch"] = "-2"
 			if opening_state.enabled and fire_lookout != null:
 				_spawn_route_deer(int(opts.get("deer",6)))
+				await _ls("_spawn_route_deerintopts.g")
 			else:
 				_spawn_deer(int(opts.get("deer", 6)), home)
+				await _ls("_spawn_deerintopts.getde")
 	player.cabins = colliders
 	if opts.has('hutpos') and not huts.is_empty():
 		var hu0: Hut = huts[clampi(int(opts['hutpos']), 0, huts.size() - 1)]
 		var hwp: Vector3 = hu0.to_global(Vector3(float(opts.get('hutx', 0.0)), 0.0, float(opts.get('hutd', 6.0))))
 		player.place(hwp.x, hwp.z)
+		await _ls("player.placehwp.xhwp.z")
 		var hdir: Vector3 = hu0.global_position - hwp
 		opts['yaw'] = rad_to_deg(atan2(-hdir.x, -hdir.z))
 		opts['pitch'] = -4.0
@@ -348,6 +562,7 @@ func _ready() -> void:
 			if ih.on_ice:
 				var iwp: Vector3 = ih.to_global(Vector3(float(opts.get('icex', 1.0)), 0.0, float(opts.get('iced', 8.0))))
 				player.place(iwp.x, iwp.z)
+				await _ls("player.placeiwp.xiwp.z")
 				var idir: Vector3 = ih.global_position - iwp
 				opts['yaw'] = rad_to_deg(atan2(-idir.x, -idir.z))
 				opts['pitch'] = float(opts.get('icepitch', -6.0))
@@ -356,6 +571,7 @@ func _ready() -> void:
 		var sp0: Store = stores[0]
 		var swp: Vector3 = sp0.to_global(Vector3(float(opts.get('storex', 0.0)), 0.0, float(opts.get('stored', 9.0))))
 		player.place(swp.x, swp.z)
+		await _ls("player.placeswp.xswp.z")
 		var sdir: Vector3 = sp0.global_position - swp
 		opts['yaw'] = rad_to_deg(atan2(-sdir.x, -sdir.z))
 		opts['pitch'] = float(opts.get('storepitch', -4.0))
@@ -363,6 +579,7 @@ func _ready() -> void:
 		var ob0: Outbuilding = outbuildings[clampi(int(opts['outpos']), 0, outbuildings.size() - 1)]
 		var owp: Vector3 = ob0.to_global(Vector3(float(opts.get('outx', 1.5)), 0.0, float(opts.get('outd', 6.0))))
 		player.place(owp.x, owp.z)
+		await _ls("player.placeowp.xowp.z")
 		var odir: Vector3 = ob0.global_position - owp
 		opts['yaw'] = rad_to_deg(atan2(-odir.x, -odir.z))
 		opts['pitch'] = -4.0
@@ -371,6 +588,7 @@ func _ready() -> void:
 		var hv := (hamlet_center - hedge)
 		var hstart := hamlet_center - hv.normalized() * float(opts.get('hamletd', 40.0))
 		player.place(hstart.x, hstart.y)
+		await _ls("player.placehstart.xhstar")
 		opts['yaw'] = rad_to_deg(atan2(-hv.x, -hv.y))
 		opts['pitch'] = -3.0
 	if not cabins.is_empty():
@@ -392,6 +610,7 @@ func _ready() -> void:
 			var lp := String(opts["cabinpos"]).split(",")
 			var wp: Vector3 = cabins[0].to_global(Vector3(float(lp[0]), 0.0, float(lp[1])))
 			player.place(wp.x, wp.z)
+			await _ls("player.placewp.xwp.z")
 			var st: Vector3 = cabins[0].stove_world_pos()
 			player.yaw = atan2(-(st.x - wp.x), -(st.z - wp.z))
 			player.pitch = deg_to_rad(-12.0)
@@ -410,18 +629,26 @@ func _ready() -> void:
 		_lay_trail(int(opts["trail"]))
 	if loading:
 		_apply_save(sv, opts)
+		await _ls("_apply_savesvopts")
 	await _stage(0.93, "Settling in")
 	hud = Hud.new()
+	await _ls("hudHud.new")
 	add_child(hud)
+	await _ls("add_childhud")
 	hud.setup(player, body, snow, clock)
+	await _ls("hud.setupplayerbodysnow")
 	if not opts.has('nohud'):
 		lens_flare = LensFlare.new(); lens_flare.world = self; add_child(lens_flare)
+		await _ls("lens_flareLensFlare.new")
 	hud.weather = weather
 	hud.visible = not opts.has('nohud')
 	if not opts.has('noambient'):
 		ambient_life = AmbientLife.new(); ambient_life.name = "AmbientLife"; add_child(ambient_life); ambient_life.setup(self)
+		await _ls("ambient_lifeAmbientLife.n")
 	gear = GearScreen.new()
+	await _ls("gearGearScreen.new")
 	add_child(gear)
+	await _ls("add_childgear")
 	_loot = opts.has('loot')
 	_gear_opt = opts.has('gear')
 	_craftui = opts.has('craftui')
@@ -430,26 +657,40 @@ func _ready() -> void:
 	_geartest = opts.has('geartest')
 	opts_dropdemo = opts.has('dropdemo')
 	audio = GameAudio.new()
+	await _ls("audioGameAudio.new")
 	add_child(audio)
+	await _ls("add_childaudio")
 	audio.detail_enabled = environment_detail_enabled
+	for sid: String in GameAudio.PREWARM:   # W15: synthesising these took ~0.4 s in one frame
+		Sfx.get_stream(sid)
+		await _load_slice()
 	audio.setup(player, self, wind)
+	await _ls("audio.setupplayerselfwi")
 	if viewmodel != null: viewmodel.mech.connect(audio.mech)   # bolt / lever foley
 	audio.weather = weather
 	await _stage(0.95, "Opening the lookout")
 	if opening_state.enabled and fire_lookout != null:
 		opening = LookoutOpening.new(); add_child(opening)
+		await _ls("openingLookoutOpening.new")
 		opening.build(self,opening_state,sv.get("opening",{}).get("home",{}))
+		await _ls("opening.buildselfopening_s")
 		# Playtest pacing CSV (user://pacing/), real play only: not headless tests or autostart runs.
 		if DisplayServer.get_name() != "headless" and not opts.has("autostart"):
 			pacing = PacingLog.new(); add_child(pacing); pacing.start(self)
+			await _ls("pacingPacingLog.newad")
 		first_week=FirstWeekRoute.new();add_child(first_week);first_week.build(self,sv.get("first_week",{}))
+		await _ls("first_weekFirstWeekRoute.ne")
 		if route_detail_enabled:
 			route_dressing=RouteDressing.new();add_child(route_dressing);route_dressing.build(self);player.spatial_structures.append(route_dressing)
+			await _ls("route_dressingRouteDressing")
 		opening.electrical=ElectricalFieldwork.new();opening.add_child(opening.electrical)
+		await _ls("opening.electricalElectrica")
 		opening.electrical.build(self,sv.get("opening",{}).get("home",{}).get("electrical",{}))
+		await _ls("opening.electrical.buildsel")
 		opening_state.field_load_w=0 if first_week.feeder_isolated else 6
 		if not loading:
 			opening.starting_gear(baseline_pace)
+			await _ls("opening.starting_gearbaseli")
 			var camera_override := false
 			for option: String in ["pos","roadpos","hutpos","icepos","storepos","outpos","hamletpos","cabinpos","lookoutpos"]:
 				if opts.has(option): camera_override = true
@@ -458,28 +699,42 @@ func _ready() -> void:
 				player.yaw = fire_lookout.rotation.y; player.pitch = -.08
 	await _stage(0.97, "Waking the town")
 	reading=ReadingModal.new();add_child(reading)
+	await _ls("readingReadingModal.newa")
 	collapse=FirstWeekCollapse.new();add_child(collapse);collapse.build(self,clinic_plan,sv.get("collapse",{}))
+	await _ls("collapseFirstWeekCollapse.n")
 	if opening_state.enabled and opts.get("town_life","1")!="0":
 		town_life=TownLife.new();add_child(town_life);town_life.build(self,sv.get("town_life",{}),loading and not sv.has("town_life"))
+		await _ls("town_lifeTownLife.newadd")
 	world_events = WorldEvents.new(); world_events.name = "WorldEvents"; add_child(world_events)
+	await _ls("world_eventsWorldEvents.n")
 	world_events.setup(self, opening_state.seed_value if opening_state != null else 1)
+	await _ls("world_events.setupselfope")
 	if sv.has("world_events"): world_events.from_dict(sv["world_events"])
 	var cellar_cb := RootCellar.pick(cabins)
 	if cellar_cb != null and opts.get("cellar", "1") != "0":
 		root_cellar = RootCellar.new(); root_cellar.setup(cellar_cb, sv.get("cellar", {}), opening_state.seed_value if opening_state != null else 1)
+		await _ls("root_cellarRootCellar.new")
 		root_cellar.audio = audio
 	for si in stores.size():
 		var sl := StoreLights.new(); sl.name = "StoreLights"; sl.setup(self, stores[si], 4400 + si)
 	_build_rooms(sv.get("rooms", []))
+	await _ls("_build_roomssv.getrooms")
 	_build_forage(sv.get("forage", []))
+	await _ls("_build_foragesv.getforage")
 	_build_warrens()
+	await _ls("_build_warrens")
 	for sd: Variant in sv.get("snares", []):
 		if sd is Dictionary: _add_snare(Vector3(float(sd.x), float(sd.y), float(sd.z)), float(sd.yaw), sd)
 	pause_menu = PauseMenu.new()
+	await _ls("pause_menuPauseMenu.new")
 	add_child(pause_menu)
+	await _ls("add_childpause_menu")
 	dev = DevMenu.new()
+	await _ls("devDevMenu.new")
 	add_child(dev)
+	await _ls("add_childdev")
 	dev.setup(self)
+	await _ls("dev.setupself")
 	if opts.has('devmenu'):
 		dev.open()
 	pause_menu.save_requested.connect(func() -> void: pause_menu.save_status(save_game()))
@@ -508,6 +763,7 @@ func _ready() -> void:
 	_ensure_gear()
 	print("LOAD_STAGE 1.00 ready %d ms" % (Time.get_ticks_msec() - _load_t0))
 	built = true
+	if _load_3d_off or _load_dim: await _load_warm()
 	LoadingOverlay.report(1.0, "")
 
 
@@ -1109,6 +1365,7 @@ func _fish_at(hole: IceHole) -> void:
 
 func _build_huts() -> void:
 	for hs in hut_sites:
+		await _load_slice()
 		var h := Hut.new()
 		add_child(h)
 		if h.setup(terrain, float(hs['x']), float(hs['z']), float(hs['yaw']), float(hs.get('y', NAN))):
@@ -1325,6 +1582,7 @@ func _flat_ok(x: float, z: float, water: Image) -> bool:
 func _build_hamlet(_home: Vector2) -> void:
 	hamlet_n = 0
 	for hp in hamlet_plan:
+		await _load_slice()   # W15: one house per slice keeps the loading screen moving
 		var cb := Cabin.new()
 		cb.tint = [Color(0.92, 0.88, 0.84), Color(1.0, 1.0, 1.0), Color(0.88, 0.9, 0.95), Color(1.0, 0.95, 0.88), Color(0.9, 0.86, 0.8)][hamlet_n % 5]
 		add_child(cb)
@@ -1347,6 +1605,7 @@ func _build_hamlet(_home: Vector2) -> void:
 			else:
 				gh.queue_free()
 			continue
+		await _load_slice()
 		var ob := Outbuilding.new()
 		add_child(ob)
 		if ob.setup(terrain, String(he['kind']), float(he['x']), float(he['z']), float(he['yaw'])):
