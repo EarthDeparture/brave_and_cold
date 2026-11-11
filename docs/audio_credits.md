@@ -1,6 +1,6 @@
 # Audio credits & licence
 
-All recorded sounds currently shipped come from the **Sonniss GDC 2026 Game Audio Bundle** (free, royalty-free,
+The sounds in the table below come from the **Sonniss GDC 2026 Game Audio Bundle** (free, royalty-free,
 no attribution required, unlimited projects, commercial use allowed; licence PDF is inside each bundle zip:
 "License - GDC Game Audio.pdf"). Credit is still given here as courtesy.
 
@@ -24,4 +24,13 @@ Do not re-distribute the raw packs; only the processed clips in `brave-and-cold/
 | chop (wood impact) | 344 Audio - Historical Weapons Vol. 2 |
 | hammer (metal tap) | Epic Stock Media - HD Game Materials |
 
-Anything not listed (gunshot, glass, footsteps, crash, slice, groan horde bed, deer, wolf howl) is still the procedural synth in `systems/sfx.gd`.
+The rifle report kit in `assets/audio/weapons/` combines synthesized reports and reflections with edited Sonniss
+mechanism recordings. `tools/audio/gen_gunshots.py` builds that kit. Some other effects still use `systems/sfx.gd`.
+
+| Supplied recording | Project asset | Use and processing |
+|---|---|---|
+| `Silencer Rifle.wav` | `brave-and-cold/assets/audio/weapons/suppressed/rifle.wav` | Complete firing report for the Ridge Varmint Rifle with a fitted moderator. Kept 0.235–1.190 s of the source, folded to mono, resampled to 44.1 kHz PCM 16-bit, faded over 2 ms in and 25 ms out, and peak matched to −1 dBFS. |
+| `Silencer Pistol.wav` | `brave-and-cold/assets/audio/weapons/suppressed/pistol.wav` | Service 9 with its fitted suppressor. Kept 0.154–0.831 s of the source, folded to mono, resampled to 44.1 kHz PCM 16-bit and peak matched to −1 dBFS. Original at `tools/audio/sources/suppressed/pistol.wav`. |
+
+Both recordings were supplied by 7Grim. Their original license was not specified with the files.
+The three open Service 9 variants use the synthesized pistol report class in `tools/audio/gen_gunshots.py` with seeds 9017–9019.

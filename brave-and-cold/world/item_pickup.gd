@@ -52,7 +52,7 @@ func _build_visual() -> void:
 	if id in ["wood", "plank", "stick"]:
 		_resource_pile()
 		return
-	if Inventory.is_rifle(id):
+	if Inventory.is_firearm(id):
 		# The real rifle art, lying on its left side (no animation player needed on the ground).
 		var gun: Node3D
 		if RifleDB.is_v3(id):

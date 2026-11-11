@@ -154,7 +154,7 @@ func _surface_step(material:String)->AudioStream:
 const WEAP_DIR := "res://assets/audio/weapons/"
 const SHOT_BASE_DB := -2.0
 const REPORT_DB := {   # blast gain by class (rms-matched: see tools/audio/gunshot_report.txt)
-	"rimfire": -4.0, "intermediate": 0.0, "medium": 0.0, "magnum_brake": -0.7,
+	"rimfire": -4.0, "pistol": -3.0, "intermediate": 0.0, "medium": 0.0, "magnum_brake": -0.7,
 	"sup_rimfire": -27.0, "sup_centre": -20.5,
 }
 const CRACK_DB := -10.0                 # supersonic crack over a moderated blast
@@ -199,9 +199,8 @@ func _play2d(name: String, db: float, pitch := 1.0, delay := 0.0) -> AudioStream
 	return p
 
 
-## The player's own shot. `rid` picks the report class; a fitted moderator swaps the blast, drops the echo and
-## (supersonic rounds) adds the crack; indoors a cabin slap replaces the outdoor echo. Unmoderated shots dull your
-## hearing for a moment (`deafen`), more so under a roof.
+## A fitted moderator can select a complete recorded report for this rifle. Otherwise the report is assembled
+## from separate blast, crack, and environment layers. Unmoderated shots briefly dull hearing.
 func gunshot(rid := "") -> void:
 	var cls := RifleDB.report_class(rid) if rid != "" else "medium"
 	var sup := rid != "" and RifleDB.moderated(rid)
@@ -210,30 +209,46 @@ func gunshot(rid := "") -> void:
 	var pitch := _rng.randf_range(0.97, 1.03)
 	var blast := ("sup_rimfire" if cls == "rimfire" else "sup_centre") if sup else cls
 	var db: float = SHOT_BASE_DB + float(REPORT_DB.get(blast, 0.0))
+	var recording: Dictionary = RifleDB.spec(rid).get("recorded_suppressed", {}) if sup else {}
+	var bname := String(recording.get("clip", ""))
+	var use_recording := not bname.is_empty() and weapon_stream(bname) != null
+	if use_recording:
+		db = SHOT_BASE_DB + float(recording.get("gain_db", REPORT_DB[blast]))
+	else:
+		bname = _variant("blast_" + blast, 3)
 	var pop := false
 	if sup:
 		var now := Time.get_ticks_msec()
 		pop = now - int(_last_sup_shot.get(rid, -1000000)) > int(POP_REST_S * 1000.0)
 		_last_sup_shot[rid] = now
 		if pop: db += POP_DB; pitch *= 1.03
-	var bname := _variant("blast_" + blast, 3)
 	if weapon_stream(bname) == null:   # kit not generated: the old procedural shot
 		var p := AudioStreamPlayer.new(); p.stream = Sfx.get_stream("gunshot"); p.volume_db = -2.0
 		p.finished.connect(p.queue_free); add_child(p); p.play()
 		last_report = {"blast": "procedural"}; return
 	_play2d(bname, db, pitch)
 	var layers := [bname]
-	if sup and supersonic:
-		var cn := _variant("crack", 3); _play2d(cn, SHOT_BASE_DB + CRACK_DB, _rng.randf_range(0.98, 1.02)); layers.append(cn)
-	var tail_db: float = SHOT_BASE_DB + float(TAIL_DB["in" if indoor else "out"])
-	if indoor:
-		_play2d("tail_in", tail_db + (TAIL_SUP_DB if sup else 0.0), pitch); layers.append("tail_in")
-	elif sup:
-		if supersonic: _play2d("tail_crack_out", SHOT_BASE_DB + TAIL_CRACK_DB, 1.0, 0.0); layers.append("tail_crack_out")
-		var tn := _variant("tail_out", 2); _play2d(tn, tail_db + TAIL_SUP_DB - (8.0 if cls == "rimfire" else 0.0), pitch); layers.append(tn)
-	else:
-		var tn2 := _variant("tail_out", 2); _play2d(tn2, tail_db + (-6.0 if cls == "rimfire" else 0.0), pitch); layers.append(tn2)
-	if RifleDB.action(rid) == "semi": _play2d("semi_clack", SHOT_BASE_DB + MECH_DB - 2.0, _rng.randf_range(0.95, 1.05), 0.012); layers.append("semi_clack")
+	# The recorded report carries its own transient and decay. Projectile noise for AI is handled by GameWorld.
+	if not use_recording:
+		if sup and supersonic:
+			var crack := _variant("crack", 3)
+			_play2d(crack, SHOT_BASE_DB + CRACK_DB, _rng.randf_range(0.98, 1.02))
+			layers.append(crack)
+		var tail_db: float = SHOT_BASE_DB + float(TAIL_DB["in" if indoor else "out"])
+		if indoor:
+			_play2d("tail_in", tail_db + (TAIL_SUP_DB if sup else 0.0), pitch)
+			layers.append("tail_in")
+		else:
+			if sup and supersonic:
+				_play2d("tail_crack_out", SHOT_BASE_DB + TAIL_CRACK_DB)
+				layers.append("tail_crack_out")
+			var tail := _variant("tail_out", 2)
+			var rimfire_trim := (-8.0 if sup else -6.0) if cls == "rimfire" else 0.0
+			_play2d(tail, tail_db + (TAIL_SUP_DB if sup else 0.0) + rimfire_trim, pitch)
+			layers.append(tail)
+		if RifleDB.action(rid) == "semi":
+			_play2d("semi_clack", SHOT_BASE_DB + MECH_DB - 2.0, _rng.randf_range(0.95, 1.05), 0.012)
+			layers.append("semi_clack")
 	if not sup: deafen((1.6 if indoor else 1.0) * (0.55 if cls == "rimfire" else 1.0) * (1.25 if cls == "magnum_brake" else 1.0))
 	last_report = {"rid": rid, "class": cls, "blast": blast, "moderated": sup, "supersonic": supersonic, "indoor": indoor, "pop": pop, "db": db, "layers": layers}
 
@@ -245,7 +260,7 @@ var last_mech := ""
 const MECH_CLASS := {"rimfire": [1.16, -3.0], "intermediate": [1.0, 0.0], "medium": [0.97, 0.0], "magnum_brake": [0.9, 1.5]}
 func mech(event: String) -> void:
 	last_mech = event
-	var rid: String = world.inv.rifle_id() if world != null and world.get("inv") != null and world.inv.count("rifle") > 0 else ""
+	var rid: String = world.inv.firearm_id() if world != null and world.get("inv") != null and world.inv.firearm_id() != "" else ""
 	var mc: Array = MECH_CLASS.get(RifleDB.report_class(rid) if rid != "" else "medium", [1.0, 0.0])
 	_play2d(event, SHOT_BASE_DB + MECH_DB + float(MECH_TRIM.get(event, 0.0)) + float(mc[1]), float(mc[0]) * _rng.randf_range(0.96, 1.04))
 

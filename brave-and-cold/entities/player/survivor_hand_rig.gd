@@ -181,6 +181,35 @@ func _inside(p: Vector3, c: Vector3, r: Vector3, u: Vector3, hw: float, hh: floa
 	var x := d.dot(r) / hw; var y := d.dot(u) / hh
 	return x * x + y * y < 1.0
 
+
+## Place a digit's last joint on a weapon landmark with a controlled direction of bend.
+func aim_digit(digit: String, target_world: Vector3, bend_world: Vector3, weight := 1.0) -> void:
+	var chain: Array = FINGERS[digit]
+	var a := skeleton.find_bone(chain[0])
+	var b := skeleton.find_bone(chain[1])
+	var c := skeleton.find_bone(chain[2])
+	var inv := skeleton.global_transform.affine_inverse()
+	var base := skeleton.get_bone_global_pose(a)
+	var mid := skeleton.get_bone_global_pose(b)
+	var tip := skeleton.get_bone_global_pose(c)
+	var l1 := base.origin.distance_to(mid.origin)
+	var l2 := mid.origin.distance_to(tip.origin)
+	var toward := tip.origin.lerp(inv * target_world, weight) - base.origin
+	if toward.length_squared() < 0.0000001: return
+	var axis := toward.normalized()
+	var distance := clampf(toward.length(), absf(l1 - l2) + 0.001, l1 + l2 - 0.001)
+	var guide := (inv.basis * bend_world).slide(axis).normalized()
+	if guide.length_squared() < 0.01: return
+	var along := (l1 * l1 - l2 * l2 + distance * distance) / (2.0 * distance)
+	var elbow := base.origin + axis * along + guide * sqrt(maxf(0.0, l1 * l1 - along * along))
+	var target := base.origin + axis * distance
+	var turn := Quaternion((mid.origin - base.origin).normalized(), (elbow - base.origin).normalized())
+	skeleton.set_bone_global_pose(a, Transform3D(Basis(turn) * base.basis, base.origin))
+	mid = skeleton.get_bone_global_pose(b)
+	tip = skeleton.get_bone_global_pose(c)
+	turn = Quaternion((tip.origin - mid.origin).normalized(), (target - mid.origin).normalized())
+	skeleton.set_bone_global_pose(b, Transform3D(Basis(turn) * mid.basis, mid.origin))
+
 ## Direction (global) the forearm would point if the wrist were straight for the current hand-bone pose: the hand
 ## bone's frame with its rest offset to the forearm removed, -Y (bones run elbow -> wrist). The arm solve keeps the
 ## real elbow close to this. Call after pose() and before align_forearm().

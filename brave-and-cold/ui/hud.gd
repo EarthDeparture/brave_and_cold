@@ -219,10 +219,10 @@ func _draw_weapon(sz: Vector2, k: float) -> void:
 	var right := sz.x - 28.0 * k
 	var y := sz.y - 28.0 * k - 56.0 * k - 18.0 * k
 	var line := ""
-	if rifle_up and inv.count("rifle") > 0:
-		var rid := inv.rifle_id()
-		line = "%s    %d / %d" % [inv.name_of(rid).to_upper(), inv.rifle_loaded(), maxi(0, inv.count("ammo") - inv.rifle_loaded())]
-		if inv.rifle_loaded() == 0 and inv.count("ammo") > 0: line += "    [R] RELOAD"
+	if rifle_up and inv.firearm_id() != "":
+		var rid := inv.firearm_id()
+		line = "%s    %d / %d" % [inv.name_of(rid).to_upper(), inv.firearm_loaded(), maxi(0, inv.count(RifleDB.ammo_id(inv.firearm_id())) - inv.firearm_loaded())]
+		if inv.firearm_loaded() == 0 and inv.count(RifleDB.ammo_id(inv.firearm_id())) > 0: line += "    [R] RELOAD"
 		var lt := RifleDB.light(rid)
 		if not lt.is_empty():
 			var lh := float(RifleDB.fitted(rid).get("light_h", 0.0))
@@ -325,7 +325,7 @@ func _draw_hitmarker(c: Vector2, k: float) -> void:
 func _draw_aim_overlay(sz: Vector2, c: Vector2, ak: float) -> void:
 	if scoped or optic_kind == "reflex":
 		return   # ScopeOverlay (GPU) draws the optic picture and reticle
-	if inv != null and RifleDB.is_v3(inv.rifle_id()):
+	if inv != null and RifleDB.is_v3(inv.firearm_id()):
 		return   # v3 rifles: real modelled irons / collimated dot, no fake vignette or centre dot
 	# smooth dark vignette (clear centre -> black edge), like looking down the rifle
 	var r0 := sz.y * 0.42
@@ -389,7 +389,7 @@ func _draw_crosshair(sz: Vector2, k: float) -> void:
 	if aim_k > 0.15:
 		_draw_aim_overlay(sz, c, aim_k)
 		return
-	if rifle_up and inv != null and inv.count("rifle") > 0:
+	if rifle_up and inv != null and inv.firearm_id() != "":
 		var g := 7.0 * k
 		var l := 9.0 * k
 		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:

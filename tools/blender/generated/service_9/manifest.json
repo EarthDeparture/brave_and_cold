@@ -1,0 +1,14 @@
+{
+  "asset": "North Ridge Service 9",
+  "provenance": "Original 7Grim art approved from the Blender review model. External design reference only.",
+  "visual_reference": "https://hk-usa.com/product/usp-tactical/",
+  "authoring_file": "tools/blender/generated/service_9/service_9.blend",
+  "exporter": "tools/blender/export_service_9.py",
+  "runtime_file": "brave-and-cold/assets/weapons/v3/pistol/service_9.glb",
+  "axis": "metres, +Y up, -Z forward, origin at firing grip",
+  "triangle_count": 24147,
+  "mesh_primitives": 29,
+  "embedded_textures": 5,
+  "source_sha256": "4a1967e489feee25675312a0f7c6b2137aedb7540582094166e83750382d95ad",
+  "runtime_sha256": "f0241c04533c275c5ce62185446a1d6f2f0d606617d00d5f43c2ffdaf1f906fe"
+}

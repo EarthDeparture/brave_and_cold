@@ -1714,9 +1714,9 @@ func gear_use(id: String) -> void:
 
 
 func gear_hands(rifle: bool) -> void:
-	if rifle and inv.count('rifle') > 0:
+	if rifle and inv.firearm_id() != '':
 		rifle_up = true
-		_say('Rifle raised')
+		_say('%s raised' % inv.name_of(inv.firearm_id()))
 	else:
 		rifle_up = false
 		_say('Hatchet in hands' if inv.count('axe') > 0 else 'Empty hands')
@@ -1728,20 +1728,20 @@ func drop_item(id: String, n: int) -> void:
 	n = mini(n, inv.count(id))
 	if inv.is_worn(id) and n >= inv.count(id):
 		inv.use(id)
-	if id == 'rifle' and n >= inv.count(id):
-		rifle_up = false
 	var nm := inv.name_of(id)
 	var cd := inv.condition(id)
 	var food_age:=float(inv.age.get(id,0))
 	if id == 'rifle': id = inv.rifle_id()
+	var lower := id == inv.firearm_id() and n >= inv.count(id)
 	if not inv.remove(id, n):
 		return
+	if lower: rifle_up = false
 	var fwd := Vector3(-sin(player.yaw), 0.0, -cos(player.yaw))
 	var p := player.position + fwd * 1.3
 	var h: float = player.ground_at(p.x, p.z)
 	if is_nan(h):
 		h = player.position.y - player.eye_h
-	var st: Array = inv.last_removed_states.duplicate(true) if Inventory.is_rifle(id) else []
+	var st: Array = inv.last_removed_states.duplicate(true) if Inventory.is_firearm(id) else []
 	for s in st:   # a scoped rifle dropped in the snow can knock its sight
 		if s is Dictionary and String((s.get('fit', {}) as Dictionary).get('optic', '')) != '': s['zero'] = _knocked(s.get('zero', [0.0, 0.0]), randf_range(0.2, 0.8))
 	var dropped := ItemPickup.spawn(self, id, n, Vector3(p.x, h, p.z), cd if cd < 0.999 else -1.0,food_age, st)
@@ -1757,7 +1757,7 @@ func take_pickup(node: Node) -> void:
 		return
 	var had := inv.count(p.id)
 	var cur_c := inv.condition(p.id)
-	if Inventory.is_rifle(p.id): inv.add(p.id, p.n, p.states)   # it keeps its own sight, light, zero, rounds
+	if Inventory.is_firearm(p.id): inv.add(p.id, p.n, p.states)   # it keeps its own sight, light, zero, rounds
 	else: inv.add_aged(p.id,p.n,p.age_s)
 	if p.cond >= 0.0 or cur_c < 0.999:
 		inv.cond[p.id] = (cur_c * float(had) + (p.cond if p.cond >= 0.0 else 1.0) * float(p.n)) / float(had + p.n)
@@ -2225,7 +2225,7 @@ func _update_prompt() -> void:
 	var wb := _workbench_point()
 	if wb != Vector3.INF and _aim_ok(wb, 2.2, .9):
 		cands.append({"pos": wb, "r": 2.2, "m": _lm, "d": wb.distance_to(player.position), "text": "Gunsmith at the workbench",
-					  "act": func() -> void: open_gunsmith(inv.rifle_id(), true)})
+					  "act": func() -> void: open_gunsmith(inv.firearm_id(), true)})
 	_chest_cands(cands)
 	if town != null: town.cands(self, cands)   # P6 wreck gloveboxes / beds / trunks
 	_forage_cands(cands)
@@ -2348,13 +2348,13 @@ func _update_prompt() -> void:
 		if cb.is_lit():
 			info += "   Stove: %.0f min left" % (cb.stove_fuel_s / 60.0)
 	info += '   Cal %d (%s)  Water %d%% (%s)' % [int(needs.calories), needs.hunger_state(), int(needs.water), needs.thirst_state()]
-	if inv.count('rifle') > 0:
-		info += '   [%s] ammo %s' % ['RIFLE' if rifle_up else 'hatchet', 'INF' if player.god else str(inv.count('ammo'))]
+	if inv.firearm_id() != '':
+		info += '   [%s] ammo %s' % [inv.name_of(inv.firearm_id()) if rifle_up else 'hatchet', 'INF' if player.god else str(inv.count(RifleDB.ammo_id(inv.firearm_id())))]
 	info += '   Wt %.1f/%d kg' % [inv.total_weight(), int(Inventory.WEIGHT_SOFT)]
 	hud.info = info
 	hud.rifle_up = rifle_up
 	hud.scoped = viewmodel != null and viewmodel.scoped_view
-	player.aim_req = aim_override or rifle_up and inv != null and inv.count('rifle') > 0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	player.aim_req = aim_override or rifle_up and inv != null and inv.firearm_id() != '' and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	player.speed_mult = inv.speed_mult()*needs.travel_mult()
 	hud.kills = _count_kills()
 
@@ -2367,7 +2367,7 @@ var _scope_promote_t := 0.0
 const LIGHT_LURE_EVERY_S := 0.5
 var _light_lure_t := 0.0
 func _toggle_weapon_light() -> void:
-	var rid := inv.rifle_id()
+	var rid := inv.firearm_id()
 	if not rifle_up or rid == '':
 		_toggle_torch(); return
 	if RifleDB.light(rid).is_empty():
@@ -2488,7 +2488,7 @@ static func _knocked(z: Array, m: float) -> Array:
 
 func light_shining() -> bool:
 	if inv == null or not inv.light_on or not rifle_up: return false
-	var rid := inv.rifle_id()
+	var rid := inv.firearm_id()
 	return rid != '' and not RifleDB.light(rid).is_empty() and float(RifleDB.fitted(rid).get('light_h', 0.0)) > 0.0
 
 func _update_weapon_light(rid: String, delta: float) -> void:
@@ -2507,7 +2507,7 @@ func _update_weapon_light(rid: String, delta: float) -> void:
 func _update_optic(delta: float) -> void:
 	if hud == null or hud.scope == null or player == null: return
 	RifleDB.inv = inv   # v3 rifles read their fitted attachments from the live inventory
-	var rid := inv.rifle_id() if inv != null else ''
+	var rid := inv.firearm_id() if inv != null else ''
 	var o: Dictionary = RifleDB.optic(rid) if rid != '' else {}
 	var kind := String(o.get('type', 'iron'))
 	_update_weapon_light(rid, delta)
@@ -2868,10 +2868,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		_toggle_weapon_light()
 	elif e.keycode == KEY_B and inv != null:
 		_build_campfire()
-	elif e.keycode == KEY_X and inv != null and inv.count('rifle') > 0:
+	elif e.keycode == KEY_X and inv != null and inv.firearm_id() != '':
 		_act_cancel()
 		rifle_up = not rifle_up
-		_say('Rifle raised' if rifle_up else 'Hatchet')
+		_say('%s raised' % inv.name_of(inv.firearm_id()) if rifle_up else 'Lowered weapon')
 	elif e.keycode == KEY_F:
 		_attack()
 
@@ -3116,7 +3116,7 @@ func _attack() -> void:
 	if _attack_cd > 0.0 or player.dead or inv == null:
 		return
 	_act_cancel()
-	if rifle_up and inv.count('rifle') > 0:
+	if rifle_up and inv.firearm_id() != '':
 		_shoot()
 		return
 	var axe := inv.count("axe") > 0
@@ -3182,7 +3182,9 @@ func _hold_attack() -> void:
 		return
 	if inv == null or _attack_cd > 0.0:
 		return
-	if rifle_up and inv.count('rifle') > 0 and inv.count('ammo') == 0 and not player.god:
+	if rifle_up and inv.firearm_id() == RifleDB.PISTOL:
+		return  # the sidearm fires once per trigger press
+	if rifle_up and inv.firearm_id() != '' and inv.count('ammo') == 0 and not player.god:
 		return  # do not machine-gun dry clicks
 	_attack()
 
@@ -3413,14 +3415,14 @@ func chest_put(c: StorageChest, id: String, n: int) -> void:
 	if not c.can_hold(id):
 		_say('The chest is full')
 		return
-	if id == 'rifle' and n >= inv.count(id):
-		rifle_up = false
+	var lower := (inv.rifle_id() if id == 'rifle' else id) == inv.firearm_id() and n >= inv.count(id)
 	var cd := inv.condition(id)
 	var ag := float(inv.age.get(id, 0.0))
 	if not inv.remove(id, n):
 		return
+	if lower: rifle_up = false
 	c.put(id, n, cd, ag)
-	if Inventory.is_rifle(id): c.put_states(id, inv.last_removed_states)
+	if Inventory.is_firearm(id): c.put_states(id, inv.last_removed_states)
 	_say('Stored %s%s' % [inv.name_of(id), ' x%d' % n if n > 1 else ''])
 
 
@@ -3438,7 +3440,7 @@ func chest_take(c: StorageChest, id: String, n: int) -> void:
 	var cur_a := float(inv.age.get(id, 0.0))
 	var c_c := float(c.cond.get(id, 1.0))
 	var c_a := float(c.age.get(id, 0.0))
-	inv.add(id, n, c.take_states(id, n) if Inventory.is_rifle(id) else [])
+	inv.add(id, n, c.take_states(id, n) if Inventory.is_firearm(id) else [])
 	c.remove(id, n)
 	if c_c < 0.999 or cur_c < 0.999:
 		inv.cond[id] = (cur_c * had + c_c * n) / float(had + n)
@@ -3500,8 +3502,8 @@ func _shot_dir() -> Vector3:
 	deg *= 0.7 if player.crouching else 1.0
 	deg += minf(player._vel.length(), 6.0) * lerpf(0.35, 0.12, player.aim_k)
 	var zr := Vector2.ZERO
-	if inv != null and inv.rifle_id() != '':
-		var rid := inv.rifle_id()
+	if inv != null and inv.firearm_id() != '':
+		var rid := inv.firearm_id()
 		deg *= RifleDB.value(rid, 'spread', 1.0) * float(RifleDB.muzzle(rid).get('spread_mult', 1.0))
 		if RifleDB.is_v3(rid): zr = inv.zero_of(rid) * 0.001   # sight not zeroed: the bullet lands off the dot / reticle
 	var sp := deg_to_rad(deg)
@@ -3547,6 +3549,7 @@ var _dt_spawned := false
 var _dt_last := -1
 const RIFLE_DAMAGE := 100.0
 var _shot_damage := RIFLE_DAMAGE   # damage of the rifle that fired the last bullet (RifleDB)
+var _reload_rid := ''
 var _reload_t := 0.0                # >0 while a reload is running
 var _reload_full := false
 
@@ -3556,32 +3559,48 @@ var _reload_full := false
 const WOLF_MITT_RELOAD := 1.2
 func _start_reload() -> void:
 	if inv == null or player.dead or _reload_t > 0.0 or not rifle_up: return
-	var rid := inv.rifle_id()
+	var rid := inv.firearm_id()
 	if rid == '': return
 	var cap := RifleDB.mag(rid)
-	var have := inv.rifle_loaded()
-	if have >= mini(cap, inv.count('ammo')):
-		_say('Magazine full' if inv.count('ammo') > 0 else 'No ammo')
+	var have := inv.firearm_loaded()
+	var rounds := inv.count(RifleDB.ammo_id(rid))
+	if have >= mini(cap, rounds):
+		_say('Magazine full' if rounds > 0 else 'No ammo')
 		return
 	var single := String(RifleDB.spec(rid).get('reload', 'magazine')) == 'single'
 	var clip := 'reload_insert' if single else ('reload_tactical' if have > 0 else 'reload_empty')
+	var fumble := WOLF_MITT_RELOAD if String(inv.extra.get('hands', '')) == 'wolf_mitts' else 1.0
+	if rid == RifleDB.PISTOL and viewmodel != null:
+		if viewmodel._rifle.weapon_id != rid: viewmodel.equip_weapon(rid)
+		else: viewmodel._rifle.set_weapon(rid)
+		viewmodel.mode = 'rifle'
+		if not viewmodel.play_weapon_clip(clip, 1.0 / fumble): return
+	elif viewmodel != null:
+		viewmodel.play_weapon_clip(clip, 1.0 / fumble)
 	var dur: float = viewmodel._rifle.clip_length(clip) if viewmodel != null and viewmodel._rifle != null else 2.4
-	if single: dur = maxf(dur, .9) * float(mini(cap, inv.count('ammo')) - have) * .6 + .5
-	var fumble := WOLF_MITT_RELOAD if String(inv.extra.get('hands', '')) == 'wolf_mitts' else 1.0   # full mittens: no fingers
-	dur *= fumble
-	if viewmodel != null: viewmodel.play_weapon_clip(clip, 1.0 / fumble)
-	_reload_t = 0.001 if instant_bullets else dur
+	if single: dur = maxf(dur, .9) * float(mini(cap, rounds) - have) * .6 + .5
+	_reload_rid = rid
+	_reload_t = 0.001 if instant_bullets else dur * fumble
 	_say('Reloading %s' % inv.name_of(rid))
 
 
 func _reload_update(delta: float) -> void:
 	if _reload_t <= 0.0: return
-	if not rifle_up or player.dead or inv.rifle_id() == '':
-		_reload_t = 0.0; return
-	_reload_t -= delta
-	if _reload_t <= 0.0:
+	var pistol := _reload_rid == RifleDB.PISTOL
+	var interrupted := pistol and (player.ui_open or player.struggling or (viewmodel != null and (viewmodel.work_kind != "" or not viewmodel.weapon_busy())))
+	if not rifle_up or player.dead or inv.firearm_id() != _reload_rid or interrupted:
 		_reload_t = 0.0
-		inv.set_loaded(mini(RifleDB.mag(inv.rifle_id()), inv.count('ammo')))
+		if viewmodel != null: viewmodel.cancel_weapon_clip()
+		return
+	_reload_t = maxf(0.0, _reload_t - delta)
+	if pistol and viewmodel != null and not instant_bullets:
+		var duration := viewmodel._rifle.clip_length(viewmodel._weapon_clip)
+		viewmodel.advance_pistol_reload(clampf(duration - _reload_t * viewmodel.clip_speed, 0.0, duration))
+	if _reload_t == 0.0:
+		inv.set_firearm_loaded(mini(RifleDB.mag(_reload_rid), inv.count(RifleDB.ammo_id(_reload_rid))))
+		if pistol and viewmodel != null:
+			viewmodel.pistol_empty = inv.firearm_loaded() == 0 and not player.god
+			viewmodel.cancel_weapon_clip()
 		noise_bus.emit_noise(player.position, 8.0, player)
 
 
@@ -3665,20 +3684,24 @@ func _place_rifle_caches() -> void:
 func _shoot() -> void:
 	if _reload_t > 0.0:
 		return
-	var rid := inv.rifle_id()
-	if inv.count('ammo') == 0 and not player.god:
+	var rid := inv.firearm_id()
+	if rid == '': return
+	var ammo := RifleDB.ammo_id(rid)
+	if inv.count(ammo) == 0 and not player.god:
 		_attack_cd = 0.4
 		viewmodel.dry()
 		_say('Click. No ammo')
 		return
-	if inv.rifle_loaded() <= 0 and not player.god:
+	if inv.firearm_loaded() <= 0 and not player.god:
 		_start_reload()   # empty magazine with rounds in the pack: reload instead of firing
 		return
-	var ld := inv.rifle_loaded()
-	inv.remove('ammo')   # no-op while god (Inventory.infinite)
-	if not player.god: inv.set_loaded(ld - 1)
+	var ld := inv.firearm_loaded()
+	inv.remove(ammo)   # no-op while god (Inventory.infinite)
+	if not player.god: inv.set_firearm_loaded(ld - 1)
 	_shot_damage = RifleDB.value(rid, 'damage', RIFLE_DAMAGE)
 	_attack_cd = RifleDB.value(rid, 'cycle_s', 1.2)
+	if viewmodel._rifle.weapon_id != rid: viewmodel.equip_weapon(rid)
+	viewmodel.pistol_empty = rid == RifleDB.PISTOL and inv.firearm_loaded() == 0 and not player.god
 	viewmodel.flash_mult = _flash_mult(rid)
 	viewmodel.fire()
 	noise_bus.emit_noise(player.position, NoiseBus.RADIUS_GUNSHOT * RifleDB.value(rid, 'noise', 1.0) * float(RifleDB.muzzle(rid).get('noise_mult', 1.0)), player)
@@ -3688,7 +3711,7 @@ func _shoot() -> void:
 	_bullet_crack = RifleDB.moderated(rid) and RifleDB.supersonic(rid)
 	player.pitch += lerpf(0.022, 0.014, player.aim_k) * RifleDB.value(rid, 'recoil', 1.0)  # recoil kick, player pulls it back down
 	player.yaw += randf_range(-0.004, 0.004)
-	_spawn_bullet(eye, dir)
+	_spawn_bullet(eye, dir, RifleDB.value(rid, 'muzzle_speed', MUZZLE_V), RifleDB.value(rid, 'zero_range', ZERO_M))
 
 
 # ---- Ballistics: a real projectile (muzzle speed + gravity), rifle zeroed at ZERO_M. Resolved a few metres per
@@ -3716,12 +3739,12 @@ const IMPACT_R := 10.0
 var _bullet_crack := false
 var crack_log: Array = []   # tests: where the last bullet cracked
 
-func _spawn_bullet(eye: Vector3, dir: Vector3) -> void:
+func _spawn_bullet(eye: Vector3, dir: Vector3, speed := MUZZLE_V, zero_range := ZERO_M) -> void:
 	var d := dir
 	var rt := dir.cross(Vector3.UP)
 	if rt.length() > 0.01:
-		d = dir.rotated(rt.normalized(), 0.5 * GRAV * ZERO_M / (MUZZLE_V * MUZZLE_V))
-	var b := {'p': eye, 'v': d * MUZZLE_V, 'dist': 0.0, 't': 0.0, 'crack': _bullet_crack, 'next_crack': CRACK_EVERY_M}
+		d = dir.rotated(rt.normalized(), 0.5 * GRAV * zero_range / (speed * speed))
+	var b := {'p': eye, 'v': d * speed, 'damage': _shot_damage, 'dist': 0.0, 't': 0.0, 'crack': _bullet_crack, 'next_crack': CRACK_EVERY_M}
 	crack_log = []
 	_bullet_crack = false
 	if instant_bullets:
@@ -3755,6 +3778,7 @@ func _step_bullet(b: Dictionary, dt: float) -> Dictionary:
 		r['pos'] = p0 + (seg / sl) * float(r.get('t', 0.0))
 		r['t'] = d0 + float(r.get('t', 0.0))
 		r['flight'] = float(b['t'])
+		r['damage'] = float(b.get('damage', _shot_damage))
 		return r
 	if float(b['dist']) > BULLET_RANGE or (b['p'] as Vector3).y < -80.0:
 		return {'gone': true, 't': float(b['dist'])}
@@ -3781,7 +3805,7 @@ func _bullet_result(r: Dictionary) -> void:
 	if r.has('node') and is_instance_valid(r['node']):
 		var n: Node3D = r['node']
 		var head := String(r['zone']) == 'head'
-		n.call('hit', _shot_damage * float(r['mult']), player.position)
+		n.call('hit', float(r.get('damage', _shot_damage)) * float(r['mult']), player.position)
 		audio.hit(n.global_position + Vector3(0, 1.0, 0))
 		_hit_feedback(n, head)
 		_impact_fx('flesh', r.get('pos', n.global_position + Vector3(0, 1.2, 0)))
@@ -4655,27 +4679,27 @@ func _apply_save(sv: Dictionary, launch_options: Dictionary = {}) -> void:
 			inv.extra[String(sl)] = String(ex[sl])
 	inv._recompute()
 	for k in sv['inv'].get('loaded', {}):
-		if Inventory.is_rifle(String(k)): inv.loaded[String(k)] = int(sv['inv']['loaded'][k])
+		if Inventory.is_firearm(String(k)): inv.loaded[String(k)] = int(sv['inv']['loaded'][k])
 	inv.active_rifle = String(sv['inv'].get('active_rifle', ''))
 	var fsv: Dictionary = sv['inv'].get('fitted', {})
 	for k in fsv:
-		if Inventory.is_rifle(String(k)) and RifleDB.is_v3(String(k)) and fsv[k] is Dictionary:
+		if Inventory.is_firearm(String(k)) and RifleDB.is_v3(String(k)) and fsv[k] is Dictionary:
 			var fd: Dictionary = fsv[k]
 			inv.fitted[String(k)] = {'mount': String(fd.get('mount', '')), 'optic': String(fd.get('optic', '')), 'light': String(fd.get('light', '')),
 									 'muzzle': String(fd.get('muzzle', '')), 'light_h': float(fd.get('light_h', 0.0))}
 	inv.light_on = bool(sv['inv'].get('light_on', false))
 	var zsv: Dictionary = sv['inv'].get('zero', {})
 	for k in zsv:
-		if Inventory.is_rifle(String(k)) and zsv[k] is Array and (zsv[k] as Array).size() == 2: inv.zero[String(k)] = [float(zsv[k][0]), float(zsv[k][1])]
+		if Inventory.is_firearm(String(k)) and zsv[k] is Array and (zsv[k] as Array).size() == 2: inv.zero[String(k)] = [float(zsv[k][0]), float(zsv[k][1])]
 	var csv: Dictionary = sv['inv'].get('light_charge', {})
 	for k in csv: inv.light_charge[String(k)] = float(csv[k])
 	var spsv: Dictionary = sv['inv'].get('spares', {})
 	for k in spsv:
-		if Inventory.is_rifle(String(k)) and spsv[k] is Array:
+		if Inventory.is_firearm(String(k)) and spsv[k] is Array:
 			inv.spares[String(k)] = (spsv[k] as Array).filter(func(s) -> bool: return s is Dictionary).map(func(s) -> Dictionary: return inv._norm_state(String(k), s))
 	inv.torch_on = bool(sv['inv'].get('torch_on', false))
 	inv.torch_h = float(sv['inv'].get('torch_h', 6.0))
-	rifle_up = bool(sv['inv']['rifle_up']) and inv.count('rifle') > 0
+	rifle_up = bool(sv['inv']['rifle_up']) and inv.firearm_id() != ''
 	var hsv: Array = sv.get('huts', [])
 	for hi in range(mini(hsv.size(), huts.size())):
 		huts[hi].restore_state(hsv[hi])
@@ -4747,12 +4771,13 @@ func _update_viewmodel() -> void:
 	viewmodel.glove_item = String(inv.extra.get('hands', '')) if inv != null else ''
 	viewmodel.hand_cold = clampf(float(frostbite.risk.get('hands', 0.0)) / 100.0 * 1.4 + maxf(0.0, -(body.feels_like if body != null else 0.0) - 4.0) / 30.0 * 0.45, 0.0, 1.0)
 	if inv != null:
-		if rifle_up and inv.count('rifle') > 0:
+		if rifle_up and inv.firearm_id() != '':
 			m = 'rifle'
 		elif inv.count('axe') > 0:
 			m = 'axe' if melee_up_t > 0.0 else 'none'
-		var rid := inv.rifle_id()
+		var rid := inv.firearm_id()
 		if rid != '' and viewmodel.weapon_id != rid: viewmodel.weapon_id = rid
+		viewmodel.pistol_empty = rid == RifleDB.PISTOL and inv.firearm_loaded() == 0 and not player.god
 		if rid != '': player.aim_fovs = RifleDB.zoom(rid)
 	viewmodel.mode = m
 
@@ -4905,10 +4930,10 @@ func at_workbench() -> bool:
 func open_gunsmith(rid := '', bench := false) -> void:
 	if inv == null: return
 	if rid == '' or not RifleDB.is_v3(rid):
-		for r: String in Inventory.RIFLE_IDS:
-			if inv.count(r) > 0 and RifleDB.is_v3(r): rid = r; break
+		rid = inv.firearm_id()
+		if not RifleDB.is_v3(rid): rid = ''
 	if rid == '':
-		_say('You have no rifle to work on'); return
+		_say('You have no firearm to work on'); return
 	if gear != null and gear.is_open: gear.close()
 	if gunsmith == null:
 		gunsmith = GunsmithScreen.new(); add_child(gunsmith)
@@ -4944,16 +4969,18 @@ func _gunsmith_fit_done(rid: String, slot: String, aid: String, bench: bool) -> 
 ## Zero the sights: at a bench, three rounds at a target board. Loud.
 func gunsmith_zero(rid: String) -> String:
 	if not at_workbench(): return 'Zero it at a workbench'
-	if inv.count('ammo') < 3: return 'Needs three rounds'
+	if inv.count(RifleDB.ammo_id(rid)) < 3: return 'Needs three rounds'
 	if gunsmith != null: gunsmith.close()
 	_act_begin({"text": 'Zeroing ' + inv.name_of(rid) + ' (20 min)', "hold": 8.0, "auto": true, "work": "reach", "game_min": 20.0, "act": _gunsmith_zero_done.bind(rid)})
 	return ''
 
 func _gunsmith_zero_done(rid: String) -> void:
+	var ammo := RifleDB.ammo_id(rid)
+	if inv.count(rid) < 1 or inv.count(ammo) < 3: return
 	for i in 3:   # three real shots from the bench, spaced like aimed fire
 		get_tree().create_timer(0.15 + 1.6 * i).timeout.connect(func() -> void: if audio != null: audio.gunshot(rid))
-	for i in 3: inv.remove('ammo')
-	if inv.loaded.has(rid): inv.loaded[rid] = mini(int(inv.loaded[rid]), inv.count('ammo'))
+	for i in 3: inv.remove(ammo)
+	if inv.loaded.has(rid): inv.loaded[rid] = mini(int(inv.loaded[rid]), inv.count(ammo))
 	inv.zero[rid] = [0.0, 0.0]
 	noise_bus.emit_noise(player.position, NoiseBus.RADIUS_GUNSHOT * RifleDB.value(rid, 'noise', 1.0) * float(RifleDB.muzzle(rid).get('noise_mult', 1.0)), player)
 	_say('Zeroed: three shots in a hand-width group')

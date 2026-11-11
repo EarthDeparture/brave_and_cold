@@ -169,7 +169,7 @@ static func item_icon(ci: CanvasItem, id: String, r: Rect2, dim: float = 1.0) ->
 		var psz := Vector2(ptex.get_width(), ptex.get_height()) * ps
 		ci.draw_texture_rect(ptex, Rect2(r.get_center() - psz * .5, psz), false, Color(dim, dim, dim, 1))
 		return
-	if Inventory.is_rifle(id):
+	if Inventory.is_firearm(id):
 		var tex := _rifle_icon(id)
 		if tex != null:
 			var s := minf(r.size.x / tex.get_width(), r.size.y / tex.get_height())
@@ -221,7 +221,7 @@ static func item_icon(ci: CanvasItem, id: String, r: Rect2, dim: float = 1.0) ->
 			ci.draw_line(c + Vector2(-u * 0.95, u * 0.35), c + Vector2(u * 0.95, -u * 0.35), Color(0.22, 0.22, 0.23), 3.0)
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 0.98, u * 0.15), c + Vector2(-u * 0.25, -u * 0.05), c + Vector2(-u * 0.2, u * 0.3), c + Vector2(-u * 0.85, u * 0.6)]), col)
 			ci.draw_line(c + Vector2(-u * 0.1, u * 0.0), c + Vector2(u * 0.05, u * 0.35), dark, 2.0)
-		"ammo":
+		"ammo", "ammo_9mm":
 			for k in 3:
 				var x := (k - 1) * u * 0.42
 				_quad(ci, c + Vector2(x, u * 0.2), u * 0.3, u * 0.7, 0.0, col)

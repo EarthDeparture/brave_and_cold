@@ -213,7 +213,7 @@ func _slot_rect(slot: String) -> Rect2:
 func _slot_item(slot: String) -> String:
 	match slot:
 		"primary":
-			return inv.rifle_id()
+			return inv.firearm_id()
 		"tool":
 			return "axe" if inv.count("axe") > 0 else ""
 	return String(inv.extra.get(slot, ""))
@@ -221,9 +221,9 @@ func _slot_item(slot: String) -> String:
 
 func _in_hand(slot: String) -> bool:
 	if slot == "primary":
-		return world.rifle_up and inv.count("rifle") > 0
+		return world.rifle_up and inv.firearm_id() != ""
 	if slot == "tool":
-		return (not world.rifle_up or inv.count("rifle") == 0) and inv.count("axe") > 0
+		return (not world.rifle_up or inv.firearm_id() == "") and inv.count("axe") > 0
 	return false
 
 
@@ -287,12 +287,14 @@ func _entries(id: String, from: String, n: int, node: Node = null) -> Array:
 			elif id == "axe":
 				out.append({"label": "Hold hatchet", "act": func() -> void: world.gear_hands(false)})
 		"weapon":
-			var up: bool = world.rifle_up
-			out.append({"label": "Lower rifle" if up else "Raise rifle", "act": func() -> void: world.gear_hands(not up)})
+			var up: bool = world.rifle_up and inv.firearm_id() == id
+			out.append({"label": "Lower weapon" if up else "Raise weapon", "act": func() -> void:
+				if inv.firearm_id() != id: world.gear_use(id)
+				world.gear_hands(not up)})
 			if RifleDB.is_v3(id):
 				out.append({"label": "Gunsmith...", "act": func() -> void: world.open_gunsmith(id, false)})
 		"attachment":
-			out.append({"label": "Fit to a rifle...", "act": func() -> void: world.open_gunsmith(inv.rifle_id(), false)})
+			out.append({"label": "Fit to a firearm...", "act": func() -> void: world.open_gunsmith(inv.firearm_id(), false)})
 	if FieldMaintenance.repairable(id) and inv.condition(id)<.98:
 		out.append({"label":"Maintain at lookout desk","act":func()->void:world.gear_maintain(id)})
 	if inv.count(id) - (1 if from == "pack" and inv.is_worn(id) else 0) >= 1 or from == "equip":

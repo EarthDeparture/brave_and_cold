@@ -1,7 +1,7 @@
 extends SceneTree
 ## Weapons W7: rifle reports. Report class per rifle, the mix order (moderated .22 < moderated centrefire <
-## open .22 < open rifle), a moderated supersonic shot adds the crack and a crack echo while a subsonic .22
-## does not, first-round pop, hearing dulled by an open shot only, crack noises along a moderated bullet's path,
+## open .22 < open rifle), recorded suppressed rifle routing, first-round pop, subsonic .22 layers,
+## hearing dulled by an open shot only, crack noises along a moderated bullet's path,
 ## no muzzle flash with a moderator, action foley from the bolt cycle, and the generated files load.
 var checks := 0
 var failures := 0
@@ -18,7 +18,7 @@ func run() -> void:
 	check(RifleDB.report_class("expedition_rifle") == "magnum_brake" and RifleDB.report_class("frontier_vented_rifle") == "intermediate" and RifleDB.supersonic("ridge_scout_rifle"), "magnum + brake, intermediate SKS, supersonic varmint")
 	var R: Dictionary = GameAudio.REPORT_DB
 	check(R["sup_rimfire"] < R["sup_centre"] and R["sup_centre"] < R["rimfire"] and R["rimfire"] < R["medium"], "mix order: moderated .22 < moderated centrefire < open .22 < open rifle")
-	var names := ["blast_rimfire_0", "blast_medium_2", "blast_magnum_brake_1", "blast_sup_rimfire_0", "blast_sup_centre_2", "crack_1", "tail_out_0", "tail_out_1", "tail_crack_out", "tail_in",
+	var names := ["blast_rimfire_0", "blast_medium_2", "blast_magnum_brake_1", "blast_sup_rimfire_0", "blast_sup_centre_2", "suppressed/rifle", "crack_1", "tail_out_0", "tail_out_1", "tail_crack_out", "tail_in",
 		"bolt_up", "bolt_back", "bolt_fwd", "bolt_down", "lever_open", "lever_close", "semi_clack"]
 	var ga := GameAudio.new(); root.add_child(ga)
 	var all_ok := true; var long := 0.0
@@ -63,9 +63,15 @@ func run() -> void:
 	check((lr["layers"] as Array).has("semi_clack"), "the self-loader's action clacks (what you hear with a can on)")
 	# moderated supersonic varmint rifle
 	w.inv.add("ridge_scout_rifle"); w.inv.add("muzzle_moderator")
+	w.inv.use("ridge_scout_rifle")
 	w.inv.fit_attachment("ridge_scout_rifle", "muzzle", "muzzle_moderator", true)
-	a.gunshot("ridge_scout_rifle"); lr = a.last_report
-	check(lr.get("blast") == "sup_centre" and (lr["layers"] as Array).any(func(x) -> bool: return String(x).begins_with("crack")) and (lr["layers"] as Array).has("tail_crack_out"), "moderated supersonic rifle: thup + the bullet's crack + its echo")
+	w._shoot()
+	lr = a.last_report
+	check(lr.get("rid") == "ridge_scout_rifle" and lr.get("moderated") and lr.get("layers") == ["suppressed/rifle"], "fitted moderator selects the recorded Ridge report without duplicate layers")
+	w.inv.fit_attachment("ridge_scout_rifle", "muzzle", "", true)
+	w._shoot()
+	lr = a.last_report
+	check(lr.get("blast") == "medium" and not lr.get("moderated") and not lr.get("layers", []).has("suppressed/rifle"), "removing the moderator restores the Ridge's open report")
 	# crack noise along the path
 	w.instant_bullets = true
 	w._bullet_crack = true

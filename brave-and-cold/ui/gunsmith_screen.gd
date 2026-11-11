@@ -95,7 +95,12 @@ func _rebuild_gun() -> void:
 	if _gun == null:
 		_gun = WeaponPresentation.new(); _pivot.add_child(_gun)
 	_gun.set_weapon(rid)
-	_gun.position = Vector3(0, -0.07, 0.19)   # rifle centred on the pivot (trigger origin, -Z forward)
+	if rid == RifleDB.PISTOL:
+		_gun.scale = Vector3.ONE * 2.5
+		_gun.position = Vector3(0, -0.02, 0.34 if RifleDB.moderated(rid) else 0.18)
+	else:
+		_gun.scale = Vector3.ONE
+		_gun.position = Vector3(0, -0.07, 0.19)
 
 
 func _input(e: InputEvent) -> void:
@@ -135,8 +140,8 @@ func _pose_action() -> void:
 	var clip := "idle"; var t := 0.0
 	if action_open:
 		if RifleDB.action(rid) in ["bolt", "lever"]: clip = "cycle"; t = 0.45
-		else: clip = "reload_empty"; t = 2.2
-	if _gun.animation_player != null and _gun.animation_player.has_animation(clip): _gun.sample(clip, t)
+		else: clip = "reload_empty"; t = 1.64 if rid == RifleDB.PISTOL else 2.2
+	if _gun.clip_length(clip) > 0.0: _gun.sample(clip, t)
 
 
 func _scale() -> float: return minf(_c.size.x / VW, _c.size.y / VH)
@@ -231,7 +236,7 @@ func _draw_all() -> void:
 	# rifles carried (v3); "x2" when two of the same are in the pack
 	var x := 930.0
 	_tab_cmp = ""
-	for r: String in Inventory.RIFLE_IDS:
+	for r: String in Inventory.RIFLE_IDS + [RifleDB.PISTOL]:
 		var n := inv.count(r)
 		if n < 1 or not RifleDB.is_v3(r): continue
 		var rr := Rect2(Vector2(x, 80), Vector2(132, 36))

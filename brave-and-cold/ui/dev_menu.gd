@@ -413,6 +413,12 @@ func _build() -> void:
 	_btn(irow, "Survival kit", func() -> void: _kit())
 	_btn(irow, "+10 wood", func() -> void: _give("wood", 10))
 	_btn(irow, "+30 ammo", func() -> void: _give("ammo", 30))
+	_btn(irow, "Service 9 test kit", func() -> void:
+		_give(RifleDB.PISTOL, 1)
+		_give("ammo_9mm", 30)
+		_give(RifleDB.PISTOL_MODERATOR, 1)
+		var iv: Inventory = world.get("inv")
+		if iv != null: iv.use(RifleDB.PISTOL))
 	_btn(irow, "+Matches", func() -> void: _give("matches", 6))
 	var irow2 := _flow(box)
 	_item_opt = OptionButton.new()

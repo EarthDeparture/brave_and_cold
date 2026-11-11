@@ -1,5 +1,40 @@
 {
-  "_note": "Per-rifle handling. Art: assets/weapons/v3 (weapon kit v3, modular). All fire the shared 'ammo' item. damage is per hit before zone multiplier (old single rifle = 100). cycle_s = time before the next shot. spread = multiplier on the shared hip/aim cone. noise = multiplier on NoiseBus.RADIUS_GUNSHOT. optic = sight on the receiver: type scope (black tube picture, model hidden) | tube_dot (wide tube, red dot) | reflex (model stays, red dot) | iron (model stays); mag = fixed [m] or variable [min, max] true magnification vs the 70 deg hip view; the mouse wheel steps only variable scopes; reticle = duplex | bdc (first-focal-plane holdover for 200/300/400 m from the real ballistics) | dot | none. mag = rounds before a reload. reload = magazine | single. v3 rifles (weapon kit v3, modular): 'v3': true, 'mounts' = what the rifle can take (optic rail|bases|scout|none, light barrel|none), 'factory' = attachments it is found with, 'irons' = the built-in sight used when no optic is fitted. Their sight comes from the fitted optic in data/attachments.json (RifleDB.optic), not from an 'optic' block. action = bolt | semi | lever (drives the viewmodel cycle). mounts.mount = adapter slot (scout_clamp), mounts.muzzle = thread | none. rimfire: moderators work better. report = gunshot audio class (rimfire | intermediate | medium | magnum_brake, tools/audio/gen_gunshots.py); supersonic defaults to not rimfire (the .22s fire subsonic standard-velocity rounds). checkering = cut panels on wood [[z0, z1, y_max], ...] (grip / fore-end sides, model space).",
+  "_note": "Per-rifle handling. Art: assets/weapons/v3 (weapon kit v3, modular). Rifles fire the shared 'ammo' item. damage is per hit before zone multiplier (old single rifle = 100). cycle_s = time before the next shot. spread = multiplier on the shared hip/aim cone. noise = multiplier on NoiseBus.RADIUS_GUNSHOT. optic = sight on the receiver: type scope (black tube picture, model hidden) | tube_dot (wide tube, red dot) | reflex (model stays, red dot) | iron (model stays); mag = fixed [m] or variable [min, max] true magnification vs the 70 deg hip view; the mouse wheel steps only variable scopes; reticle = duplex | bdc (first-focal-plane holdover for 200/300/400 m from the real ballistics) | dot | none. mag = rounds before a reload. reload = magazine | single. v3 rifles (weapon kit v3, modular): 'v3': true, 'mounts' = what the rifle can take (optic rail|bases|scout|none, light barrel|none), 'factory' = attachments it is found with, 'irons' = the built-in sight used when no optic is fitted. Their sight comes from the fitted optic in data/attachments.json (RifleDB.optic), not from an 'optic' block. action = bolt | semi | lever (drives the viewmodel cycle). mounts.mount = adapter slot (scout_clamp), mounts.muzzle = thread | none. rimfire: moderators work better. report = gunshot audio class (rimfire | intermediate | medium | magnum_brake, tools/audio/gen_gunshots.py); supersonic defaults to not rimfire (the .22s fire subsonic standard-velocity rounds). checkering = cut panels on wood [[z0, z1, y_max], ...] (grip / fore-end sides, model space).",
+  "service_9": {
+    "name": "North Ridge Service 9",
+    "action": "semi",
+    "ammo": "ammo_9mm",
+    "mag": 10,
+    "initial_rounds": 0,
+    "reload": "magazine",
+    "damage": 54,
+    "cycle_s": 0.1926,
+    "spread": 2.8,
+    "recoil": 0.72,
+    "noise": 0.68,
+    "weight": 0.8,
+    "muzzle_speed": 305.0,
+    "zero_range": 25.0,
+    "supersonic": false,
+    "report": "pistol",
+    "recorded_suppressed": {
+      "clip": "suppressed/pistol",
+      "gain_db": -14.0
+    },
+    "mounts": {
+      "muzzle": "pistol_thread"
+    },
+    "factory": {},
+    "irons": {
+      "type": "iron",
+      "mag": [
+        1.0
+      ],
+      "reticle": "none",
+      "label": "raised iron sights"
+    },
+    "v3": true
+  },
   "timber_bolt_carbine": {
     "report": "medium",
     "name": "Timber Scout Carbine",
@@ -110,6 +145,7 @@
   },
   "ridge_scout_rifle": {
     "report": "medium",
+    "recorded_suppressed": { "clip": "suppressed/rifle", "gain_db": -12.0 },
     "name": "Ridge Varmint Rifle",
     "action": "bolt",
     "mag": 5,

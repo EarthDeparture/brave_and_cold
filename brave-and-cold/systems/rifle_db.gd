@@ -4,6 +4,8 @@ extends RefCounted
 
 const PATH := "res://data/rifles.json"
 const DEFAULT := "timber_bolt_carbine"
+const PISTOL := "service_9"
+const PISTOL_MODERATOR := "service_9_suppressor"
 static var _data: Dictionary = {}
 
 
@@ -19,7 +21,7 @@ static func _load() -> void:
 
 static func ids() -> Array:
 	_load()
-	return _data.keys()
+	return _data.keys().filter(func(id: String) -> bool: return id != PISTOL)
 
 
 static func spec(id: String) -> Dictionary:
@@ -29,6 +31,14 @@ static func spec(id: String) -> Dictionary:
 
 static func mag(id: String) -> int:
 	return int(spec(id).get("mag", 5))
+
+
+static func ammo_id(id: String) -> String:
+	return String(spec(id).get("ammo", "ammo"))
+
+
+static func initial_rounds(id: String) -> int:
+	return int(spec(id).get("initial_rounds", mag(id)))
 
 
 static func value(id: String, key: String, fallback: float) -> float:
@@ -103,6 +113,7 @@ static func mount_for(id: String, slot: String, f: Dictionary = {}) -> String:
 ## Can attachment `aid` go on rifle `id`? Its mount (string or list) must include the rifle's
 ## mount for that slot ("any" fits all). `f` = the fit to check against (default: current).
 static func fits(id: String, aid: String, f: Dictionary = {}) -> bool:
+	if id == PISTOL and aid != PISTOL_MODERATOR: return false
 	var a := attachment(aid)
 	if a.is_empty() or not is_v3(id): return false
 	var need = a.get("mount", "")
@@ -119,14 +130,14 @@ static func fit_reason(id: String, aid: String) -> String:
 	var have := mount_for(id, String(a.get("kind", "")))
 	match String(a.get("kind", "")):
 		"optic": return "No scope mount on this rifle" if have == "none" else "Needs %s, this rifle has %s" % [_mount_words(a.get("mount", "")), _mount_words(have)]
-		"muzzle": return "The barrel isn't threaded"
+		"muzzle": return "Incompatible muzzle mount" if have != "none" else "The barrel isn't threaded"
 		"light": return "No room on this barrel for a clamp" if have == "none" else "Doesn't fit this barrel"
 		"mount": return "Only fits a surplus barrel"
 	return "Doesn't fit"
 
 
 static func _mount_words(m) -> String:
-	var words := {"rail": "a rail", "bases": "scope bases", "scout": "a scout rail", "barrel": "a barrel clamp", "thread": "a threaded muzzle", "none": "none"}
+	var words := {"rail": "a rail", "bases": "scope bases", "scout": "a scout rail", "barrel": "a barrel clamp", "thread": "a threaded muzzle", "pistol_thread": "a Service 9 muzzle", "none": "none"}
 	if m is Array: return " or ".join((m as Array).map(func(x): return String(words.get(String(x), String(x)))))
 	return String(words.get(String(m), String(m)))
 

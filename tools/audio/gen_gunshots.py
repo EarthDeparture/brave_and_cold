@@ -114,6 +114,7 @@ def pitch(x, f):   # resample speed change (pitch and length together, like a sm
 
 # ---------------------------------------------------------------- report classes
 CLASSES = {
+    "pistol": dict(td=.51, th=(118, 69, .032, .17), nz=(6200, .022, .48), ring=(3300, .065), crack=0.0, brake=0.0, gr=.27),
     #             td(ms) thump f0,f1,decay(s) amp  noise LP, decay, amp  ring f, amp  crack amp  brake
     # the pressure spike is by far the biggest thing at the ear; the thump and the gas noise sit well under it
     "rimfire":      dict(td=.35, th=(140, 85, .030, .10), nz=(4200, .020, .35), ring=(3600, .05), crack=0.0, brake=0.0, gr=.40),

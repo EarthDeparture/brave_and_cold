@@ -88,6 +88,7 @@ var _hammer_entry:=Transform3D.IDENTITY
 var _rifle: WeaponPresentation
 var _bolt: Node3D
 var weapon_id := "timber_bolt_carbine"
+var pistol_empty := false
 var scoped_view := false
 var light_on := false   # weapon light switched on (GameWorld: L key, battery)
 var torch_on := false   # handheld flashlight in the left hand (GameWorld: L with the rifle lowered)
@@ -299,8 +300,9 @@ func _process(delta: float) -> void:
 	var guarding := not player.ui_open and (_combat_hold > 0 or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
 	_guard_k = move_toward(_guard_k,1.0 if guarding else 0.0,delta*5.0)
 	if _weapon_clip != "":
-		if player.dead or player.ui_open or mode != "rifle" or work_kind != "": cancel_weapon_clip()
-		elif freeze_t < 0:
+		if player.dead or player.ui_open or mode != "rifle" or work_kind != "" or (player.struggling and _rifle.pistol_motion != null):
+			cancel_weapon_clip()
+		elif freeze_t < 0 and _rifle.pistol_motion == null:
 			var t0 := _weapon_clip_t if _clip_prev >= 0.0 else -1.0
 			_weapon_clip_t += delta * clip_speed
 			var who := "lever" if _rifle.is_lever_action() else ("bolt" if _rifle.is_bolt_action() else "semi")
@@ -696,7 +698,7 @@ func _pose_axe(base: Transform3D) -> void:
 
 
 func equip_weapon(id: String) -> void:
-	assert(id in WeaponPresentation.IDS)
+	assert(id in WeaponPresentation.IDS or id == RifleDB.PISTOL)
 	cancel_weapon_clip(); weapon_id = id
 	_fire_t = -1.0
 	if _rifle != null:
@@ -709,10 +711,23 @@ func weapon_busy() -> bool:
 ## Presentation only: existing inventory remains the owner of each fired round.
 var clip_speed := 1.0   # < 1 slows a weapon clip (wolf-fur mittens fumble the reload); foley keys on clip fraction so it stays in step
 func play_weapon_clip(clip: String, speed := 1.0) -> bool:
-	if mode != "rifle" or work_kind != "" or _fire_t >= 0 or player.dead or player.ui_open: return false
+	var pistol := _rifle.pistol_motion != null
+	var recoil_busy := _fire_t >= 0 and (not pistol or _fire_t < ServicePistolMotion.FIRE_S)
+	if mode != "rifle" or work_kind != "" or recoil_busy or player.dead or player.ui_open: return false
+	if pistol and player.struggling: return false
 	if _rifle.clip_length(clip) <= 0: return false
+	if pistol: raise_now("rifle")
 	_weapon_clip = clip; _weapon_clip_t = 0.0; _clip_prev = 0.0; clip_speed = speed
 	return true
+
+
+## GameWorld owns the pistol's reload clock and commits its ammo on this same timeline.
+func advance_pistol_reload(time: float) -> void:
+	var before := _weapon_clip_t
+	_weapon_clip_t = time
+	for event in ServicePistolMotion.RELOAD_FOLEY.get(_weapon_clip, []):
+		if before < float(event[0]) and time >= float(event[0]):
+			mech.emit(String(event[1]))
 
 func cancel_weapon_clip() -> void:
 	_weapon_clip = ""; _weapon_clip_t = 0.0
@@ -728,7 +743,16 @@ func _bolt_weapon_basis() -> Basis:
 	return Basis(x,z.cross(x),z)
 
 func _pose_rifle(base: Transform3D) -> void:
-	if _rifle.weapon_id != weapon_id or (_rifle.is_v3() and _rifle.fit_sig != RifleDB.fit_sig(weapon_id)): equip_weapon(weapon_id)
+	if _rifle.weapon_id != weapon_id:
+		equip_weapon(weapon_id)
+	elif _rifle.is_v3() and _rifle.fit_sig != RifleDB.fit_sig(weapon_id):
+		if _rifle.pistol_motion != null:
+			_rifle.set_weapon(weapon_id)
+		else:
+			equip_weapon(weapon_id)
+	if _rifle.pistol_motion != null:
+		_pose_pistol(base)
+		return
 	var ak := player.aim_k
 	var kick := 0.0
 	if _fire_t >= 0:
@@ -842,6 +866,77 @@ func _pose_rifle(base: Transform3D) -> void:
 	# a hand on the moving magazine stays exactly on it: no wrist clamp while it holds it
 	_aim_sleeve(_sl_l,_left.transform,Vector3.ZERO,base*Vector3(-.46,-.58,.28),null,CLAMP_MAX*(1.0-left_mix) if left_grip=="Magazine" else -1.0)
 	_flash.position = _rifle.socket_transform("Muzzle").origin
+
+func _pose_pistol(base: Transform3D) -> void:
+	var clip := "idle"
+	var time := 0.0
+	var reloading := _weapon_clip != ""
+	var firing := not reloading and _fire_t >= 0.0 and _fire_t < ServicePistolMotion.FIRE_S and _kick > 0.5
+	if reloading:
+		clip = _weapon_clip
+		time = _weapon_clip_t
+	elif firing:
+		clip = "fire"
+		time = _fire_t
+	_rifle.pistol_empty = pistol_empty
+	_rifle.sample(clip, time)
+	var tilt := 0.0
+	var seat := 0.0
+	if reloading:
+		tilt = ServicePistolMotion.ease_between(time, 0.0, ServicePistolMotion.REACH_S) * (1.0 - ServicePistolMotion.ease_between(time, ServicePistolMotion.SEAT_S + 0.04, _rifle.clip_length(clip)))
+		seat = ServicePistolMotion.ease_between(time, ServicePistolMotion.SEAT_S - 0.025, ServicePistolMotion.SEAT_S + 0.015) * (1.0 - ServicePistolMotion.ease_between(time, ServicePistolMotion.SEAT_S + 0.015, ServicePistolMotion.SEAT_S + 0.085))
+	var aim := player.aim_k * (1.0 - tilt)
+	var recovery := 0.0
+	if firing:
+		recovery = ServicePistolMotion.ease_between(time, 0.0, 0.026) * (1.0 - ServicePistolMotion.ease_between(time, 0.026, ServicePistolMotion.FIRE_S))
+	var hip := Vector3(0.110, -0.234, -0.400)
+	var sights := Vector3(0.0, -_rifle.aim_height(), -0.485)
+	var suppressed := _rifle.pistol_suppressed
+	var reload_position := Vector3(-0.037, 0.087, -0.050) if suppressed else Vector3(-0.054, 0.105, -0.026)
+	var origin := hip.lerp(sights, aim) + reload_position * tilt + Vector3.BACK * (0.022 * recovery) + Vector3.UP * (0.004 * seat)
+	var pitch := deg_to_rad(-11.0 * (1.0 - aim) + (13.0 if suppressed else 18.0) * tilt + 8.5 * recovery + 1.5 * seat)
+	var yaw := deg_to_rad(7.0 * (1.0 - aim) + (8.0 if suppressed else 14.0) * tilt)
+	var cant := deg_to_rad((19.0 if suppressed else 27.0) * tilt)
+	var weapon := base * Transform3D(Basis.from_euler(Vector3(pitch, yaw, cant)), origin)
+	_rifle.transform = weapon
+	_ak = aim
+
+	# Palm centres are in the pistol's grip frame. The hand rig's -Z points toward the fingers.
+	var shell := 0.003 if glove_item in GLOVES else 0.0
+	var right_basis := Basis(Vector3.DOWN, Vector3.RIGHT, Vector3.BACK)
+	var left_basis := Basis(Vector3.UP, Vector3.LEFT, Vector3.BACK)
+	var right_palm := Vector3(0.027 + shell, -0.007, 0.012)
+	var left_palm := Vector3(-0.028 - shell, -0.016, -0.007)
+	_right.transform = weapon * Transform3D(right_basis, right_palm - right_basis * PALM)
+	var press := (1.0 - ServicePistolMotion.ease_between(time, 0.022, 0.121)) if firing else 0.0
+	_right.pose("Trigger", "PistolFire", press)
+	var support := weapon * Transform3D(left_basis, left_palm - left_basis * PALM)
+	var handoff := 0.0
+	var thumb_release := 0.0
+	if reloading:
+		handoff = ServicePistolMotion.ease_between(time, 0.03, ServicePistolMotion.REACH_S)
+		var hand_return := ServicePistolMotion.RELEASE_S - 0.025 if clip == "reload_empty" else ServicePistolMotion.TACTICAL_S - 0.06
+		handoff *= 1.0 - ServicePistolMotion.ease_between(time, ServicePistolMotion.SEAT_S, hand_return)
+		if clip == "reload_empty":
+			thumb_release = ServicePistolMotion.ease_between(time, ServicePistolMotion.SEAT_S + 0.065, ServicePistolMotion.RELEASE_S) * (1.0 - ServicePistolMotion.ease_between(time, ServicePistolMotion.RELEASE_S + 0.04, ServicePistolMotion.EMPTY_S - 0.07))
+	var mag_socket := _rifle.socket_transform("MagazineHand")
+	var mag_turn := mag_socket.basis * _rifle.resting_socket_transform("MagazineHand").basis.inverse()
+	var mag_basis := (mag_turn * weapon.basis * left_basis).orthonormalized()
+	var mag_palm := mag_socket.origin + mag_turn * weapon.basis * Vector3(-0.016 - shell, 0.018, 0.006)
+	var mag_hold := Transform3D(mag_basis, mag_palm - mag_basis * PALM)
+	_left.transform = support.interpolate_with(mag_hold, handoff)
+	_left.position += weapon.basis * (Vector3(-0.037, -0.012, 0.0) * sin(PI * handoff) + Vector3(-0.008, 0.016, -0.014) * thumb_release)
+	_left.pose("ForeGrip", "Magazine", handoff, 0.1 * sin(PI * handoff))
+	_aim_sleeve(_sl_r, _right.transform, Vector3.ZERO, Vector3.ZERO, null, 6.0)
+	_aim_sleeve(_sl_l, _left.transform, Vector3.ZERO, Vector3.ZERO, null, 8.0 * (1.0 - handoff))
+	if glove_item != "wolf_mitts":
+		var index_rest := Vector3(0.022 + shell, 0.030, -0.063)
+		var index_press := Vector3(0.006, 0.012, -0.054)
+		_right.aim_digit("index", _rifle.global_transform * index_rest.lerp(index_press, press), _rifle.global_basis * Vector3(0.9, 0.4, 0.0))
+		if thumb_release > 0.0:
+			_left.aim_digit("thumb", _rifle.global_transform * Vector3(-0.021 - shell, 0.031, -0.012), _rifle.global_basis * Vector3(-0.9, 0.5, 0.0), thumb_release)
+	_flash.position = _rifle.socket_transform("Muzzle").origin
+
 
 ## ---- v3 hand placement on the real wood (weapon mesh cross-sections) + finger-curl wrap.
 func _model_vm() -> Transform3D:
