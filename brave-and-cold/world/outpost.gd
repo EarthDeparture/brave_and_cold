@@ -477,6 +477,22 @@ func outfit_at(x: float, z: float) -> String:
 	return "medic" if hsh < (0.55 if near_med else 0.15) else "soldier"
 
 
+## W18 O6: named places. Walking into one the first time puts its name on screen (TLD's location card).
+## Camp centre = the compound (frame 240, 70), radius about the fence line; the radar hut on its knoll.
+func landmarks() -> Array:
+	var out: Array = []
+	out.append({"id": "northwind", "name": "Camp Northwind", "sub": "Airfield  •  abandoned", "pos": world_xz(240.0, 70.0), "r": 105.0})
+	var rd: Dictionary = site.get("radar", {})
+	if rd.has("pos"):
+		out.append({"id": "ridge_radar", "name": "Ridge Radar", "sub": "Northwind  •  the red light", "pos": Vector2(float(rd["pos"][0]), float(rd["pos"][1])), "r": 45.0})
+	return out
+
+
+func radar_pos() -> Vector2:
+	var rd: Dictionary = site.get("radar", {})
+	return Vector2(float(rd["pos"][0]), float(rd["pos"][1])) if rd.has("pos") else Vector2.INF
+
+
 ## Fixed sleepers (wake on noise / proximity like the town's) placed by room, and a few wanderers on the strip.
 func garrison_spots() -> Dictionary:
 	var sl: Array[Vector3] = []

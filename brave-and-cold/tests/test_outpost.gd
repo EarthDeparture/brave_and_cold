@@ -267,6 +267,16 @@ func run() -> void:
 		if o.outfit_at(q.x, q.y) == "medic": medics += 1
 	check(medics >= 12 and medics <= 34, "around the field hospital about half are medics (%d / 40)" % medics)
 	var gsp: Dictionary = o.garrison_spots()
+	check(not w.garrison_seeded, "the garrison is not in the population at new game")
+	var n_before: int = w.pop.specials.size()
+	var pp1: Vector3 = w.player.position
+	var near_c := o.world_xz(240.0, 70.0 - 600.0)
+	w.player.position = Vector3(near_c.x, w.player.ground_at(near_c.x, near_c.y), near_c.y)
+	w._tick_discover(0.0, true)
+	check(w.garrison_seeded and w.pop.specials.size() == n_before + (gsp.sleepers as Array).size(), "it joins when the player comes near the camp")
+	w._tick_discover(0.0, true)
+	check(w.pop.specials.size() == n_before + (gsp.sleepers as Array).size(), "exactly once")
+	w.player.position = pp1
 	var placed := 0
 	for q: Vector3 in gsp.sleepers:
 		for s0: Vector3 in w.pop.specials:
@@ -310,5 +320,45 @@ func run() -> void:
 	w.rifle_up = false
 	w.inv = old_inv
 	check(hq != null and (hq.stock["strongbox"] as StorageChest).count("service_9") == 1, "the CO's pistol is in the HQ strongbox")
+	# ---- O6: discovery card + the lookout's note toward the red light
+	var lms: Array = o.landmarks()
+	check(lms.size() == 2, "two named places: the camp and the ridge radar")
+	var pp0: Vector3 = w.player.position
+	w.discovered.clear()
+	w._tick_discover(0.0, true)
+	check(not w.discovered.has("northwind"), "no card where nothing is")
+	var cp: Vector2 = lms[0].pos
+	w.player.position = Vector3(cp.x, w.player.ground_at(cp.x, cp.y), cp.y)
+	w._tick_discover(0.0, true)
+	check(w.discovered.has("northwind") and w.hud.place_card_name() == "Camp Northwind", "walking into the camp names it on screen")
+	w.hud.place_card("", ""); w._tick_discover(0.0, true)
+	check(w.hud.place_card_name() == "", "only once")
+	check((JSON.parse_string(JSON.stringify(w._save_data())) as Dictionary).get("discovered", {}).has("northwind"), "discoveries are saved")
+	w.player.position = pp0
+	var sc: MeshInstance3D = w.opening.spotter_card
+	check(sc != null, "a note is taped to the lookout window")
+	if sc != null:
+		var rp2: Vector2 = o.radar_pos()
+		var to_r := Vector2(rp2.x, rp2.y) - Vector2(w.fire_lookout.global_position.x, w.fire_lookout.global_position.z)
+		var to_c := Vector2(sc.global_position.x, sc.global_position.z) - Vector2(w.fire_lookout.global_position.x, w.fire_lookout.global_position.z)
+		check(to_r.normalized().dot(to_c.normalized()) > 0.85, "on the pane that faces the red light (dot %.2f)" % to_r.normalized().dot(to_c.normalized()))
+		var b_txt: String = w.opening.spotter_text()
+		var brg := fposmod(rad_to_deg(atan2(to_r.x, -to_r.y)), 360.0)
+		check(b_txt.contains("%03.0f°" % brg), "the note's bearing is the real one (%03.0f°)" % brg)
+		# reachable: some standing spot in the room (clear of walls and furniture, 0.3 m body) within the 2.1 m reach
+		var cl: Vector3 = w.fire_lookout.to_local(sc.global_position)
+		var blocks: Array[Rect2] = [Rect2(-2.225, -2.0, 1.25, 2.0), Rect2(0.50, -1.70, 1.80, 0.70), Rect2(1.375, 1.47, 1.05, 0.36), Rect2(-1.95, 0.9, 0.6, 0.6)]
+		var reach := 99.0
+		for ix in range(-24, 25):
+			for iz in range(-19, 20):
+				var sp := Vector2(ix * 0.1, iz * 0.1)
+				if absf(sp.x) > 2.3 or absf(sp.y) > 1.8: continue
+				var hit := false
+				for rb: Rect2 in blocks:
+					if rb.grow(0.3).has_point(sp): hit = true
+				if not hit: reach = minf(reach, Vector3(sp.x, FireLookout.DECK_Y, sp.y).distance_to(cl))
+		check(reach < 1.95, "the note is in reach of a standing player (%.2f m)" % reach)
+		var acts: Array = w.opening.actions().filter(func(x: Dictionary) -> bool: return String(x.text).contains("taped"))
+		check(acts.size() == 1, "and it can be read")
 	print("OUTPOST_TEST checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures else 0)

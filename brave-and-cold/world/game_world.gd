@@ -15,6 +15,12 @@ var weather := Weather.new()
 var snowfall: SnowFall
 var understory: ForestUnderstory
 var outpost: Outpost   # W18 O1: remote airfield outpost (graybox)
+var discovered := {}   # W18 O6: landmark id -> day first reached (location card shows once)
+## W18 O6: Camp Northwind's garrison joins the population the first time the player comes within GARRISON_SEED_R,
+## not at new game: the town's first-week waves stay the only infected at the start, and nothing far away costs a slot.
+var garrison_seeded := true
+const GARRISON_SEED_R := 650.0
+var _disc_t := 0.0
 var weather_presentation: Node3D
 var road: RoadNet
 var huts: Array = []
@@ -505,9 +511,12 @@ func _ready() -> void:
 		var osv: Dictionary = sv.get("outpost_interiors", {}) if loading else {}
 		if loading and sv.has("outpost_hq") and not osv.has("hq"): osv["hq"] = sv["outpost_hq"]   # W18 O4b saves
 		for bi: OutpostHQ in outpost.interiors:
-			bi.build_stock(self, osv.get(bi.building_id, {}))
-			for o3: Opening in bi.openings: o3.event.connect(_on_opening_event)
+			bi.build_stock(self, osv.get(bi.building_id, {}))   # openings are wired with the other colliders in _build_huts
 		player.walk_ribbons.append_array(outpost.ribbons)
+		if loading:
+			discovered = (sv.get("discovered", {}) as Dictionary).duplicate()
+			# saves from before the flag: the O5a build seeded the garrison at new game; look for its sleepers
+			garrison_seeded = bool(sv["garrison_seeded"]) if sv.has("garrison_seeded") else _garrison_present(sv)
 		await _ls("outpost.build")
 	await _build_huts()
 	await _ls("_build_huts")
@@ -552,10 +561,7 @@ func _ready() -> void:
 			await _ls("_spawn_bearsintopts.getb")
 		if not loading:
 			if not opening_state.enabled: _populate(int(opts.get("zombies", 700)), home)
-			if outpost != null and int(opts.get("zombies", 250)) > 0:   # W18 O5: Camp Northwind's garrison (saved like any sleeper / virtual)
-				var gs0: Dictionary = outpost.garrison_spots()
-				for q: Vector3 in gs0.sleepers: pop.add_special(q)
-				for q: Vector3 in gs0.wanderers: pop.add_virtual(q)
+			garrison_seeded = outpost == null or int(opts.get("zombies", 250)) <= 0   # W18 O6: seeded on approach, see _tick_discover
 			if opts.has("horde"):   # dev: a horde of N, hordedist m ahead (default 180)
 				var hf := Vector2(-sin(deg_to_rad(float(opts.get('yaw', 0.0)))), -cos(deg_to_rad(float(opts.get('yaw', 0.0)))))
 				pop.spawn_horde(Vector2(player.position.x, player.position.z) + hf * float(opts.get('hordedist', 180.0)), int(opts['horde']))
@@ -977,6 +983,7 @@ func _process(delta: float) -> void:
 	if prof_on: _pm('weather_sky')
 	pop.tick(delta)
 	_tick_draw(delta)
+	_tick_discover(delta)
 	if prof_on: _pm('pop_tick')
 	_attack_cd = maxf(0.0, _attack_cd - delta)
 	Carcass.wind_dir = weather.wind_dir
@@ -2949,6 +2956,39 @@ func _select_firearm(id: String, none_msg: String) -> void:
 	_draw_t = 0.45 if was_up else 0.12
 
 
+func seed_garrison() -> void:
+	garrison_seeded = true
+	if outpost == null or pop == null: return
+	var gs0: Dictionary = outpost.garrison_spots()
+	for q: Vector3 in gs0.sleepers: pop.add_special(q)
+	for q: Vector3 in gs0.wanderers: pop.add_virtual(q)
+
+
+func _garrison_present(sv: Dictionary) -> bool:
+	if outpost == null: return true
+	var c := outpost.world_xz(240.0, 70.0)
+	for q in sv.get("sleepers", []):
+		if q is Array and (q as Array).size() >= 3 and Vector2(float(q[0]), float(q[2])).distance_to(c) < 300.0: return true
+	return false
+
+
+## Twice a second: first arrival at a named place shows its card (only once per save).
+func _tick_discover(delta: float, force: bool = false) -> void:
+	_disc_t -= delta
+	if (_disc_t > 0.0 and not force) or outpost == null or player == null or player.dead:
+		return
+	_disc_t = 0.5
+	var p := Vector2(player.position.x, player.position.z)
+	if not garrison_seeded and p.distance_to(outpost.world_xz(240.0, 70.0)) < GARRISON_SEED_R:
+		seed_garrison()
+	for lm: Dictionary in outpost.landmarks():
+		if discovered.has(lm.id) or p.distance_to(lm.pos) > float(lm.r):
+			continue
+		discovered[lm.id] = clock.day if clock != null else 0
+		if hud != null: hud.place_card(String(lm.name), String(lm.sub))
+		break
+
+
 func _tick_draw(delta: float) -> void:
 	if _draw_pending == '':
 		return
@@ -4676,6 +4716,8 @@ func _save_data() -> Dictionary:
 		var oi := {}
 		for bi: OutpostHQ in outpost.interiors: oi[bi.building_id] = bi.state_dict()
 		d["outpost_interiors"] = oi
+		d["discovered"] = discovered.duplicate()
+		d["garrison_seeded"] = garrison_seeded
 	if town_life!=null:d["town_life"]=town_life.to_dict()
 	d["rooms"]=rooms.map(func(r:Dictionary)->float:return (r.climate as RoomClimate).room_c)
 	d["forage"]=forage.map(func(f:ForageNode)->bool:return f.harvested)

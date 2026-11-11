@@ -63,6 +63,8 @@ var _ui: Control
 var _fx: ColorRect
 var _fx_mat: ShaderMaterial
 var _msgs: Array = []     # [{t, text}]
+var _place := {}          # W18 O6: {name, sub, t} the location card on first entry
+const PLACE_LIFE := 6.5
 var _flash := 0.0
 var _last_hp := 100.0
 var _t := 0.0
@@ -102,6 +104,14 @@ func say(msg: String) -> void:
 		_msgs.pop_front()
 
 
+func place_card(name: String, sub: String) -> void:
+	_place = {"name": name, "sub": sub, "t": 0.0}
+
+
+func place_card_name() -> String:
+	return String(_place.get("name", ""))
+
+
 func _unhandled_key_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_F3:
@@ -120,6 +130,9 @@ func _process(delta: float) -> void:
 		_th_a = move_toward(_th_a, 1.0, delta * 5.0)
 	else:
 		_th_a = move_toward(_th_a, 0.0, delta * 3.0)
+	if not _place.is_empty():
+		_place["t"] = float(_place["t"]) + delta
+		if float(_place["t"]) > PLACE_LIFE: _place = {}
 	for m in _msgs:
 		m["t"] += delta
 	while not _msgs.is_empty() and float(_msgs[0]["t"]) > MSG_LIFE:
@@ -138,7 +151,7 @@ func _process(delta: float) -> void:
 	# is animating: hold ring, aim blend, hit marker, damage flash, struggle, sleep or death.
 	if Settings.show_fps: _fps_tick(delta)
 	_redraw_t += delta
-	var live := action_t >= 0.0 or (aim_k > 0.0 and aim_k < 1.0) or _flash > 0.0 or player.struggling or player.dead or sleep_fade > 0.0 or Time.get_ticks_msec() - hit_ms < 600
+	var live := not _place.is_empty() or action_t >= 0.0 or (aim_k > 0.0 and aim_k < 1.0) or _flash > 0.0 or player.struggling or player.dead or sleep_fade > 0.0 or Time.get_ticks_msec() - hit_ms < 600
 	if live or _redraw_t >= 1.0 / 30.0:
 		_redraw_t = 0.0
 		_ui.queue_redraw()
@@ -176,6 +189,7 @@ func _draw_ui() -> void:
 	if show_monitor:
 		_draw_monitor(sz, k)
 	_draw_messages(sz, k)
+	_draw_place(sz, k)
 	_draw_radio(sz, k)
 	_draw_actions(sz, k)
 	_draw_crosshair(sz, k)
@@ -277,6 +291,30 @@ func _draw_messages(sz: Vector2, k: float) -> void:
 		var m: Dictionary = _msgs[n - 1 - i]
 		var a := clampf((MSG_LIFE - float(m["t"])) / 2.0, 0.0, 1.0)
 		DZ.text(_ui, String(m["text"]), Vector2(24.0 * k, base - i * lh), int(16.0 * k), Color(0.95, 0.85, 0.45, a))
+
+
+## Centred in the upper third, fades in, holds, fades out; a thin rule between the name and the line under it.
+func _draw_place(sz: Vector2, k: float) -> void:
+	if _place.is_empty():
+		return
+	var t := float(_place["t"])
+	var a := clampf(t / 1.2, 0.0, 1.0) * clampf((PLACE_LIFE - t) / 1.8, 0.0, 1.0)
+	a = a * a * (3.0 - 2.0 * a)
+	if a <= 0.0:
+		return
+	var nm := String(_place["name"]).to_upper()
+	var fs := int(34.0 * k)
+	var y := sz.y * 0.27
+	var w := DZ.text_w(nm, fs)
+	DZ.text(_ui, nm, Vector2((sz.x - w) * 0.5 + 1.5 * k, y + 1.5 * k), fs, Color(0, 0, 0, 0.45 * a))
+	DZ.text(_ui, nm, Vector2((sz.x - w) * 0.5, y), fs, Color(0.93, 0.92, 0.88, a))
+	var rw := maxf(w * 0.55, 120.0 * k) * clampf(t / 1.6, 0.0, 1.0)
+	_ui.draw_rect(Rect2(Vector2((sz.x - rw) * 0.5, y + 14.0 * k), Vector2(rw, maxf(1.0, k))), Color(0.93, 0.92, 0.88, 0.55 * a))
+	var sub := String(_place["sub"])
+	if sub != "":
+		var fs2 := int(15.0 * k)
+		var w2 := DZ.text_w(sub, fs2)
+		DZ.text(_ui, sub, Vector2((sz.x - w2) * 0.5, y + 38.0 * k), fs2, Color(0.80, 0.80, 0.76, 0.85 * a))
 
 
 func _draw_actions(sz: Vector2, k: float) -> void:

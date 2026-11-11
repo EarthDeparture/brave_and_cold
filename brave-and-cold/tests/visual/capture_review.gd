@@ -236,6 +236,27 @@ func run() -> void:
 	if want("lookout_inside"):
 		setup_time(17.8, Weather.S.FLURRY)
 		view(w.opening.home_point(Vector3(.40, Player.EYE, .25)), w.opening.home_point(Vector3(-1.45, .70, 1.05)), 72); await shot("lookout_inside")
+	if want("place_card") and w.outpost != null:   # W18 O6: the location card, seen from inside the gate
+		setup_time(15.5, Weather.S.CLOUDY, true)
+		var op3: Outpost = w.outpost
+		var e3 := op3.world_xz(262.0, 34.0)
+		var t3 := op3.world_xz(240.0, 70.0)
+		w.player.position = Vector3(e3.x, w.player.ground_at(e3.x, e3.y), e3.y)
+		view(Vector3(e3.x, w.player.ground_at(e3.x, e3.y) + Player.EYE, e3.y), Vector3(t3.x, w.player.ground_at(t3.x, t3.y) + 3.0, t3.y), 70)
+		w.hud.place_card("Camp Northwind", "Airfield  •  abandoned")
+		await frames(150); await shot("place_card")
+	if want("lookout_spotter") and w.outpost != null:   # W18 O6: the window that faces the red light
+		setup_time(13.0, Weather.S.CLOUDY)
+		var fl2: FireLookout = w.fire_lookout
+		var rp: Vector2 = w.outpost.radar_pos()
+		var dl: Vector3 = fl2.to_local(Vector3(rp.x, fl2.global_position.y, rp.y))
+		var dir2 := Vector2(dl.x, dl.z).normalized()
+		view(w.opening.home_point(Vector3(-dir2.x * 0.6, Player.EYE, -dir2.y * 0.6)), w.opening.home_point(Vector3(dir2.x * 2.4, 0.85, dir2.y * 2.4)), 68)
+		await frames(4); await shot("lookout_spotter")
+		var scp: Vector3 = w.opening.spotter_card.global_position
+		var inn: Vector3 = w.opening.spotter_card.global_basis.z
+		view(scp + inn * 1.3 + Vector3(0.25, 0.3, 0.0), scp, 55)
+		await frames(4); await shot("lookout_spotter_near")
 	if want("cabin_night"):
 		var cn: Cabin = w.cabins[1]
 		setup_time(22.0, Weather.S.SNOW)

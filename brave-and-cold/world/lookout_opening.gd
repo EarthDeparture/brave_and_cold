@@ -39,6 +39,7 @@ var water: PreparedWater:
 var water_label:Label3D
 var kettle_steam:GPUParticles3D
 var city_letter:Node3D
+var spotter_card:MeshInstance3D   # W18 O6: taped to the pane that faces the outpost's red light
 var repair_stock:Node3D
 var bottle_stock:Node3D
 var cooking: CookBatch:
@@ -124,6 +125,7 @@ func build(w: Node3D, assignment: LookoutAssignment, saved: Dictionary = {}) -> 
 	if saved.is_empty():
 		for pair:Array in [["clean_water",2],["empty_bottle",2],["whetstone",1],["sewing_kit",1],["rag",4],["cordage",2]]:pantry.put(pair[0],pair[1],1,0)
 	city_letter=(load("res://assets/city_letter/city_letter.glb") as PackedScene).instantiate();tower.add_child(city_letter);city_letter.position=Vector3(.55,FireLookout.DECK_Y+.907,-1.28);city_letter.rotation.y=-.15
+	_build_spotter_card(tower)
 	repair_stock=Node3D.new();tower.add_child(repair_stock);repair_stock.position=Vector3(1.9,FireLookout.DECK_Y+.70,1.43)
 	for id:String in ["whetstone","sewing_kit"]:
 		var n:Node3D=(load("res://assets/maintenance/"+id+".glb") as PackedScene).instantiate();n.name=id;repair_stock.add_child(n);n.position.x=-.13 if id=="whetstone" else .12
@@ -338,6 +340,7 @@ func actions() -> Array:
 	var desk := home_point(Vector3(.95,.88,-1.35))
 	out.append(_action(desk, "Read service log", read_log))
 	out.append(_action(city_letter.global_position,"Read Elise’s city letter",read_city_letter,0,.025))
+	if spotter_card!=null:out.append(_action(spotter_card.global_position,"Read the note taped to the window",read_spotter_card,0,.03))
 	out.append(_action(charger_model.global_position+Vector3.UP*.1,("Dock walkie to charge" if state.walkie_carried else "Take walkie")+" • %d%%"%state.walkie_percent(),toggle_walkie_dock,0,.03))
 	var radio := speaker.global_position
 	out.append(_action(radio, "Turn receiver off" if state.receiver_on else "Turn receiver on", toggle_receiver))
@@ -580,6 +583,36 @@ func _update_stock() -> void:
 	_stock_label.text = "PROVISIONS • %d tins / %d pouches\nFIREWOOD • %d" % [beans,jerky,maxi(wood_left,0)]
 	if other>0 or overflow>0: _stock_label.text += "\n%d other items%s" % [other," • extra stock stored" if overflow>0 else ""]
 
+## The pane that faces the radar, from panes a standing player can reach (the bed, stove, desk and rack fill
+## parts of the walls; a card over the bed would be out of reach). [point on the glass, inward normal].
+const SPOTTER_PANES := [[Vector2(-2.62,.38),Vector2(1,0)],[Vector2(-.55,-2.12),Vector2(0,1)],[Vector2(.75,-2.12),Vector2(0,1)],[Vector2(1.9,-2.12),Vector2(0,1)],
+	[Vector2(2.62,-1.2),Vector2(-1,0)],[Vector2(2.62,0.0),Vector2(-1,0)],[Vector2(2.62,1.0),Vector2(-1,0)],[Vector2(1.05,2.12),Vector2(0,-1)],[Vector2(-1.0,2.12),Vector2(0,-1)]]
+func _build_spotter_card(tower:FireLookout)->void:
+	if world.get("outpost")==null:return
+	var rp:Vector2=world.outpost.radar_pos()
+	if rp==Vector2.INF:return
+	var dl:Vector3=tower.to_local(Vector3(rp.x,tower.global_position.y,rp.y))
+	var dir:=Vector2(dl.x,dl.z).normalized()
+	var best:Array=SPOTTER_PANES[0];var bd:=-2.0
+	for pn:Array in SPOTTER_PANES:
+		var dd:float=(pn[0] as Vector2).normalized().dot(dir)
+		if dd>bd:bd=dd;best=pn
+	var q:Vector2=best[0];var nn:Vector2=best[1]
+	spotter_card=MeshInstance3D.new();var qm:=QuadMesh.new();qm.size=Vector2(.17,.117);spotter_card.mesh=qm
+	var mat:=StandardMaterial3D.new();mat.albedo_texture=load("res://assets/outpost/spotter_card.png");mat.roughness=.95;mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	spotter_card.material_override=mat;spotter_card.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tower.add_child(spotter_card)
+	spotter_card.position=Vector3(q.x,FireLookout.DECK_Y+1.30,q.y)
+	var n:=Vector3(nn.x,0,nn.y)
+	spotter_card.basis=Basis.looking_at(-n,Vector3.UP).rotated(n,.035)   # quad front (+Z) faces into the room
+func spotter_text()->String:
+	var rp:Vector2=world.outpost.radar_pos()
+	var d:Vector3=Vector3(rp.x,0,rp.y)-world.fire_lookout.global_position
+	var bearing:=fposmod(rad_to_deg(atan2(d.x,-d.z)),360)
+	return "Taped to the glass, in pencil:\n\nRED LIGHT — bearing %03.0f°, about %.1f km. Steady, on all night. That's the radar mast above the army strip at Northwind, the other side of the river.\n\nNo aircraft since Thursday. Nothing on their channel either.\n\nThe track goes down past the hamlet and over the river ice. Their camp is below the ridge, you can't see it from here, only the light.\n\n— M." % [bearing,Vector2(d.x,d.z).length()/1000.0]
+func read_spotter_card()->void:
+	world.audio.play_at("paper_turn",spotter_card.global_position,-12,1,2,8)
+	world.reading.open("A note on the window",spotter_text(),world.player,world.hud)
 func read_city_letter()->void:
 	world.audio.play_at("paper_turn",city_letter.global_position,-12,1,2,8)
 	world.reading.open("From Elise • Sunday",FirstWeekStory.CITY_LETTER,world.player,world.hud)
