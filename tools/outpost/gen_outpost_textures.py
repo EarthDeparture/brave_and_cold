@@ -50,7 +50,7 @@ def corrugated(y0, y1, base, crest, seed, rust_amt):
         rr = runoff(h, W, seed + 3, rust_amt)[..., None] * (smooth_noise(h, W, 64, seed + 4)[..., None] > 0.05)
         a = a * (1 - rr) + np.array([0.36, 0.20, 0.10])[None, None, :] * rr
     alb[y0:y1] = a
-corrugated(0, 512, (92, 99, 70), (140, 146, 112), 11, 0.35)       # olive drab
+corrugated(0, 512, (98, 102, 80), (146, 150, 124), 11, 0.35)       # olive drab
 corrugated(512, 1024, (138, 142, 140), (182, 186, 184), 21, 0.25)  # galvanised
 # plywood siding: painted pale field green, sheet joints + battens, scuffed bottom
 y0, y1 = 1024, 1408; h = y1 - y0

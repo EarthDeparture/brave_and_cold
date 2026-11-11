@@ -27,6 +27,8 @@ var graded_vertices := 0
 var track_graded := 0
 var cleared_checks := 0
 var blocks: Array = []   # OutpostBlock tiles
+var fence_tiles := 0
+var _beacon_t := 0.0
 var ribbons: Array[Node3D] = []   # WalkRibbon3D per track run
 var _mats: Dictionary = {}
 
@@ -444,11 +446,43 @@ static func shared_material(slot: String) -> Material:
 		"Radome":
 			m.albedo_color = Color(0.86, 0.86, 0.83)
 			m.roughness = 0.6
+		"Ice":
+			m.albedo_color = Color(0.56, 0.64, 0.70)
+			m.roughness = 0.05
+			m.metallic_specular = 0.9
+		"Beacon":
+			m.albedo_color = Color(0.5, 0.05, 0.03)
+			m.emission_enabled = true
+			m.emission = Color(1.0, 0.12, 0.05)
+			m.emission_energy_multiplier = 0.0
+		"Olive":
+			m.albedo_color = Color(0.29, 0.31, 0.24)
+			m.roughness = 0.8
+		"Yellow":
+			m.albedo_color = Color(0.58, 0.45, 0.17)   # faded highway-yellow under grime
+			m.roughness = 0.8
+		"White":
+			m.albedo_color = Color(0.78, 0.78, 0.74)
+			m.roughness = 0.6
+		"Red":
+			m.albedo_color = Color(0.48, 0.09, 0.07)
+			m.roughness = 0.7
+		"Rubber":
+			m.albedo_color = Color(0.05, 0.05, 0.05)
+			m.roughness = 0.95
 		_:
 			m.albedo_color = Color(0.02, 0.02, 0.02)
 			m.roughness = 1.0
 	_shared[slot] = m
 	return m
+
+
+## The radar's obstruction light still blinks: a red point on the ridge at night, seen from the lookout.
+func _process(delta: float) -> void:
+	if not _shared.has("Beacon"):
+		return
+	_beacon_t += delta
+	(_shared["Beacon"] as StandardMaterial3D).emission_energy_multiplier = 9.0 if fmod(_beacon_t, 1.6) < 0.35 else 0.0
 
 
 func _skin(n: Node, vis_end: float) -> void:
@@ -534,7 +568,18 @@ func build(terrain: Terrain3D, water: Image = null) -> void:
 		var ls := s1 - s0
 		var ld := d1 - d0
 		if _place_model(id, Vector3(c2.x, y, c2.y), String(b.get("front", "-d"))):
-			_add_tiles(id, s0, s1, d0, d1, y, h)
+			var dc := (d0 + d1) * 0.5
+			var sc := (s0 + s1) * 0.5
+			match id:   # vehicles: solid only where the bodies are (model z = -d)
+				"convoy":
+					_add_tiles(id, sc - 8.6, sc + 0.4, dc - 1.2, dc + 1.2, y, 2.6)
+					_add_tiles(id + "_amb", sc + 2.2, sc + 10.0, dc - 1.2, dc + 1.2, y, 3.0)
+				"grader":
+					_add_tiles(id, sc - 3.8, sc + 4.2, dc - 1.4, dc + 1.4, y, 2.8)
+				"wreck":
+					_add_tiles(id, sc - 5.0, sc + 3.6, dc - 0.8, dc + 0.8, y, 1.8)
+				_:
+					_add_tiles(id, s0, s1, d0, d1, y, h)
 			continue
 		match id:
 			"hangar":
@@ -700,6 +745,24 @@ func _fence_gaps(edge: int) -> Array:
 	return out
 
 
+## A walkers' collider along one unbroken fence run, cut into <= 12 m tiles (zombie 9 m collider cull).
+func _fence_run(a: Vector3, b: Vector3, fh: float) -> void:
+	var d := Vector2(b.x - a.x, b.z - a.z)
+	var L := d.length()
+	if L < 0.5:
+		return
+	var n := maxi(1, int(ceil(L / TILE)))
+	var yw := atan2(-d.y, d.x)
+	for i in n:
+		var c := a.lerp(b, (float(i) + 0.5) / float(n))
+		var t := OutpostBlock.new()
+		t.name = "Fence_%d" % blocks.size()
+		t.setup("fence", Vector3(c.x, minf(a.y, b.y), c.z), yw, Vector2(L / float(n) * 0.5, 0.06), fh)
+		add_child(t)
+		blocks.append(t)
+		fence_tiles += 1
+
+
 ## Graybox chain-link line: posts every 3 m and two rails following the ground. No collider yet (O2).
 func _build_fence(terrain: Terrain3D) -> void:
 	var fc: Dictionary = site["fence"]
@@ -715,6 +778,7 @@ func _build_fence(terrain: Terrain3D) -> void:
 		var length := a.distance_to(b)
 		var steps := maxi(1, int(round(length / 3.0)))
 		var prev := Vector3.INF
+		var run_a := Vector3.INF
 		for k in range(steps + 1):
 			var q := a.lerp(b, float(k) / float(steps))
 			var in_gap := false
@@ -724,12 +788,15 @@ func _build_fence(terrain: Terrain3D) -> void:
 				if v > float(g[key][0]) and v < float(g[key][1]):
 					in_gap = true
 			if in_gap:
+				if prev != Vector3.INF: _fence_run(run_a, prev, fh)
 				prev = Vector3.INF
 				continue
 			var w := world_xz(q.x, q.y)
 			var h: float = terrain.data.get_height(Vector3(w.x, 0, w.y))
 			var p := Vector3(w.x, h, w.y)
 			post_xf.append(Transform3D(Basis(), p + Vector3(0, fh * 0.5 - 0.1, 0)))
+			if prev == Vector3.INF:
+				run_a = p
 			if prev != Vector3.INF:
 				var mid := (prev + p) * 0.5
 				var dv := p - prev
@@ -738,6 +805,8 @@ func _build_fence(terrain: Terrain3D) -> void:
 				for hh in [0.35, fh - 0.15]:
 					rail_xf.append(Transform3D(bs, mid + Vector3(0, hh, 0)))
 			prev = p
+		if prev != Vector3.INF and run_a != Vector3.INF:
+			_fence_run(run_a, prev, fh)
 	var dark := _mat("fence", Color(0.20, 0.21, 0.22), 0.7)
 	for pair in [[post_xf, Vector3(0.09, fh, 0.09), "FencePosts"], [rail_xf, Vector3(0.05, 0.05, 1.0), "FenceRails"]]:
 		var bm := BoxMesh.new()

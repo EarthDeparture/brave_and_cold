@@ -30,7 +30,7 @@ def norm(a):
 def dot(a, b): return sum(x * y for x, y in zip(a, b))
 
 class Bld:
-    def __init__(self, name): self.name = name; self.geo = {}
+    def __init__(self, name, board=True): self.name = name; self.geo = {}; self.board = board; self.ice = True
     def face(self, mat, pts, uvs=None, hint=None):
         """Winding is made to agree with `hint` (the intended outward normal); without one the face points away from
         the building's core (0, 1.5, 0) - right for walls, roofs and snow, so soffits / undersides pass hints."""
@@ -81,6 +81,34 @@ class Bld:
              add(add(c, mul(t, w / 2)), mul(up, h / 2)), add(add(c, mul(t, -w / 2)), mul(up, h / 2))]
         x0, y0, x1, y1 = CELL[cell]
         self.face('Trim', p, [uvpx(x0, y1), uvpx(x1, y1), uvpx(x1, y0), uvpx(x0, y0)], n)
+        if cell == 'window': self.window_dressing(sub(c, mul(n, proud)), n, w, h)
+    def tq(self, c, n, t, a0, a1, b0, b1, mat, uvs, hint):
+        """Quad in a wall's tangent frame: t across, y up, offsets (a: along t, b: up)."""
+        up = [0, 1, 0]; pts = [add(add(c, mul(t, a)), mul(up, bb)) for a, bb in ((a0, b0), (a1, b0), (a1, b1), (a0, b1))]
+        self.face(mat, pts, uvs, hint)
+    def window_dressing(self, c, n, w, h):
+        """Recessed look without a hole: a raised frame ring (front + reveal faces), a sill, and on about a third of
+        the windows a nailed-on plywood sheet, a little skew (abandoned: TLD boards its windows)."""
+        t = norm([n[2], 0.0, -n[0]]); fw, fd = 0.09, 0.06; hw, hh = w / 2 + fw, h / 2 + fw
+        fuv = [uvpx(970, 1670), uvpx(990, 1670), uvpx(990, 1690), uvpx(970, 1690)]
+        f = add(c, mul(n, fd))
+        for a0, a1, b0, b1 in ((-hw, hw, h / 2, hh), (-hw, hw, -hh, -h / 2), (-hw, -w / 2, -h / 2, h / 2), (w / 2, hw, -h / 2, h / 2)):
+            self.tq(f, n, t, a0, a1, b0, b1, 'Trim', fuv, n)
+        for a0, a1, b0, b1, hn in ((-w / 2, w / 2, h / 2, h / 2, [0, -1, 0]), (-w / 2, w / 2, -h / 2, -h / 2, [0, 1, 0])):
+            up = [0, 1, 0]; pts = [add(add(c, mul(t, a0)), mul(up, b0)), add(add(c, mul(t, a1)), mul(up, b0)), add(add(f, mul(t, a1)), mul(up, b0)), add(add(f, mul(t, a0)), mul(up, b0))]
+            self.face('Trim', pts, fuv, hn)
+        for a, hn in ((-w / 2, t), (w / 2, mul(t, -1))):
+            up = [0, 1, 0]; pts = [add(add(c, mul(t, a)), mul(up, -h / 2)), add(add(f, mul(t, a)), mul(up, -h / 2)), add(add(f, mul(t, a)), mul(up, h / 2)), add(add(c, mul(t, a)), mul(up, h / 2))]
+            self.face('Trim', pts, fuv, hn)
+        self.sill(add(c, [0, -h / 2 - fw - 0.03, 0]), n, w + 0.3)
+        k = int(abs(c[0] * 7.31 + c[2] * 3.17 + c[1] * 1.73) * 10) % 3
+        if k == 0 and self.board:
+            ang = math.radians(((int(abs(c[0] * 13.1 + c[2] * 5.3)) % 7) - 3) * 1.2)
+            bw, bh = w / 2 + 0.16, h / 2 + 0.16; bc = add(c, mul(n, fd + 0.03)); up = [0, 1, 0]
+            cs, sn = math.cos(ang), math.sin(ang)
+            pts = [add(add(bc, mul(t, a * cs - bb * sn)), mul(up, a * sn + bb * cs)) for a, bb in ((-bw, -bh), (bw, -bh), (bw, bh), (-bw, bh))]
+            u0 = 20 + (abs(c[0] * 97.0) % 150); y0, y1 = 1540, 1660   # raw weathered sheet (canvas-tan band), not painted siding
+            self.face('Trim', pts, [uvpx(u0, y1), uvpx(u0 + bw * 2 * 40, y1), uvpx(u0 + bw * 2 * 40, y0), uvpx(u0, y0)], n)
     def snow_slab(self, a, b, c, d, th=0.22, over=0.18):
         """Soft snow load on a roof plane a-b-c-d (a,b eave, c,d ridge side): raised top, rounded drooping eave lip."""
         n = norm(cross(sub(b, a), sub(d, a))); down = norm(sub(a, d)); along = norm(sub(b, a))
@@ -141,17 +169,20 @@ class Bld:
             self.wall([a2, b2, b, a], 'olive', hint=[0, 0, sz])
             self.face('Trim', [V(-hx, eave, sz * hz), V(hx, eave, sz * hz), b2, a2], [uvpx(0, 300)] * 4, [0, -1, 0])   # soffit
             if snow: self.snow_slab(*(q))
+            if snow and self.ice: self.icicles(-rx + 0.3, rx - 0.3, ye - 0.14, sz * (rz + 0.02), sz, L * 0.3 + sz)
         for sx in (-1, 1):   # gable fascia (verge boards)
             x = sx * rx; p = [V(x, ye, -rz), V(x, ye, rz), V(x, ridge, 0)]
             self.wall(p, 'olive', hint=[sx, 0, 0])
-    def arch(self, span, rise, length, row, segs=16, ribs=0, snow_frac=0.55, ends=True, end_row=None, axis='z'):
+    def arch(self, span, rise, length, row, segs=16, ribs=0, snow_frac=0.55, ends=True, end_row=None, axis='z', sag=None):
         """Segmental arch (Quonset / Weatherhaven), axis along z (or x), sheets' ribs follow the arc."""
         r = (span * span / 4 + rise * rise) / (2 * rise); cy = rise - r; th0 = math.asin((span / 2) / r)
         angs = [-th0 + 2 * th0 * i / segs for i in range(segs + 1)]
         prof = [(r * math.sin(a), cy + r * math.cos(a)) for a in angs]
         arcl = [abs(a) * r for a in angs]; half = th0 * r
         y0, y1, rh = ROW[row]
-        def P(x, y, z): return V(x, y, z) if axis == 'z' else V(z, y, -x)
+        def P(x, y, z):
+            if sag: y = max(0.0, y) * sag(z) if y > 0 else y
+            return V(x, y, z) if axis == 'z' else V(z, y, -x)
         hl = length / 2
         for i in range(segs):
             (xa, ya), (xb, yb) = prof[i], prof[i + 1]
@@ -203,7 +234,35 @@ class Bld:
             self.face(mat, [ring(a, i) for i in range(segs)], [uvpx(1440, 1470)] * segs, mul(ax, -1))
             self.face(mat, [ring(b, i) for i in range(segs)], [uvpx(1440, 1470)] * segs, ax)
     def windows(self, y, xs, z, n, w=1.0, h=1.0):
-        for x in xs: self.decal(V(x, y, z), n, w, h, 'window'); self.sill(V(x, y - h / 2 - 0.04, z), n, w + 0.15)
+        for x in xs: self.decal(V(x, y, z), n, w, h, 'window')
+    def icicles(self, x0, x1, y, z, sz, seed):
+        """Clustered icicles under an eave line (3-sided spikes): where melt runs off, not an even fringe."""
+        x = x0
+        i = 0
+        while x < x1:
+            i += 1; ph = math.sin(i * 1.7 + seed) + math.sin(i * 0.43 + seed * 2.1)
+            if ph > 0.4:
+                L = 0.10 + 0.40 * (ph - 0.4) * (0.6 + 0.4 * math.sin(i * 5.3)); r = 0.012 + 0.012 * math.sin(i * 3.1) ** 2
+                tip = V(x, y - L, z)
+                ring = [V(x + r * math.cos(a), y, z + r * math.sin(a)) for a in (0.3, 2.4, 4.5)]
+                for k in range(3):
+                    a, b2 = ring[k], ring[(k + 1) % 3]; m = mul(add(a, b2), 0.5)
+                    self.face('Ice', [a, b2, tip], None, [m[0] - x, -0.3, m[2] - z])
+            x += 0.22 + 0.12 * (math.sin(i * 2.3) + 1)
+    # --- props (baked into the building that owns them: no extra draw calls)
+    def barrel(self, p, tipped=False, ang=0.0):
+        if tipped:
+            d = [math.cos(ang) * 0.45, 0, math.sin(ang) * 0.45]
+            self.cyl(add(p, add(mul(d, -1), [0, 0.3, 0])), add(p, add(d, [0, 0.3, 0])), 0.3, 8, 'olive')
+        else:
+            self.cyl(p, add(p, [0, 0.9, 0]), 0.3, 8, 'olive')
+            self.face('Snow', [add(p, [0.27 * math.cos(a), 0.95, 0.27 * math.sin(a)]) for a in [k * math.pi / 4 for k in range(8)]], None, [0, 1, 0])
+    def crate(self, p, s, snow=True):
+        self.box(add(p, [0, s[1] / 2, 0]), s, 'ply', top_row='ply')
+        if snow: self.box(add(p, [0, s[1] + 0.06, 0]), [s[0] * 0.92, 0.12, s[2] * 0.92], 'ply', mat='Snow')
+    def pallet(self, p, rot=False):
+        sx, sz = (1.2, 1.0) if not rot else (1.0, 1.2)
+        self.box(add(p, [0, 0.07, 0]), [sx, 0.14, sz], 'ply', top_row='ply')
 
 def build_mesh(b: Bld):
     objs = []
@@ -215,7 +274,8 @@ def build_mesh(b: Bld):
             for li, uv in zip(poly.loop_indices, fu): uvl.data[li].uv = (float(uv[0]), float(uv[1]))
         if mat not in bpy.data.materials:
             m = bpy.data.materials.new(mat); m.use_nodes = True
-            col = {'Trim': (.6, .6, .55), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03)}[mat]
+            col = {'Trim': (.6, .6, .55), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
+                   'Beacon': (1, .1, .05), 'Olive': (.25, .27, .2), 'Yellow': (.6, .45, .12), 'White': (.8, .8, .76), 'Red': (.5, .08, .06), 'Rubber': (.04, .04, .04)}[mat]
             m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*col, 1)
         me.materials.append(bpy.data.materials[mat])
         for p in me.polygons: p.use_smooth = mat in ('Snow', 'Radome')
@@ -249,10 +309,18 @@ def hangar():
     b.box([1.0, 8.0, hz + 0.6], [0.5, 0.3, 0.4], 'olive')        # flood lamp
     b.decal(V(0, 1.0, -hz), BK, 1.0, 2.0, 'door')
     for x in (-12.6, 12.6): b.decal(V(x * 0.8, 5.0, -hz), BK, 1.1, 0.9, 'vent')
+    # torn-off end-wall sheet: dark hole, the sheet lying bent in the drift below it
+    b.face('Dark', [V(-7.5, 2.4, -hz - 0.02), V(-6.3, 2.4, -hz - 0.02), V(-6.3, 5.2, -hz - 0.02), V(-7.5, 5.2, -hz - 0.02)], None, [0, 0, -1])
+    b.face('Trim', [V(-8.4, 0.15, -hz - 1.0), V(-7.2, 0.25, -hz - 1.4), V(-6.6, 0.75, -hz - 3.9), V(-7.8, 0.6, -hz - 3.6)], [uvpx(300, 520), uvpx(450, 520), uvpx(450, 860), uvpx(300, 860)], [0, 1, 0])
+    for p_, s_ in [((-8.5, 0, hz + 1.6), (1.2, 0.9, 1.0)), ((-8.4, 0.9, hz + 1.6), (1.0, 0.7, 0.8)), ((-6.9, 0, hz + 1.9), (1.0, 0.8, 1.2))]: b.crate(V(*p_), s_)
+    b.pallet(V(9.5, 0, hz + 2.0)); b.pallet(V(9.5, 0.14, hz + 2.0), True)
+    b.barrel(V(11.5, 0, hz + 1.2)); b.barrel(V(12.3, 0, hz + 1.5)); b.barrel(V(11.9, 0, hz + 2.6), True, 0.7)
     return b
 def atc():
     b = Bld('atc'); S, Hb, Hc = 6.0, 8.9, 2.5
     b.box([0, Hb / 2, 0], [S, Hb, S], 'olive', top=False)
+    b.box([0, 1.2, 0], [S + 0.12, 2.4, S + 0.12], 'conc', top=False)   # cast plinth storey
+    b.box([0, 2.45, 0], [S + 0.2, 0.12, S + 0.2], 'conc')
     b.box([0, -0.2, 0], [S + 0.2, 0.6, S + 0.2], 'conc', top=False)
     b.drift(S / 2 + 0.1, S / 2 + 0.1, h=0.6, out=1.5, seed=7.0)
     b.box([0, Hb + 0.1, 0], [S + 1.6, 0.2, S + 1.6], 'conc')     # cab floor slab + catwalk
@@ -293,11 +361,16 @@ def hq():
     b.cyl(V(-8, 4.0, -2.5), V(-8, 6.4, -2.5), 0.18, 8, 'galv'); b.box([-8, 6.5, -2.5], [0.6, 0.06, 0.6], 'galv')   # stove flue
     b.box([6, 4.6, -1.5], [1.2, 0.6, 1.2], 'galv')   # roof vent box
     for x in (-13.2, 13.2): b.box([x, 0.6, D / 2 + 0.5], [1.0, 1.2, 0.6], 'olive')   # electrical cabinets
+    b.crate(V(-4.2, 0, D / 2 + 1.0), (1.2, 0.8, 0.9)); b.crate(V(-4.0, 0.8, D / 2 + 1.0), (0.9, 0.6, 0.7)); b.pallet(V(4.5, 0, D / 2 + 1.4))
     return b
 def garage():
     b = Bld('garage'); L, D, E, Rr = 18.0, 14.0, 5.0, 1.3
     b.gable(L, D, E, Rr, 'olive', 'galv', over=0.4)
-    for x in (-4.3, 4.3): b.decal(V(x, 2.0, D / 2), F, 3.8, 4.0, 'rollup', 0.04)
+    b.decal(V(-4.3, 2.0, D / 2), F, 3.8, 4.0, 'rollup', 0.04)
+    b.decal(V(4.3, 2.65, D / 2), F, 3.8, 2.7, 'rollup', 0.04)   # jammed 1.3 m open: something crawled under
+    b.face('Dark', [V(2.4, 0, D / 2 + 0.02), V(6.2, 0, D / 2 + 0.02), V(6.2, 1.3, D / 2 + 0.02), V(2.4, 1.3, D / 2 + 0.02)], None, [0, 0, 1])
+    for x, z, t in ((-8.0, D / 2 + 1.0, False), (-7.3, D / 2 + 1.1, False), (-7.7, D / 2 + 1.8, False), (5.5, D / 2 + 3.6, True)): b.barrel(V(x, 0, z), t, 1.1)
+    b.crate(V(-1.0, 0.12, D / 2 + 4.2), (1.1, 0.6, 0.8))
     for x in (-4.3, 4.3): b.box([x, 4.15, D / 2 + 0.12], [4.2, 0.3, 0.25], 'olive')   # door headers
     b.decal(V(0, 4.5, D / 2), F, 3.0, 0.55, 'sign_motor')
     b.decal(V(8.2, 1.0, D / 2), F, 1.0, 2.0, 'door')
@@ -334,10 +407,14 @@ def mess():
     for z in (-4, 4): b.decal(V(L / 2, 2.2, z), RX, 1.1, 0.9, 'vent')
     b.cyl(V(-4, 4.0, -2), V(-4, 6.6, -2), 0.2, 8, 'galv'); b.cyl(V(3, 4.0, -2), V(3, 5.6, -2), 0.14, 8, 'galv')
     b.box([L / 2 + 0.8, 0.9, -4], [1.2, 1.8, 2.4], 'olive')   # dumpster / refuse box
+    b.barrel(V(L / 2 + 0.9, 0, -1.8)); b.barrel(V(L / 2 + 1.6, 0, -1.4), True, 2.0)
     return b
-def shelter(name, span, length, rise, axis, sign=True):
+def shelter(name, span, length, rise, axis, sign=True, sag=None):
     b = Bld(name)
-    b.arch(span, rise, length, 'canvas', segs=12, ribs=0, snow_frac=0.5, end_row='canvas', axis=axis)
+    b.arch(span, rise, length, 'canvas', segs=12, ribs=0, snow_frac=0.5, end_row='canvas', axis=axis, sag=sag)
+    if name == 'med1':
+        for k in range(3): b.box([-span / 2 - 1.2, 0.35, -2.0 + k * 1.1], [0.6, 0.12, 1.9], 'canvas', top_row='canvas')   # stretchers left outside
+    if sag: b.crate(V(-9.0, 0, span / 2 + 1.2), (0.9, 0.5, 0.7)); b.crate(V(-8.2, 0, span / 2 + 1.5), (0.7, 0.5, 0.6))
     b.drift((span if axis == 'z' else length) / 2 + 0.25, (length if axis == 'z' else span) / 2 + 0.25, h=0.5, out=1.3, seed=span + length)
     b.box([0, 0.1, 0], [span + 0.4, 0.2, length + 0.4] if axis == 'z' else [length + 0.4, 0.2, span + 0.4], 'conc', top=True)   # plywood floor deck
     if axis == 'z':
@@ -418,13 +495,93 @@ def radar():
     b.face('Snow', [V(*p) for p in capr], None, [0, 1, 0])
     # hut + mast (mast offset like the graybox, local frame)
     b.cyl(V(9, 0, 4), V(9, 40, 4), 0.32, 6, 'galv'); b.box([9, 40.3, 4], [0.5, 0.5, 0.5], 'olive')
+    b.box([9, 40.75, 4], [0.36, 0.36, 0.36], 'olive', mat='Beacon')   # obstruction light: still blinking (on what power?)
     for k in range(3): b.box([9, 10 + 12 * k, 4], [1.6, 0.06, 0.06], 'galv', top=False)
+    return b
+
+# ------------------------------------------------------------------ vehicles (plain paint slots; still low-poly)
+def wheel(b, c, r=0.55, w=0.38, axis='z'):
+    d = [0, 0, w / 2] if axis == 'z' else [w / 2, 0, 0]
+    b.cyl(sub(c, d), add(c, d), r, 10, 'conc', mat='Rubber')
+    b.cyl(add(sub(c, d), mul(d, -0.05)), add(add(c, d), mul(d, 0.05)), r * 0.45, 6, 'conc', mat='Olive', caps=True)
+def truck(b, ox, paint='Olive', ambulance=False, tilt=0.0):
+    """2.5 t cargo truck / box ambulance along +x (cab at +x)."""
+    o = V(ox, 0, 0); W = 2.3
+    def bx(c, sz, m): b.box(add(o, c), sz, 'conc', mat=m)
+    bx([2.9, 1.35, 0], [1.5, 1.0, W - 0.2], paint)            # bonnet
+    bx([1.4, 1.7, 0], [1.6, 1.7, W], paint)                    # cab
+    b.face('Glass', [add(o, V(2.21, 1.9, -1.0)), add(o, V(2.21, 1.9, 1.0)), add(o, V(2.21, 2.45, 1.0)), add(o, V(2.21, 2.45, -1.0))], None, [1, 0, 0])
+    for z in (-W / 2 - 0.01, W / 2 + 0.01): b.face('Glass', [add(o, V(0.9, 1.95, z)), add(o, V(1.9, 1.95, z)), add(o, V(1.9, 2.4, z)), add(o, V(0.9, 2.4, z))], None, [0, 0, z])
+    bx([1.4, 2.62, 0], [1.4, 0.14, W - 0.1], 'Snow'); bx([2.9, 1.9, 0], [1.3, 0.1, W - 0.4], 'Snow')
+    bx([0.0, 0.85, 0], [8.0, 0.25, 1.0], 'Rubber')            # chassis rail
+    if ambulance:
+        bx([-1.6, 1.9, 0], [3.6, 2.3, W + 0.1], 'White')
+        for z in (W / 2 + 0.07, -W / 2 - 0.07):
+            b.face('Red', [add(o, V(-2.0, 1.7, z)), add(o, V(-1.2, 1.7, z)), add(o, V(-1.2, 2.5, z)), add(o, V(-2.0, 2.5, z))], None, [0, 0, z])
+            b.face('Red', [add(o, V(-2.4, 1.95, z)), add(o, V(-0.8, 1.95, z)), add(o, V(-0.8, 2.25, z)), add(o, V(-2.4, 2.25, z))], None, [0, 0, z])
+        bx([-1.6, 3.1, 0], [3.4, 0.16, W - 0.1], 'Snow')
+        b.face('Dark', [add(o, V(-3.42, 0.9, -0.9)), add(o, V(-3.42, 0.9, 0.0)), add(o, V(-3.42, 2.8, 0.0)), add(o, V(-3.42, 2.8, -0.9))], None, [-1, 0, 0])   # rear door ajar
+        b.face('White', [add(o, V(-3.42, 0.9, 0.0)), add(o, V(-4.2, 0.9, 0.75)), add(o, V(-4.2, 2.8, 0.75)), add(o, V(-3.42, 2.8, 0.0))], None, [-0.7, 0, -1])
+    else:
+        bx([-1.7, 1.25, 0], [4.2, 0.7, W], paint)             # cargo bed
+        b.arch(W, 1.1, 4.2, 'canvas', segs=6, ends=True, snow_frac=0.5, axis='x') if False else None
+        r = (W * W / 4 + 1.0) / 2.0; cy = 1.0 - r; th = math.asin(W / 2 / r); prof = [(r * math.sin(-th + 2 * th * i / 6), cy + r * math.cos(-th + 2 * th * i / 6)) for i in range(7)]
+        y0, y1, rh = ROW['canvas']
+        for i in range(6):
+            (za, ya), (zb, yb) = prof[i], prof[i + 1]
+            q = [add(o, V(-3.8, 1.6 + ya, za)), add(o, V(0.4, 1.6 + ya, za)), add(o, V(0.4, 1.6 + yb, zb)), add(o, V(-3.8, 1.6 + yb, zb))]
+            b.face('Trim', q, [uvpx(0, y0 + i / 6 * 128), uvpx(540, y0 + i / 6 * 128), uvpx(540, y0 + (i + 1) / 6 * 128), uvpx(0, y0 + (i + 1) / 6 * 128)], [0, (ya + yb) / 2 - cy, (za + zb) / 2])
+            if 1 <= i <= 4: b.face('Snow', [add(q[0], [0, 0.1, 0]), add(q[1], [0, 0.1, 0]), add(q[2], [0, 0.1, 0]), add(q[3], [0, 0.1, 0])], None, [0, 1, 0])
+        for x in (-3.8, 0.4):
+            pts = [add(o, V(x, 1.6 + y, z)) for z, y in prof]
+            b.face('Trim', pts, [uvpx(100 + z * 60, 1540 + (1.1 - y) * 100) for z, y in prof], [1 if x > 0 else -1, 0, 0])
+    for x in (2.9, -1.2, -2.6):
+        for z in (-W / 2 + 0.05, W / 2 - 0.05):
+            wheel(b, add(o, V(x, 0.55 - (0.25 if (x < 0 and z > 0 and tilt) else 0), z)))
+def convoy():
+    b = Bld('convoy', board=False); b.ice = False
+    truck(b, -4.6)
+    truck(b, 6.0, 'Olive', ambulance=True, tilt=1.0)
+    return b
+def grader():
+    b = Bld('grader', board=False); b.ice = False
+    def bx(c, sz, m): b.box(c, sz, 'conc', mat=m)
+    bx([-2.6, 1.2, 0], [2.2, 1.4, 2.0], 'Yellow'); bx([-0.9, 2.0, 0], [1.4, 1.8, 1.8], 'Yellow')
+    b.face('Glass', [V(-0.19, 1.6, -0.8), V(-0.19, 1.6, 0.8), V(-0.19, 2.7, 0.8), V(-0.19, 2.7, -0.8)], None, [1, 0, 0])
+    bx([1.6, 1.25, 0], [4.4, 0.35, 0.5], 'Yellow'); bx([0.6, 0.45, 0], [0.5, 0.7, 3.6], 'Rubber'); bx([0.6, 0.62, 0], [0.12, 0.6, 3.7], 'Yellow')   # frame + moldboard
+    bx([-0.9, 2.98, 0], [1.5, 0.14, 1.9], 'Snow'); bx([-2.6, 1.98, 0], [2.0, 0.14, 1.8], 'Snow')
+    for x in (-3.2, -1.9, 3.5):
+        for z in (-1.05, 1.05): wheel(b, V(x, 0.62, z), 0.62, 0.45)
+    bx([3.9, 0.9, 0], [0.6, 0.5, 1.0], 'Yellow')
+    return b
+def wreck():
+    """Bush plane on its belly, nosed into the drift, left wing torn, prop bent; transformed as one."""
+    b = Bld('wreck', board=False); b.ice = False
+    def bx(c, sz, m): b.box(c, sz, 'conc', mat=m)
+    bx([1.8, 1.0, 0], [3.0, 1.4, 1.3], 'Red'); bx([-1.2, 1.05, 0], [3.0, 1.2, 1.1], 'Red'); bx([-3.8, 1.15, 0], [2.4, 0.8, 0.7], 'Red')
+    for z, hw in ((-0.66, 0.66), (0.66, 0.66)): b.face('White', [V(-4.9, 0.95, z), V(3.3, 0.95, z), V(3.3, 1.1, z), V(-4.9, 1.1, z)], None, [0, 0, z])
+    bx([1.8, 1.72, 0], [2.8, 0.1, 1.2], 'Snow'); bx([-1.2, 1.7, 0], [2.6, 0.12, 0.9], 'Snow')
+    for z in (-0.66, 0.66): b.face('Glass', [V(1.2, 1.25, z), V(2.9, 1.25, z), V(2.9, 1.65, z), V(1.2, 1.65, z)], None, [0, 0, z])
+    bx([1.6, 1.78, 3.6], [1.8, 0.14, 7.2], 'White'); bx([1.6, 1.88, 3.6], [1.6, 0.08, 6.8], 'Snow')     # right wing
+    b.face('White', [V(0.7, 1.75, -0.7), V(2.5, 1.75, -0.7), V(2.3, 0.15, -4.6), V(0.9, 0.1, -4.4)], None, [0, 1, 0])   # left wing folded down
+    bx([-4.9, 1.9, 0], [0.9, 1.2, 0.1], 'White'); bx([-4.8, 1.3, 0], [0.9, 0.08, 3.0], 'Red')   # fin + tailplane
+    bx([3.4, 1.0, 0], [0.25, 0.5, 0.5], 'Rubber')
+    b.face('Rubber', [V(3.55, 1.0, -0.05), V(3.55, 1.0, 0.05), V(3.75, -0.2, 0.35), V(3.75, -0.25, 0.2)], None, [1, 0, 0])   # bent blades
+    b.face('Rubber', [V(3.55, 1.0, -0.05), V(3.55, 1.0, 0.05), V(3.6, 2.2, 0.15), V(3.6, 2.2, 0.0)], None, [1, 0, 0])
+    for z in (-1.2, 1.2): wheel(b, V(1.8, 0.1, z), 0.35, 0.2)
+    pitch, roll = math.radians(-9), math.radians(7)
+    for mat, g in b.geo.items():
+        for i, (x, y, z) in enumerate(g[0]):
+            y2 = y * math.cos(pitch) + x * math.sin(pitch); x2 = x * math.cos(pitch) - y * math.sin(pitch)
+            y3 = y2 * math.cos(roll) - z * math.sin(roll); z3 = z * math.cos(roll) + y2 * math.sin(roll)
+            g[0][i] = [x2, y3 - 0.35, z3]
+    b.drift(5.0, 1.0, h=0.5, out=1.6, seed=9.0)
     return b
 
 if __name__ == '__main__':
     for fn, budget in [(hangar, 2500), (atc, 2200), (hq, 1800), (garage, 1400), (gen, 900), (lambda: barracks('bar1'), 1400), (lambda: barracks('bar2'), 1400),
                        (mess, 1400), (lambda: shelter('med1', 12.0, 14.0, 3.6, 'z'), 900), (lambda: shelter('med2', 12.0, 14.0, 3.6, 'z', sign=False), 900),
-                       (lambda: shelter('med3', 8.0, 28.0, 3.2, 'x'), 900), (booth, 800), (fuel, 2400), (radar, 3200)]:
+                       (lambda: shelter('med3', 8.0, 28.0, 3.2, 'x', sag=lambda z: 1.0 - 0.62 * math.exp(-((z + 6.0) / 4.5) ** 2)), 1100), (booth, 800), (fuel, 2400), (radar, 3200), (convoy, 2400), (grader, 1200), (wreck, 1200)]:
         export(fn(), budget)
     receipt['_provenance'] = {'generator': 'tools/outpost/gen_outpost_buildings.py', 'blender': bpy.app.version_string, 'license': 'original project-authored',
                               'generator_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}

@@ -168,6 +168,10 @@ func run() -> void:
 				["outpost_med", ow.call(190.0, 92.0, Player.EYE), ow.call(164.0, 103.0, 2.0), 72.0, 12.0, Weather.S.FLURRY],
 				["outpost_yard", ow.call(312.0, 92.0, Player.EYE), ow.call(330.0, 113.0, 2.0), 72.0, 14.5, Weather.S.CLEAR],
 				["outpost_gate", ow.call(392.0, 62.0, Player.EYE), ow.call(366.0, 58.0, 1.8), 70.0, 16.0, Weather.S.CLOUDY],
+				["outpost_wreck", ow.call(34.0, -4.0, Player.EYE), ow.call(50.0, 17.0, 1.0), 68.0, 12.0, Weather.S.CLOUDY],
+				["outpost_convoy", ow.call(378.0, 30.0, Player.EYE), ow.call(394.0, 44.0, 1.4), 70.0, 15.0, Weather.S.CLEAR],
+				["outpost_grader", ow.call(222.0, 8.0, Player.EYE), ow.call(232.0, -4.0, 1.2), 66.0, 13.0, Weather.S.FLURRY],
+				["outpost_night", ow.call(320.0, 60.0, Player.EYE), Vector3(op.site["radar"]["pos"][0], w.player.ground_at(op.site["radar"]["pos"][0], op.site["radar"]["pos"][1]) + 30.0, op.site["radar"]["pos"][1]), 45.0, 22.5, Weather.S.CLEAR],
 				["radar_from_lookout", lo + (Vector3(op.site["radar"]["pos"][0], 0, op.site["radar"]["pos"][1]) - Vector3(lo.x, 0, lo.z)).normalized() * 5.6 + Vector3(0, FireLookout.DECK_Y + Player.EYE, 0), Vector3(op.site["radar"]["pos"][0], w.player.ground_at(op.site["radar"]["pos"][0], op.site["radar"]["pos"][1]) + 14.0, op.site["radar"]["pos"][1]), 22.0, 12.5, Weather.S.CLEAR]]:
 			if not want(v[0]): continue
 			setup_time(v[4], v[5]); view(v[1], v[2], v[3]); await shot(v[0])
