@@ -192,6 +192,7 @@ func acquire(p: Vector3, id: int = -1, kind: int = 0) -> Zombie:
 		z = make_zombie.call(p, sid)
 		if kind != 0:
 			z.activate(p, sid, kind)
+	z.set_outfit(String(outfit_at.call(p.x, p.z)) if outfit_at.is_valid() else "")
 	return z
 
 
@@ -329,6 +330,10 @@ func _spawn_step() -> void:
 		else:
 			cells[bk] = arr2
 		_materialize(v2)
+
+
+## (x, z) -> "" | "soldier" | "medic": who these people were where they turned (the outpost dresses its own)
+var outfit_at: Callable
 
 
 func _materialize(v: Vector3, from_horde: Horde = null, kind: int = -1) -> void:

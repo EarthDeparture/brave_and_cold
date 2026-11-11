@@ -162,7 +162,8 @@ func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, cbs: Array, 
 	_bus = bus
 	bus.register(self)
 	if model_path == MODEL and use_v3:
-		var vp := MODEL_V3 % posmod(seed_value, V3_VARIANTS)
+		_v3_vi = posmod(seed_value, V3_VARIANTS)
+		var vp := MODEL_V3 % _v3_vi
 		if ResourceLoader.exists(vp):
 			model_path = vp
 	_model = (load(model_path) as PackedScene).instantiate()
@@ -852,6 +853,32 @@ func _move(want: float, delta: float) -> void:
 		pos.y = lerpf(pos.y, h, minf(1.0, delta * 14.0))
 	global_position = pos
 	_gait_speed=start.distance_to(Vector2(pos.x,pos.z))/maxf(delta,.0001)
+
+
+## W18: wardrobe swap for a v3 body ("" = its own clothes, "soldier", "medic"). One shared material per
+## (body layout, outfit), so outfits batch like the base tints. Re-applied on every pool acquire.
+static var _outfit_mats: Dictionary = {}
+var outfit := ""
+var _v3_vi := 0   # which body layout this instance loaded (fixed for its life, through pool reuse)
+func set_outfit(o: String) -> void:
+	if not v3 or _model == null or o == outfit:
+		return
+	outfit = o
+	var vi := _v3_vi
+	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		if o == "":
+			mi.material_override = null
+			continue
+		var key := "%d_%s" % [vi, o]
+		if not _outfit_mats.has(key):
+			var path := "res://assets/infected/v3/infected_v3_%d_%s.png" % [vi, o]
+			var base := mi.mesh.surface_get_material(0)
+			if not ResourceLoader.exists(path) or not base is StandardMaterial3D:
+				return
+			var m := (base as StandardMaterial3D).duplicate() as StandardMaterial3D
+			m.albedo_texture = load(path)
+			_outfit_mats[key] = m
+		mi.material_override = _outfit_mats[key]
 
 
 func _apply_coat(id:int)->void:

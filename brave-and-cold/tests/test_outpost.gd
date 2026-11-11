@@ -256,5 +256,34 @@ func run() -> void:
 		var sd2: Dictionary = br.state_dict()
 		check(float((sd2["fire"] as Dictionary).get("fuel_s", (sd2["fire"] as Dictionary).get("fuel", 0.0))) > 0.0 or not (sd2["fire"] as Dictionary).is_empty(), "the stove's fire is saved")
 		check(br.stock.size() == 4, "lockers and footlockers to search")
+	# ---- the garrison: uniforms by place, sleepers by room, wanderers on the strip
+	var inside_c := o.world_xz(300.0, 100.0)
+	var med_c := o.world_xz(164.0, 108.0)
+	var far_c := o.world_xz(900.0, 600.0)
+	check(o.outfit_at(inside_c.x, inside_c.y) != "" and o.outfit_at(far_c.x, far_c.y) == "", "the camp dresses its own dead, the rest of the map does not")
+	var medics := 0
+	for k in 40:
+		var q := med_c + Vector2(float(k % 7) - 3.0, float(k / 7) - 3.0) * 1.3
+		if o.outfit_at(q.x, q.y) == "medic": medics += 1
+	check(medics >= 12 and medics <= 34, "around the field hospital about half are medics (%d / 40)" % medics)
+	var gsp: Dictionary = o.garrison_spots()
+	var placed := 0
+	for q: Vector3 in gsp.sleepers:
+		for s0: Vector3 in w.pop.specials:
+			if s0.distance_to(q) < 0.6: placed += 1; break
+	check((gsp.sleepers as Array).size() >= 14 and placed == (gsp.sleepers as Array).size(), "garrison sleepers placed (%d of %d)" % [placed, (gsp.sleepers as Array).size()])
+	var hq_sleep := 0
+	for q: Vector3 in gsp.sleepers:
+		if hq != null and hq.contains_xz(q.x, q.z): hq_sleep += 1
+	check(hq_sleep >= 3, "lurkers inside the HQ (%d)" % hq_sleep)
+	var zq: Zombie = w.pop.acquire(Vector3(inside_c.x, t.data.get_height(Vector3(inside_c.x, 0, inside_c.y)), inside_c.y), -1, 0)
+	var dressed := zq.outfit != "" and zq.v3
+	var ov := false
+	for mi: MeshInstance3D in zq.find_children("*", "MeshInstance3D", true, false):
+		if mi.material_override != null: ov = true
+	check(dressed and ov, "a body materialised in the camp wears its uniform (%s)" % zq.outfit)
+	var zf: Zombie = w.pop.acquire(Vector3(far_c.x, 0, far_c.y), -1, 0)
+	check(zf.outfit == "", "one materialised far away wears its own clothes")
+	w.pop.park(zq); w.pop.park(zf)
 	print("OUTPOST_TEST checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures else 0)

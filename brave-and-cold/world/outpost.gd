@@ -464,6 +464,39 @@ func _build_hq(pos: Vector3, front: String, id := "hq") -> bool:
 	return true
 
 
+# ---------------------------------------------------------------- population (O5)
+## The camp's garrison: soldiers, with medics around the field hospital. Position-hashed, so the same body is the
+## same person every time it is materialised. Within ~260 m of the compound centre only.
+func outfit_at(x: float, z: float) -> String:
+	var f := frame(x, z)
+	if Vector2(f.x - 240.0, f.y - 70.0).length() > 260.0:
+		return ""
+	var hsh := absf(sin(x * 12.9898 + z * 78.233) * 43758.5453)
+	hsh -= floorf(hsh)
+	var near_med := Vector2(f.x - 164.0, f.y - 108.0).length() < 45.0
+	return "medic" if hsh < (0.55 if near_med else 0.15) else "soldier"
+
+
+## Fixed sleepers (wake on noise / proximity like the town's) placed by room, and a few wanderers on the strip.
+func garrison_spots() -> Dictionary:
+	var sl: Array[Vector3] = []
+	var wd: Array[Vector3] = []
+	for bi: OutpostHQ in interiors:
+		var fy := bi.floor_y - bi.global_position.y
+		var pts: Array = {"hq": [Vector3(1.5, 0, -4.8), Vector3(-2.5, 0, 2.5), Vector3(-11.5, 0, -2.0), Vector3(10.6, 0, -3.2)],
+			"hangar": [Vector3(3.5, 0, -2.0), Vector3(-9.5, 0, 4.5)],
+			"bar1": [Vector3(-6.7, 0, -1.4), Vector3(4.8, 0, 0.6)]}.get(bi.building_id, [])
+		for q: Vector3 in pts:
+			sl.append(bi.to_global(Vector3(q.x, fy, q.z)))
+	for sd: Array in [[150.0, 88.0], [180.0, 112.0], [172.0, 126.0], [396.0, 36.0], [388.0, 52.0], [54.0, 30.0]]:   # med lines, convoy, wreck
+		var p := world_xz(sd[0], sd[1])
+		sl.append(Vector3(p.x, terrain_ref.data.get_height(Vector3(p.x, 0, p.y)), p.y))
+	for sd: Array in [[60.0, 0.0], [140.0, -8.0], [210.0, 6.0], [262.0, 50.0], [300.0, 70.0], [330.0, 104.0], [120.0, 60.0], [360.0, 20.0]]:
+		var p := world_xz(sd[0], sd[1])
+		wd.append(Vector3(p.x, terrain_ref.data.get_height(Vector3(p.x, 0, p.y)), p.y))
+	return {"sleepers": sl, "wanderers": wd}
+
+
 ## Crates and barrels baked into a model are solid: their footprints come from the generator's manifest.
 static var _manifest: Dictionary = {}
 func _prop_colliders(id: String, pos: Vector3, yw: float) -> void:

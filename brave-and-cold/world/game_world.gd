@@ -533,6 +533,7 @@ func _ready() -> void:
 	pop.world_list = zombies
 	pop.bus = noise_bus
 	pop.make_zombie = Callable(self, "_new_zombie")
+	if outpost != null: pop.outfit_at = outpost.outfit_at   # W18 O5: the garrison wears uniforms
 	if opening_state.enabled:pop.reserve_target=Population.T0_CAP
 	noise_bus.noise.connect(pop.on_noise)
 	noise_bus.light.connect(pop.on_light)
@@ -551,6 +552,10 @@ func _ready() -> void:
 			await _ls("_spawn_bearsintopts.getb")
 		if not loading:
 			if not opening_state.enabled: _populate(int(opts.get("zombies", 700)), home)
+			if outpost != null and int(opts.get("zombies", 250)) > 0:   # W18 O5: Camp Northwind's garrison (saved like any sleeper / virtual)
+				var gs0: Dictionary = outpost.garrison_spots()
+				for q: Vector3 in gs0.sleepers: pop.add_special(q)
+				for q: Vector3 in gs0.wanderers: pop.add_virtual(q)
 			if opts.has("horde"):   # dev: a horde of N, hordedist m ahead (default 180)
 				var hf := Vector2(-sin(deg_to_rad(float(opts.get('yaw', 0.0)))), -cos(deg_to_rad(float(opts.get('yaw', 0.0)))))
 				pop.spawn_horde(Vector2(player.position.x, player.position.z) + hf * float(opts.get('hordedist', 180.0)), int(opts['horde']))

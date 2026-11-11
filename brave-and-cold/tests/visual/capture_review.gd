@@ -219,6 +219,20 @@ func run() -> void:
 				if not want(v[0]): continue
 				br.stove.fire.fuel_s = 3600.0 if v[5] else 0.0
 				setup_time(v[3], v[4]); view(br.to_global(v[1]), br.to_global(v[2]), 72.0); await frames(120); await shot(v[0])
+	if want("garrison") and w.outpost != null:   # W18 O5: soldier / medic infected in front of the HQ
+		var op2: Outpost = w.outpost
+		setup_time(12.5, Weather.S.CLOUDY)
+		var zs: Array = []
+		for k in 4:
+			var q2 := op2.world_xz(298.0 + 2.2 * k, 86.0 if k != 3 else 88.0)
+			var zq: Zombie = w.pop.acquire(Vector3(q2.x, w.player.ground_at(q2.x, q2.y), q2.y), 900 + k, 0)
+			zq.set_outfit("medic" if k == 2 else "soldier")
+			zq.rotation.y = op2.front_yaw("-d") + PI + 0.4 * (k - 1.5)
+			zs.append(zq)
+		var e2 := op2.world_xz(301.0, 79.5)
+		var t2 := op2.world_xz(301.5, 87.0)
+		view(Vector3(e2.x, w.player.ground_at(e2.x, e2.y) + Player.EYE, e2.y), Vector3(t2.x, w.player.ground_at(t2.x, t2.y) + 1.1, t2.y), 60.0)
+		await frames(6); await shot("garrison")
 	if want("lookout_inside"):
 		setup_time(17.8, Weather.S.FLURRY)
 		view(w.opening.home_point(Vector3(.40, Player.EYE, .25)), w.opening.home_point(Vector3(-1.45, .70, 1.05)), 72); await shot("lookout_inside")
