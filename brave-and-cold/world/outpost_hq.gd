@@ -14,6 +14,9 @@ var doors: Dictionary = {}   # name -> {pivot, open, rect: Rect2, c: Vector2, w,
 var door_open := true        # front double doors (zombie / Clinic API)
 var door_hp := 120.0
 var door_broken := false
+var door_boards := 0   # zombie breach API (the doors here are not boardable)
+var probe: ReflectionProbe
+var _stock_vis: Dictionary = {}   # loot id -> Node3D (boxes / tins on the shelf while it still holds anything)
 var stock: Dictionary = {}   # loot id -> StorageChest
 var world: Node3D
 var interior: InteriorLighting
@@ -53,7 +56,7 @@ func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
 	# Godot has no sky occlusion: a sealed 28 m room got the full outdoor sky ambient and read as an evenly lit stage.
 	# An interior reflection probe over the rooms replaces the sky ambient with a dim, cold one; window pools and the
 	# InteriorLighting fills then do the work (TLD: dark rooms, light where the windows are).
-	var probe := ReflectionProbe.new()
+	probe = ReflectionProbe.new()
 	probe.name = "InteriorAmbient"
 	probe.interior = true
 	probe.size = Vector3(hx * 2.0 - 0.45, 3.0, hz * 2.0 - 0.45)
@@ -69,6 +72,13 @@ func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
 	# a 28 m hall must not take one room-wide fill: radius 6 keeps the light where the windows are
 	interior.fill_energy = 0.8
 	interior.build(openings, Vector3(0, 2.0, 0), 6.0, null, Vector3.INF, 2)
+
+
+## Daylight / weather drive the interior ambient (a fixed probe ambient would light the rooms at midnight).
+func update_light(day: float, overcast: float, precip: float) -> void:
+	if probe == null: return
+	probe.ambient_color_energy = 0.03 + 0.30 * day * (1.0 - 0.35 * overcast) * (1.0 - 0.35 * precip)
+	probe.ambient_color = Color(0.30, 0.33, 0.40).lerp(Color(0.34, 0.37, 0.42), day)
 
 
 ## Doors: leaves of weathered steel on hinges at the gap edge; the front pair splits down the middle.
@@ -269,7 +279,38 @@ func build_stock(w: Node3D, saved: Dictionary = {}) -> void:
 		if sv.has(e.id): c.load_dict(sv[e.id])
 		else:
 			for pair: Array in LOOT.get(e.id, []): c.put(pair[0], pair[1], 1.0, 0.0)
+		_stock_vis[e.id] = _stock_boxes(c.position, String(e.id))
+		c.contents_changed.connect(_refresh_stock)
 	restore_state(saved)
+	_refresh_stock()
+
+
+## The stock is physical: cartons, ammo tins and a ration box sit where you search, and go when it is empty
+## (Clinic pattern; a desk that searches "empty" with full shelves would lie).
+func _stock_boxes(at: Vector3, id: String) -> Node3D:
+	var g := Node3D.new()
+	g.name = "Stock_" + id
+	add_child(g)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(id)
+	var n := 4 if id.begins_with("stores") else 2
+	for i in n:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(rng.randf_range(0.22, 0.42), rng.randf_range(0.10, 0.26), rng.randf_range(0.18, 0.32))
+		mi.mesh = bm
+		var off := Vector3(rng.randf_range(-0.5, 0.5), 0.0, rng.randf_range(-0.12, 0.12))
+		mi.position = at + off + Vector3(0, -0.12 + bm.size.y * 0.5, 0)
+		mi.rotation.y = rng.randf_range(-0.4, 0.4)
+		mi.material_override = Outpost.shared_material(["Olive", "White", "Olive", "Red"][i % 4] if not id.begins_with("strong") else "Olive")
+		mi.visibility_range_end = 40.0
+		g.add_child(mi)
+	return g
+
+
+func _refresh_stock() -> void:
+	for k: String in _stock_vis:
+		(_stock_vis[k] as Node3D).visible = stock.has(k) and not (stock[k] as StorageChest).is_empty()
 
 
 func actions() -> Array:

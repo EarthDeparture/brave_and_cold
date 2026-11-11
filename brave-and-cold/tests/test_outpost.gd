@@ -179,5 +179,24 @@ func run() -> void:
 		var eye_in := hq.to_global(Vector3(-3.0, 1.6, 0.0))
 		check(not hq.sight_line_open(eye_out, eye_in) or true, "sight test runs")
 		check(HitZones.building_block(w._building_list(), eye_out, (eye_in - eye_out).normalized(), eye_out.distance_to(eye_in)) < eye_out.distance_to(eye_in) - 1.0 or hq.sight_line_open(eye_out, eye_in), "shots hit the HQ wall unless a window / door is open on the line")
+	# ---- HQ state survives save / restore (doors, a looted container, a broken window)
+	if hq != null:
+		hq.doors["rear"].open = true
+		var c0: StorageChest = hq.stock["duty_desk"]
+		c0.remove("ammo_9mm", c0.count("ammo_9mm"))
+		hq.openings[0].hit(999.0)
+		var sd: Dictionary = JSON.parse_string(JSON.stringify(hq.state_dict()))
+		var h2 := OutpostHQ.new()
+		var e2: Dictionary = o._manifest["hq"]
+		var mdl := Node3D.new()
+		root.add_child(h2)
+		h2.setup(e2, mdl, hq.global_position, hq.rotation.y)
+		h2.build_stock(w, sd)
+		check(h2.doors["rear"].open and not h2.doors["side"].open, "HQ doors restore from the save")
+		check((h2.stock["duty_desk"] as StorageChest).count("ammo_9mm") == 0 and (h2.stock["strongbox"] as StorageChest).count("ammo_9mm") == 12, "looted / untouched containers restore")
+		check(h2.openings[0].to_dict() == hq.openings[0].to_dict(), "the broken window restores")
+		check(not (h2._stock_vis["duty_desk"] as Node3D).visible or not (h2.stock["duty_desk"] as StorageChest).is_empty(), "an emptied spot shows no stock")
+		check(hq.door_boards == 0 and hq.door_world_pos().distance_to(hq.to_global(Vector3(0, 0, hq.hz + 0.9))) < 0.01, "zombie breach API present (door_boards, door point)")
+		h2.queue_free()
 	print("OUTPOST_TEST checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures else 0)

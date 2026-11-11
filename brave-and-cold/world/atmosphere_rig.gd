@@ -162,11 +162,14 @@ func apply_hour(h: float) -> void:
 	_base_ambient = env.ambient_light_energy
 	_base_ambient_color = env.ambient_light_color
 
+var hall_fog_mult := 1.0
 func apply_shelter(indoor: float) -> void:
 	# Fog remains a world-distance effect through windows. Never clear a storm
 	# outside merely because the camera crossed a doorway.
 	var k := clampf(indoor,0.0,1.0)
-	env.fog_density = _base_fog
+	# W18: except in a big hall (the outpost HQ, 28 m), where storm depth fog filled the room like smoke; there the
+	# world sets hall_fog_mult < 1. A 4 m cabin keeps the outdoor storm through its windows, as before.
+	env.fog_density = _base_fog * lerpf(1.0, hall_fog_mult, k)
 	# W9: Godot has no sky occlusion: the whole outdoor sky ambient (0.8) lit rooms evenly - the store read as a
 	# flat stage. Indoors most of the sky term goes; window pools, fill and fire (shadowed, directional) carry it.
 	env.ambient_light_energy = _base_ambient * lerpf(1.0,0.70,k)

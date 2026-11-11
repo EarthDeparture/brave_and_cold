@@ -188,7 +188,9 @@ func run() -> void:
 				["hq_map", Vector3(3.6, fy + Player.EYE, -3.6), Vector3(3.6, fy + 1.7, -7.0), 13.0, Weather.S.CLOUDY],
 				["hq_office", Vector3(-8.2, fy + Player.EYE, -3.6), Vector3(-11.5, fy + 0.6, 3.0), 15.0, Weather.S.CLOUDY],
 				["hq_stores", Vector3(7.8, fy + Player.EYE, -3.6), Vector3(11.0, fy + 0.8, 4.5), 11.0, Weather.S.CLEAR],
-				["hq_door", Vector3(0.0, fy + Player.EYE, -2.0), Vector3(0.0, fy + 1.0, 9.0), 16.5, Weather.S.FLURRY]]:
+				["hq_door", Vector3(0.0, fy + Player.EYE, -2.0), Vector3(0.0, fy + 1.0, 9.0), 16.5, Weather.S.FLURRY],
+				["hq_night", Vector3(3.5, fy + Player.EYE, 4.5), Vector3(-2.0, fy + 0.9, -6.5), 23.0, Weather.S.CLEAR],
+				["hq_storm", Vector3(3.5, fy + Player.EYE, 4.5), Vector3(-2.0, fy + 0.9, -6.5), 13.0, Weather.S.BLIZZARD]]:
 			if not want(v[0]): continue
 			setup_time(v[3], v[4]); view(hq.to_global(v[1]), hq.to_global(v[2]), 72.0); await frames(120); await shot(v[0])
 	if want("lookout_inside"):

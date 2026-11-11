@@ -957,6 +957,7 @@ func _process(delta: float) -> void:
 		_track_hint_t = 0.25
 		hud.track_hint = _track_hint(in_cabin)
 	if sky_rig is AtmosphereRig:
+		(sky_rig as AtmosphereRig).hall_fog_mult = 0.15 if (outpost != null and outpost.hq != null and outpost.hq.contains_xz(player.position.x, player.position.z)) else 1.0
 		(sky_rig as AtmosphereRig).apply_shelter(_indoor_k)
 	elif _indoor_k > 0.0:
 		env.fog_density *= lerpf(1.0, INDOOR_FOG_MULT, _indoor_k)
@@ -989,6 +990,8 @@ func _process(delta: float) -> void:
 	if Engine.get_process_frames() % 6 == 0:
 		for il: Node in get_tree().get_nodes_in_group("interior_lighting"):
 			(il as InteriorLighting).update(1.0 - night, weather.overcast, weather.precip)
+		if outpost != null and outpost.hq != null:
+			outpost.hq.update_light(1.0 - night, weather.overcast, weather.precip)
 		for cbs in cabins:
 			FireVisual.set_smoke(cbs.smoke, cbs.fire, weather.wind_dir)
 		for cfs in campfires:
