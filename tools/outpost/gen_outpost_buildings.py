@@ -30,7 +30,7 @@ def norm(a):
 def dot(a, b): return sum(x * y for x, y in zip(a, b))
 
 class Bld:
-    def __init__(self, name, board=True): self.name = name; self.geo = {}; self.board = board; self.ice = True
+    def __init__(self, name, board=True): self.name = name; self.geo = {}; self.board = board; self.ice = True; self.props = []
     def face(self, mat, pts, uvs=None, hint=None):
         """Winding is made to agree with `hint` (the intended outward normal); without one the face points away from
         the building's core (0, 1.5, 0) - right for walls, roofs and snow, so soffits / undersides pass hints."""
@@ -122,10 +122,11 @@ class Bld:
         self.face('Snow', [lA2, lB2, lipB, lipA])
         for e0, e1, t0, t1 in [(a2, d, A, D), (b2, c, B, C)]:
             self.face('Snow', [e1, e0, t0, t1] if e0 is a2 else [e0, e1, t1, t0])
-    def drift(self, hx, hz, h=0.55, out=1.4, seed=1.0, step=1.6):
+    def drift(self, hx, hz, h=0.55, out=1.4, seed=1.0, step=1.6, c=(0.0, 0.0)):
         """Wind-packed snow banked against the walls (TLD: no building meets the snow with a clean line). A strip from
         the wall (varying 0.2-0.75 m up) out to below the ground, walked round the footprint; ~4 tris per 1.6 m."""
         per = [V(-hx, 0, hz), V(hx, 0, hz), V(hx, 0, -hz), V(-hx, 0, -hz)]
+        cx, cz = c
         pts = []
         for i in range(4):
             a0, a1 = per[i], per[(i + 1) % 4]; L = math.dist(a0, a1); n = max(2, int(L / step))
@@ -143,6 +144,7 @@ class Bld:
             w0 = add(add(p0, mul(o0, 0.02)), [0, hh(i), 0]); w1 = add(add(p1, mul(o1, 0.02)), [0, hh(j), 0])
             m0 = add(add(p0, mul(o0, oo(i) * 0.45)), [0, hh(i) * 0.55, 0]); m1 = add(add(p1, mul(o1, oo(j) * 0.45)), [0, hh(j) * 0.55, 0])
             g0 = add(add(p0, mul(o0, oo(i))), [0, -0.12, 0]); g1 = add(add(p1, mul(o1, oo(j))), [0, -0.12, 0])
+            sh = [cx, 0, cz]; w0, w1, m0, m1, g0, g1 = (add(q, sh) for q in (w0, w1, m0, m1, g0, g1))
             self.face('Snow', [w0, m0, m1, w1], None, [0, 1, 0]); self.face('Snow', [m0, g0, g1, m1], None, [0, 1, 0])
     def sill(self, c, n, w):
         t = norm([n[2], 0.0, -n[0]]); p = add(c, mul(n, 0.07))
@@ -251,6 +253,7 @@ class Bld:
             x += 0.22 + 0.12 * (math.sin(i * 2.3) + 1)
     # --- props (baked into the building that owns them: no extra draw calls)
     def barrel(self, p, tipped=False, ang=0.0):
+        self.props.append([round(p[0], 2), round(p[2], 2), 0.5 if tipped else 0.32, 0.5 if tipped else 0.32, 0.9])
         if tipped:
             d = [math.cos(ang) * 0.45, 0, math.sin(ang) * 0.45]
             self.cyl(add(p, add(mul(d, -1), [0, 0.3, 0])), add(p, add(d, [0, 0.3, 0])), 0.3, 8, 'olive')
@@ -258,6 +261,7 @@ class Bld:
             self.cyl(p, add(p, [0, 0.9, 0]), 0.3, 8, 'olive')
             self.face('Snow', [add(p, [0.27 * math.cos(a), 0.95, 0.27 * math.sin(a)]) for a in [k * math.pi / 4 for k in range(8)]], None, [0, 1, 0])
     def crate(self, p, s, snow=True):
+        if p[1] < 0.2: self.props.append([round(p[0], 2), round(p[2], 2), round(s[0] / 2, 2), round(s[2] / 2, 2), round(s[1], 2)])
         self.box(add(p, [0, s[1] / 2, 0]), s, 'ply', top_row='ply')
         if snow: self.box(add(p, [0, s[1] + 0.06, 0]), [s[0] * 0.92, 0.12, s[2] * 0.92], 'ply', mat='Snow')
     def pallet(self, p, rot=False):
@@ -290,7 +294,7 @@ def export(b: Bld, budget):
     assert tri <= budget, (b.name, tri, budget)
     out = RT / (b.name + '.glb')
     bpy.ops.export_scene.gltf(filepath=str(out), export_format='GLB', export_yup=True, export_materials='EXPORT', export_normals=True, export_texcoords=True)
-    receipt[b.name] = {'triangles': tri, 'budget': budget, 'materials': sorted(b.geo.keys()), 'bytes': out.stat().st_size, 'sha256': hashlib.sha256(out.read_bytes()).hexdigest()}
+    receipt[b.name] = {'props': b.props, 'triangles': tri, 'budget': budget, 'materials': sorted(b.geo.keys()), 'bytes': out.stat().st_size, 'sha256': hashlib.sha256(out.read_bytes()).hexdigest()}
     print('EXPORT', b.name, tri)
 
 F = [0, 0, 1]; BK = [0, 0, -1]; RX = [1, 0, 0]; LX = [-1, 0, 0]
@@ -538,6 +542,9 @@ def truck(b, ox, paint='Olive', ambulance=False, tilt=0.0):
     for x in (2.9, -1.2, -2.6):
         for z in (-W / 2 + 0.05, W / 2 - 0.05):
             wheel(b, add(o, V(x, 0.55 - (0.25 if (x < 0 and z > 0 and tilt) else 0), z)))
+    bx([3.75, 0.75, 0], [0.18, 0.28, W + 0.1], 'Rubber')   # bumper
+    for z in (-0.8, 0.8): b.face('Glass', [add(o, V(3.66, 1.35, z - 0.14)), add(o, V(3.66, 1.35, z + 0.14)), add(o, V(3.66, 1.6, z + 0.14)), add(o, V(3.66, 1.6, z - 0.14))], None, [1, 0, 0])
+    b.drift(3.9, W / 2 + 0.05, h=0.45, out=1.1, seed=ox, step=1.2, c=(ox, 0.0))   # snow banked up the wheels
 def convoy():
     b = Bld('convoy', board=False); b.ice = False
     truck(b, -4.6)
@@ -552,6 +559,7 @@ def grader():
     bx([-0.9, 2.98, 0], [1.5, 0.14, 1.9], 'Snow'); bx([-2.6, 1.98, 0], [2.0, 0.14, 1.8], 'Snow')
     for x in (-3.2, -1.9, 3.5):
         for z in (-1.05, 1.05): wheel(b, V(x, 0.62, z), 0.62, 0.45)
+    b.drift(4.2, 1.3, h=0.45, out=1.2, seed=4.0, step=1.2)
     bx([3.9, 0.9, 0], [0.6, 0.5, 1.0], 'Yellow')
     return b
 def wreck():

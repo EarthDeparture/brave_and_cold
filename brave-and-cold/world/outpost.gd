@@ -28,6 +28,9 @@ var track_graded := 0
 var cleared_checks := 0
 var blocks: Array = []   # OutpostBlock tiles
 var fence_tiles := 0
+var prop_tiles := 0
+var beacon: MeshInstance3D
+var beacon_force := false   # captures: hold the obstruction light on
 var _beacon_t := 0.0
 var ribbons: Array[Node3D] = []   # WalkRibbon3D per track run
 var _mats: Dictionary = {}
@@ -277,17 +280,37 @@ func grade_tracks(terrain: Terrain3D, water: Image, slice: Callable = Callable()
 		var raw: Array[float] = []
 		for q in smp:
 			raw.append(float(data.get_height(Vector3(q.x, 0, q.y))))
+		# wet runs longer than 12 m are the river (crossed on its ice, never graded); shorter ones are creeks the
+		# bench fills over, a culvert in effect, instead of stepping down their banks
+		var river: Array[bool] = []
+		river.resize(smp.size())
+		var i0 := 0
+		while i0 < smp.size():
+			if not _wet(water, smp[i0], 0.0):
+				river[i0] = false; i0 += 1; continue
+			var i1 := i0
+			while i1 < smp.size() and _wet(water, smp[i1], 0.0): i1 += 1
+			for k in range(i0, i1): river[k] = (i1 - i0) > 12
+			i0 = i1
 		var prof: Array[float] = []
 		for i in smp.size():
 			var sw := 0.0
 			var sy := 0.0
 			for j in range(maxi(0, i - 12), mini(smp.size(), i + 13)):
-				if is_nan(raw[j]) or _wet(water, smp[j], 0.0):
+				if is_nan(raw[j]) or river[j]:
 					continue
 				var wt := exp(-0.5 * pow(float(j - i) / 5.0, 2.0))
 				sw += wt
 				sy += wt * raw[j]
 			prof.append(sy / sw if sw > 0.0 else raw[i])
+		# then hold a drivable grade (14 deg) both ways: the bench cuts the creek banks rather than stepping over them
+		var gmax := tan(deg_to_rad(14.0))
+		for i in range(1, prof.size()):
+			var dsf := smp[i].distance_to(smp[i - 1]) * gmax
+			prof[i] = clampf(prof[i], prof[i - 1] - dsf, prof[i - 1] + dsf)
+		for i in range(prof.size() - 2, -1, -1):
+			var dsb := smp[i].distance_to(smp[i + 1]) * gmax
+			prof[i] = clampf(prof[i], prof[i + 1] - dsb, prof[i + 1] + dsb)
 		for i in range(smp.size() - 1):
 			var a := smp[i]
 			var b := smp[i + 1]
@@ -300,15 +323,15 @@ func grade_tracks(terrain: Terrain3D, water: Image, slice: Callable = Callable()
 					if dist > reach:
 						continue
 					var v := Vector2i(x, z)
-					var cur: Vector2 = best.get(v, Vector2(INF, 0.0))
+					var cur: Vector3 = best.get(v, Vector3(INF, 0.0, 0.0))
 					if dist < cur.x:
-						best[v] = Vector2(dist, lerpf(prof[i], prof[i + 1], u))
+						best[v] = Vector3(dist, lerpf(prof[i], prof[i + 1], u), 1.0 if (river[i] or river[i + 1]) else 0.0)
 			n_done += 1
 			if slice.is_valid() and n_done % 300 == 0:
 				await slice.call()
 		for v: Vector2i in best.keys():
-			var e: Vector2 = best[v]
-			if e.x == INF or _wet(water, Vector2(v), 0.0):
+			var e: Vector3 = best[v]
+			if e.x == INF or e.z > 0.5:
 				best.erase(v)
 				continue
 			var h0: float = data.get_height(Vector3(v.x, 0, v.y))
@@ -414,7 +437,28 @@ func _place_model(id: String, pos: Vector3, front: String) -> bool:
 	m.rotation.y = front_yaw(front)
 	add_child(m)
 	_skin(m, 1500.0)
+	_prop_colliders(id, pos, m.rotation.y)
 	return true
+
+
+## Crates and barrels baked into a model are solid: their footprints come from the generator's manifest.
+static var _manifest: Dictionary = {}
+func _prop_colliders(id: String, pos: Vector3, yw: float) -> void:
+	if _manifest.is_empty():
+		var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(MODEL_DIR + "manifest.json"))
+		_manifest = v if v is Dictionary else {"_": true}
+	var e: Variant = _manifest.get(id)
+	if not e is Dictionary:
+		return
+	var bs := Basis(Vector3.UP, yw)
+	for pr: Array in (e as Dictionary).get("props", []):
+		var c := pos + bs * Vector3(float(pr[0]), 0.0, float(pr[1]))
+		var t := OutpostBlock.new()
+		t.name = "Prop_%d" % blocks.size()
+		t.setup(id + "_prop", c, yw, Vector2(float(pr[2]), float(pr[3])), float(pr[4]))
+		add_child(t)
+		blocks.append(t)
+		prop_tiles += 1
 
 
 ## The kit's four material slots -> one shared material each (one albedo + one normal for the whole outpost).
@@ -482,7 +526,41 @@ func _process(delta: float) -> void:
 	if not _shared.has("Beacon"):
 		return
 	_beacon_t += delta
-	(_shared["Beacon"] as StandardMaterial3D).emission_energy_multiplier = 9.0 if fmod(_beacon_t, 1.6) < 0.35 else 0.0
+	var on := beacon_force or fmod(_beacon_t, 1.6) < 0.35
+	(_shared["Beacon"] as StandardMaterial3D).emission_energy_multiplier = 9.0 if on else 0.0
+	if beacon != null:
+		_seen_t -= delta
+		if _seen_t <= 0.0:
+			_seen_t = 0.5
+			_seen = _beacon_seen()
+		beacon.visible = on and _seen and (sun_down() or beacon_force)
+
+
+var terrain_ref: Terrain3D
+var _seen := true
+var _seen_t := 0.0
+## Terrain occlusion for the depth-test-free beacon: 48 height samples from the camera (ridges hide it).
+func _beacon_seen() -> bool:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null or terrain_ref == null or terrain_ref.data == null:
+		return true
+	var a := cam.global_position
+	var b := beacon.global_position
+	for i in range(1, 48):
+		var q := a.lerp(b, float(i) / 48.0)
+		var h: float = terrain_ref.data.get_height(q)
+		if not is_nan(h) and h > q.y:
+			return false
+	return true
+
+
+## The billboard only reads (and only should) in low light; by day the lamp body is enough.
+var clock_hour := Callable()
+func sun_down() -> bool:
+	if not clock_hour.is_valid():
+		return true
+	var h: float = clock_hour.call()
+	return h < 7.5 or h > 17.5
 
 
 func _skin(n: Node, vis_end: float) -> void:
@@ -554,6 +632,7 @@ func _add_tiles(id: String, s0: float, s1: float, d0: float, d1: float, y: float
 
 
 func build(terrain: Terrain3D, water: Image = null) -> void:
+	terrain_ref = terrain
 	var snow := _mat("snow", Color(0.86, 0.89, 0.93), 0.9)
 	var wall := {"bldg": _mat("olive", Color(0.45, 0.47, 0.38)), "tent": _mat("canvas", Color(0.66, 0.66, 0.56)),
 		"veh": _mat("olive_dark", Color(0.36, 0.38, 0.31)), "wreck": _mat("wreck", Color(0.55, 0.50, 0.40))}
@@ -625,6 +704,7 @@ func build(terrain: Terrain3D, water: Image = null) -> void:
 			_box(Vector3(ls, h, ld), Vector3(c2.x, y + h * 0.5, c2.y), wm)
 			_box(Vector3(ls + 0.5, 0.3, ld + 0.5), Vector3(c2.x, y + h + 0.15, c2.y), snow)
 		_add_tiles(id, s0, s1, d0, d1, y, h)
+	_build_strip_surface(terrain)
 	_build_fuel(terrain, steel)
 	_build_radar(terrain, steel, snow)
 	_build_markers(terrain)
@@ -668,6 +748,30 @@ func _build_radar(terrain: Terrain3D, steel: Material, snow: Material) -> void:
 		m.rotation.y = yaw + 0.3
 		add_child(m)
 		_skin(m, 4000.0)
+		# the light itself: a constant-screen-size billboard (a 0.36 m lamp is sub-pixel from the lookout)
+		var q := QuadMesh.new()
+		q.size = Vector2(0.022, 0.022)
+		var bm := StandardMaterial3D.new()
+		bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		bm.fixed_size = true
+		bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		bm.albedo_color = Color(1.0, 0.06, 0.02)
+		var g := Gradient.new()   # soft round glow: hot core, red halo, transparent rim
+		g.set_color(0, Color(1.0, 0.8, 0.7, 1.0)); g.set_color(1, Color(1.0, 0.1, 0.05, 0.0)); g.add_point(0.22, Color(1.0, 0.25, 0.12, 0.9))
+		var gt := GradientTexture2D.new()
+		gt.gradient = g; gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5); gt.width = 64; gt.height = 64
+		bm.albedo_texture = gt
+		bm.disable_fog = true   # fog would grey a 770 m point light to nothing
+		bm.no_depth_test = true   # a fixed-size billboard 770 m out loses the depth test; occlusion is ours (_beacon_seen)
+		beacon = MeshInstance3D.new()
+		beacon.name = "RadarBeacon"
+		beacon.mesh = q
+		beacon.material_override = bm
+		beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		beacon.position = m.position + Basis(Vector3.UP, m.rotation.y) * Vector3(9.0, 40.75, 4.0)
+		add_child(beacon)
 		var tr := OutpostBlock.new()
 		tr.setup("radar", Vector3(p.x, y, p.y), yaw + 0.3, Vector2(2.4, 2.4), 19.0)
 		add_child(tr)
@@ -691,6 +795,50 @@ func _build_radar(terrain: Terrain3D, steel: Material, snow: Material) -> void:
 		t.setup("radar", Vector3(c[0].x, c[3], c[0].y), yaw + 0.3, Vector2(c[1], c[2]), c[4])
 		add_child(t)
 		blocks.append(t)
+
+
+## The runway reads from the air as wind-packed, slightly grey-blue snow between the berms (TLD's frozen lakes do
+## the same with tone alone): one draped ribbon, 6 m rows, edges dithered out (no sorting, no hard line).
+func _build_strip_surface(terrain: Terrain3D) -> void:
+	var st: Dictionary = site["strip"]
+	var hw := float(st["half_width"]) + 1.5
+	var cols: Array[float] = [-hw, -hw + 2.0, -hw + 4.5, -hw * 0.5, 0.0, hw * 0.5, hw - 4.5, hw - 2.0, hw]
+	var stool := SurfaceTool.new()
+	stool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows: Array = []
+	var s := float(st["s"][0]) - 4.0
+	while s <= float(st["s"][1]) + 4.01:
+		var row: Array = []
+		for d in cols:
+			var p := world_xz(s, d)
+			var y: float = terrain.data.get_height(Vector3(p.x, 0, p.y))
+			var edge := 0.85 * (1.0 - smoothstep(hw - 4.5, hw, absf(d)))
+			var ends := smoothstep(float(st["s"][0]) - 4.0, float(st["s"][0]) + 6.0, s) * (1.0 - smoothstep(float(st["s"][1]) - 6.0, float(st["s"][1]) + 4.0, s))
+			row.append([Vector3(p.x, y + 0.03, p.y), Color(1, 1, 1, edge * ends), Vector2(s, d)])
+		rows.append(row)
+		s += 6.0
+	for i in range(rows.size() - 1):
+		for j in range(cols.size() - 1):
+			for q: Vector2i in [Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i, j + 1), Vector2i(i, j + 1), Vector2i(i + 1, j), Vector2i(i + 1, j + 1)]:
+				var e: Array = rows[q.x][q.y]
+				stool.set_color(e[1]); stool.set_uv(e[2] * 0.05); stool.set_normal(Vector3.UP)
+				stool.add_vertex(e[0])
+	var mi := MeshInstance3D.new()
+	mi.name = "StripSurface"
+	mi.mesh = stool.commit()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets/environment_detail/textures/powder_alb.png")
+	m.normal_enabled = true
+	m.normal_texture = load("res://assets/environment_detail/textures/powder_nrm.png")
+	m.albedo_color = Color(0.88, 0.90, 0.93)
+	m.vertex_color_use_as_albedo = true   # white * tint; vertex alpha = edge fade
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH
+	m.roughness = 0.75
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 2500.0
+	add_child(mi)
 
 
 ## Strip edge markers (orange/black posts every 30 m, threshold bars) and the windsock: what makes a snow
@@ -837,9 +985,24 @@ func _build_tracks(terrain: Terrain3D, water: Image) -> void:
 			for k in nseg:
 				samples.append(pts[i].lerp(pts[i + 1], float(k) / float(nseg)))
 		samples.append(pts[pts.size() - 1])
+		# break only for the river (wet over 12 m); creeks are benched over and keep the track
+		var wet: Array[bool] = []
+		for p in samples: wet.append(_wet(water, p, 0.0))
+		var keep: Array[bool] = []
+		keep.resize(samples.size())
+		var i0 := 0
+		while i0 < samples.size():
+			if not wet[i0]:
+				keep[i0] = true; i0 += 1; continue
+			var i1 := i0
+			while i1 < samples.size() and wet[i1]: i1 += 1
+			var long := samples[i0].distance_to(samples[i1 - 1]) > 12.0
+			for k in range(maxi(0, i0 - (2 if long else 0)), mini(samples.size(), i1 + (2 if long else 0))): keep[k] = not long
+			i0 = i1
 		var run: Array[Vector2] = []
-		for p in samples:
-			if _wet(water, p, float(t["width"])):
+		for k in samples.size():
+			var p := samples[k]
+			if not keep[k]:
 				if run.size() >= 2:
 					_track_ribbon(terrain, run, float(t["width"]) * 0.5, String(t["id"]))
 				run = []

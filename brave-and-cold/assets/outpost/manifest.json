@@ -1,5 +1,42 @@
 {
  "hangar": {
+  "props": [
+   [
+    -8.5,
+    16.6,
+    0.6,
+    0.5,
+    0.9
+   ],
+   [
+    -6.9,
+    16.9,
+    0.5,
+    0.6,
+    0.8
+   ],
+   [
+    11.5,
+    16.2,
+    0.32,
+    0.32,
+    0.9
+   ],
+   [
+    12.3,
+    16.5,
+    0.32,
+    0.32,
+    0.9
+   ],
+   [
+    11.9,
+    17.6,
+    0.5,
+    0.5,
+    0.9
+   ]
+  ],
   "triangles": 1350,
   "budget": 2500,
   "materials": [
@@ -11,6 +48,7 @@
   "sha256": "c6f997ca509c72c2736c7975f8b3334cd623c4a5bea1233a5b0d3ca539891e16"
  },
  "atc": {
+  "props": [],
   "triangles": 692,
   "budget": 2200,
   "materials": [
@@ -22,6 +60,15 @@
   "sha256": "c390bd25199735e36c3af9208bccef84d242608dd00ce2436bd67904ff0b6283"
  },
  "hq": {
+  "props": [
+   [
+    -4.2,
+    8.0,
+    0.6,
+    0.45,
+    0.8
+   ]
+  ],
   "triangles": 1158,
   "budget": 1800,
   "materials": [
@@ -33,6 +80,43 @@
   "sha256": "df681e3534a028d32018887e0d8abf33f86801b6d0ba939836e9b2dfa56410a5"
  },
  "garage": {
+  "props": [
+   [
+    -8.0,
+    8.0,
+    0.32,
+    0.32,
+    0.9
+   ],
+   [
+    -7.3,
+    8.1,
+    0.32,
+    0.32,
+    0.9
+   ],
+   [
+    -7.7,
+    8.8,
+    0.32,
+    0.32,
+    0.9
+   ],
+   [
+    5.5,
+    10.6,
+    0.5,
+    0.5,
+    0.9
+   ],
+   [
+    -1.0,
+    11.2,
+    0.55,
+    0.4,
+    0.6
+   ]
+  ],
   "triangles": 602,
   "budget": 1400,
   "materials": [
@@ -45,6 +129,7 @@
   "sha256": "2c5e2d7ddaa7d9e7dae81a0e8b6cf5ce98084c3c83edc7c1b4f14a9f069e1fcc"
  },
  "gen": {
+  "props": [],
   "triangles": 293,
   "budget": 900,
   "materials": [
@@ -56,6 +141,7 @@
   "sha256": "153f20cf5265544afdf1456fa246274f6eadb01937344892f6c2854c5282df71"
  },
  "bar1": {
+  "props": [],
   "triangles": 733,
   "budget": 1400,
   "materials": [
@@ -67,6 +153,7 @@
   "sha256": "0c97ead9df871856d3b76e1de79615af06d9fe3d8a651f930cf42dad61caf0df"
  },
  "bar2": {
+  "props": [],
   "triangles": 733,
   "budget": 1400,
   "materials": [
@@ -78,6 +165,22 @@
   "sha256": "9174c8751a71fe0b82e52018fcf423586abe4f374a53273980931f461dcd63b3"
  },
  "mess": {
+  "props": [
+   [
+    8.9,
+    -1.8,
+    0.32,
+    0.32,
+    0.9
+   ],
+   [
+    9.6,
+    -1.4,
+    0.5,
+    0.5,
+    0.9
+   ]
+  ],
   "triangles": 677,
   "budget": 1400,
   "materials": [
@@ -89,6 +192,7 @@
   "sha256": "59e9617fbcfe8cbc735a5f92c3fec3e0bc7a2c9a69ebf96f6fed198c8e3182cb"
  },
  "med1": {
+  "props": [],
   "triangles": 258,
   "budget": 900,
   "materials": [
@@ -99,6 +203,7 @@
   "sha256": "61eecef95738569fe6f77c61cc2af9f660ee203e7245eb993fe13c8dc4ccf512"
  },
  "med2": {
+  "props": [],
   "triangles": 226,
   "budget": 900,
   "materials": [
@@ -109,6 +214,22 @@
   "sha256": "34f4aac8ebf1c8e94fc0cf163a1cb29dc3cf00152a4d0a3bb787ec5eb5e16b85"
  },
  "med3": {
+  "props": [
+   [
+    -9.0,
+    5.2,
+    0.45,
+    0.35,
+    0.5
+   ],
+   [
+    -8.2,
+    5.5,
+    0.35,
+    0.3,
+    0.5
+   ]
+  ],
   "triangles": 290,
   "budget": 1100,
   "materials": [
@@ -119,6 +240,7 @@
   "sha256": "c6f4f91f735d3b165e4f62631d515b6df01a6907a5dc1eae74ec416c5e947d79"
  },
  "gate": {
+  "props": [],
   "triangles": 211,
   "budget": 800,
   "materials": [
@@ -130,6 +252,7 @@
   "sha256": "0d6712e01392339e60e53680c858bfe7a5dbd2e00245d83147c3602e70458c78"
  },
  "fuel": {
+  "props": [],
   "triangles": 464,
   "budget": 2400,
   "materials": [
@@ -139,6 +262,7 @@
   "sha256": "0050d91c451846cf8059c0030f27b1587f49696bc6d1bfb09467de83438f6de4"
  },
  "radar": {
+  "props": [],
   "triangles": 710,
   "budget": 3200,
   "materials": [
@@ -151,7 +275,8 @@
   "sha256": "3320657ed09577b067e0ce4b3f6fb362847039214eb407cdef9dddfde74b9458"
  },
  "convoy": {
-  "triangles": 856,
+  "props": [],
+  "triangles": 1012,
   "budget": 2400,
   "materials": [
    "Dark",
@@ -163,11 +288,12 @@
    "Trim",
    "White"
   ],
-  "bytes": 61380,
-  "sha256": "0b3d2e6914b1171696690c044b29e1f33ea80409cb6ce404ed408c96f643806f"
+  "bytes": 72512,
+  "sha256": "f0b9af8aec4bd6cf8e852a53dee60a662335d91956eb574c0d8541fda708a05a"
  },
  "grader": {
-  "triangles": 418,
+  "props": [],
+  "triangles": 490,
   "budget": 1200,
   "materials": [
    "Glass",
@@ -176,10 +302,11 @@
    "Snow",
    "Yellow"
   ],
-  "bytes": 31336,
-  "sha256": "97a093e49c10f2f4b0fcf3f27fa41394a33bb7fcacb05111d099ce7d7ad4e44e"
+  "bytes": 36384,
+  "sha256": "aa0140decb945383876be4a1a91654887b867b10053cf852a46c3e6a0a9b38d6"
  },
  "wreck": {
+  "props": [],
   "triangles": 290,
   "budget": 1200,
   "materials": [
@@ -197,6 +324,6 @@
   "generator": "tools/outpost/gen_outpost_buildings.py",
   "blender": "5.2.2 LTS",
   "license": "original project-authored",
-  "generator_sha256": "cfb50de640c0ad3a6d501a2066f1f698cc9ee9b88cbe668b600e84e068089f66"
+  "generator_sha256": "7e2e6a54ab54aa8ee8137eb4343e6b301a76feabdb72427c960e992aaeaaaec6"
  }
 }

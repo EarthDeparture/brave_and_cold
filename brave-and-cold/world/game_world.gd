@@ -501,6 +501,7 @@ func _ready() -> void:
 		var owimg := MapIO.load_png('res://data/maps/valley_b/water_mask.png')
 		owimg.convert(Image.FORMAT_L8)
 		outpost.build(terrain, owimg)
+		outpost.clock_hour = func() -> float: return clock.hour
 		player.walk_ribbons.append_array(outpost.ribbons)
 		await _ls("outpost.build")
 	await _build_huts()

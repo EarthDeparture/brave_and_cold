@@ -40,6 +40,19 @@ def route(a, b, max_grade=np.tan(np.radians(12)), max_cross=34.0, forbid=None):
     path = [sb]
     while path[-1] != sa: path.append(prev[path[-1]])
     return [(c + X0, r + Z0) for r, c in path[::-1]]
+def chaikin(pts, it=2):
+    """Corner-cut the simplified A* polyline: RDP of a 1 m grid path keeps 1-2 m stair-steps that double back on
+    the slope (a 30 deg climb hidden in a zigzag). Endpoints kept."""
+    P = np.asarray(pts, float)
+    for _ in range(it):
+        Q = [P[0]]
+        for a, b in zip(P[:-1], P[1:]): Q += [0.75 * a + 0.25 * b, 0.25 * a + 0.75 * b]
+        Q.append(P[-1]); P = np.array(Q)
+    keep = [P[0]]
+    for q in P[1:]:
+        if np.linalg.norm(q - keep[-1]) >= 2.5: keep.append(q)
+    keep[-1] = P[-1]
+    return np.array(keep)
 def rdp(pts, eps):
     pts = np.asarray(pts, float)
     if len(pts) < 3: return pts
@@ -58,10 +71,10 @@ radar = site['radar']['pos']
 out = {}
 p = route(gate, (radar[0] - 16, radar[1] + 8), forbid=fence | strip)
 assert p, 'no radar route'
-out['radar_track'] = [[round(float(a), 1), round(float(b), 1)] for a, b in rdp(p, 1.2)]
+out['radar_track'] = [[round(float(a), 1), round(float(b), 1)] for a, b in chaikin(rdp(p, 2.0))]
 q = route((-708, -553), gate, forbid=fence | strip)
 assert q, 'no hamlet tail route'
-out['hamlet_tail'] = [[round(float(a), 1), round(float(b), 1)] for a, b in rdp(q, 1.2)]
+out['hamlet_tail'] = [[round(float(a), 1), round(float(b), 1)] for a, b in chaikin(rdp(q, 2.0))]
 for k in out:
     pts = np.array(out[k]); L = np.sum(np.hypot(*np.diff(pts, axis=0).T)); print(k, 'len', round(L), 'pts', len(pts))
 (R / 'tools/outpost/tracks_o1.json').write_text(json.dumps(out, indent=1))

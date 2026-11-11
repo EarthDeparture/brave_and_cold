@@ -52,6 +52,15 @@ def corrugated(y0, y1, base, crest, seed, rust_amt):
     alb[y0:y1] = a
 corrugated(0, 512, (98, 102, 80), (146, 150, 124), 11, 0.35)       # olive drab
 corrugated(512, 1024, (138, 142, 140), (182, 186, 184), 21, 0.25)  # galvanised
+# dents and bowed sheets: soft elliptical pushes in the height field, a touch darker where they face away
+yy, xx = np.mgrid[0:1024, 0:W].astype(np.float32)
+dent = np.zeros((1024, W), np.float32)
+for _ in range(70):
+    cx, cy = rng.uniform(0, W), rng.uniform(20, 1004); rx, ry = rng.uniform(18, 70), rng.uniform(25, 110); a = rng.uniform(0.3, 1.0)
+    dx = np.minimum(np.abs(xx - cx), W - np.abs(xx - cx)) / rx; dy = (yy - cy) / ry
+    dent += a * np.exp(-(dx * dx + dy * dy) * 2.0)
+hgt[0:1024] -= dent * 0.55
+alb[0:1024] *= (1 - 0.07 * np.clip(dent, 0, 1))[..., None]
 # plywood siding: painted pale field green, sheet joints + battens, scuffed bottom
 y0, y1 = 1024, 1408; h = y1 - y0
 col = np.array([122, 128, 106], np.float32) / 255

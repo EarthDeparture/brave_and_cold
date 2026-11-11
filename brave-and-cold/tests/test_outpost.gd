@@ -117,11 +117,11 @@ func run() -> void:
 				if f.x > 108.0 and f.x < 376.0 and f.y > 22.0 and f.y < 134.0: in_fence += 1
 				var q := pts[i].lerp(pts[i + 1], float(k + 1) / float(n))
 				var dh := absf(float(t.data.get_height(Vector3(q.x, 0, q.y))) - float(t.data.get_height(Vector3(p.x, 0, p.y))))
-				if dh / maxf(p.distance_to(q), 0.01) > tan(deg_to_rad(20.0)):
+				if dh / maxf(p.distance_to(q), 0.01) > tan(deg_to_rad(17.0)):
 					steep += 1
 					if steep < 25: print("STEEP ", tr["id"], " ", p, " ", snappedf(rad_to_deg(atan(dh / maxf(p.distance_to(q), 0.01))), 0.1))
 	check(on_strip == 0 and in_fence == 0, "tracks never run along the runway or through the compound (%d, %d samples)" % [on_strip, in_fence])
-	check(steep < 6, "tracks hold a drivable grade (%d metre steps over 20 deg)" % steep)
+	check(steep == 0, "tracks hold a drivable grade (%d metre steps over 17 deg: 14 deg bench + bilinear slack)" % steep)
 	check(o.ribbons.size() >= 3, "tracks are draped ribbons, broken at the frozen river crossing (%d runs)" % o.ribbons.size())
 	# ---- blocks
 	var big := 0
@@ -148,5 +148,7 @@ func run() -> void:
 		fq += dir.limit_length(0.2)
 		for b: OutpostBlock in o.blocks: fq = b.resolve(fq.x, fq.y, 0.35)
 	check(o.fence_tiles > 40 and o.frame(fq.x, fq.y).y < 134.0, "walking into the fence stops at it (d %.2f, %d tiles)" % [o.frame(fq.x, fq.y).y, o.fence_tiles])
+	check(o.prop_tiles >= 15, "crates and barrels baked into the models are solid (%d prop colliders)" % o.prop_tiles)
+	check(o.beacon != null, "the radar carries its obstruction-light billboard")
 	print("OUTPOST_TEST checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures else 0)

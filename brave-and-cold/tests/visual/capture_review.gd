@@ -172,9 +172,14 @@ func run() -> void:
 				["outpost_convoy", ow.call(378.0, 30.0, Player.EYE), ow.call(394.0, 44.0, 1.4), 70.0, 15.0, Weather.S.CLEAR],
 				["outpost_grader", ow.call(222.0, 8.0, Player.EYE), ow.call(232.0, -4.0, 1.2), 66.0, 13.0, Weather.S.FLURRY],
 				["outpost_night", ow.call(320.0, 60.0, Player.EYE), Vector3(op.site["radar"]["pos"][0], w.player.ground_at(op.site["radar"]["pos"][0], op.site["radar"]["pos"][1]) + 30.0, op.site["radar"]["pos"][1]), 45.0, 22.5, Weather.S.CLEAR],
-				["radar_from_lookout", lo + (Vector3(op.site["radar"]["pos"][0], 0, op.site["radar"]["pos"][1]) - Vector3(lo.x, 0, lo.z)).normalized() * 5.6 + Vector3(0, FireLookout.DECK_Y + Player.EYE, 0), Vector3(op.site["radar"]["pos"][0], w.player.ground_at(op.site["radar"]["pos"][0], op.site["radar"]["pos"][1]) + 14.0, op.site["radar"]["pos"][1]), 22.0, 12.5, Weather.S.CLEAR]]:
+				["radar_from_lookout", lo + (Vector3(op.site["radar"]["pos"][0], 0, op.site["radar"]["pos"][1]) - Vector3(lo.x, 0, lo.z)).normalized() * 5.6 + Vector3(0, FireLookout.DECK_Y + Player.EYE, 0), Vector3(op.site["radar"]["pos"][0], w.player.ground_at(op.site["radar"]["pos"][0], op.site["radar"]["pos"][1]) + 14.0, op.site["radar"]["pos"][1]), 22.0, 12.5, Weather.S.CLEAR],
+				["outpost_radar_night", lo + (Vector3(op.site["radar"]["pos"][0], 0, op.site["radar"]["pos"][1]) - Vector3(lo.x, 0, lo.z)).normalized() * 5.6 + Vector3(0, FireLookout.DECK_Y + Player.EYE, 0), Vector3(op.site["radar"]["pos"][0], w.player.ground_at(op.site["radar"]["pos"][0], op.site["radar"]["pos"][1]) + 14.0, op.site["radar"]["pos"][1]), 22.0, 22.5, Weather.S.CLEAR]]:
 			if not want(v[0]): continue
+			op.beacon_force = v[0] == "outpost_night" or v[0] == "outpost_radar_night"
 			setup_time(v[4], v[5]); view(v[1], v[2], v[3]); await shot(v[0])
+			if op.beacon != null and v[0].ends_with("night"):
+				var cam3: Camera3D = root.get_viewport().get_camera_3d()
+				print("BEACON ", v[0], " on_screen=", not cam3.is_position_behind(op.beacon.global_position), " px=", cam3.unproject_position(op.beacon.global_position), " vis=", op.beacon.visible)
 	if want("lookout_inside"):
 		setup_time(17.8, Weather.S.FLURRY)
 		view(w.opening.home_point(Vector3(.40, Player.EYE, .25)), w.opening.home_point(Vector3(-1.45, .70, 1.05)), 72); await shot("lookout_inside")
