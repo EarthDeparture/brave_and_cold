@@ -150,6 +150,21 @@ func run() -> void:
 				["stairtop_down", Vector3(4.7, dy + 5.5, 4.0), Vector3(4.8, dy, 2.2)],
 				["stairtop_exit", Vector3(4.0, dy + Player.EYE, 2.7), Vector3(5.9, dy - 0.6, 1.2)]]:
 			view(fl.to_global(v[1]), fl.to_global(v[2]), 70); await shot(v[0])
+	if (want("outpost*") or want("radar_from_lookout")) and w.outpost != null:   # W18 O1 graybox outpost
+		var op: Outpost = w.outpost
+		var ow := func(sv: float, dv: float, up: float) -> Vector3:
+			var q: Vector2 = op.world_xz(sv, dv)
+			return Vector3(q.x, w.player.ground_at(q.x, q.y) + up, q.y)
+		var tail: PackedVector2Array = op.tracks[0]["points"]
+		var ti := tail.size() - 4
+		for v in [["outpost_strip", ow.call(-12.0, -4.0, Player.EYE), ow.call(300.0, 10.0, 2.0), 62.0, 12.5, Weather.S.CLOUDY],
+				["outpost_apron", ow.call(236.0, 4.0, Player.EYE), ow.call(282.0, 104.0, 4.0), 70.0, 13.5, Weather.S.CLEAR],
+				["outpost_aerial", ow.call(150.0, -150.0, 85.0), ow.call(250.0, 70.0, 0.0), 60.0, 14.0, Weather.S.CLEAR],
+				["outpost_treeline", Vector3(tail[ti].x, w.player.ground_at(tail[ti].x, tail[ti].y) + Player.EYE, tail[ti].y), ow.call(300.0, 90.0, 5.0), 70.0, 15.5, Weather.S.FLURRY],
+				["outpost_compound", ow.call(140.0, 60.0, Player.EYE), ow.call(170.0, 104.0, 2.0), 70.0, 16.8, Weather.S.CLOUDY],
+				["radar_from_lookout", lo + (Vector3(op.site["radar"]["pos"][0], 0, op.site["radar"]["pos"][1]) - Vector3(lo.x, 0, lo.z)).normalized() * 5.6 + Vector3(0, FireLookout.DECK_Y + Player.EYE, 0), Vector3(op.site["radar"]["pos"][0], w.player.ground_at(op.site["radar"]["pos"][0], op.site["radar"]["pos"][1]) + 14.0, op.site["radar"]["pos"][1]), 22.0, 12.5, Weather.S.CLEAR]]:
+			if not want(v[0]): continue
+			setup_time(v[4], v[5]); view(v[1], v[2], v[3]); await shot(v[0])
 	if want("lookout_inside"):
 		setup_time(17.8, Weather.S.FLURRY)
 		view(w.opening.home_point(Vector3(.40, Player.EYE, .25)), w.opening.home_point(Vector3(-1.45, .70, 1.05)), 72); await shot("lookout_inside")

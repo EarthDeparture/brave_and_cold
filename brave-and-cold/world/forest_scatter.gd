@@ -23,6 +23,11 @@ var map_dir := "res://data/maps/valley_b"
 var tree_count := 0
 var excluded := 0
 var exclude: Callable  # (x, z) -> bool: skip trees here (roads, buildings)
+## W18 outpost clearings: (x, z) -> bool. Unlike `exclude` it is tested only AFTER a root's RNG rolls, so clearing
+## never shifts the stream: every tree outside it keeps its position, look and saved felled key.
+var clear_zone: Callable
+var outpost_cleared := 0
+var _rng_trunks: Dictionary = {}  # every root the RNG produced (cleared ones too): understory iterates this
 const TRUNK_CELL := 8.0
 var _trunks: Dictionary = {}  # Vector2i cell -> Array of Vector3(x, z, radius)
 var _obst: Dictionary = {}    # F1 understory solids (rocks, deadfall, stumps): same grid, never chopped or sight-blocking
@@ -234,6 +239,26 @@ var grove_added := 0
 var steep_added := 0
 
 
+func _cut(x: float, z: float) -> bool:
+	if clear_zone.is_valid() and bool(clear_zone.call(x, z)):
+		outpost_cleared += 1
+		return true
+	return false
+
+
+func _rng_add(ck: Vector2i, tv: Vector3) -> void:
+	if not clear_zone.is_valid():
+		return
+	if not _rng_trunks.has(ck):
+		_rng_trunks[ck] = []
+	(_rng_trunks[ck] as Array).append(tv)
+
+
+## The roots in RNG order, cleared ones included (identical to _trunks when nothing is cleared).
+func rng_trunks() -> Dictionary:
+	return _rng_trunks if clear_zone.is_valid() else _trunks
+
+
 static func _hash01(a: int, b: int) -> float:
 	var h := (a * 73856093) ^ (b * 19349663)
 	h = (h ^ (h >> 13)) * 1274126177
@@ -360,9 +385,15 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 			buckets[key][vi].append(Transform3D(b, Vector3(wx, h - 0.15, wz)))
 			tree_count += 1
 			var ck := Vector2i(int(floor(wx / TRUNK_CELL)), int(floor(wz / TRUNK_CELL)))
-			if not _trunks.has(ck):
-				_trunks[ck] = []
-			(_trunks[ck] as Array).append(Vector3(wx, wz, 0.12 + 0.012 * height_m))
+			var tv := Vector3(wx, wz, 0.12 + 0.012 * height_m)
+			_rng_add(ck, tv)
+			if _cut(wx, wz):
+				tree_count -= 1
+				(buckets[key][vi] as Array).pop_back()
+			else:
+				if not _trunks.has(ck):
+					_trunks[ck] = []
+				(_trunks[ck] as Array).append(tv)
 			if clumped and cn > 0.22 and _hash01(iy + 7919, ix + 104729) < 0.65:
 				# grove core: a younger tree crowded in beside this one (hash-placed, deterministic)
 				var a2 := _hash01(ix * 31 + 7, iy * 17 + 3) * TAU
@@ -370,7 +401,11 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 				var x2 := wx + cos(a2) * d2
 				var z2 := wz + sin(a2) * d2
 				var h2: float = terrain.data.get_height(Vector3(x2, 0, z2))
-				if not is_nan(h2) and not (exclude.is_valid() and exclude.call(x2, z2)):
+				var cut2 := false
+				if not is_nan(h2) and not (exclude.is_valid() and exclude.call(x2, z2)) and clear_zone.is_valid():
+					cut2 = _cut(x2, z2)
+					_rng_add(Vector2i(int(floor(x2 / TRUNK_CELL)), int(floor(z2 / TRUNK_CELL))), Vector3(x2, z2, 0.12 + 0.012 * height_m * (0.55 + 0.3 * _hash01(ix + 11, iy + 13))))
+				if not cut2 and not is_nan(h2) and not (exclude.is_valid() and exclude.call(x2, z2)):
 					var hm2 := height_m * (0.55 + 0.3 * _hash01(ix + 11, iy + 13))
 					var b2 := Basis(Vector3.UP, a2 * 3.7).scaled(Vector3(hm2 * 1.05, hm2, hm2 * 1.05))
 					var key2 := Vector2i(int(floor((x2 + half) / _chunk_m)), int(floor((z2 + half) / _chunk_m)))
@@ -419,6 +454,10 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 			if is_nan(h):
 				continue
 			var height_m := clampf(c_m * (0.75 + 0.25 * float(roll % 1000) / 1000.0), 5.0, 22.0)
+			if clear_zone.is_valid():
+				_rng_add(Vector2i(int(floor(wx / TRUNK_CELL)), int(floor(wz / TRUNK_CELL))), Vector3(wx, wz, 0.12 + 0.012 * height_m))
+				if _cut(wx, wz):
+					continue
 			var b := Basis(Vector3.UP, float(roll % 6283) / 1000.0).scaled(Vector3(height_m * 1.0, height_m, height_m * 1.0))
 			var vi := roll % BASE_VARIANT_COUNT
 			if variant_count > BASE_VARIANT_COUNT:
@@ -489,7 +528,7 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 				_shadow_proxies.append(proxy)
 				add_child(proxy)
 			_mms[Vector3i(key.x, key.y, vi)] = pair
-	print("FOREST_EXCL ", excluded)
+	print("FOREST_EXCL ", excluded, " outpost_cleared ", outpost_cleared)
 	print("FOREST_TREES ", tree_count, " chunks ", buckets.size(), " clearing_skipped ", clearing_skipped, " grove_added ", grove_added, " steep_added ", steep_added)
 	if variant_count > BASE_VARIANT_COUNT:
 		var counts := {}

@@ -27,6 +27,7 @@ var _canopy_scale := 40.0
 
 ## W15: optional loading-screen slice (a coroutine that yields a frame once ~25 ms of work piled up).
 var slice: Callable
+var canopy_patch: Callable   # (Image) -> void, edits the canopy before depths are seeded
 func build(map_dir: String) -> void:
 	var meta = JSON.parse_string(FileAccess.get_file_as_string(map_dir + "/meta.json"))
 	size_m = int(meta["size_m"])
@@ -37,6 +38,8 @@ func build(map_dir: String) -> void:
 	can.convert(Image.FORMAT_L8)
 	slope.convert(Image.FORMAT_L8)
 	water.convert(Image.FORMAT_L8)
+	if canopy_patch.is_valid():
+		canopy_patch.call(can)   # W18: no bough shelter where the outpost cut the trees
 	canopy_m = can
 	_base_n = int(size_m / BASE_CELL)
 	_base = PackedByteArray()

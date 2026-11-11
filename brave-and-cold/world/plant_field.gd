@@ -47,6 +47,9 @@ static func _near_water(w: Image, px: int, py: int, d: int) -> bool:
 ## Optional build progress (0..1) coroutine, awaited between rows; see ForestScatter.progress.
 var progress: Callable
 
+var clear_zone: Callable   # W18 outpost clearings (see ForestScatter.clear_zone)
+
+
 func build(t: Terrain3D, exclude: Callable, map_dir := "res://data/maps/valley_b") -> void:
 	terrain = t
 	var meta = JSON.parse_string(FileAccess.get_file_as_string(map_dir + "/meta.json"))
@@ -105,6 +108,8 @@ func build(t: Terrain3D, exclude: Callable, map_dir := "res://data/maps/valley_b
 				if is_nan(h):
 					continue
 				var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sc, rng.randf_range(0.9, 1.2), sc)), Vector3(wx, h - 0.02, wz))
+				if clear_zone.is_valid() and bool(clear_zone.call(wx, wz)):   # W18: after the last roll, so no plant elsewhere moves
+					continue
 				var bk := Vector3i(int(floor((wx + _half) / CHUNK)), int(floor((wz + _half) / CHUNK)), ki)
 				if not buckets.has(bk):
 					buckets[bk] = []

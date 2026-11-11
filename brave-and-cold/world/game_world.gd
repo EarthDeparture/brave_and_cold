@@ -14,6 +14,7 @@ var clock := GameClock.new()
 var weather := Weather.new()
 var snowfall: SnowFall
 var understory: ForestUnderstory
+var outpost: Outpost   # W18 O1: remote airfield outpost (graybox)
 var weather_presentation: Node3D
 var road: RoadNet
 var huts: Array = []
@@ -240,6 +241,8 @@ func _ready() -> void:
 		terrain_assets = 'res://data/terrain/terrain_environment_assets.tres' if environment_detail_enabled else 'res://data/terrain/terrain_winter_assets.tres'
 	terrain = WorldEnvironmentBuilder.terrain(self, MAP, terrain_assets)
 	await _ls("terrain")
+	if opts.get("outpost", "1") == "1":
+		await _grade_outpost()
 	if opts.get('atmosphere', 'winter') != 'baseline' and opts.get('ridges', '1') == '1':
 		var hr = preload("res://world/horizon_ridges.gd").new(); hr.name = "HorizonRidges"; hr.env = env; add_child(hr); hr.slice = _load_slice; await hr.build()   # P4
 	# Staged loading yields frames before the player camera exists; Terrain3D would log
@@ -297,6 +300,15 @@ func _ready() -> void:
 		forest.weather = weather
 		add_child(forest)
 		await _ls("add_childforest")
+		if outpost != null:
+			var avoid: Array = []
+			for hp3 in hamlet_plan: avoid.append(Vector2(float(hp3['x']), float(hp3['z'])))
+			for he3 in hamlet_extra: avoid.append(Vector2(float(he3['x']), float(he3['z'])))
+			outpost.set_track_trim(avoid, 14.0)
+			var tw := MapIO.load_png('res://data/maps/valley_b/water_mask.png')
+			tw.convert(Image.FORMAT_L8)
+			await outpost.grade_tracks(terrain, tw, _load_slice)
+			forest.clear_zone = outpost.is_cleared
 		forest.exclude = func(x: float, z: float) -> bool:
 			for hs in hut_sites:
 				if absf(x - float(hs['x'])) < 7.0 and absf(z - float(hs['z'])) < 7.0:
@@ -329,6 +341,7 @@ func _ready() -> void:
 			add_child(plants)
 			await _ls("add_childplants")
 			plants.progress = _sub_progress(0.41, 0.48, "Scattering brush")
+			if outpost != null: plants.clear_zone = outpost.is_cleared
 			await _ls("plants.progress_sub_progr")
 			await plants.build(terrain, forest.exclude)
 			plants.progress = Callable()
@@ -358,6 +371,7 @@ func _ready() -> void:
 		ice_material.set_shader_parameter('surface_noise', preload('res://assets/textures/atmosphere/cloud_fields.png'))
 	await _stage(0.66, "Drifting the snow")
 	snow.slice = _load_slice
+	if outpost != null: snow.canopy_patch = outpost.patch_canopy
 	await snow.build("res://data/maps/valley_b")
 	snow.slice = Callable()
 	await _ls("snow.buildresdatamaps")
@@ -483,6 +497,12 @@ func _ready() -> void:
 	if opts.get('town', '1') == '1':   # P6: poles + lines, wrecks, oil tank, mailboxes, fence along the road corridor
 		town = preload("res://world/town_dressing.gd").new(); town.name = "TownDressing"; add_child(town); town.build(self, sv.get("town", {}) if loading else {})
 		await _ls("townpreloadresworld")
+	if outpost != null:
+		var owimg := MapIO.load_png('res://data/maps/valley_b/water_mask.png')
+		owimg.convert(Image.FORMAT_L8)
+		outpost.build(terrain, owimg)
+		player.walk_ribbons.append_array(outpost.ribbons)
+		await _ls("outpost.build")
 	await _build_huts()
 	await _ls("_build_huts")
 	_build_ice_holes()
@@ -1379,6 +1399,7 @@ func _build_huts() -> void:
 	colliders.append_array(outbuildings)
 	colliders.append_array(greenhouses)
 	colliders.append_array(stores)
+	if outpost != null: colliders.append_array(outpost.blocks)
 	noise_bus.buildings = colliders
 	for cbx in cabins:
 		cbx.bus = noise_bus
@@ -3155,6 +3176,33 @@ func _mouse_ok() -> bool:
 
 
 ## Buildings with solid walls (bullets and swings stop at them).
+## W18 O1: the outpost grades its strip and pads into the terrain before anything else samples heights, and
+## clears the canopy tint where it cut the forest.
+func _grade_outpost() -> void:
+	var o := Outpost.new()
+	o.name = "Outpost"
+	if not o.load_site():
+		o.free()
+		return
+	for i in 8:
+		if terrain.data != null: break
+		await get_tree().process_frame
+	if terrain.data == null:
+		o.free()
+		return
+	outpost = o
+	add_child(o)
+	await o.grade(terrain, _load_slice)
+	await _ls("outpost.grade")
+	var sm := terrain.material.shader_override as Shader
+	if sm != null and terrain.material.shader_override_enabled:
+		var cimg := MapIO.load_png("res://data/maps/valley_b/canopy.png")
+		cimg.convert(Image.FORMAT_L8)
+		print("OUTPOST_CANOPY cleared px ", o.patch_canopy(cimg))
+		terrain.material.set_shader_param("canopy_map", ImageTexture.create_from_image(cimg))
+	await _ls("outpost.canopy")
+
+
 func _building_list() -> Array:
 	var out: Array = []
 	out.append_array(cabins)
@@ -3163,6 +3211,7 @@ func _building_list() -> Array:
 	out.append_array(huts)
 	out.append_array(stores)
 	out.append_array(outbuildings)
+	if outpost != null: out.append_array(outpost.blocks)
 	if collapse!=null and collapse.clinic!=null:out.append(collapse.clinic)
 	return out
 

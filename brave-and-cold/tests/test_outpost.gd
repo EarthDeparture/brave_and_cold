@@ -1,0 +1,142 @@
+extends SceneTree
+## W18 O1 outpost graybox: the clearings never move a tree / understory item / plant anywhere else (the RNG streams
+## are untouched), the strip and pads are graded flat, tracks avoid the runway and fence, the blocks are solid to
+## walkers and bullets, and every collider tile is small enough for the zombies' 9 m collider cull.
+var checks := 0
+var failures := 0
+var w: Node3D
+func _initialize() -> void: call_deferred("run")
+func check(ok: bool, label: String) -> void:
+	checks += 1; print(("PASS " if ok else "FAIL ") + label)
+	if not ok: failures += 1
+
+func _rec_points(u: ForestUnderstory, o: Outpost, inside: bool) -> PackedStringArray:
+	var out := PackedStringArray()
+	for k in u.recorded:
+		var p := k.split(":")
+		if o.is_cleared(float(p[1]), float(p[2])) == inside: out.append(k)
+	out.sort()
+	return out
+
+func run() -> void:
+	create_timer(700).timeout.connect(func() -> void: print("FAIL timeout"); quit(2))
+	SaveGame.pending = {}
+	w = load("res://world/game_world.gd").new(); root.add_child(w)
+	for f in 2400:
+		await process_frame
+		if w.opening != null and w.hud != null and bool(w.get("built")): break
+	var o: Outpost = w.outpost
+	check(o != null and o.graded_vertices > 30000, "outpost graded (%d vertices)" % (o.graded_vertices if o else 0))
+	if o == null:
+		quit(1); return
+	var t: Terrain3D = w.terrain
+	# ---- grading
+	var worst := 0.0
+	var s := 0.0
+	while s <= 420.0:
+		for d in [-12.0, -6.0, 0.0, 6.0, 12.0]:
+			var p := o.world_xz(s, d)
+			var want := o.strip_k.x * s + o.strip_k.y
+			worst = maxf(worst, absf(float(t.data.get_height(Vector3(p.x, 0, p.y))) - want))
+		s += 7.0
+	check(worst < 0.08, "the strip is one straight graded profile (worst %.3f m off, fall %.2f %%)" % [worst, o.strip_k.x * 100.0])
+	var pad_worst := 0.0
+	for pd: Dictionary in o.site["pads"]:
+		if String(pd["mode"]) != "level": continue
+		var y := (o.pad_level[pd["id"]] as Vector4).x
+		var ss := float(pd["s"][0])
+		while ss <= float(pd["s"][1]):
+			var dd := float(pd["d"][0])
+			while dd <= float(pd["d"][1]):
+				var p := o.world_xz(ss, dd)
+				pad_worst = maxf(pad_worst, absf(float(t.data.get_height(Vector3(p.x, 0, p.y))) - y))
+				dd += 1.5
+			ss += 1.5
+	check(pad_worst < 0.08, "every building pad is level (worst %.3f m)" % pad_worst)
+	# ---- trees / understory / plants: two standalone builds on the same terrain, one with the clearings.
+	# (The world's own forest cannot be compared: its exclusion callable reads trails added after it was built.)
+	var fa := ForestScatter.new()
+	var fb := ForestScatter.new()
+	for f: ForestScatter in [fa, fb]:
+		f.detail_enabled = w.forest.detail_enabled
+		f.diversity_enabled = w.forest.diversity_enabled
+		f.crown_quality_enabled = w.forest.crown_quality_enabled
+		root.add_child(f)
+	fa.clear_zone = o.is_cleared
+	await fa.build(t)
+	await fb.build(t)
+	var same_order := fa._rng_trunks.size() == fb._trunks.size()
+	var moved := 0
+	var in_zone_left := 0
+	var expect_cut := 0
+	for ck in fb._trunks:
+		var full: Array = fb._trunks[ck]
+		if (fa._rng_trunks.get(ck, []) as Array) != full: same_order = false
+		var kept: Array = []
+		for tv: Vector3 in full:
+			if o.is_cleared(tv.x, tv.y): expect_cut += 1
+			else: kept.append(tv)
+		if kept != (fa._trunks.get(ck, []) as Array): moved += 1
+	for ck in fa._trunks:
+		for tv: Vector3 in fa._trunks[ck]:
+			if o.is_cleared(tv.x, tv.y): in_zone_left += 1
+	check(same_order, "the RNG produced exactly the same roots in the same order (cleared ones included)")
+	check(moved == 0, "no standing tree outside the outpost moved or changed (%d differing cells)" % moved)
+	check(in_zone_left == 0 and expect_cut > 1000 and fa.outpost_cleared == expect_cut, "every root in the clearings is cut (%d, counted %d) and none is left" % [expect_cut, fa.outpost_cleared])
+	check(w.forest.outpost_cleared > 1000, "the game forest clears the outpost too (%d)" % w.forest.outpost_cleared)
+	var ua_n := ForestUnderstory.new(); ua_n.record = true; root.add_child(ua_n); await ua_n.build(fa, t)
+	var ub := ForestUnderstory.new(); ub.record = true; root.add_child(ub); await ub.build(fb, t)
+	var ua := _rec_points(ua_n, o, false)
+	var ubo := _rec_points(ub, o, false)
+	check(ua.size() > 10000 and ua == ubo, "understory outside the outpost is item-for-item unchanged (%d vs %d)" % [ua.size(), ubo.size()])
+	check(_rec_points(ua_n, o, true).is_empty() and _rec_points(ub, o, true).size() > 50, "no understory inside the clearings (%d removed)" % _rec_points(ub, o, true).size())
+	var pa := PlantField.new(); pa.clear_zone = o.is_cleared; root.add_child(pa); await pa.build(t, Callable())
+	var pb := PlantField.new(); root.add_child(pb); await pb.build(t, Callable())
+	var diff := 0
+	var inside := 0
+	for k: String in pb._plants:
+		var pp: Dictionary = pb._plants[k]
+		var cl := o.is_cleared(float(pp["x"]), float(pp["z"]))
+		if cl and pa._plants.has(k): inside += 1
+		if not cl and not pa._plants.has(k): diff += 1
+	check(inside == 0 and diff == 0 and pa._plants.size() < pb._plants.size(), "plants: none in the clearings, every other one unchanged (%d inside, %d differ, %d cleared)" % [inside, diff, pb._plants.size() - pa._plants.size()])
+	# ---- tracks
+	var tw := MapIO.load_png('res://data/maps/valley_b/water_mask.png'); tw.convert(Image.FORMAT_L8)
+	var on_strip := 0
+	var in_fence := 0
+	var steep := 0
+	for tr: Dictionary in o.tracks:
+		var pts: PackedVector2Array = tr["points"]
+		for i in range(pts.size() - 1):
+			var n := maxi(1, int(pts[i].distance_to(pts[i + 1])))
+			for k in n:
+				var p := pts[i].lerp(pts[i + 1], float(k) / float(n))
+				var f := o.frame(p.x, p.y)
+				if f.x > 0.0 and f.x < 420.0 and absf(f.y) < 18.0: on_strip += 1
+				if Outpost._wet(tw, p, 4.0): continue   # the river banks under the ice crossing
+				if f.x > 108.0 and f.x < 376.0 and f.y > 22.0 and f.y < 134.0: in_fence += 1
+				var q := pts[i].lerp(pts[i + 1], float(k + 1) / float(n))
+				var dh := absf(float(t.data.get_height(Vector3(q.x, 0, q.y))) - float(t.data.get_height(Vector3(p.x, 0, p.y))))
+				if dh / maxf(p.distance_to(q), 0.01) > tan(deg_to_rad(20.0)):
+					steep += 1
+					if steep < 25: print("STEEP ", tr["id"], " ", p, " ", snappedf(rad_to_deg(atan(dh / maxf(p.distance_to(q), 0.01))), 0.1))
+	check(on_strip == 0 and in_fence == 0, "tracks never run along the runway or through the compound (%d, %d samples)" % [on_strip, in_fence])
+	check(steep < 6, "tracks hold a drivable grade (%d metre steps over 20 deg)" % steep)
+	check(o.ribbons.size() >= 3, "tracks are draped ribbons, broken at the frozen river crossing (%d runs)" % o.ribbons.size())
+	# ---- blocks
+	var big := 0
+	for b: OutpostBlock in o.blocks:
+		if b.hx > 6.01 or b.hz > 6.01: big += 1
+	check(o.blocks.size() >= 30 and big == 0, "graybox colliders are <= 12 m tiles (%d tiles, %d too big)" % [o.blocks.size(), big])
+	check(w.colliders.has(o.blocks[0]) and w._building_list().has(o.blocks[0]), "the blocks are world colliders and stop bullets / sound")
+	var hc := o.world_xz(269.0, 103.0)   # hangar middle
+	var edge := o.world_xz(269.0, 87.5)
+	var r: Vector2 = Vector2(edge.x, edge.y)
+	for b: OutpostBlock in o.blocks: r = b.resolve(r.x, r.y, 0.35)
+	check(o.frame(r.x, r.y).y < 87.7, "walking into the hangar wall pushes you back out (d %.2f)" % o.frame(r.x, r.y).y)
+	var eye := Vector3(o.world_xz(269.0, 60.0).x, (o.pad_level["hangar"] as Vector4).x + 1.6, o.world_xz(269.0, 60.0).y)
+	var tgt := Vector3(hc.x, eye.y, hc.y)
+	var bt := HitZones.building_block(w._building_list(), eye, (tgt - eye).normalized(), eye.distance_to(tgt))
+	check(bt < eye.distance_to(tgt) - 10.0, "a shot at the hangar stops on its wall (%.1f of %.1f m)" % [bt, eye.distance_to(tgt)])
+	print("OUTPOST_TEST checks=%d failures=%d" % [checks, failures])
+	quit(1 if failures else 0)

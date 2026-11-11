@@ -17,6 +17,8 @@ const CHUNK := 64.0
 const VIS_END := 95.0
 const SAPLING_VIS_END := 140.0
 var counts := {}
+var record := false   # tests: keep "kind:x:z" of every placed item (MultiMesh transforms read back empty headless)
+var recorded := PackedStringArray()
 var forest: ForestScatter
 var _mat: StandardMaterial3D
 
@@ -37,13 +39,14 @@ func build(f: ForestScatter, t: Terrain3D, seed_value: int = 4242) -> void:
 	var total := 0.0
 	for k in MIX: total += float(MIX[k])
 	var buckets := {}   # Vector2i chunk -> {kind: [Transform3D]}
-	var keys := forest._trunks.keys()
+	var src: Dictionary = forest.rng_trunks()   # W18: cleared roots stay in the order so later rolls do not shift
+	var keys := src.keys()
 	keys.sort()   # deterministic order (Dictionary order follows insertion, but be explicit)
 	var ki := 0
 	for ck in keys:
 		ki += 1
 		if slice.is_valid() and ki % 32 == 0: await slice.call()
-		for tv: Vector3 in (forest._trunks[ck] as Array):
+		for tv: Vector3 in (src[ck] as Array):
 			if rng.randf() > PER_TREE:
 				continue
 			var roll := rng.randf() * total
@@ -64,6 +67,7 @@ func build(f: ForestScatter, t: Terrain3D, seed_value: int = 4242) -> void:
 			var h: float = t.data.get_height(Vector3(x, 0, z))
 			if is_nan(h):
 				continue
+			var cut := forest.clear_zone.is_valid() and bool(forest.clear_zone.call(x, z))   # no RNG: checked again below after each kind's last roll
 			var xf: Transform3D
 			if kind.begins_with("deadfall"):
 				var half: float = DEADFALL_LEN[kind] * 0.5 * sc
@@ -74,6 +78,8 @@ func build(f: ForestScatter, t: Terrain3D, seed_value: int = 4242) -> void:
 					continue
 				if forest.exclude.is_valid() and (forest.exclude.call(x + dx.x, z + dx.z) or forest.exclude.call(x - dx.x, z - dx.z)):
 					continue
+				if cut:
+					continue
 				var pitch := atan2(hb - ha, half * 2.0)
 				var b := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, pitch)
 				xf = Transform3D(b * Basis.from_scale(Vector3(sc, 1.0, 1.0)), Vector3(x, minf(h, (ha + hb) * 0.5) - 0.05, z))
@@ -82,11 +88,16 @@ func build(f: ForestScatter, t: Terrain3D, seed_value: int = 4242) -> void:
 					forest.add_obstacle(x + dx.x * u, z + dx.z * u, r)
 			elif kind == "sapling":
 				var hm := rng.randf_range(1.3, 3.2)
+				if cut:
+					continue
 				xf = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(hm * 1.1, hm, hm * 1.1)), Vector3(x, h - 0.25, z))
 			else:
+				if cut:
+					continue
 				xf = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc), Vector3(x, h, z))
 				if SOLID_R.has(kind):
 					forest.add_obstacle(x, z, float(SOLID_R[kind]) * sc)
+			if record: recorded.append("%s:%.2f:%.2f" % [kind, x, z])
 			var key := Vector2i(int(floor(x / CHUNK)), int(floor(z / CHUNK)))
 			if not buckets.has(key): buckets[key] = {}
 			if not buckets[key].has(kind): buckets[key][kind] = []
