@@ -199,7 +199,8 @@ class Bld:
             if inner:   # the sheets seen from inside: same profile 6 cm in, facing the axis
                 ki = 1 - 0.06 / r
                 qi = [P(xa * ki, cy + (ya - cy) * ki, hl), P(xb * ki, cy + (yb - cy) * ki, hl), P(xb * ki, cy + (yb - cy) * ki, -hl), P(xa * ki, cy + (ya - cy) * ki, -hl)]
-                self.face('Trim', qi, [uvpx(hl * 128, va), uvpx(hl * 128, vb), uvpx(-hl * 128, vb), uvpx(-hl * 128, va)], mul(P(mx, my - cy, 0), -1) if axis == 'z' else V(0, -(my - cy), mx))
+                # 'TrimIn': same sheet, dusty matte interior response (low-contrast corrugation, no glossy streaks)
+                self.face('TrimIn', qi, [uvpx(hl * 128, va), uvpx(hl * 128, vb), uvpx(-hl * 128, vb), uvpx(-hl * 128, va)], mul(P(mx, my - cy, 0), -1) if axis == 'z' else V(0, -(my - cy), mx))
         for k in range(ribs):   # raised arch ribs: thin bands, silhouette at the ends
             z = -hl + length * (k + 0.5) / ribs
             for i in range(segs):
@@ -357,7 +358,7 @@ def build_mesh(b: Bld):
             for li, uv in zip(poly.loop_indices, fu): uvl.data[li].uv = (float(uv[0]), float(uv[1]))
         if mat not in bpy.data.materials:
             m = bpy.data.materials.new(mat); m.use_nodes = True
-            col = {'Trim': (.6, .6, .55), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
+            col = {'Trim': (.6, .6, .55), 'TrimIn': (.45, .45, .42), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
                    'Beacon': (1, .1, .05), 'Interior': (.62, .64, .58), 'Floor': (.35, .27, .18), 'Map': (.8, .78, .7), 'Olive': (.25, .27, .2), 'Yellow': (.6, .45, .12), 'White': (.8, .8, .76), 'Red': (.5, .08, .06), 'Rubber': (.04, .04, .04)}[mat]
             m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*col, 1)
         me.materials.append(bpy.data.materials[mat])
@@ -400,7 +401,7 @@ def hangar():
                 for hn in ([0, 0, out], [0, 0, -out]):
                     zz = z if hn[2] == out else z - out * 0.06
                     q = [V(p_[0], p_[1], zz) for p_ in pts]
-                    b.face('Trim', q, b.wall_uvs(q, hn, 'galv', Hh, Hh), hn)
+                    b.face('Trim' if hn[2] == out else 'TrimIn', q, b.wall_uvs(q, hn, 'galv', Hh, Hh), hn)
     end_wall(hz, 1, [(0.0, 2.0, 0.0, 7.2), (-7.2, 0.0, 0.0, 7.2), (2.0, 9.2, 0.0, 7.2)])   # door leaves fill the last two
     end_wall(-hz, -1, [(-7.5, -6.3, 2.4, 5.2)])   # torn sheet: a real hole, light comes through
     # door leaves: the left one shut, the right one slid back over the wall: a 2 m gap between
@@ -417,7 +418,7 @@ def hangar():
     b.pallet(V(9.5, 0, hz + 2.0)); b.pallet(V(9.5, 0.14, hz + 2.0), True)
     b.barrel(V(11.5, 0, hz + 1.2)); b.barrel(V(12.3, 0, hz + 1.5)); b.barrel(V(11.9, 0, hz + 2.6), True, 0.7)
     # ---- interior
-    b.flat([V(-13.0, FY, hz - 0.1), V(13.0, FY, hz - 0.1), V(13.0, FY, -hz + 0.1), V(-13.0, FY, -hz + 0.1)], 'conc')   # slab
+    b.flat([V(-13.0, FY, hz - 0.1), V(13.0, FY, hz - 0.1), V(13.0, FY, -hz + 0.1), V(-13.0, FY, -hz + 0.1)], 'conc', mat='TrimIn')   # slab (interior response: grime, no sun leak)
     for x in (-13.5, 13.5):   # oil-stained slab margins up to the sheets
         b.flat([V(min(x, x * 0.96), FY - 0.001, hz - 0.1), V(max(x, x * 0.96), FY - 0.001, hz - 0.1), V(max(x, x * 0.96), FY - 0.001, -hz + 0.1), V(min(x, x * 0.96), FY - 0.001, -hz + 0.1)], 'conc')
     # the covered truck: a tarp over a cab and bed, wheels showing under it
@@ -456,6 +457,9 @@ def hangar():
     b.meta = {'floor_y': FY, 'ceiling_y': 8.5, 'half': [13.0, hz - 0.2], 'walls': walls, 'windows': [],
               'doors': {'gap': [1.0, hz, 2.0, 0, 'the gap in the hangar doors', True]},
               'rooms': {'hall': [-13.0, -hz, 26.0, L]}, 'doorways': {}, 'light_radius': 10.0,
+              # daylight through the door gap and the torn sheet: [from xyz, aim xyz, cone deg, range] (shadowed: the
+              # leaves and the sheet cut the beam to the opening's shape)
+              'sun_gaps': [[1.0, 5.0, hz + 1.8, 1.0, 0.0, hz - 8.0, 30.0, 22.0], [-6.9, 4.4, -hz - 1.6, -6.4, 0.0, -hz + 5.5, 26.0, 13.0]],
               'loot': [{'id': 'workbench', 'name': 'Search the workbench', 'pos': [-11.6, FY + 1.05, 5.8]},
                        {'id': 'truck', 'name': 'Search under the tarp', 'pos': [-0.6, FY + 1.3, -1.6]},
                        {'id': 'drums', 'name': 'Check the drums', 'pos': [10.0, FY + 1.0, -8.2]},

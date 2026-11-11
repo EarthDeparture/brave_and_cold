@@ -320,6 +320,21 @@ func run() -> void:
 	w.rifle_up = false
 	w.inv = old_inv
 	check(hq != null and (hq.stock["strongbox"] as StorageChest).count("service_9") == 1, "the CO's pistol is in the HQ strongbox")
+	# ---- O7: hangar inside: matte inner shell with its own ambient (a box probe cannot fit the vault), daylight gaps
+	var hg7: OutpostHQ = null
+	for bi7: OutpostHQ in o.interiors:
+		if bi7.building_id == "hangar": hg7 = bi7
+	if hg7 != null:
+		var inner := false
+		for mi7: MeshInstance3D in o.find_children("*", "MeshInstance3D", true, false):
+			if mi7.mesh == null: continue
+			for si in mi7.mesh.get_surface_count():
+				if mi7.get_surface_override_material(si) == Outpost.shared_material("TrimIn"): inner = true
+		check(inner, "the hangar's inside faces use the interior sheet response")
+		hg7.update_light(1.0, 0.0, 0.0)
+		check(hg7._sun_gaps.size() == 2 and hg7._sun_gaps[0].visible and hg7._sun_gaps[0].shadow_enabled, "daylight through the door gap and the torn sheet, shadowed")
+		hg7.update_light(0.0, 0.0, 0.0)
+		check(not hg7._sun_gaps[0].visible, "and none at night")
 	# ---- R1: the valley past the tile edge behind the camp
 	var bd: OutpostBackdrop = w.backdrop
 	var hrr: HorizonRidges = w.get_node_or_null("HorizonRidges")

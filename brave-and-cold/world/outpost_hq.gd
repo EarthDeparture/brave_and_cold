@@ -91,6 +91,35 @@ func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
 	# a 28 m hall must not take one room-wide fill: radius 6 keeps the light where the windows are
 	interior.fill_energy = 0.8
 	interior.build(openings, Vector3(0, 2.0, 0), float(m.get("light_radius", 6.0)), stove.fire if stove != null else null, stove.position if stove != null else Vector3.INF, 2)
+	_build_sun_gaps(m, fy)
+	# W18 O7: a vaulted hall (the hangar): the room fill's near-flat falloff cut off at its range drew the sphere's
+	# intersection with the vault as hard bright X-shaped swaths. A softer 1/d falloff over a range past the far
+	# ends grades the bounce light from the floor up the vault instead.
+	if float(m.get("ceiling_y", 3.1)) - fy > 5.0 and interior._fill != null:
+		interior._fill.omni_attenuation = 1.0
+		interior._fill.omni_range = maxf(hx, hz) * 2.1
+		interior.fill_energy = 1.25
+
+
+var _sun_gaps: Array[SpotLight3D] = []
+
+
+## W18 O7: daylight through openings that are not windows (the hangar's door gap, a torn sheet): shadowed spots
+## from just outside, so the beam lands on the floor in the opening's own shape. Energy follows the day.
+func _build_sun_gaps(m: Dictionary, fy: float) -> void:
+	for g: Array in m.get("sun_gaps", []):
+		var sp := SpotLight3D.new()
+		add_child(sp)
+		var from := Vector3(float(g[0]), float(g[1]) + fy, float(g[2]))
+		var aim := Vector3(float(g[3]), float(g[4]) + fy, float(g[5]))
+		sp.transform = Transform3D(Basis.looking_at(aim - from, Vector3.UP), from)
+		sp.spot_angle = float(g[6]); sp.spot_angle_attenuation = 0.9
+		sp.spot_range = float(g[7]); sp.spot_attenuation = 0.6
+		sp.shadow_enabled = true; sp.shadow_blur = 1.6; sp.shadow_bias = 0.04
+		sp.light_specular = 0.1
+		sp.light_color = Color(0.86, 0.90, 1.0)
+		sp.distance_fade_enabled = true; sp.distance_fade_begin = 60.0; sp.distance_fade_length = 15.0
+		_sun_gaps.append(sp)
 
 
 ## Daylight / weather drive the interior ambient (a fixed probe ambient would light the rooms at midnight).
@@ -98,6 +127,11 @@ func update_light(day: float, overcast: float, precip: float) -> void:
 	if probe == null: return
 	probe.ambient_color_energy = 0.03 + 0.30 * day * (1.0 - 0.35 * overcast) * (1.0 - 0.35 * precip)
 	probe.ambient_color = Color(0.30, 0.33, 0.40).lerp(Color(0.34, 0.37, 0.42), day)
+	for sp: SpotLight3D in _sun_gaps:
+		sp.light_energy = 3.2 * day * (1.0 - 0.55 * overcast) * (1.0 - 0.5 * precip)
+		sp.visible = sp.light_energy > 0.02
+	var ac := probe.ambient_color * probe.ambient_color_energy   # the shells' inside faces take the same ambient
+	(Outpost.shared_material("TrimIn") as ShaderMaterial).set_shader_parameter("amb", Vector3(ac.r, ac.g, ac.b))
 
 
 ## Doors: leaves of weathered steel on hinges at the gap edge; the front pair splits down the middle.

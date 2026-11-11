@@ -546,6 +546,14 @@ static func shared_material(slot: String) -> Material:
 			m.normal_scale = 0.8
 			m.roughness = 0.82
 			m.metallic_specular = 0.35
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC   # corrugation at grazing angles
+		"TrimIn":   # the same sheet seen from inside a shell: dusty, matte, corrugation read in shading not stripes
+			var sm := ShaderMaterial.new()
+			sm.shader = preload("res://world/shaders/outpost_trim_inner.gdshader")
+			sm.set_shader_parameter("alb", load(MODEL_DIR + "outpost_trim_alb.png"))
+			sm.set_shader_parameter("nrm", load(MODEL_DIR + "outpost_trim_nrm.png"))
+			_shared[slot] = sm
+			return sm
 		"Snow":
 			m.albedo_texture = load("res://assets/environment_detail/textures/powder_alb.png")
 			m.normal_enabled = true

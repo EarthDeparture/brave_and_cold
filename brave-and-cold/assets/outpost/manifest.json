@@ -134,6 +134,28 @@
   },
   "doorways": {},
   "light_radius": 10.0,
+  "sun_gaps": [
+   [
+    1.0,
+    5.0,
+    16.8,
+    1.0,
+    0.0,
+    7.0,
+    30.0,
+    22.0
+   ],
+   [
+    -6.9,
+    4.4,
+    -16.6,
+    -6.4,
+    0.0,
+    -9.5,
+    26.0,
+    13.0
+   ]
+  ],
   "loot": [
    {
     "id": "workbench",
@@ -193,10 +215,11 @@
    "Rubber",
    "Snow",
    "Trim",
+   "TrimIn",
    "Yellow"
   ],
-  "bytes": 167768,
-  "sha256": "fb78506e57a7d134715c18a1433802a4ec17419a5120c37cea8e481e73d8ef39"
+  "bytes": 168692,
+  "sha256": "957c43cad5d60adeeeb6b93f735cb1bd118a88d09c5a52fc3db0cf53ac20b2fe"
  },
  "atc": {
   "props": [],
@@ -1110,6 +1133,6 @@
   "generator": "tools/outpost/gen_outpost_buildings.py",
   "blender": "5.2.2 LTS",
   "license": "original project-authored",
-  "generator_sha256": "2c3775bdd8814b18e55dfea57754cc5f7112eb445f478fe6a450728d31219121"
+  "generator_sha256": "4b7c80803a9ab94705eaae3a5ed8c52bfcc649d0b81a42afabb6906e834a5285"
  }
 }
