@@ -502,9 +502,11 @@ func _ready() -> void:
 		owimg.convert(Image.FORMAT_L8)
 		outpost.build(terrain, owimg)
 		outpost.clock_hour = func() -> float: return clock.hour
-		if outpost.hq != null:
-			outpost.hq.build_stock(self, sv.get("outpost_hq", {}) if loading else {})
-			for o3: Opening in outpost.hq.openings: o3.event.connect(_on_opening_event)
+		var osv: Dictionary = sv.get("outpost_interiors", {}) if loading else {}
+		if loading and sv.has("outpost_hq") and not osv.has("hq"): osv["hq"] = sv["outpost_hq"]   # W18 O4b saves
+		for bi: OutpostHQ in outpost.interiors:
+			bi.build_stock(self, osv.get(bi.building_id, {}))
+			for o3: Opening in bi.openings: o3.event.connect(_on_opening_event)
 		player.walk_ribbons.append_array(outpost.ribbons)
 		await _ls("outpost.build")
 	await _build_huts()
@@ -950,14 +952,14 @@ func _process(delta: float) -> void:
 				in_cabin = true
 				break
 	if collapse!=null and collapse.clinic!=null and collapse.clinic.contains_xz(player.position.x,player.position.z):in_cabin=true
-	if outpost!=null and outpost.hq!=null and outpost.hq.contains_xz(player.position.x,player.position.z):in_cabin=true
+	if outpost!=null and _outpost_interior_at(player.position)!=null:in_cabin=true
 	_indoor_k = move_toward(_indoor_k, 1.0 if in_cabin else 0.0, delta * 2.0)
 	_track_hint_t -= delta
 	if _track_hint_t <= 0.0:
 		_track_hint_t = 0.25
 		hud.track_hint = _track_hint(in_cabin)
 	if sky_rig is AtmosphereRig:
-		(sky_rig as AtmosphereRig).hall_fog_mult = 0.15 if (outpost != null and outpost.hq != null and outpost.hq.contains_xz(player.position.x, player.position.z)) else 1.0
+		(sky_rig as AtmosphereRig).hall_fog_mult = 0.15 if (outpost != null and _outpost_interior_at(player.position) != null) else 1.0
 		(sky_rig as AtmosphereRig).apply_shelter(_indoor_k)
 	elif _indoor_k > 0.0:
 		env.fog_density *= lerpf(1.0, INDOOR_FOG_MULT, _indoor_k)
@@ -990,8 +992,8 @@ func _process(delta: float) -> void:
 	if Engine.get_process_frames() % 6 == 0:
 		for il: Node in get_tree().get_nodes_in_group("interior_lighting"):
 			(il as InteriorLighting).update(1.0 - night, weather.overcast, weather.precip)
-		if outpost != null and outpost.hq != null:
-			outpost.hq.update_light(1.0 - night, weather.overcast, weather.precip)
+		if outpost != null:
+			for bi: OutpostHQ in outpost.interiors: bi.update_light(1.0 - night, weather.overcast, weather.precip)
 		for cbs in cabins:
 			FireVisual.set_smoke(cbs.smoke, cbs.fire, weather.wind_dir)
 		for cfs in campfires:
@@ -1408,7 +1410,7 @@ func _build_huts() -> void:
 	colliders.append_array(greenhouses)
 	colliders.append_array(stores)
 	if outpost != null: colliders.append_array(outpost.blocks)
-	if outpost != null and outpost.hq != null: colliders.append(outpost.hq)
+	if outpost != null: colliders.append_array(outpost.interiors)
 	noise_bus.buildings = colliders
 	for cbx in cabins:
 		cbx.bus = noise_bus
@@ -2243,8 +2245,9 @@ func _update_prompt() -> void:
 			var point: Vector3 = it.pos
 			if _aim_ok(point,float(it.get("r",2.1)),float(it.get("tol",.8))):
 				it["m"] = _lm; it["d"] = point.distance_to(player.position)+float(it.get("dbias",0)); cands.append(it)
-	if outpost!=null and outpost.hq!=null and outpost.hq.global_position.distance_to(player.position)<25.0:
-		for it:Dictionary in outpost.hq.actions():
+	for bi: OutpostHQ in (outpost.interiors if outpost != null else []):
+		if bi.global_position.distance_to(player.position) > 25.0: continue
+		for it:Dictionary in bi.actions():
 			var pt3:Vector3=it.pos
 			if _aim_ok(pt3,float(it.get("r",2.1)),float(it.get("tol",.8))):it["m"]=_lm;it["d"]=pt3.distance_to(player.position)+float(it.get("dbias",0));cands.append(it)
 	if collapse!=null:
@@ -3216,6 +3219,13 @@ func _grade_outpost() -> void:
 	await _ls("outpost.canopy")
 
 
+func _outpost_interior_at(p: Vector3) -> OutpostHQ:
+	if outpost == null: return null
+	for bi: OutpostHQ in outpost.interiors:
+		if bi.contains_xz(p.x, p.z): return bi
+	return null
+
+
 func _building_list() -> Array:
 	var out: Array = []
 	out.append_array(cabins)
@@ -3225,7 +3235,7 @@ func _building_list() -> Array:
 	out.append_array(stores)
 	out.append_array(outbuildings)
 	if outpost != null: out.append_array(outpost.blocks)
-	if outpost != null and outpost.hq != null: out.append(outpost.hq)
+	if outpost != null: out.append_array(outpost.interiors)
 	if collapse!=null and collapse.clinic!=null:out.append(collapse.clinic)
 	return out
 
@@ -4235,8 +4245,7 @@ func _build_rooms(saved: Array) -> void:
 	for hb in huts:
 		var h: Node3D = hb
 		rooms.append({"climate": RoomClimate.new(4.0, h.get("stove").fire if h.get("stove") != null else null, 34.0), "building": h, "inside": func(p: Vector3) -> bool: return h.contains_xz(p.x, p.z)})
-	if outpost != null and outpost.hq != null:
-		var oh: OutpostHQ = outpost.hq
+	for oh: OutpostHQ in (outpost.interiors if outpost != null else []):
 		rooms.append({"climate": RoomClimate.new(6.0), "building": oh, "inside": func(p: Vector3) -> bool: return oh.contains_xz(p.x, p.z)})
 	if collapse != null and collapse.clinic != null:
 		var cl: Node3D = collapse.clinic
@@ -4611,7 +4620,10 @@ func _save_data() -> Dictionary:
 	if opening != null: d['opening'] = opening.to_dict()
 	if first_week!=null:d["first_week"]=first_week.to_dict()
 	if collapse!=null:d["collapse"]=collapse.to_dict()
-	if outpost!=null and outpost.hq!=null:d["outpost_hq"]=outpost.hq.state_dict()
+	if outpost!=null:
+		var oi := {}
+		for bi: OutpostHQ in outpost.interiors: oi[bi.building_id] = bi.state_dict()
+		d["outpost_interiors"] = oi
 	if town_life!=null:d["town_life"]=town_life.to_dict()
 	d["rooms"]=rooms.map(func(r:Dictionary)->float:return (r.climate as RoomClimate).room_c)
 	d["forage"]=forage.map(func(f:ForageNode)->bool:return f.harvested)

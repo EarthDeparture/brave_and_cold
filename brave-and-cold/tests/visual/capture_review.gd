@@ -193,6 +193,19 @@ func run() -> void:
 				["hq_storm", Vector3(3.5, fy + Player.EYE, 4.5), Vector3(-2.0, fy + 0.9, -6.5), 13.0, Weather.S.BLIZZARD]]:
 			if not want(v[0]): continue
 			setup_time(v[3], v[4]); view(hq.to_global(v[1]), hq.to_global(v[2]), 72.0); await frames(120); await shot(v[0])
+	if want("hangar*") and w.outpost != null:   # W18 O4c: inside the hangar
+		var hg: OutpostHQ = null
+		for bi: OutpostHQ in w.outpost.interiors:
+			if bi.building_id == "hangar": hg = bi
+		if hg != null:
+			var hy := hg.floor_y - hg.global_position.y
+			for v in [["hangar_in", Vector3(1.0, hy + Player.EYE, 13.0), Vector3(-3.0, hy + 1.5, -6.0), 12.5, Weather.S.CLEAR],
+					["hangar_bench", Vector3(-7.0, hy + Player.EYE, 3.0), Vector3(-12.0, hy + 1.0, 6.5), 14.0, Weather.S.CLOUDY],
+					["hangar_back", Vector3(4.0, hy + Player.EYE, 6.0), Vector3(-6.0, hy + 3.0, -14.0), 15.5, Weather.S.CLEAR],
+					["hangar_gap", Vector3(1.0, hy + Player.EYE, 24.0), Vector3(1.0, hy + 1.6, 10.0), 16.5, Weather.S.FLURRY],
+					["hangar_hole", Vector3(-3.0, hy + Player.EYE, -8.0), Vector3(-6.9, hy + 3.8, -15.0), 11.0, Weather.S.CLEAR]]:
+				if not want(v[0]): continue
+				setup_time(v[3], v[4]); view(hg.to_global(v[1]), hg.to_global(v[2]), 72.0); await frames(120); await shot(v[0])
 	if want("lookout_inside"):
 		setup_time(17.8, Weather.S.FLURRY)
 		view(w.opening.home_point(Vector3(.40, Player.EYE, .25)), w.opening.home_point(Vector3(-1.45, .70, 1.05)), 72); await shot("lookout_inside")

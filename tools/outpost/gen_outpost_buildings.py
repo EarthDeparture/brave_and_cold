@@ -179,7 +179,7 @@ class Bld:
         for sx in (-1, 1):   # gable fascia (verge boards)
             x = sx * rx; p = [V(x, ye, -rz), V(x, ye, rz), V(x, ridge, 0)]
             self.wall(p, 'olive', hint=[sx, 0, 0])
-    def arch(self, span, rise, length, row, segs=16, ribs=0, snow_frac=0.55, ends=True, end_row=None, axis='z', sag=None):
+    def arch(self, span, rise, length, row, segs=16, ribs=0, snow_frac=0.55, ends=True, end_row=None, axis='z', sag=None, inner=False):
         """Segmental arch (Quonset / Weatherhaven), axis along z (or x), sheets' ribs follow the arc."""
         r = (span * span / 4 + rise * rise) / (2 * rise); cy = rise - r; th0 = math.asin((span / 2) / r)
         angs = [-th0 + 2 * th0 * i / segs for i in range(segs + 1)]
@@ -196,6 +196,10 @@ class Bld:
             va = y0 + arcl[i] / half * (y1 - y0); vb = y0 + arcl[i + 1] / half * (y1 - y0)
             mx, my = (xa + xb) / 2, (ya + yb) / 2
             self.face('Trim', q, [uvpx(hl * 128, va), uvpx(hl * 128, vb), uvpx(-hl * 128, vb), uvpx(-hl * 128, va)], P(mx, my - cy, 0) if axis == 'z' else V(0, my - cy, -mx))
+            if inner:   # the sheets seen from inside: same profile 6 cm in, facing the axis
+                ki = 1 - 0.06 / r
+                qi = [P(xa * ki, cy + (ya - cy) * ki, hl), P(xb * ki, cy + (yb - cy) * ki, hl), P(xb * ki, cy + (yb - cy) * ki, -hl), P(xa * ki, cy + (ya - cy) * ki, -hl)]
+                self.face('Trim', qi, [uvpx(hl * 128, va), uvpx(hl * 128, vb), uvpx(-hl * 128, vb), uvpx(-hl * 128, va)], mul(P(mx, my - cy, 0), -1) if axis == 'z' else V(0, -(my - cy), mx))
         for k in range(ribs):   # raised arch ribs: thin bands, silhouette at the ends
             z = -hl + length * (k + 0.5) / ribs
             for i in range(segs):
@@ -375,25 +379,88 @@ def export(b: Bld, budget):
 F = [0, 0, 1]; BK = [0, 0, -1]; RX = [1, 0, 0]; LX = [-1, 0, 0]
 # ------------------------------------------------------------------ buildings
 def hangar():
-    b = Bld('hangar'); W, Hh, L = 28.0, 9.0, 30.0
-    prof = b.arch(W, Hh, L, 'galv', segs=18, ribs=7, snow_frac=0.6, end_row='galv')
-    b.drift(W / 2 + 0.2, L / 2 + 0.2, h=0.8, out=2.0, seed=3.0)
+    """Arched hangar, enterable through the 2 m gap the open door leaf leaves (x 0..2 on the front).
+    End walls are built in strips under the arch so they can carry real holes (door gap, torn sheet)."""
+    b = Bld('hangar'); W, Hh, L = 28.0, 9.0, 30.0; FY = 0.1; hz = L / 2
+    prof = b.arch(W, Hh, L, 'galv', segs=18, ribs=7, snow_frac=0.6, ends=False, inner=True)
+    b.drift(W / 2 + 0.2, L / 2 + 0.2, h=0.8, out=2.0, seed=3.0, clear=((1.0, hz, 1.8),))
     b.box([0, 0.2, 0], [W + 0.3, 0.5, L + 0.3], 'conc', top=False)   # curb
-    # front: big sliding doors (two leaves, one drawn 2 m open on a black interior), personnel door, lamp boxes
-    hz = L / 2
-    b.decal(V(-3.6, 3.6, hz), F, 7.2, 7.2, 'hdoor', 0.06); b.decal(V(5.6, 3.6, hz), F, 7.2, 7.2, 'hdoor', 0.10)
-    b.face('Dark', [V(0.0, 0, hz + 0.02), V(2.0, 0, hz + 0.02), V(2.0, 7.2, hz + 0.02), V(0.0, 7.2, hz + 0.02)], None, [0, 0, 1])
+    r = (W * W / 4 + Hh * Hh) / (2 * Hh); cy = Hh - r
+    def top(x): return cy + math.sqrt(max(0.0, r * r - x * x))
+    def end_wall(z, out, holes):
+        """Strips between x cuts; each strip runs 0 -> arch, minus any hole (xa, xb, ya, yb) inside it."""
+        xs = sorted({-W / 2, W / 2, *[h[0] for h in holes], *[h[1] for h in holes]} | {round(-W / 2 + k * W / 12, 3) for k in range(1, 12)})
+        for xa, xb in zip(xs[:-1], xs[1:]):
+            hs = [h for h in holes if h[0] <= (xa + xb) / 2 <= h[1]]
+            spans = [(0.0, None)] if not hs else [(0.0, hs[0][2]), (hs[0][3], None)]
+            for ya, yb in spans:
+                if yb is not None and yb - ya < 1e-3: continue
+                pts = [V(xa, ya, z), V(xb, ya, z), V(xb, yb if yb is not None else top(xb), z), V(xa, yb if yb is not None else top(xa), z)]
+                if pts[2][1] <= ya + 1e-3 and pts[3][1] <= ya + 1e-3: continue
+                for hn in ([0, 0, out], [0, 0, -out]):
+                    zz = z if hn[2] == out else z - out * 0.06
+                    q = [V(p_[0], p_[1], zz) for p_ in pts]
+                    b.face('Trim', q, b.wall_uvs(q, hn, 'galv', Hh, Hh), hn)
+    end_wall(hz, 1, [(0.0, 2.0, 0.0, 7.2), (-7.2, 0.0, 0.0, 7.2), (2.0, 9.2, 0.0, 7.2)])   # door leaves fill the last two
+    end_wall(-hz, -1, [(-7.5, -6.3, 2.4, 5.2)])   # torn sheet: a real hole, light comes through
+    # door leaves: the left one shut, the right one slid back over the wall: a 2 m gap between
+    for x0, x1, zz in ((-7.2, 0.0, hz + 0.05), (2.0, 9.2, hz + 0.15)):
+        b.box([(x0 + x1) / 2, 3.6, zz], [x1 - x0, 7.2, 0.08], 'galv')
+        b.decal(V((x0 + x1) / 2, 3.6, zz + 0.04), F, x1 - x0, 7.2, 'hdoor', 0.01)
     b.box([1.0, 7.45, hz + 0.25], [16.4, 0.5, 0.5], 'olive')     # door header beam
     b.decal(V(-11.0, 1.0, hz), F, 1.0, 2.0, 'door'); b.decal(V(-11.0, 3.0, hz), F, 2.0, 0.38, 'sign_ops')
     b.box([1.0, 8.0, hz + 0.6], [0.5, 0.3, 0.4], 'olive')        # flood lamp
     b.decal(V(0, 1.0, -hz), BK, 1.0, 2.0, 'door')
     for x in (-12.6, 12.6): b.decal(V(x * 0.8, 5.0, -hz), BK, 1.1, 0.9, 'vent')
-    # torn-off end-wall sheet: dark hole, the sheet lying bent in the drift below it
-    b.face('Dark', [V(-7.5, 2.4, -hz - 0.02), V(-6.3, 2.4, -hz - 0.02), V(-6.3, 5.2, -hz - 0.02), V(-7.5, 5.2, -hz - 0.02)], None, [0, 0, -1])
     b.face('Trim', [V(-8.4, 0.15, -hz - 1.0), V(-7.2, 0.25, -hz - 1.4), V(-6.6, 0.75, -hz - 3.9), V(-7.8, 0.6, -hz - 3.6)], [uvpx(300, 520), uvpx(450, 520), uvpx(450, 860), uvpx(300, 860)], [0, 1, 0])
     for p_, s_ in [((-8.5, 0, hz + 1.6), (1.2, 0.9, 1.0)), ((-8.4, 0.9, hz + 1.6), (1.0, 0.7, 0.8)), ((-6.9, 0, hz + 1.9), (1.0, 0.8, 1.2))]: b.crate(V(*p_), s_)
     b.pallet(V(9.5, 0, hz + 2.0)); b.pallet(V(9.5, 0.14, hz + 2.0), True)
     b.barrel(V(11.5, 0, hz + 1.2)); b.barrel(V(12.3, 0, hz + 1.5)); b.barrel(V(11.9, 0, hz + 2.6), True, 0.7)
+    # ---- interior
+    b.flat([V(-13.0, FY, hz - 0.1), V(13.0, FY, hz - 0.1), V(13.0, FY, -hz + 0.1), V(-13.0, FY, -hz + 0.1)], 'conc')   # slab
+    for x in (-13.5, 13.5):   # oil-stained slab margins up to the sheets
+        b.flat([V(min(x, x * 0.96), FY - 0.001, hz - 0.1), V(max(x, x * 0.96), FY - 0.001, hz - 0.1), V(max(x, x * 0.96), FY - 0.001, -hz + 0.1), V(min(x, x * 0.96), FY - 0.001, -hz + 0.1)], 'conc')
+    # the covered truck: a tarp over a cab and bed, wheels showing under it
+    for x0, sz in ((-4.0, (5.2, 2.6, 2.5)), (-0.6, (1.8, 2.1, 2.4))):
+        b.box([x0, FY + sz[1] / 2 + 0.35, -3.0], list(sz), 'canvas', top_row='canvas')
+    b.box([-4.0, FY + 3.0, -3.0], [5.3, 0.06, 2.6], 'canvas', mat='Snow') if False else None
+    for x in (-5.6, -2.6, 0.2):
+        for z in (-4.25, -1.75): wheel(b, V(x, FY + 0.5, z), 0.5, 0.32)
+    b.solids.append([-6.7, -4.45, 7.0, 2.9])
+    # workbench, vice, tool board, engine on a stand, hoist
+    b.desk(V(-11.6, FY, 6.0), [3.2, 0.92, 0.9], 'Olive', top='Floor', panel=True)
+    b.box([-12.6, FY + 1.02, 5.9], [0.25, 0.18, 0.2], 'conc', mat='Dark')
+    b.box([-12.2, FY + 1.9, 6.7], [2.6, 1.2, 0.05], 'conc', mat='Floor')
+    for k, x in enumerate((-13.2, -12.7, -12.1, -11.5, -10.9)):
+        b.box([x, FY + 1.85 - 0.12 * (k % 2), 6.66], [0.05, 0.6 - 0.15 * (k % 3), 0.04], 'conc', mat='Rubber')
+    b.box([-9.0, FY + 0.7, 2.8], [1.0, 0.8, 0.7], 'conc', mat='Olive'); b.box([-9.0, FY + 0.15, 2.8], [1.3, 0.3, 0.9], 'conc', mat='Rubber')
+    b.solids.append([-9.6, 2.35, 1.3, 0.9])
+    for xx in (-7.6, -5.2):   # A-frame hoist
+        b.box([xx, FY + 1.8, 2.0], [0.12, 3.6, 0.12], 'conc', mat='Yellow')
+    b.box([-6.4, FY + 3.6, 2.0], [2.6, 0.14, 0.14], 'conc', mat='Yellow')
+    # drums, crates, pallets
+    for k, (x, z, t) in enumerate(((9.5, -9.0, False), (10.2, -9.2, False), (9.8, -8.4, False), (10.6, -8.6, False), (11.2, -9.0, False), (8.6, -7.0, True))):
+        b.barrel(V(x, FY, z), t, 0.9 + k)
+    for p_, s_ in (((8.5, FY, 6.5), (1.2, 0.8, 1.0)), ((8.6, FY + 0.8, 6.5), (1.0, 0.7, 0.8)), ((10.2, FY, 6.8), (1.1, 1.0, 1.0))):
+        b.crate(V(*p_), s_, snow=False)
+    b.solids += [[7.9, 6.0, 1.2, 1.0], [9.65, 6.3, 1.1, 1.0], [8.2, -9.6, 3.4, 1.6]]
+    b.pallet(V(5.0, FY, 8.5)); b.pallet(V(6.3, FY, 8.5))
+    # lamps on the arch (dead), snow blown in at the gap and under the torn sheet
+    for z in (-9.0, 0.0, 9.0):
+        for x in (-5.0, 5.0): b.box([x, top(x) - 0.4, z], [0.5, 0.25, 0.5], 'conc', mat='Radome', bottom=True)
+    for (cx, cz, rr, hh) in ((1.0, hz - 0.2, 2.2, 0.22), (-6.9, -hz + 0.3, 1.4, 0.16)):
+        pts_ = [V(cx + rr * math.cos(a_), FY + 0.005, cz - abs(rr * math.sin(a_)) * (1 if cz > 0 else -1)) for a_ in [k * math.pi / 6 for k in range(7)]]
+        for k in range(6): b.face('Snow', [pts_[k], pts_[k + 1], V(cx, FY + hh, cz - 0.6 * (1 if cz > 0 else -1))], None, [0, 1, 0])
+    b.props = [p_ for p_ in b.props if abs(p_[0]) > W / 2 or abs(p_[1]) > hz]
+    walls = [[-14.2, -hz - 0.15, 28.4, 0.3], [-14.2, hz - 0.15, 14.2, 0.3], [2.0, hz - 0.15, 12.2, 0.3], [-14.2, -hz, 1.2, L], [13.0, -hz, 1.2, L]]
+    b.meta = {'floor_y': FY, 'ceiling_y': 8.5, 'half': [13.0, hz - 0.2], 'walls': walls, 'windows': [],
+              'doors': {'gap': [1.0, hz, 2.0, 0, 'the gap in the hangar doors', True]},
+              'rooms': {'hall': [-13.0, -hz, 26.0, L]}, 'doorways': {}, 'light_radius': 10.0,
+              'loot': [{'id': 'workbench', 'name': 'Search the workbench', 'pos': [-11.6, FY + 1.05, 5.8]},
+                       {'id': 'truck', 'name': 'Search under the tarp', 'pos': [-0.6, FY + 1.3, -1.6]},
+                       {'id': 'drums', 'name': 'Check the drums', 'pos': [10.0, FY + 1.0, -8.2]},
+                       {'id': 'crates', 'name': 'Search the crates', 'pos': [9.0, FY + 1.2, 6.0]}],
+              'reads': [{'id': 'work_order', 'name': 'Read the work order', 'pos': [-10.6, FY + 1.0, 5.7]}]}
     return b
 def atc():
     b = Bld('atc'); S, Hb, Hc = 6.0, 8.9, 2.5
@@ -538,6 +605,7 @@ def hq():
     b.meta = {'floor_y': FY, 'ceiling_y': 3.1, 'half': [hx, hz], 'walls': [[round(v, 3) for v in r] for r in walls], 'windows': wins,
               'doors': {'front': [0.0, hz, 2.0, 0], 'rear': [8.0, -hz, 1.0, 180], 'side': [-hx, 0.0, 1.0, -90]},
               'rooms': {'office': [-hx, -hz, 7.0, D], 'ops': [-7.0, -hz, 14.0, D], 'stores': [7.0, -hz, 7.0, D]},
+              'doorways': {'office': [-7.0, -3.6, 'ops'], 'stores': [7.0, -3.6, 'ops']}, 'light_radius': 6.0,
               'loot': [{'id': 'radio_desk', 'name': 'Search radio desk', 'pos': [-2.2, FY + 0.9, -6.0]},
                        {'id': 'duty_desk', 'name': 'Search duty desk', 'pos': [5.6, FY + 0.95, 5.5]},
                        {'id': 'co_desk', 'name': "Search the CO's desk", 'pos': [-10.5, FY + 0.85, 2.5]},
@@ -766,7 +834,7 @@ def wreck():
     return b
 
 if __name__ == '__main__':
-    for fn, budget in [(hangar, 2500), (atc, 2200), (hq, 4200), (garage, 1400), (gen, 900), (lambda: barracks('bar1'), 1400), (lambda: barracks('bar2'), 1400),
+    for fn, budget in [(hangar, 4500), (atc, 2200), (hq, 4200), (garage, 1400), (gen, 900), (lambda: barracks('bar1'), 1400), (lambda: barracks('bar2'), 1400),
                        (mess, 1400), (lambda: shelter('med1', 12.0, 14.0, 3.6, 'z'), 900), (lambda: shelter('med2', 12.0, 14.0, 3.6, 'z', sign=False), 900),
                        (lambda: shelter('med3', 8.0, 28.0, 3.2, 'x', sag=lambda z: 1.0 - 0.62 * math.exp(-((z + 6.0) / 4.5) ** 2)), 1100), (booth, 800), (fuel, 2400), (radar, 3200), (convoy, 2400), (grader, 1200), (wreck, 1200)]:
         export(fn(), budget)

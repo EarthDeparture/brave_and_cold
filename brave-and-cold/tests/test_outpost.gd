@@ -129,12 +129,13 @@ func run() -> void:
 		if b.hx > 6.01 or b.hz > 6.01: big += 1
 	check(o.blocks.size() >= 30 and big == 0, "graybox colliders are <= 12 m tiles (%d tiles, %d too big)" % [o.blocks.size(), big])
 	check(w.colliders.has(o.blocks[0]) and w._building_list().has(o.blocks[0]), "the blocks are world colliders and stop bullets / sound")
-	var hc := o.world_xz(269.0, 103.0)   # hangar middle
-	var edge := o.world_xz(269.0, 87.5)
+	var hc := o.world_xz(262.0, 103.0)   # hangar, in front of the shut door leaf (the gap is s 269..271)
+	var edge := o.world_xz(262.0, 87.8)
 	var r: Vector2 = Vector2(edge.x, edge.y)
 	for b: OutpostBlock in o.blocks: r = b.resolve(r.x, r.y, 0.35)
-	check(o.frame(r.x, r.y).y < 87.7, "walking into the hangar wall pushes you back out (d %.2f)" % o.frame(r.x, r.y).y)
-	var eye := Vector3(o.world_xz(269.0, 60.0).x, (o.pad_level["hangar"] as Vector4).x + 1.6, o.world_xz(269.0, 60.0).y)
+	for bi: OutpostHQ in o.interiors: r = bi.resolve(r.x, r.y, 0.35)
+	check(o.frame(r.x, r.y).y < 87.9, "walking into the shut hangar door pushes you back out (d %.2f)" % o.frame(r.x, r.y).y)
+	var eye := Vector3(o.world_xz(262.0, 60.0).x, (o.pad_level["hangar"] as Vector4).x + 1.6, o.world_xz(262.0, 60.0).y)
 	var tgt := Vector3(hc.x, eye.y, hc.y)
 	var bt := HitZones.building_block(w._building_list(), eye, (tgt - eye).normalized(), eye.distance_to(tgt))
 	check(bt < eye.distance_to(tgt) - 10.0, "a shot at the hangar stops on its wall (%.1f of %.1f m)" % [bt, eye.distance_to(tgt)])
@@ -219,5 +220,24 @@ func run() -> void:
 		check(not (h2._stock_vis["duty_desk"] as Node3D).visible or not (h2.stock["duty_desk"] as StorageChest).is_empty(), "an emptied spot shows no stock")
 		check(hq.door_boards == 0 and hq.door_world_pos().distance_to(hq.to_global(Vector3(0, 0, hq.hz + 0.9))) < 0.01, "zombie breach API present (door_boards, door point)")
 		h2.queue_free()
+	# ---- the hangar: enterable through the 2 m door gap only
+	var hg: OutpostHQ = null
+	for bi: OutpostHQ in o.interiors:
+		if bi.building_id == "hangar": hg = bi
+	check(hg != null and w.colliders.has(hg), "the hangar is an enterable building")
+	if hg != null:
+		var hwalk := func(from: Vector3, to: Vector3) -> Vector2:
+			var q := Vector2(from.x, from.z)
+			for k in 200:
+				q += (Vector2(to.x, to.z) - q).limit_length(0.12)
+				q = hg.resolve(q.x, q.y, 0.35)
+			return q
+		var gin: Vector2 = hwalk.call(hg.to_global(Vector3(1.0, 0, 18.0)), hg.to_global(Vector3(1.0, 0, 8.0)))
+		check(hg.contains_xz(gin.x, gin.y), "through the door gap you get into the hangar")
+		var gno: Vector2 = hwalk.call(hg.to_global(Vector3(-5.0, 0, 18.0)), hg.to_global(Vector3(-5.0, 0, 8.0)))
+		check(not hg.contains_xz(gno.x, gno.y), "the shut leaf keeps you out")
+		var gside: Vector2 = hwalk.call(hg.to_global(Vector3(10.0, 0, 0.0)), hg.to_global(Vector3(18.0, 0, 0.0)))
+		check(hg.contains_xz(gside.x, gside.y), "the arch's foot holds you in")
+		check(hg.stock.size() == 4 and hg.actions().size() >= 5, "hangar searches + the work order")
 	print("OUTPOST_TEST checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures else 0)

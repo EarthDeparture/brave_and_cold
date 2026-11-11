@@ -1,6 +1,7 @@
 class_name OutpostHQ
 extends Node3D
-## W18 O4b: the enterable outpost HQ (Camp Northwind operations). Geometry and every collider / window / door /
+## W18 O4b/c: an enterable outpost building (the HQ, the hangar; data-driven from the manifest entry).
+## (Class kept as OutpostHQ: the HQ was the first.) Geometry and every collider / window / door /
 ## search spot come from the generator manifest (assets/outpost/manifest.json "hq"), so Blender and Godot never
 ## disagree. Same collider API as Cabin / Clinic. Local frame: +Z is the front (double doors).
 
@@ -29,7 +30,12 @@ const LOOT := {
 	"strongbox": [["ammo_9mm", 12], ["flare", 1]],
 	"stores_a": [["beans", 3], ["parka", 1], ["bandage", 3], ["rag", 4]],
 	"stores_b": [["flare", 2], ["lamp_oil", 1], ["duct_tape", 1], ["nails", 12]],
+	"workbench": [["hammer", 1], ["screwdriver", 1], ["duct_tape", 1], ["nails", 20]],
+	"truck": [["flashlight", 1], ["lamp_oil", 1], ["cell_batteries", 1]],
+	"drums": [["lamp_oil", 2]],
+	"crates": [["beans", 2], ["flare", 1], ["rag", 3]],
 }
+var building_id := "hq"
 
 
 func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
@@ -52,15 +58,16 @@ func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
 		openings.append(Opening.make(self, "window", 1.0, 1.0, Vector3(float(wv[0]), float(wv[1]) + fy, float(wv[2])) - n * 0.1, yawd))
 	for dn: String in m["doors"]:
 		var dv: Array = m["doors"][dn]
-		_build_door(dn, Vector2(float(dv[0]), float(dv[1])), float(dv[2]), float(dv[3]), fy)
+		_build_door(dn, Vector2(float(dv[0]), float(dv[1])), float(dv[2]), float(dv[3]), fy, String(dv[4]) if dv.size() > 4 else "", dv.size() > 5 and bool(dv[5]))
 	# Godot has no sky occlusion: a sealed 28 m room got the full outdoor sky ambient and read as an evenly lit stage.
 	# An interior reflection probe over the rooms replaces the sky ambient with a dim, cold one; window pools and the
 	# InteriorLighting fills then do the work (TLD: dark rooms, light where the windows are).
 	probe = ReflectionProbe.new()
 	probe.name = "InteriorAmbient"
 	probe.interior = true
-	probe.size = Vector3(hx * 2.0 - 0.45, 3.0, hz * 2.0 - 0.45)
-	probe.position = Vector3(0, fy + 1.4, 0)
+	var ch := float(m.get("ceiling_y", 3.1)) - fy
+	probe.size = Vector3(hx * 2.0 - 0.45, ch - 0.1, hz * 2.0 - 0.45)
+	probe.position = Vector3(0, fy + ch * 0.5 - 0.05, 0)
 	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
 	probe.ambient_color = Color(0.34, 0.37, 0.42)
 	probe.ambient_color_energy = 0.32
@@ -71,7 +78,7 @@ func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
 	add_child(interior)
 	# a 28 m hall must not take one room-wide fill: radius 6 keeps the light where the windows are
 	interior.fill_energy = 0.8
-	interior.build(openings, Vector3(0, 2.0, 0), 6.0, null, Vector3.INF, 2)
+	interior.build(openings, Vector3(0, 2.0, 0), float(m.get("light_radius", 6.0)), null, Vector3.INF, 2)
 
 
 ## Daylight / weather drive the interior ambient (a fixed probe ambient would light the rooms at midnight).
@@ -82,8 +89,13 @@ func update_light(day: float, overcast: float, precip: float) -> void:
 
 
 ## Doors: leaves of weathered steel on hinges at the gap edge; the front pair splits down the middle.
-func _build_door(dn: String, c: Vector2, w: float, yawd: float, fy: float) -> void:
+func _build_door(dn: String, c: Vector2, w: float, yawd: float, fy: float, label := "", fixed := false) -> void:
 	var leaves: Array = []
+	if fixed:   # a permanent gap (the hangar's jammed leaves): always open, nothing to toggle
+		var rect0 := Rect2(c.x - w * 0.5, c.y - 0.12, w, 0.24)
+		doors[dn] = {"leaves": [], "open": true, "rect": rect0, "c": c, "w": w, "yaw": yawd, "label": label, "fixed": true}
+		door_open = true
+		return
 	var nleaves := 2 if w > 1.5 else 1
 	var lw := w / float(nleaves)
 	var b := Basis(Vector3.UP, deg_to_rad(yawd))
@@ -102,7 +114,7 @@ func _build_door(dn: String, c: Vector2, w: float, yawd: float, fy: float) -> vo
 		piv.add_child(mi)
 		leaves.append([piv, side])
 	var rect := Rect2(c.x - w * 0.5, c.y - 0.12, w, 0.24) if absf(sin(deg_to_rad(yawd))) < 0.5 else Rect2(c.x - 0.12, c.y - w * 0.5, 0.24, w)
-	doors[dn] = {"leaves": leaves, "open": false, "rect": rect, "c": c, "w": w, "yaw": yawd}
+	doors[dn] = {"leaves": leaves, "open": false, "rect": rect, "c": c, "w": w, "yaw": yawd, "label": label, "fixed": false}
 	door_open = false if dn == "front" else door_open
 	_pose_door(dn)
 
@@ -117,7 +129,7 @@ func _pose_door(dn: String, animate := false) -> void:
 
 
 func toggle_door(dn: String) -> void:
-	if dn == "front" and door_broken:
+	if dn == "front" and door_broken or bool(doors[dn].get("fixed", false)):
 		return
 	doors[dn].open = not doors[dn].open
 	if dn == "front": door_open = doors[dn].open
@@ -198,7 +210,6 @@ func ray_t(eye: Vector3, dir: Vector3, max_t: float) -> float:
 
 
 # ------------------------------------------------------------------ routing (zombies, any walker)
-const DOORWAYS := {"office": Vector2(-7.0, -3.6), "stores": Vector2(7.0, -3.6)}   # partition doorways into ops
 const DOOR_ROOM := {"front": "ops", "rear": "stores", "side": "office"}
 
 
@@ -219,16 +230,24 @@ func route_point(a: Vector3, b: Vector3) -> Vector3:
 	var rb := room_of(b)
 	if ra == "" or rb == "" or ra == rb:
 		return b
-	var via: String = ra if ra != "ops" else rb   # every route crosses the ops room's doorway of the side room
-	var d: Vector2 = DOORWAYS[via]
-	# ops -> office: go -x; office -> ops: +x; ops -> stores: +x; stores -> ops: -x
-	var dir_x := 0.0
-	if via == "office": dir_x = -1.0 if ra == "ops" else 1.0
-	else: dir_x = 1.0 if ra == "ops" else -1.0
+	var dws: Dictionary = m.get("doorways", {})
+	# star layout: every side room opens onto one hub room
+	var via: String = ra if dws.has(ra) else rb
+	if not dws.has(via):
+		return b
+	var dw: Array = dws[via]
+	var d := Vector2(float(dw[0]), float(dw[1]))
+	var nxt: String = String(dw[2]) if ra == via else via   # the room on the far side of this doorway
+	var nr: Array = m["rooms"][nxt]
+	var ncen := Vector2(float(nr[0]) + float(nr[2]) * 0.5, float(nr[1]) + float(nr[3]) * 0.5)
+	var cr: Array = m["rooms"][ra]
+	var ccen := Vector2(float(cr[0]) + float(cr[2]) * 0.5, float(cr[1]) + float(cr[3]) * 0.5)
+	var dc := ncen - ccen   # room centre to room centre: across the partition, never along it
+	var push := Vector2(signf(dc.x), 0.0) if absf(dc.x) > absf(dc.y) else Vector2(0.0, signf(dc.y))
 	var la := to_local_xz(a.x, a.z)
 	var tgt := d
 	if la.distance_to(d) < 0.9:
-		tgt = d + Vector2(dir_x * 1.2, 0.0)
+		tgt = d + push * 1.2
 	return to_global(Vector3(tgt.x, floor_y - position.y, tgt.y))
 
 
@@ -372,8 +391,10 @@ func actions() -> Array:
 	var out: Array = []
 	for dn: String in doors:
 		var d: Dictionary = doors[dn]
+		if bool(d.get("fixed", false)): continue
 		var c: Vector2 = d.c
-		out.append(op._action(to_global(Vector3(c.x, floor_y - position.y + 1.2, c.y)), ("Close " if d.open else "Open ") + {"front": "the HQ doors", "rear": "the stores door", "side": "the office door"}[dn], toggle_door.bind(dn)))
+		var lab: String = String(d.get("label", "")) if String(d.get("label", "")) != "" else {"front": "the HQ doors", "rear": "the stores door", "side": "the office door"}.get(dn, "the door")
+		out.append(op._action(to_global(Vector3(c.x, floor_y - position.y + 1.2, c.y)), ("Close " if d.open else "Open ") + lab, toggle_door.bind(dn)))
 	for e: Dictionary in m.get("loot", []):
 		var c: StorageChest = stock.get(e.id)
 		if c != null:
@@ -386,6 +407,11 @@ func actions() -> Array:
 func read(id: String) -> void:
 	var title := "Camp Northwind • operations log" if id == "ops_log" else "Camp Northwind • wall map"
 	var txt := ""
+	if id == "work_order":
+		title = "Camp Northwind • hangar work order"
+		txt = "W/O 117 — DEUCE (2.5 t), cargo. Fuel pump replaced. Do NOT release: brakes bleed incomplete.\n\nW/O 118 — Grader: plough the strip and reset the berms before Tues flights.\n\nW/O 119 — Beaver C-GNWD: pre-heat from 0400, full tanks. CO's orders, no passengers.\n\nScrawled across the bottom: Tarp the deuce. Keys in the ops room duty desk. We are not driving anywhere."
+		world.reading.open(title, txt, world.player, world.hud)
+		return
 	if id == "ops_log":
 		txt = "MON 0600 / Strip ploughed, berms reset. Fuel farm dip 61%. Generator 2 serviced. Radar 'Ridge' up, link to district good.\n\n" + \
 			"TUE 1400 / District orders: receive civilian evacuees by air from the town. Medical to stand up the field hospital. No landings after dark.\n\n" + \
@@ -409,10 +435,11 @@ func state_dict() -> Dictionary:
 func restore_state(d: Dictionary) -> void:
 	var dd: Dictionary = d.get("doors", {})
 	for dn: String in doors:
+		if bool(doors[dn].get("fixed", false)): continue
 		doors[dn].open = bool(dd.get(dn, false))
 		_pose_door(dn)
 	door_broken = bool(d.get("broken", false))
 	door_hp = float(d.get("hp", 120.0))
-	door_open = doors["front"].open if doors.has("front") else true
+	door_open = doors["front"].open if doors.has("front") else true   # the hangar's gap is always open
 	var wl: Array = d.get("windows", [])
 	for i in mini(openings.size(), wl.size()): openings[i].from_dict(wl[i])

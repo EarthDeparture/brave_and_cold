@@ -30,6 +30,7 @@ var blocks: Array = []   # OutpostBlock tiles
 var fence_tiles := 0
 var prop_tiles := 0
 var hq: OutpostHQ   # O4b: the enterable HQ (its own collider, not tiles)
+var interiors: Array[OutpostHQ] = []   # every enterable building (HQ, hangar)
 var beacon: MeshInstance3D
 var beacon_force := false   # captures: hold the obstruction light on
 var _beacon_t := 0.0
@@ -442,21 +443,24 @@ func _place_model(id: String, pos: Vector3, front: String) -> bool:
 	return true
 
 
-func _build_hq(pos: Vector3, front: String) -> bool:
-	var mdl := _model("hq")
+func _build_hq(pos: Vector3, front: String, id := "hq") -> bool:
+	var mdl := _model(id)
 	if mdl == null:
 		return false
 	_prop_colliders("", Vector3.ZERO, 0.0)   # loads the manifest
-	var e: Variant = _manifest.get("hq")
+	var e: Variant = _manifest.get(id)
 	if not e is Dictionary or not (e as Dictionary).has("walls"):
 		mdl.free()
 		return false
 	_skin(mdl, 1500.0)
-	hq = OutpostHQ.new()
-	hq.name = "HQ"
-	add_child(hq)
-	hq.setup(e, mdl, pos, front_yaw(front))
-	_prop_colliders("hq", pos, front_yaw(front))   # the crates outside
+	var bi := OutpostHQ.new()
+	bi.name = id.to_upper()
+	bi.building_id = id
+	add_child(bi)
+	bi.setup(e, mdl, pos, front_yaw(front))
+	_prop_colliders(id, pos, front_yaw(front))   # the crates outside
+	interiors.append(bi)
+	if id == "hq": hq = bi
 	return true
 
 
@@ -684,7 +688,7 @@ func build(terrain: Terrain3D, water: Image = null) -> void:
 		var c2 := world_xz((s0 + s1) * 0.5, (d0 + d1) * 0.5)
 		var ls := s1 - s0
 		var ld := d1 - d0
-		if id == "hq" and _build_hq(Vector3(c2.x, y, c2.y), String(b.get("front", "-d"))):
+		if (id == "hq" or id == "hangar") and _build_hq(Vector3(c2.x, y, c2.y), String(b.get("front", "-d")), id):
 			continue
 		if _place_model(id, Vector3(c2.x, y, c2.y), String(b.get("front", "-d"))):
 			var dc := (d0 + d1) * 0.5
