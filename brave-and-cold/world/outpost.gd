@@ -688,7 +688,7 @@ func build(terrain: Terrain3D, water: Image = null) -> void:
 		var c2 := world_xz((s0 + s1) * 0.5, (d0 + d1) * 0.5)
 		var ls := s1 - s0
 		var ld := d1 - d0
-		if (id == "hq" or id == "hangar") and _build_hq(Vector3(c2.x, y, c2.y), String(b.get("front", "-d")), id):
+		if id in ["hq", "hangar", "bar1"] and _build_hq(Vector3(c2.x, y, c2.y), String(b.get("front", "-d")), id):
 			continue
 		if _place_model(id, Vector3(c2.x, y, c2.y), String(b.get("front", "-d"))):
 			var dc := (d0 + d1) * 0.5

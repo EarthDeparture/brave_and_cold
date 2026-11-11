@@ -239,5 +239,22 @@ func run() -> void:
 		var gside: Vector2 = hwalk.call(hg.to_global(Vector3(10.0, 0, 0.0)), hg.to_global(Vector3(18.0, 0, 0.0)))
 		check(hg.contains_xz(gside.x, gside.y), "the arch's foot holds you in")
 		check(hg.stock.size() == 4 and hg.actions().size() >= 5, "hangar searches + the work order")
+	# ---- barracks A: enterable, its stove is a real fire the world tends
+	var br: OutpostHQ = null
+	for bi: OutpostHQ in o.interiors:
+		if bi.building_id == "bar1": br = bi
+	check(br != null and br.stove != null and w._stove_buildings().has(br), "barracks A is enterable and its stove is a world stove")
+	if br != null:
+		br.doors["front"].open = true
+		var bq := Vector2(br.to_global(Vector3(0, 0, br.hz + 1.5)).x, br.to_global(Vector3(0, 0, br.hz + 1.5)).z)
+		var bg := br.to_global(Vector3(0, 0, 0.5))
+		for k in 120:
+			bq += (Vector2(bg.x, bg.z) - bq).limit_length(0.12)
+			bq = br.resolve(bq.x, bq.y, 0.35)
+		check(br.contains_xz(bq.x, bq.y), "through the barracks door you get in")
+		br.stove.fire.fuel_s = 600.0
+		var sd2: Dictionary = br.state_dict()
+		check(float((sd2["fire"] as Dictionary).get("fuel_s", (sd2["fire"] as Dictionary).get("fuel", 0.0))) > 0.0 or not (sd2["fire"] as Dictionary).is_empty(), "the stove's fire is saved")
+		check(br.stock.size() == 4, "lockers and footlockers to search")
 	print("OUTPOST_TEST checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures else 0)

@@ -4134,6 +4134,9 @@ func _stove_buildings() -> Array:
 	for s in stores:
 		if s.get("stove") != null: out.append(s)
 	out.append_array(greenhouses)
+	if outpost != null:
+		for bi: OutpostHQ in outpost.interiors:
+			if bi.stove != null: out.append(bi)
 	return out
 
 
@@ -4246,7 +4249,8 @@ func _build_rooms(saved: Array) -> void:
 		var h: Node3D = hb
 		rooms.append({"climate": RoomClimate.new(4.0, h.get("stove").fire if h.get("stove") != null else null, 34.0), "building": h, "inside": func(p: Vector3) -> bool: return h.contains_xz(p.x, p.z)})
 	for oh: OutpostHQ in (outpost.interiors if outpost != null else []):
-		rooms.append({"climate": RoomClimate.new(6.0), "building": oh, "inside": func(p: Vector3) -> bool: return oh.contains_xz(p.x, p.z)})
+		var oc := RoomClimate.new(6.0, oh.stove.fire, 28.0) if oh.stove != null else RoomClimate.new(6.0)
+		rooms.append({"climate": oc, "building": oh, "inside": func(p: Vector3) -> bool: return oh.contains_xz(p.x, p.z)})
 	if collapse != null and collapse.clinic != null:
 		var cl: Node3D = collapse.clinic
 		rooms.append({"climate": RoomClimate.new(5.0), "building": cl, "inside": func(p: Vector3) -> bool: return cl.contains_xz(p.x, p.z)})

@@ -17,6 +17,7 @@ var door_hp := 120.0
 var door_broken := false
 var door_boards := 0   # zombie breach API (the doors here are not boardable)
 var probe: ReflectionProbe
+var stove: Stove   # barracks: a pot-belly the player can light (the shared Stove / FireSource)
 var _stock_vis: Dictionary = {}   # loot id -> Node3D (boxes / tins on the shelf while it still holds anything)
 var stock: Dictionary = {}   # loot id -> StorageChest
 var world: Node3D
@@ -34,6 +35,10 @@ const LOOT := {
 	"truck": [["flashlight", 1], ["lamp_oil", 1], ["cell_batteries", 1]],
 	"drums": [["lamp_oil", 2]],
 	"crates": [["beans", 2], ["flare", 1], ["rag", 3]],
+	"locker_a": [["sweater", 1], ["toque", 1]],
+	"locker_b": [["work_gloves", 1], ["rag", 2], ["matches", 1]],
+	"locker_c": [["bandage", 2], ["beans", 1]],
+	"footlockers": [["jerky", 2], ["matches", 1], ["cordage", 2]],
 }
 var building_id := "hq"
 
@@ -74,11 +79,18 @@ func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
 	probe.update_mode = ReflectionProbe.UPDATE_ONCE
 	probe.intensity = 0.35
 	add_child(probe)
+	if m.has("stove"):
+		var sv: Dictionary = m["stove"]
+		var sp := Vector3(float(sv.pos[0]), float(sv.pos[1]), float(sv.pos[2]))
+		var ct := Vector3(float(sv.chimney[0]), float(sv.chimney[1]), float(sv.chimney[2]))
+		stove = Stove.new()
+		stove.build(self, String(sv.kind), sp, ct, float(sv.get("yaw", 0.0)), sp.y + 0.75)
+		_walls.append(stove.footprint)
 	interior = InteriorLighting.new()
 	add_child(interior)
 	# a 28 m hall must not take one room-wide fill: radius 6 keeps the light where the windows are
 	interior.fill_energy = 0.8
-	interior.build(openings, Vector3(0, 2.0, 0), float(m.get("light_radius", 6.0)), null, Vector3.INF, 2)
+	interior.build(openings, Vector3(0, 2.0, 0), float(m.get("light_radius", 6.0)), stove.fire if stove != null else null, stove.position if stove != null else Vector3.INF, 2)
 
 
 ## Daylight / weather drive the interior ambient (a fixed probe ambient would light the rooms at midnight).
@@ -407,6 +419,11 @@ func actions() -> Array:
 func read(id: String) -> void:
 	var title := "Camp Northwind • operations log" if id == "ops_log" else "Camp Northwind • wall map"
 	var txt := ""
+	if id == "bunk_letter":
+		title = "A letter tucked under a pillow"
+		txt = "Mum —\n\nThey have us flying people out of the town tomorrow. Nobody will say what it is. Okafor says it's a fever that makes them violent and that we are to keep them in the white tents and not let them bite. I am fine. It is cold and the stove in our hut smokes but Danny fixed the damper.\n\nIf the post stops, don't worry. The radar boys say the lookout up on the ridge has a long-range set. If the lines go down I'll get word out that way.\n\nYour loving son,\nPte. R. Hale"
+		world.reading.open(title, txt, world.player, world.hud)
+		return
 	if id == "work_order":
 		title = "Camp Northwind • hangar work order"
 		txt = "W/O 117 — DEUCE (2.5 t), cargo. Fuel pump replaced. Do NOT release: brakes bleed incomplete.\n\nW/O 118 — Grader: plough the strip and reset the berms before Tues flights.\n\nW/O 119 — Beaver C-GNWD: pre-heat from 0400, full tanks. CO's orders, no passengers.\n\nScrawled across the bottom: Tarp the deuce. Keys in the ops room duty desk. We are not driving anywhere."
@@ -429,7 +446,7 @@ func state_dict() -> Dictionary:
 	for k: String in stock: sd[k] = (stock[k] as StorageChest).to_dict()
 	var dd := {}
 	for dn: String in doors: dd[dn] = doors[dn].open
-	return {"stock": sd, "doors": dd, "broken": door_broken, "hp": door_hp, "windows": openings.map(func(o: Opening) -> Dictionary: return o.to_dict())}
+	return {"stock": sd, "doors": dd, "broken": door_broken, "hp": door_hp, "windows": openings.map(func(o: Opening) -> Dictionary: return o.to_dict()), "fire": stove.fire.to_dict() if stove != null else {}}
 
 
 func restore_state(d: Dictionary) -> void:
@@ -441,5 +458,6 @@ func restore_state(d: Dictionary) -> void:
 	door_broken = bool(d.get("broken", false))
 	door_hp = float(d.get("hp", 120.0))
 	door_open = doors["front"].open if doors.has("front") else true   # the hangar's gap is always open
+	if stove != null and d.has("fire") and not (d["fire"] as Dictionary).is_empty(): stove.fire.restore(d["fire"])
 	var wl: Array = d.get("windows", [])
 	for i in mini(openings.size(), wl.size()): openings[i].from_dict(wl[i])

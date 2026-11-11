@@ -649,6 +649,88 @@ def barracks(name):
     b.decal(V(L / 2, 1.0, 0), RX, 1.0, 2.0, 'door'); b.decal(V(-L / 2, 1.0, 0), LX, 1.0, 2.0, 'door')
     b.cyl(V(5, 3.6, -1.2), V(5, 5.4, -1.2), 0.14, 8, 'galv')
     return b
+def barracks_room(name):
+    """Enterable barracks (bar1): one bunk room. 8 two-tier bunks along the back wall, footlockers, a pot-belly
+    stove (lit by the player: Stove/FireSource in Godot) under the roof flue, lockers between the front windows,
+    a table, a drying line. Front door + east end door are real; the west end door stays a painted decal."""
+    b = Bld(name); L, D, E, Rr = 20.0, 8.0, 2.9, 1.3; hx, hz = L / 2, D / 2; FY = 0.3; CEIL = 2.6
+    b.gable(L, D, E, Rr, 'ply', 'galv', over=0.45, walls=False, clear=((0.0, hz, 1.5), (hx, 0.0, 1.5)))
+    def boarded(c): return int(abs(c[0] * 7.31 + c[2] * 3.17 + c[1] * 1.73) * 10) % 3 == 0
+    wins = []; walls = []
+    def side(axis, c, out, u0, u1, wlist, door=None):
+        holes = []
+        for u, n in wlist:
+            cc = V(u, 1.6, c) if axis == 'x' else V(c, 1.6, u)
+            if boarded(cc): b.decal(cc, n, 0.9, 0.9, 'window')
+            else:
+                holes.append((u - 0.45, u + 0.45, 1.15, 2.05)); bo = b.board; b.board = False; b.window_dressing(cc, n, 0.9, 0.9); b.board = bo
+                yaw = {(0, 0, 1): 0, (0, 0, -1): 180, (1, 0, 0): 90, (-1, 0, 0): -90}[tuple(int(v) for v in n)]
+                wins.append([round(cc[0], 3), round(1.6 - FY, 3), round(cc[2], 3), yaw])
+        if door: holes.append((door[0], door[1], 0.0, FY + 2.1))
+        walls.extend(b.thick_wall(axis, c, out, u0, u1, 0.0, E, holes, 'ply', t=0.18, in_y=(FY, CEIL)))
+    xs = [-8, -5.5, -3, 3, 5.5, 8]
+    side('x', hz, 1, -hx, hx, [(x, F) for x in xs], (-0.5, 0.5))
+    side('x', -hz, -1, -hx, hx, [(x, BK) for x in [-8, -5.5, -3, 0, 3, 5.5, 8]])
+    side('z', hx, 1, -hz, hz, [], (-0.5, 0.5))
+    side('z', -hx, -1, -hz, hz, [])
+    b.decal(V(-hx, 1.0, 0), LX, 1.0, 2.0, 'door'); b.decal(V(0, 2.45, hz), F, 2.2, 0.42, 'sign_bar')
+    b.box([0, 2.62, hz + 0.55], [1.8, 0.12, 1.1], 'olive'); b.box([0, 0.15, hz + 0.55], [1.6, 0.3, 1.1], 'conc'); b.box([hx + 0.55, 0.15, 0], [1.1, 0.3, 1.6], 'conc')
+    b.face('Floor', [V(-hx + 0.18, FY, hz - 0.18), V(hx - 0.18, FY, hz - 0.18), V(hx - 0.18, FY, -hz + 0.18), V(-hx + 0.18, FY, -hz + 0.18)], None, [0, 1, 0])
+    b.face('Floor', [V(-0.5, FY, hz), V(0.5, FY, hz), V(0.5, FY, hz - 0.18), V(-0.5, FY, hz - 0.18)], None, [0, 1, 0])
+    b.face('Floor', [V(hx - 0.18, FY, 0.5), V(hx, FY, 0.5), V(hx, FY, -0.5), V(hx - 0.18, FY, -0.5)], None, [0, 1, 0])
+    b.face('Interior', [V(-hx, CEIL, hz), V(hx, CEIL, hz), V(hx, CEIL, -hz), V(-hx, CEIL, -hz)], None, [0, -1, 0])
+    # bunks: two-tier steel frames, mattresses, a few blankets thrown back; footlockers at their feet
+    rr = __import__('random').Random(19)
+    for x in (-8.6, -6.7, -4.8, -2.9, 2.9, 4.8, 6.7, 8.6):
+        z0, z1 = -hz + 0.25, -hz + 2.25
+        for sx in (-0.42, 0.42):
+            for zz in (z0 + 0.03, z1 - 0.03): b.box([x + sx, FY + 0.85, zz], [0.05, 1.7, 0.05], 'conc', mat='Olive', top=False)
+        for hh in (0.38, 1.38):
+            b.box([x, FY + hh, (z0 + z1) / 2], [0.9, 0.05, 2.0], 'conc', mat='Olive')
+            b.box([x, FY + hh + 0.09, (z0 + z1) / 2], [0.82, 0.12, 1.9], 'canvas', top_row='canvas')
+            if rr.random() < 0.5: b.box([x + rr.uniform(-0.1, 0.1), FY + hh + 0.17, z1 - 0.6 - rr.uniform(0, 0.3)], [0.86, 0.05, 0.7], 'conc', mat='Olive')   # blanket
+        b.box([x, FY + 0.22, z1 + 0.3], [0.7, 0.44, 0.4], 'conc', mat='Olive')   # footlocker
+        b.solids.append([round(x - 0.47, 3), round(z0, 3), 0.94, round(z1 - z0 + 0.52, 3)])
+    # stove plinth (the stove itself is the shared Stove model in Godot) and a drying line over it
+    b.box([0, FY + 0.03, -2.6], [1.3, 0.06, 1.3], 'conc')
+    for x in (-1.6, 1.6): b.box([x, FY + 1.1, -2.6], [0.04, 2.2, 0.04], 'conc', mat='Olive', top=False)
+    b.box([0, FY + 2.2, -2.6], [3.2, 0.02, 0.02], 'conc', mat='Olive', top=False)
+    for k, x in enumerate((-1.2, -0.6, 0.3, 0.9)):
+        b.face('White' if k % 2 else 'Olive', [V(x - 0.22, FY + 1.65, -2.6), V(x + 0.22, FY + 1.65, -2.6), V(x + 0.22, FY + 2.19, -2.6), V(x - 0.22, FY + 2.19, -2.6)], None, [0, 0, 1])
+        b.face('White' if k % 2 else 'Olive', [V(x - 0.22, FY + 1.65, -2.6), V(x + 0.22, FY + 1.65, -2.6), V(x + 0.22, FY + 2.19, -2.6), V(x - 0.22, FY + 2.19, -2.6)], None, [0, 0, -1])
+    # lockers in pairs between the front windows; a table with chairs
+    for x in (-4.25, 4.25, -9.3, 9.3):
+        for dx in (-0.27, 0.27):
+            b.box([x + dx, FY + 0.9, hz - 0.45], [0.5, 1.8, 0.5], 'conc', mat='Olive')
+            b.box([x + dx, FY + 1.5, hz - 0.69], [0.3, 0.12, 0.02], 'conc', mat='Dark')   # vents
+        b.solids.append([round(x - 0.55, 3), round(hz - 0.72, 3), 1.1, 0.55])
+    b.desk(V(-6.5, FY, 0.6), [1.8, 0.76, 0.9], 'Olive', top='Floor', panel=False)
+    b.chair(V(-6.5, FY, 1.3), 3.14); b.chair(V(-7.7, FY, 0.6), 1.57, fallen=True)
+    for k in range(12):   # dropped kit: papers, a playing-card spill
+        x = rr.uniform(-9.0, 9.0); z = rr.uniform(-1.2, 3.0); a = rr.uniform(0, math.pi)
+        dx, dz = math.cos(a) * 0.12, math.sin(a) * 0.12; ex, ez = -math.sin(a) * 0.08, math.cos(a) * 0.08
+        b.face('White', [V(x - dx - ex, FY + 0.005, z - dz - ez), V(x + dx - ex, FY + 0.005, z + dz - ez), V(x + dx + ex, FY + 0.005, z + dz + ez), V(x - dx + ex, FY + 0.005, z - dz + ez)], None, [0, 1, 0])
+    for x in (-5.0, 5.0): b.box([x, CEIL - 0.05, 0.5], [1.2, 0.08, 0.3], 'conc', mat='Radome', bottom=True)
+    # skirting / dado
+    for axis, c, inw, u0, u1, gaps in (('x', hz - 0.18, -1, -hx + 0.18, hx - 0.18, ((-0.5, 0.5),)), ('x', -hz + 0.18, 1, -hx + 0.18, hx - 0.18, ()),
+                                       ('z', hx - 0.18, -1, -hz + 0.18, hz - 0.18, ((-0.5, 0.5),)), ('z', -hx + 0.18, 1, -hz + 0.18, hz - 0.18, ())):
+        cuts = [u0] + [g for gg in gaps for g in gg] + [u1]
+        for k in range(0, len(cuts), 2):
+            a_, b_ = cuts[k], cuts[k + 1]
+            for yy, hh_, th in ((FY + 0.06, 0.12, 0.025), (FY + 1.1, 0.05, 0.02)):
+                cc = V((a_ + b_) / 2, yy, c + inw * th / 2) if axis == 'x' else V(c + inw * th / 2, yy, (a_ + b_) / 2)
+                b.box(cc, [b_ - a_, hh_, th] if axis == 'x' else [th, hh_, b_ - a_], 'conc', mat='Olive')
+    b.props = [p_ for p_ in b.props if abs(p_[0]) > hx or abs(p_[1]) > hz]
+    b.meta = {'floor_y': FY, 'ceiling_y': CEIL, 'half': [hx, hz], 'walls': [[round(v, 3) for v in r] for r in walls], 'windows': wins,
+              'doors': {'front': [0.0, hz, 1.0, 0, 'the barracks door'], 'east': [hx, 0.0, 1.0, 90, 'the end door']},
+              'rooms': {'bunks': [-hx, -hz, L, D]}, 'doorways': {}, 'light_radius': 5.0,
+              'stove': {'kind': 'pot_belly', 'pos': [0.0, FY + 0.06, -2.6], 'chimney': [0.0, E + Rr + 0.9, -2.6], 'yaw': 0.0},
+              'loot': [{'id': 'locker_a', 'name': 'Search locker', 'pos': [-4.25, FY + 1.2, hz - 0.7]},
+                       {'id': 'locker_b', 'name': 'Search locker', 'pos': [4.25, FY + 1.2, hz - 0.7]},
+                       {'id': 'locker_c', 'name': 'Search locker', 'pos': [-9.3, FY + 1.2, hz - 0.7]},
+                       {'id': 'footlockers', 'name': 'Search footlockers', 'pos': [-2.9, FY + 0.5, -hz + 2.55]}],
+              'reads': [{'id': 'bunk_letter', 'name': 'Read the letter on the bunk', 'pos': [6.7, FY + 1.6, -hz + 1.3]}]}
+    return b
 def mess():
     b = Bld('mess'); L, D, E, Rr = 16.0, 14.0, 3.1, 1.6
     b.gable(L, D, E, Rr, 'ply', 'galv', over=0.45)
@@ -834,7 +916,7 @@ def wreck():
     return b
 
 if __name__ == '__main__':
-    for fn, budget in [(hangar, 4500), (atc, 2200), (hq, 4200), (garage, 1400), (gen, 900), (lambda: barracks('bar1'), 1400), (lambda: barracks('bar2'), 1400),
+    for fn, budget in [(hangar, 4500), (atc, 2200), (hq, 4200), (garage, 1400), (gen, 900), (lambda: barracks_room('bar1'), 6000), (lambda: barracks('bar2'), 1400),
                        (mess, 1400), (lambda: shelter('med1', 12.0, 14.0, 3.6, 'z'), 900), (lambda: shelter('med2', 12.0, 14.0, 3.6, 'z', sign=False), 900),
                        (lambda: shelter('med3', 8.0, 28.0, 3.2, 'x', sag=lambda z: 1.0 - 0.62 * math.exp(-((z + 6.0) / 4.5) ** 2)), 1100), (booth, 800), (fuel, 2400), (radar, 3200), (convoy, 2400), (grader, 1200), (wreck, 1200)]:
         export(fn(), budget)

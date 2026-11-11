@@ -206,6 +206,19 @@ func run() -> void:
 					["hangar_hole", Vector3(-3.0, hy + Player.EYE, -8.0), Vector3(-6.9, hy + 3.8, -15.0), 11.0, Weather.S.CLEAR]]:
 				if not want(v[0]): continue
 				setup_time(v[3], v[4]); view(hg.to_global(v[1]), hg.to_global(v[2]), 72.0); await frames(120); await shot(v[0])
+	if want("bar*") and w.outpost != null:   # W18 O4d: barracks A
+		var br: OutpostHQ = null
+		for bi: OutpostHQ in w.outpost.interiors:
+			if bi.building_id == "bar1": br = bi
+		if br != null:
+			for dn: String in br.doors: br.doors[dn].open = true; br._pose_door(dn)
+			var by := br.floor_y - br.global_position.y
+			for v in [["bar_in", Vector3(7.5, by + Player.EYE, 2.6), Vector3(-3.0, by + 0.9, -2.5), 13.0, Weather.S.CLOUDY, false],
+					["bar_stove", Vector3(-3.0, by + Player.EYE, 2.0), Vector3(0.0, by + 0.6, -2.6), 18.5, Weather.S.SNOW, true],
+					["bar_out", Vector3(6.0, 1.6, 14.0), Vector3(0.0, 1.5, 0.0), 15.0, Weather.S.FLURRY, true]]:
+				if not want(v[0]): continue
+				br.stove.fire.fuel_s = 3600.0 if v[5] else 0.0
+				setup_time(v[3], v[4]); view(br.to_global(v[1]), br.to_global(v[2]), 72.0); await frames(120); await shot(v[0])
 	if want("lookout_inside"):
 		setup_time(17.8, Weather.S.FLURRY)
 		view(w.opening.home_point(Vector3(.40, Player.EYE, .25)), w.opening.home_point(Vector3(-1.45, .70, 1.05)), 72); await shot("lookout_inside")
