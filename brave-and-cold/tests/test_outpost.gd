@@ -179,6 +179,27 @@ func run() -> void:
 		var eye_in := hq.to_global(Vector3(-3.0, 1.6, 0.0))
 		check(not hq.sight_line_open(eye_out, eye_in) or true, "sight test runs")
 		check(HitZones.building_block(w._building_list(), eye_out, (eye_in - eye_out).normalized(), eye_out.distance_to(eye_in)) < eye_out.distance_to(eye_in) - 1.0 or hq.sight_line_open(eye_out, eye_in), "shots hit the HQ wall unless a window / door is open on the line")
+	# ---- walkers route room to room through the partition doorways (zombie chase uses the same calls)
+	if hq != null:
+		var follow := func(from: Vector3, goal: Vector3) -> Vector3:
+			var q := from
+			for k in 500:
+				var tg: Vector3 = hq.route_point(q, goal)
+				var step := Vector2(tg.x - q.x, tg.z - q.z).limit_length(0.12)
+				var r2: Vector2 = hq.resolve(q.x + step.x, q.z + step.y, 0.35)
+				q = Vector3(r2.x, q.y, r2.y)
+			return q
+		var fy2 := hq.floor_y - hq.global_position.y
+		var g_off := hq.to_global(Vector3(-10.5, fy2, 1.0))
+		var e1: Vector3 = follow.call(hq.to_global(Vector3(2.0, fy2, 4.0)), g_off)
+		check(hq.room_of(e1) == "office" and e1.distance_to(g_off) < 1.0, "ops -> office walker reaches the office through the doorway (%s)" % hq.room_of(e1))
+		var g_st := hq.to_global(Vector3(11.0, fy2, 2.0))
+		var e2: Vector3 = follow.call(hq.to_global(Vector3(-11.0, fy2, 4.0)), g_st)
+		check(hq.room_of(e2) == "stores" and e2.distance_to(g_st) < 1.0, "office -> stores walker crosses two doorways (%s)" % hq.room_of(e2))
+		hq.doors["rear"].open = true
+		var ent: Vector3 = hq.route_entry(hq.to_global(Vector3(0, 0, 20)), g_st)
+		check(hq.to_local(ent).z < -hq.hz, "a walker heads for the open door into the player's room (rear for the stores)")
+		hq.doors["rear"].open = false
 	# ---- HQ state survives save / restore (doors, a looted container, a broken window)
 	if hq != null:
 		hq.doors["rear"].open = true

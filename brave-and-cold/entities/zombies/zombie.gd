@@ -670,9 +670,12 @@ func _tick(delta: float) -> void:
 			# (fine for a 4 m cabin, a dead end against a 28 m HQ)
 			var ob = _scw_any
 			if cb == null and ob != null and ob.door_open and not ob.contains_xz(global_position.x, global_position.z):
-				var dp: Vector3 = ob.door_world_pos()
+				var dp: Vector3 = ob.route_entry(global_position, player.position) if ob.has_method("route_entry") else ob.door_world_pos()
 				if Vector2(dp.x - global_position.x, dp.z - global_position.z).length() > 1.0:
 					_target = Vector3(dp.x, _target.y, dp.z)
+			elif ob != null and ob.has_method("route_point") and ob.contains_xz(global_position.x, global_position.z):
+				var rp: Vector3 = ob.route_point(global_position, player.position)   # room to room through doorways
+				_target = Vector3(rp.x, _target.y, rp.z)
 			if _last_seen_t > 8.0 and cb == null:
 				_set_state(State.INVESTIGATE)
 	if _attack_windup>=0:

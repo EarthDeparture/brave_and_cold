@@ -197,6 +197,58 @@ func ray_t(eye: Vector3, dir: Vector3, max_t: float) -> float:
 	return INF
 
 
+# ------------------------------------------------------------------ routing (zombies, any walker)
+const DOORWAYS := {"office": Vector2(-7.0, -3.6), "stores": Vector2(7.0, -3.6)}   # partition doorways into ops
+const DOOR_ROOM := {"front": "ops", "rear": "stores", "side": "office"}
+
+
+func room_of(p: Vector3) -> String:
+	var l := to_local_xz(p.x, p.z)
+	for rn: String in m.get("rooms", {}):
+		var r: Array = m["rooms"][rn]
+		if Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3])).has_point(l):
+			return rn
+	return ""
+
+
+## Next point for a walker at `a` (inside) heading for `b` (inside): itself, or the doorway it must pass first.
+## Close to a doorway the point is pushed 1.2 m through it, so the walker leaves the old room instead of
+## stalling on the line between them.
+func route_point(a: Vector3, b: Vector3) -> Vector3:
+	var ra := room_of(a)
+	var rb := room_of(b)
+	if ra == "" or rb == "" or ra == rb:
+		return b
+	var via: String = ra if ra != "ops" else rb   # every route crosses the ops room's doorway of the side room
+	var d: Vector2 = DOORWAYS[via]
+	# ops -> office: go -x; office -> ops: +x; ops -> stores: +x; stores -> ops: -x
+	var dir_x := 0.0
+	if via == "office": dir_x = -1.0 if ra == "ops" else 1.0
+	else: dir_x = 1.0 if ra == "ops" else -1.0
+	var la := to_local_xz(a.x, a.z)
+	var tgt := d
+	if la.distance_to(d) < 0.9:
+		tgt = d + Vector2(dir_x * 1.2, 0.0)
+	return to_global(Vector3(tgt.x, floor_y - position.y, tgt.y))
+
+
+## Where a walker outside should head to get to `p`: the open door into p's room, else the nearest open door.
+func route_entry(z: Vector3, p: Vector3) -> Vector3:
+	var want := room_of(p)
+	var best := Vector3.INF
+	var bd := INF
+	for dn: String in doors:
+		var d: Dictionary = doors[dn]
+		if not d.open: continue
+		var c: Vector2 = d.c
+		var out := Vector2(sin(deg_to_rad(float(d.yaw))), cos(deg_to_rad(float(d.yaw))))
+		var w := to_global(Vector3(c.x + out.x * 0.9, 0.0, c.y + out.y * 0.9))
+		var cost := Vector2(w.x - z.x, w.z - z.z).length() - (30.0 if DOOR_ROOM.get(dn, "") == want else 0.0)
+		if cost < bd:
+			bd = cost; best = w
+	return best if best != Vector3.INF else door_world_pos()
+
+
 func door_world_pos() -> Vector3:
 	return to_global(Vector3(0.0, 0.0, hz + 0.9))
 
