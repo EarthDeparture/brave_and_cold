@@ -1,0 +1,150 @@
+{
+ "hangar": {
+  "triangles": 1170,
+  "budget": 2500,
+  "materials": [
+   "Dark",
+   "Snow",
+   "Trim"
+  ],
+  "bytes": 84072,
+  "sha256": "9327a42768f88103a5e2a8bc60507ed0f780116b5a47436b5ed2a6acc1e97c81"
+ },
+ "atc": {
+  "triangles": 518,
+  "budget": 2200,
+  "materials": [
+   "Glass",
+   "Snow",
+   "Trim"
+  ],
+  "bytes": 39340,
+  "sha256": "d9ebc487c1e6d6fb78347665e5e550d0e1a88d294de7e060d3ac37530e7aa71f"
+ },
+ "hq": {
+  "triangles": 558,
+  "budget": 1800,
+  "materials": [
+   "Snow",
+   "Trim"
+  ],
+  "bytes": 41088,
+  "sha256": "eef5f67534441827bc0a49aa86b1022db3e94b4db96a2f8fb94867811caa8073"
+ },
+ "garage": {
+  "triangles": 274,
+  "budget": 1400,
+  "materials": [
+   "Snow",
+   "Trim"
+  ],
+  "bytes": 21496,
+  "sha256": "24701fe49ae330b65aa94f3657e008fc769e2f681568a69e038486548ec7bf89"
+ },
+ "gen": {
+  "triangles": 248,
+  "budget": 900,
+  "materials": [
+   "Snow",
+   "Trim"
+  ],
+  "bytes": 18788,
+  "sha256": "72cdebf09e4e4e2423332d59d2da1dbd9825f83b9a1a830e5a7f0932f2fce326"
+ },
+ "bar1": {
+  "triangles": 400,
+  "budget": 1400,
+  "materials": [
+   "Snow",
+   "Trim"
+  ],
+  "bytes": 30072,
+  "sha256": "a5b4c8b17ad7cde384d6b604cdb5f3ce9fb6a48511abb29ef2c41930d8884252"
+ },
+ "bar2": {
+  "triangles": 400,
+  "budget": 1400,
+  "materials": [
+   "Snow",
+   "Trim"
+  ],
+  "bytes": 30072,
+  "sha256": "c6d48a525350897f5668ca0200d36324db5e3074b0e117e2870831ed89e7b125"
+ },
+ "mess": {
+  "triangles": 366,
+  "budget": 1400,
+  "materials": [
+   "Snow",
+   "Trim"
+  ],
+  "bytes": 27436,
+  "sha256": "0650f644fcc2a0a46e24404f595b6dbdcd6f3e3556b19044c02b7b403f86244d"
+ },
+ "med1": {
+  "triangles": 228,
+  "budget": 900,
+  "materials": [
+   "Snow",
+   "Trim"
+  ],
+  "bytes": 17560,
+  "sha256": "b46f8abc09d9af05a4942cf1e3275abe34bdf657985a6b02928d49fb839a7a45"
+ },
+ "med2": {
+  "triangles": 226,
+  "budget": 900,
+  "materials": [
+   "Snow",
+   "Trim"
+  ],
+  "bytes": 17420,
+  "sha256": "34f4aac8ebf1c8e94fc0cf163a1cb29dc3cf00152a4d0a3bb787ec5eb5e16b85"
+ },
+ "med3": {
+  "triangles": 250,
+  "budget": 900,
+  "materials": [
+   "Snow",
+   "Trim"
+  ],
+  "bytes": 19128,
+  "sha256": "427e75e010834f5f04077e7535704edeef8f97ef7bfae1cf1095aab8ec352c4f"
+ },
+ "gate": {
+  "triangles": 108,
+  "budget": 800,
+  "materials": [
+   "Snow",
+   "Trim"
+  ],
+  "bytes": 9852,
+  "sha256": "ef85c6a4eaa0d565998c79b8c3f68304bd0d2816620c8e6f4746993b3b54ce58"
+ },
+ "fuel": {
+  "triangles": 464,
+  "budget": 2400,
+  "materials": [
+   "Trim"
+  ],
+  "bytes": 30972,
+  "sha256": "0050d91c451846cf8059c0030f27b1587f49696bc6d1bfb09467de83438f6de4"
+ },
+ "radar": {
+  "triangles": 700,
+  "budget": 3200,
+  "materials": [
+   "Radome",
+   "Snow",
+   "Trim"
+  ],
+  "bytes": 51652,
+  "sha256": "e562e5d9b221bece72486032ba23de7fb1ee1bbab506d532fe31926632358dd7"
+ },
+ "_provenance": {
+  "generator": "tools/outpost/gen_outpost_buildings.py",
+  "blender": "5.2.2 LTS",
+  "license": "original project-authored",
+  "generator_sha256": "050b93a3b8a9622c2975ccf42ea14faf63efbaba2052729a2544153f71398788"
+ }
+}

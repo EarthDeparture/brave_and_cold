@@ -112,12 +112,12 @@
    "id": "garage",
    "mode": "level",
    "s": [
-    288,
-    306
+    320,
+    338
    ],
    "d": [
-    116,
-    130
+    106,
+    120
    ],
    "margin": 2.0,
    "fall": 8.0
@@ -126,8 +126,8 @@
    "id": "gen",
    "mode": "level",
    "s": [
-    310,
-    318
+    306,
+    314
    ],
    "d": [
     118,
@@ -224,12 +224,12 @@
    "id": "gate",
    "mode": "level",
    "s": [
-    368,
-    372
+    366,
+    370
    ],
    "d": [
-    58,
-    62
+    50,
+    54
    ],
    "margin": 2.0,
    "fall": 8.0
@@ -248,7 +248,8 @@
     118
    ],
    "h": 9.0,
-   "label": "Arched hangar 28x30x9"
+   "label": "Arched hangar 28x30x9",
+   "front": "-d"
   },
   {
    "id": "atc",
@@ -262,7 +263,8 @@
     36
    ],
    "h": 11.5,
-   "label": "ATC tower 6x6, cab 9.5 m"
+   "label": "ATC tower 6x6, cab 9.5 m",
+   "front": "-d"
   },
   {
    "id": "hq",
@@ -276,35 +278,38 @@
     110
    ],
    "h": 4.5,
-   "label": "HQ / ops 28x14"
+   "label": "HQ / ops 28x14",
+   "front": "-d"
   },
   {
    "id": "garage",
    "kind": "bldg",
    "s": [
-    288,
-    306
+    320,
+    338
    ],
    "d": [
-    116,
-    130
+    106,
+    120
    ],
    "h": 5.5,
-   "label": "Motor pool 2-bay 18x14"
+   "label": "Motor pool 2-bay 18x14",
+   "front": "-d"
   },
   {
    "id": "gen",
    "kind": "bldg",
    "s": [
-    310,
-    318
+    306,
+    314
    ],
    "d": [
     118,
     126
    ],
    "h": 3.2,
-   "label": "Generator shed"
+   "label": "Generator shed",
+   "front": "-d"
   },
   {
    "id": "med1",
@@ -318,7 +323,8 @@
     108
    ],
    "h": 3.6,
-   "label": "Field hospital"
+   "label": "Field hospital",
+   "front": "-d"
   },
   {
    "id": "med2",
@@ -332,7 +338,8 @@
     108
    ],
    "h": 3.6,
-   "label": ""
+   "label": "",
+   "front": "-d"
   },
   {
    "id": "med3",
@@ -346,7 +353,8 @@
     122
    ],
    "h": 3.2,
-   "label": "decon line"
+   "label": "decon line",
+   "front": "-d"
   },
   {
    "id": "bar1",
@@ -360,7 +368,8 @@
     78
    ],
    "h": 3.8,
-   "label": "Barracks A 20x8"
+   "label": "Barracks A 20x8",
+   "front": "-d"
   },
   {
    "id": "bar2",
@@ -374,7 +383,8 @@
     94
    ],
    "h": 3.8,
-   "label": "Barracks B 20x8"
+   "label": "Barracks B 20x8",
+   "front": "-d"
   },
   {
    "id": "mess",
@@ -388,21 +398,23 @@
     84
    ],
    "h": 3.6,
-   "label": "Mess / ablutions 16x14"
+   "label": "Mess / ablutions 16x14",
+   "front": "-d"
   },
   {
    "id": "gate",
    "kind": "bldg",
    "s": [
-    368,
-    372
+    366,
+    370
    ],
    "d": [
-    58,
-    62
+    50,
+    54
    ],
    "h": 2.8,
-   "label": "Gate + guard booth"
+   "label": "Gate + guard booth",
+   "front": "+s"
   },
   {
    "id": "wreck",
@@ -416,7 +428,8 @@
     24
    ],
    "h": 3,
-   "label": "Bush plane wreck (smoke)"
+   "label": "Bush plane wreck (smoke)",
+   "front": "-d"
   },
   {
    "id": "grader",
@@ -430,7 +443,8 @@
     -2
    ],
    "h": 3,
-   "label": "abandoned grader"
+   "label": "abandoned grader",
+   "front": "-d"
   },
   {
    "id": "convoy",
@@ -444,7 +458,8 @@
     48
    ],
    "h": 3,
-   "label": "truck + ambulance"
+   "label": "truck + ambulance",
+   "front": "-d"
   }
  ],
  "windsock": {

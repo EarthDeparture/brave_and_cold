@@ -162,6 +162,12 @@ func run() -> void:
 				["outpost_aerial", ow.call(150.0, -150.0, 85.0), ow.call(250.0, 70.0, 0.0), 60.0, 14.0, Weather.S.CLEAR],
 				["outpost_treeline", Vector3(tail[ti].x, w.player.ground_at(tail[ti].x, tail[ti].y) + Player.EYE, tail[ti].y), ow.call(300.0, 90.0, 5.0), 70.0, 15.5, Weather.S.FLURRY],
 				["outpost_compound", ow.call(140.0, 60.0, Player.EYE), ow.call(170.0, 104.0, 2.0), 70.0, 16.8, Weather.S.CLOUDY],
+				["outpost_hangar", ow.call(250.0, 62.0, Player.EYE), ow.call(270.0, 100.0, 4.5), 70.0, 13.0, Weather.S.CLOUDY],
+				["outpost_hq", ow.call(296.0, 80.0, Player.EYE), ow.call(300.0, 103.0, 2.2), 72.0, 11.5, Weather.S.CLEAR],
+				["outpost_atc", ow.call(318.0, 14.0, Player.EYE), ow.call(303.0, 33.0, 7.0), 70.0, 15.0, Weather.S.CLOUDY],
+				["outpost_med", ow.call(190.0, 92.0, Player.EYE), ow.call(164.0, 103.0, 2.0), 72.0, 12.0, Weather.S.FLURRY],
+				["outpost_yard", ow.call(312.0, 92.0, Player.EYE), ow.call(330.0, 113.0, 2.0), 72.0, 14.5, Weather.S.CLEAR],
+				["outpost_gate", ow.call(392.0, 62.0, Player.EYE), ow.call(366.0, 58.0, 1.8), 70.0, 16.0, Weather.S.CLOUDY],
 				["radar_from_lookout", lo + (Vector3(op.site["radar"]["pos"][0], 0, op.site["radar"]["pos"][1]) - Vector3(lo.x, 0, lo.z)).normalized() * 5.6 + Vector3(0, FireLookout.DECK_Y + Player.EYE, 0), Vector3(op.site["radar"]["pos"][0], w.player.ground_at(op.site["radar"]["pos"][0], op.site["radar"]["pos"][1]) + 14.0, op.site["radar"]["pos"][1]), 22.0, 12.5, Weather.S.CLEAR]]:
 			if not want(v[0]): continue
 			setup_time(v[4], v[5]); view(v[1], v[2], v[3]); await shot(v[0])

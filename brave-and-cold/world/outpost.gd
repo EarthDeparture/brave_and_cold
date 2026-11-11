@@ -381,6 +381,88 @@ func _vertices_in(s0: float, s1: float, d0: float, d1: float) -> Array[Vector2i]
 	return out
 
 
+# ---------------------------------------------------------------- models (O2)
+const MODEL_DIR := "res://assets/outpost/"
+static var _shared: Dictionary = {}
+
+
+func _model(id: String) -> Node3D:
+	var path := MODEL_DIR + id + ".glb"
+	if not ResourceLoader.exists(path):
+		return null
+	return (load(path) as PackedScene).instantiate() as Node3D
+
+
+## World yaw that turns a model's +Z front toward `front` ("-d" apron side, "+d", "+s", "-s").
+func front_yaw(front: String) -> float:
+	var f := -E
+	match front:
+		"+d": f = E
+		"+s": f = U
+		"-s": f = -U
+	return atan2(f.x, f.y)
+
+
+func _place_model(id: String, pos: Vector3, front: String) -> bool:
+	var m := _model(id)
+	if m == null:
+		return false
+	m.name = "Model_" + id
+	m.position = pos
+	m.rotation.y = front_yaw(front)
+	add_child(m)
+	_skin(m, 1500.0)
+	return true
+
+
+## The kit's four material slots -> one shared material each (one albedo + one normal for the whole outpost).
+static func shared_material(slot: String) -> Material:
+	if _shared.has(slot):
+		return _shared[slot]
+	var m := StandardMaterial3D.new()
+	match slot:
+		"Trim":
+			m.albedo_texture = load(MODEL_DIR + "outpost_trim_alb.png")
+			m.normal_enabled = true
+			m.normal_texture = load(MODEL_DIR + "outpost_trim_nrm.png")
+			m.normal_scale = 0.8
+			m.roughness = 0.82
+			m.metallic_specular = 0.35
+		"Snow":
+			m.albedo_texture = load("res://assets/environment_detail/textures/powder_alb.png")
+			m.normal_enabled = true
+			m.normal_texture = load("res://assets/environment_detail/textures/powder_nrm.png")
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3(0.35, 0.35, 0.35)
+			m.albedo_color = Color(0.97, 0.98, 1.0)
+			m.roughness = 0.9
+		"Glass":
+			m.albedo_color = Color(0.10, 0.13, 0.15)
+			m.roughness = 0.12
+			m.metallic = 0.4
+		"Radome":
+			m.albedo_color = Color(0.86, 0.86, 0.83)
+			m.roughness = 0.6
+		_:
+			m.albedo_color = Color(0.02, 0.02, 0.02)
+			m.roughness = 1.0
+	_shared[slot] = m
+	return m
+
+
+func _skin(n: Node, vis_end: float) -> void:
+	for c in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := c as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var sm := mi.mesh.surface_get_material(i)
+			mi.set_surface_override_material(i, shared_material(sm.resource_name if sm != null else ""))
+		mi.visibility_range_end = vis_end
+		mi.visibility_range_end_margin = 40.0
+		mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
 # ---------------------------------------------------------------- graybox build
 func _mat(key: String, c: Color, rough := 0.95) -> StandardMaterial3D:
 	if not _mats.has(key):
@@ -451,6 +533,9 @@ func build(terrain: Terrain3D, water: Image = null) -> void:
 		var c2 := world_xz((s0 + s1) * 0.5, (d0 + d1) * 0.5)
 		var ls := s1 - s0
 		var ld := d1 - d0
+		if _place_model(id, Vector3(c2.x, y, c2.y), String(b.get("front", "-d"))):
+			_add_tiles(id, s0, s1, d0, d1, y, h)
+			continue
 		match id:
 			"hangar":
 				# arched: a 28 m chord, 9 m rise -> r = (14^2 + 9^2) / 18; the axis runs along d (doors face the apron)
@@ -507,6 +592,11 @@ func _build_fuel(terrain: Terrain3D, steel: Material) -> void:
 	if not pad_level.has("fuel"):
 		return
 	var y := (pad_level["fuel"] as Vector4).x
+	var fc := world_xz(343.0, 78.0)
+	if _place_model("fuel", Vector3(fc.x, y, fc.y), "-d"):
+		for i in 3:
+			_add_tiles("fuel%d" % i, 337.0 + 6.0 * i - 1.6, 337.0 + 6.0 * i + 1.6, 71.0, 85.0, y, 3.6)
+		return
 	var tank := _mat("fuel", Color(0.55, 0.53, 0.38), 0.8)
 	for i in 3:
 		var c := world_xz(337.0 + 6.0 * i, 78.0)
@@ -526,6 +616,17 @@ func _build_radar(terrain: Terrain3D, steel: Material, snow: Material) -> void:
 	var p := Vector2(float(rd["pos"][0]), float(rd["pos"][1]))
 	var y: float = terrain.data.get_height(Vector3(p.x, 0, p.y))
 	if is_nan(y):
+		return
+	var m := _model("radar")
+	if m != null:
+		m.position = Vector3(p.x, y - 0.1, p.y)
+		m.rotation.y = yaw + 0.3
+		add_child(m)
+		_skin(m, 4000.0)
+		var tr := OutpostBlock.new()
+		tr.setup("radar", Vector3(p.x, y, p.y), yaw + 0.3, Vector2(2.4, 2.4), 19.0)
+		add_child(tr)
+		blocks.append(tr)
 		return
 	var dome := float(rd.get("dome_d", 12.0)) * 0.5
 	var top := float(rd.get("dome_h", 18.0))

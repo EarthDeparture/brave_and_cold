@@ -9,6 +9,12 @@ A = np.array(L['A'], float); B = np.array(L['B'], float)
 u = (B - A) / np.linalg.norm(B - A); e = np.array([u[1], -u[0]])
 W = lambda s, d: [round(float(v), 2) for v in A + u * s + e * d]
 items = {it['id']: it for it in L['items']}
+# O2 layout fixes: the motor pool moved east so its doors open on a yard (it faced HQ's back wall 6 m away); the gate
+# booth moved out of the vehicle lane to its south side, facing out of the gate, barrier arm across the lane.
+items['garage']['s'] = [320, 338]; items['garage']['d'] = [106, 120]
+items['gate']['s'] = [366, 370]; items['gate']['d'] = [50, 54]
+items['gen']['s'] = [306, 314]   # its pad core no longer overlaps the moved motor pool's
+FRONT = {'gate': '+s'}
 # O1: the W18 radar spot (-240,-700) is hidden from the lookout by the ridge east of it (needs a 27 m mast);
 # this knoll 70 m NE is seen with 8 m of structure (canopy LOS sweep from the lookout deck).
 L['radar']['pos'] = [-184, -660]
@@ -21,7 +27,7 @@ for k in ['apron', 'helipad', 'fuel', 'hangar', 'atc', 'hq', 'garage', 'gen', 'm
 blocks = []
 for k in ['hangar', 'atc', 'hq', 'garage', 'gen', 'med1', 'med2', 'med3', 'bar1', 'bar2', 'mess', 'gate', 'wreck', 'grader', 'convoy']:
     it = items[k]
-    blocks.append({'id': k, 'kind': it['kind'], 's': it['s'], 'd': it['d'], 'h': it['h'], 'label': it['label']})
+    blocks.append({'id': k, 'kind': it['kind'], 's': it['s'], 'd': it['d'], 'h': it['h'], 'label': it['label'], 'front': FRONT.get(k, '-d')})
 gate_out = W(384, 60)
 # O1: tracks routed over the real terrain by plan_tracks.py (grade <= 12 deg, never across the runway or fence).
 # The hamlet track keeps its W18 run south of the river, crosses on the ice (winter ice road), then the routed tail.
