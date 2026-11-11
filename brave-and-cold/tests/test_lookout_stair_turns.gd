@@ -57,7 +57,8 @@ func run() -> void:
 		var proposed:=tower.to_global(Vector3(4.53,y,z+signf(z)*.08))
 		var result:=tower.resolve_at(proposed,start,.35)
 		var local:=tower.to_local(Vector3(result.x,start.y,result.y))
-		check(local.x>4.51 and absf(local.z)<2.255,"landing rail slides without cancelling sideways motion %d"%landing)
+		var outer: float=2.255 if landing<FireLookout.FLIGHT_COUNT else 3.3-.35+.005   # W17: top walkway runs to the deck front rail
+		check(local.x>4.51 and absf(local.z)<outer,"landing rail slides without cancelling sideways motion %d"%landing)
 	# Hold diagonal input into both flight rails while descending. Tangential
 	# travel must survive repeated contact, with no backward corrective jitter.
 	for flight in FireLookout.FLIGHT_COUNT:
@@ -94,6 +95,24 @@ func run() -> void:
 		var proposed:=tower.to_global(Vector3(5.125,landing*FireLookout.FLIGHT_RISE,sign_z*1.96))
 		var result:=tower.resolve_at(proposed,start,.35)
 		check(result.distance_to(Vector2(proposed.x,proposed.z))<.0001,"old overlapping save can leave inner nose freely %d"%landing)
+	# W17 top walkway: widened to the deck's front rail line, rail continuous, stairwell side guarded.
+	var dy:=FireLookout.DECK_Y
+	check(not is_nan(tower.floor_at_world(tower.to_global(Vector3(5.0,dy,3.1)))) and not is_nan(tower.floor_at_world(tower.to_global(Vector3(4.2,dy,3.1)))),"top walkway has floor out to the front rail line")
+	var a:=tower.to_global(Vector3(5.0,dy,2.6));var b:=tower.to_global(Vector3(5.0,dy,3.9))
+	var r:=tower.resolve_at(b,a,.35);var lr:=tower.to_local(Vector3(r.x,a.y,r.y))
+	check(lr.z<3.3-.35+.01 and lr.z>2.9,"front rail holds along the walkway (z=%.3f)"%lr.z)
+	a=tower.to_global(Vector3(3.6,dy,2.9));b=tower.to_global(Vector3(3.6,dy,3.9))
+	r=tower.resolve_at(b,a,.35);lr=tower.to_local(Vector3(r.x,a.y,r.y))
+	check(lr.z<3.3-.35+.01,"no gap at the deck corner where the walkway rail joins (z=%.3f)"%lr.z)
+	a=tower.to_global(Vector3(4.5,dy,2.4));b=tower.to_global(Vector3(4.5,dy,1.2))
+	r=tower.resolve_at(b,a,.35);lr=tower.to_local(Vector3(r.x,a.y,r.y))
+	check(lr.z>1.8+.35-.01,"inner guard stops a walk into the stairwell (z=%.3f)"%lr.z)
+	a=tower.to_global(Vector3(5.8,dy,2.5));b=tower.to_global(Vector3(3.3,dy,2.5))   # (x<3.14 at this z is the room's front wall)
+	r=tower.resolve_at(b,a,.35)
+	check(r.distance_to(Vector2(b.x,b.z))<.0001,"walkway centre line to the deck is unobstructed")
+	a=tower.to_global(Vector3(5.125,dy,1.83));b=tower.to_global(Vector3(5.125,dy,2.2))
+	r=tower.resolve_at(b,a,.35)
+	check(r.distance_to(Vector2(b.x,b.z))<.0001,"old save inside the new inner-guard clearance can step out freely")
 	var under:=tower.to_global(Vector3(0,0,0));var ground_target:=tower.to_global(Vector3(.1,0,.1))
 	check(tower.resolve_at(ground_target,under,.35).distance_to(Vector2(ground_target.x,ground_target.z))<.0001,"upper stair rails do not obstruct ground beneath the room")
 	p.free();tower.free();terrain.free();print("STAIR_TURN_TEST failures=",failures);quit(1 if failures else 0)

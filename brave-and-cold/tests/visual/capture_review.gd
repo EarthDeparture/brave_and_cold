@@ -140,6 +140,16 @@ func run() -> void:
 				if lt.is_visible_in_tree() and lt.light_energy > 0.01 and (lt is DirectionalLight3D or lt.global_position.distance_to(st.global_position) < 15.0):
 					print("STORE_LIGHT ", lt.get_path(), " e=", snappedf(lt.light_energy, 0.01), " sh=", lt.shadow_enabled, " ", lt.get_class())
 			print("STORE_ENV ambient=", envp.ambient_light_energy, " ssao_la=", envp.ssao_light_affect, " indoor=", w._indoor_k)
+	if want("stairtop"):   # W17: the top walkway between the deck and the last flight
+		var fl: FireLookout = w.fire_lookout
+		var dy := FireLookout.DECK_Y
+		setup_time(12.0, Weather.S.CLEAR)
+		for v in [["stairtop_deck", Vector3(2.2, dy + Player.EYE, 2.7), Vector3(6.2, dy + 0.5, 2.5)],
+				["stairtop_back", Vector3(5.8, dy + Player.EYE, 2.0), Vector3(1.5, dy + 0.7, 3.0)],
+				["stairtop_out", Vector3(9.5, dy + 3.5, 7.5), Vector3(4.6, dy + 0.4, 2.4)],
+				["stairtop_down", Vector3(4.7, dy + 5.5, 4.0), Vector3(4.8, dy, 2.2)],
+				["stairtop_exit", Vector3(4.0, dy + Player.EYE, 2.7), Vector3(5.9, dy - 0.6, 1.2)]]:
+			view(fl.to_global(v[1]), fl.to_global(v[2]), 70); await shot(v[0])
 	if want("lookout_inside"):
 		setup_time(17.8, Weather.S.FLURRY)
 		view(w.opening.home_point(Vector3(.40, Player.EYE, .25)), w.opening.home_point(Vector3(-1.45, .70, 1.05)), 72); await shot("lookout_inside")

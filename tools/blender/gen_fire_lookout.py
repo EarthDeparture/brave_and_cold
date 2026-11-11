@@ -31,6 +31,15 @@ RISER = FLIGHT_RISE / STEPS_PER_FLIGHT
 RAIL_END_INSET = .32
 STAIR_POST_X = (3.40, 6.80)
 STAIR_POST_Y = (-2.90, 2.90)
+# W17 top walkway: the straight run from the deck to the last flight is widened outward so its
+# outer edge sits on the deck's front rail line (Blender y=-3.25). The deck front rail runs on,
+# unbroken, to the walkway's far end; an inner guard closes the stairwell side.
+FRONT_RAIL_Y = -3.25
+WALK_OUTER_Y = -3.30          # floor edge, flush with the deck slab
+WALK_INNER_Y = -1.78
+WALK_FAR_X = 6.57             # side rail / far end of the walkway
+INNER_RAIL_X = (3.72, 5.24)   # deck right rail end -> last flight's inner handrail line
+RAIL_LOW, RAIL_HIGH = .45, 1.06   # deck rail heights (landing rails sit at 1.0)
 RNG = random.Random(SEED)
 PALETTE = {
     "timber": (0.27, 0.19, 0.125, 1),
@@ -152,12 +161,15 @@ def structure(b):
         # Keep underside joists clear of the adjacent staircase's standing aisle.
         t.box(((-3.85 + 3.42)*.5,y,FLOOR-.32),(3.42 + 3.85,.24,.24))
     # Continuous perimeter rails, except the stair connector on the right/front corner.
-    for y in [-3.25,3.25]:
-        for x in [-3.7,-1.85,0,1.85,3.7]:
+    for y in [FRONT_RAIL_Y,3.25]:
+        # Front rail (Blender -Y = Godot +Z) continues past the deck corner along the top walkway.
+        x1 = WALK_FAR_X+.05 if y<0 else 3.75
+        posts = [-3.7,-1.85,0,1.85,3.7]+([5.15,WALK_FAR_X] if y<0 else [])
+        for x in posts:
             trim.box((x,y,FLOOR+.54),(.115,.115,1.08))
-        for z in [FLOOR+.45,FLOOR+1.06]:
-            trim.box((0,y,z),(7.5,.10,.10))
-        snow.box((0,y,FLOOR+1.13),(7.52,.12,.045))
+        for z in [FLOOR+RAIL_LOW,FLOOR+RAIL_HIGH]:
+            trim.box(((x1-3.75)*.5,y,z),(x1+3.75,.10,.10))
+        snow.box(((x1-3.76)*.5,y,FLOOR+1.13),(x1+3.77,.12,.045))
     for x in [-3.72,3.72]:
         ymax=3.20 if x<0 else -1.80  # Blender -Y is Godot +Z: opening at front right.
         for y in [-3.20,-1.65,0,1.65,3.20]:
@@ -215,9 +227,34 @@ def stairs(b):
     for f in range(FLIGHTS):
         y=2.20 if f%2==0 else -2.20
         z=(f+1)*FLIGHT_RISE
-        # Small edge aprons support rails outside the 2.8m x .8m usable aisle.
-        wood.box((5.10,y,z-.09),(2.92,.84,.18))
-        for yy in [y-.44,y+.44]:
+        top = f==FLIGHTS-1
+        if top:
+            # W17: the top landing is the walkway: out to the deck's front rail line.
+            wood.box((5.10,(WALK_INNER_Y+WALK_OUTER_Y)*.5,z-.09),(2.92,WALK_INNER_Y-WALK_OUTER_Y,.18))
+            # same board strips as the deck, so the widened walkway reads as the deck carried on
+            for i in range(16):
+                bx=3.80+.087+i*(6.52-3.80-.174)/15
+                wood.box((bx,(WALK_INNER_Y+WALK_OUTER_Y)*.5,z+.006),(.174,WALK_INNER_Y-WALK_OUTER_Y-.08,.012))
+            # side rail at the far end, at deck rail heights, closing to the front rail post
+            for zz in [z+RAIL_LOW,z+RAIL_HIGH]:
+                trim.box((WALK_FAR_X,(FRONT_RAIL_Y+WALK_INNER_Y+.02)*.5,zz),(.08,(WALK_INNER_Y+.02)-FRONT_RAIL_Y,.08))
+            snow.box((WALK_FAR_X,(FRONT_RAIL_Y+WALK_INNER_Y+.02)*.5,z+1.13),(.11,(WALK_INNER_Y+.02)-FRONT_RAIL_Y,.045))
+            trim.box((WALK_FAR_X,WALK_INNER_Y+.02,z+.54),(.09,.09,1.08))
+            # inner guard over the stairwell: deck right rail end -> last flight's inner handrail
+            for zz in [z+RAIL_LOW,z+RAIL_HIGH]:
+                trim.box(((INNER_RAIL_X[0]+INNER_RAIL_X[1])*.5,-1.80,zz),(INNER_RAIL_X[1]-INNER_RAIL_X[0],.10,.10))
+            snow.box(((INNER_RAIL_X[0]+INNER_RAIL_X[1])*.5,-1.80,z+1.13),(INNER_RAIL_X[1]-INNER_RAIL_X[0]+.02,.12,.045))
+            for xx in INNER_RAIL_X:
+                trim.box((xx,-1.80,z+.54),(.115,.115,1.08))
+            # tie the flight's handrail end into the guard's corner post (no loose rail end)
+            inset = RAIL_END_INSET/3.60
+            trim.beam((INNER_RAIL_X[1],-1.8+RAIL_END_INSET,z-FLIGHT_RISE*inset+1.02),(INNER_RAIL_X[1],-1.80,z+RAIL_HIGH),.075)
+            # joist under the outer half, between the two stair columns
+            t.beam((STAIR_POST_X[0],STAIR_POST_Y[0],z-.25),(STAIR_POST_X[1],STAIR_POST_Y[0],z-.25),.22)
+        else:
+            # Small edge aprons support rails outside the 2.8m x .8m usable aisle.
+            wood.box((5.10,y,z-.09),(2.92,.84,.18))
+        for yy in ([] if top else [y-.44,y+.44]):
             # opening toward flights is left clear; fence the outer edge.
             if (y>0 and yy<y) or (y<0 and yy>y):
                 continue
@@ -226,9 +263,7 @@ def stairs(b):
             for xx in [3.63,6.57]:
                 trim.box((xx,yy,z+.50),(.09,.09,1.0))
         # Close the outer landing sides; leave the final connection to the deck open.
-        for xx in [3.63,6.57]:
-            if f==FLIGHTS-1 and xx<4:
-                continue
+        for xx in ([] if top else [3.63,6.57]):
             for zz in [z+.45,z+1.0]:
                 trim.box((xx,y,zz),(.08,.88,.08))
             for yy in [y-.44,y+.44]:
@@ -239,7 +274,7 @@ def stairs(b):
             outer_y = math.copysign(2.90, y)
             inner_y = math.copysign(1.90, y)
             t.beam((x,outer_y,z-.25),(x,inner_y,z-.25),.22)
-    wood.box((4.20,-2.30,FLOOR-.08),(1.30,1.0,.16))
+    wood.box((4.20,(-1.80+WALK_OUTER_Y)*.5,FLOOR-.08),(1.30,-1.80-WALK_OUTER_Y,.16))   # deck -> walkway, full width
     # Four continuous columns replace repeated overlapping posts. X-bracing sits in
     # the LEFT/RIGHT planes (X = 3.40 / 6.80) beside the flights, never across the
     # front/back faces you walk through at the bottom of the stairs.
@@ -481,7 +516,8 @@ def main():
                   'lane_x':[4.45 if f%2==0 else 5.8 for f in range(FLIGHTS)],
                   'z_start':[1.8 if f%2==0 else -1.8 for f in range(FLIGHTS)],
                   'z_end':[-1.8 if f%2==0 else 1.8 for f in range(FLIGHTS)],'landing_x':[3.7,6.5],
-                  'landing_depth':.8,'landing_z':[-2.2 if f%2==0 else 2.2 for f in range(FLIGHTS)],
+                  'landing_depth':.8,'landing_z':[(-2.2 if f%2==0 else 2.2) if f<FLIGHTS-1 else round(-(WALK_INNER_Y+WALK_OUTER_Y)*.5,3) for f in range(FLIGHTS)],
+                  'top_walkway':{'x':[3.55,6.56],'z':[-WALK_INNER_Y,-WALK_OUTER_Y],'front_rail_z':-FRONT_RAIL_Y,'far_rail_x':WALK_FAR_X,'inner_rail_x':list(INNER_RAIL_X),'inner_rail_z':1.80},
                   'standing_clearance_m':2.0,'support_planes_z':[-2.90,2.90],
                   'rail_end_inset_m':RAIL_END_INSET,'joined_inner_noses':FLIGHTS-1,'visual_landing_x':[3.64,6.56],'visual_landing_depth':.84},
         'mesh_objects':len(objs),'triangles':triangles,'vertices':vertices,

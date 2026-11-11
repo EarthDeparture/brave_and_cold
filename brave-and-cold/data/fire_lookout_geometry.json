@@ -144,8 +144,25 @@
       -2.2,
       2.2,
       -2.2,
-      2.2
+      2.54
     ],
+    "top_walkway": {
+      "x": [
+        3.55,
+        6.56
+      ],
+      "z": [
+        1.78,
+        3.3
+      ],
+      "front_rail_z": 3.25,
+      "far_rail_x": 6.57,
+      "inner_rail_x": [
+        3.72,
+        5.24
+      ],
+      "inner_rail_z": 1.8
+    },
     "standing_clearance_m": 2.0,
     "support_planes_z": [
       -2.9,
@@ -160,13 +177,13 @@
     "visual_landing_depth": 0.84
   },
   "mesh_objects": 8,
-  "triangles": 13430,
-  "vertices": 26844,
+  "triangles": 13694,
+  "vertices": 27372,
   "material_count": 8,
-  "file_bytes": 1054520,
-  "sha256": "b215142fdd7ef4ebf67eeedf02812612e2f41d60bb54d5481f2bc52c8cfc38e1",
+  "file_bytes": 1075100,
+  "sha256": "6301d76f89465a37b5a0fb1cb6ce111f12291997420b580654608f1d75de2bcc",
   "source": "Original procedural geometry: tools/blender/gen_fire_lookout.py",
-  "generator_sha256": "ee526b52df6e4cf43aef2f7a4c9812bc955856d74156758294cbafe90a8d7871",
+  "generator_sha256": "d330137e4f2024a6d42e616f7e8ffbccb6b9ef0a769bdbd1372a19ace762eee1",
   "license": "Project-authored original asset; same ownership as repository",
   "blender_version": "5.2.2 LTS",
   "design": "Winter forestry lookout on timber stilts, glazed elevated room, snow hip roof, continuous switchback access, muted wood/green/blue palette",

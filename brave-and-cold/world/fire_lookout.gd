@@ -14,7 +14,12 @@ const LEGACY_DECK_Y := 8.64
 const LEGACY_FLIGHT_COUNT := 4
 const ROOM := Rect2(-2.7, -2.2, 5.4, 4.4)
 const DECK := Rect2(-3.8, -3.3, 7.6, 6.6)
-const CONNECTOR := Rect2(3.55, 1.8, 1.3, 1.0)
+## W17: the top walkway (deck -> last flight) runs out to the deck's front rail line (z 3.25),
+## and that rail continues unbroken along it; an inner guard closes the stairwell side.
+const TOP_WALK_DEPTH := 1.45
+const CONNECTOR := Rect2(3.55, 1.8, 1.3, TOP_WALK_DEPTH)
+const TOP_WALK_FAR_X := 6.57
+const TOP_INNER_RAIL_X := 5.24
 const STEP_RISE := DECK_Y / float(FLIGHT_COUNT * STEPS_PER_FLIGHT)
 const STEP_RUN := 0.30
 const FLIGHT_RISE := DECK_Y / float(FLIGHT_COUNT)
@@ -176,6 +181,8 @@ func _floor_local(p: Vector2, foot_y: float, deck_y: float = DECK_Y, flight_coun
 	for landing in range(1, flight_count + 1):
 		var z0 := -2.6 if landing % 2 == 1 else 1.8
 		var bounds := Rect2(3.7, z0, 2.8, 0.8)
+		if landing == flight_count and flight_count == FLIGHT_COUNT:
+			bounds = Rect2(3.7, 1.8, 2.8, TOP_WALK_DEPTH)
 		var h := float(landing) * flight_rise
 		if bounds.has_point(p) and absf(h - foot_y) <= surface_reach and (is_nan(best) or absf(h - foot_y) < absf(best - foot_y)):
 			best = h
@@ -278,9 +285,10 @@ func resolve_at(candidate: Vector3, previous: Vector3, radius: float) -> Vector2
 		var rails: Array = [
 			[Vector2(-3.8,-3.3),Vector2(3.8,-3.3)],
 			[Vector2(-3.8,-3.3),Vector2(-3.8,3.3)],
-			[Vector2(-3.8,3.3),Vector2(3.8,3.3)],
+			[Vector2(-3.8,3.3),Vector2(TOP_WALK_FAR_X,3.3)],   # front rail runs on along the top walkway
 			[Vector2(3.8,-3.3),Vector2(3.8,1.8)],
-			[Vector2(3.8,2.8),Vector2(3.8,3.3)]]
+			[Vector2(3.8,1.8),Vector2(TOP_INNER_RAIL_X,1.8)],   # inner guard over the stairwell
+			[Vector2(TOP_INNER_RAIL_X,1.8-RAIL_END_INSET),Vector2(TOP_INNER_RAIL_X,1.8)]]
 		for rail: Array in rails:
 			var clipped := RoadNet._rail_contact(Vector2(old.x,old.z),q,rail[0],rail[1],radius)
 			if clipped.distance_squared_to(q)>.0000000001:
@@ -314,6 +322,9 @@ func _stair_rail_slide(old: Vector2, candidate: Vector2, y: float, radius: float
 	for landing in range(1,FLIGHT_COUNT+1):
 		if absf(y-landing*FLIGHT_RISE)>SURFACE_REACH: continue
 		var z: float = -2.20 if landing%2==1 else 2.20
+		if landing==FLIGHT_COUNT:   # top walkway: outer edge is the deck front rail (deck rails above)
+			rails.append([Vector2(TOP_WALK_FAR_X,1.76),Vector2(TOP_WALK_FAR_X,3.3)])
+			continue
 		rails.append([Vector2(3.63,z+signf(z)*.44),Vector2(6.57,z+signf(z)*.44)])
 		rails.append([Vector2(6.57,z-.44),Vector2(6.57,z+.44)])
 		if landing<FLIGHT_COUNT:
