@@ -1,5 +1,7 @@
 """W18 O6: the spotter's card taped to the lookout window that faces the red light (256x176, own RNG)."""
 import random, math
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[2]
 from PIL import Image, ImageDraw, ImageFilter
 R = random.Random(7071)
 W, H = 512, 352
@@ -40,5 +42,5 @@ for (x, y, a) in [(10, -6, -18), (W - 90, -6, 14)]:   # tape strips
     t = Image.new("RGBA", (90, 34), (226, 220, 196, 150))
     t = t.rotate(a, expand=True)
     im.alpha_composite(t, (max(0, x), 0))
-im.convert("RGB").resize((256, 176), Image.LANCZOS).save("assets/outpost/spotter_card.png")
+im.convert("RGB").resize((256, 176), Image.LANCZOS).save(ROOT / "brave-and-cold/assets/outpost/spotter_card.png")
 print("ok")
