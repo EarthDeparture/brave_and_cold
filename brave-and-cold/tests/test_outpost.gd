@@ -320,6 +320,38 @@ func run() -> void:
 	w.rifle_up = false
 	w.inv = old_inv
 	check(hq != null and (hq.stock["strongbox"] as StorageChest).count("service_9") == 1, "the CO's pistol is in the HQ strongbox")
+	# ---- R1: the valley past the tile edge behind the camp
+	var bd: OutpostBackdrop = w.backdrop
+	var hrr: HorizonRidges = w.get_node_or_null("HorizonRidges")
+	check(bd != null and hrr != null, "the outpost backdrop and fitted near ring exist")
+	if bd != null and hrr != null:
+		var foot_ok := true
+		var steep_r1 := 0.0
+		for zz in range(-1000, -300, 50):
+			var hf: float = hrr.near_height(-1034.0, float(zz))
+			var he: float = t.data.get_height(Vector3(-1020.0, 0, float(zz)))
+			if is_nan(hf) or absf(hf - he) > 6.0:
+				foot_ok = false
+				print("R1_FOOT z=%d ring=%.1f edge=%.1f fit=%s" % [zz, hf, he, str(bd.edge_fit(fposmod(atan2(float(zz), -1034.0), TAU)))])
+			for k in range(0, 600, 30):
+				var h1: float = hrr.near_height(-1034.0 - k, float(zz)); var h2: float = hrr.near_height(-1064.0 - k, float(zz))
+				if not is_nan(h1) and not is_nan(h2):
+					var sg := rad_to_deg(atan(absf(h2 - h1) / 30.0))
+					if sg > 28.0: print("R1_STEEP z=%d k=%d h1=%.1f h2=%.1f" % [zz, k, h1, h2])
+					steep_r1 = maxf(steep_r1, sg)
+		check(foot_ok, "west of the camp the near ring starts at the tile edge, at its height (no plain, no wall)")
+		check(steep_r1 < 28.0, "and rises as foothills, not a wall (steep_r1est %.0f deg)" % steep_r1)
+		check(bd.tree_count > 1000, "a band of real spruce carries the forest past the edge (%d)" % bd.tree_count)
+		var c5 := o.world_xz(240.0, 70.0)
+		var near_wall := INF
+		for ang in range(0, 360, 5):
+			var dd := Vector2(cos(deg_to_rad(ang)), sin(deg_to_rad(ang)))
+			for k in range(0, 700, 10):
+				var q := c5 + dd * k
+				if absf(q.x) < 1024.0 and absf(q.y) < 1024.0: continue
+				var hq2: float = hrr.near_height(q.x, q.y)
+				if not is_nan(hq2) and hq2 > 90.0: near_wall = minf(near_wall, float(k))
+		check(near_wall > 350.0, "no 75 m+ rise above the valley within 350 m of the camp, under ~12 deg (first at %.0f m)" % near_wall)
 	# ---- O6: discovery card + the lookout's note toward the red light
 	var lms: Array = o.landmarks()
 	check(lms.size() == 2, "two named places: the camp and the ridge radar")

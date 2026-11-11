@@ -15,6 +15,7 @@ var weather := Weather.new()
 var snowfall: SnowFall
 var understory: ForestUnderstory
 var outpost: Outpost   # W18 O1: remote airfield outpost (graybox)
+var backdrop: OutpostBackdrop   # W18 R1
 var discovered := {}   # W18 O6: landmark id -> day first reached (location card shows once)
 ## W18 O6: Camp Northwind's garrison joins the population the first time the player comes within GARRISON_SEED_R,
 ## not at new game: the town's first-week waves stay the only infected at the start, and nothing far away costs a slot.
@@ -250,7 +251,12 @@ func _ready() -> void:
 	if opts.get("outpost", "1") == "1":
 		await _grade_outpost()
 	if opts.get('atmosphere', 'winter') != 'baseline' and opts.get('ridges', '1') == '1':
-		var hr = preload("res://world/horizon_ridges.gd").new(); hr.name = "HorizonRidges"; hr.env = env; add_child(hr); hr.slice = _load_slice; await hr.build()   # P4
+		var hr = preload("res://world/horizon_ridges.gd").new(); hr.name = "HorizonRidges"; hr.env = env; add_child(hr); hr.slice = _load_slice
+		if outpost != null and opts.get("backdrop", "1") == "1":   # W18 R1: the valley past the tile edge behind the camp
+			backdrop = OutpostBackdrop.new(); backdrop.name = "OutpostBackdrop"
+			backdrop.setup(terrain, outpost.world_xz(240.0, 70.0))
+			hr.edge_fit = backdrop.edge_fit
+		await hr.build()   # P4
 	# Staged loading yields frames before the player camera exists; Terrain3D would log
 	# "Cannot find the active camera" and stop its physics process. Hold it until setup.
 	terrain.set_physics_process(false)
@@ -513,6 +519,15 @@ func _ready() -> void:
 		for bi: OutpostHQ in outpost.interiors:
 			bi.build_stock(self, osv.get(bi.building_id, {}))   # openings are wired with the other colliders in _build_huts
 		player.walk_ribbons.append_array(outpost.ribbons)
+		if backdrop != null:
+			var hrn := get_node_or_null("HorizonRidges")
+			var tms: Array = []
+			if forest != null:
+				var bank := "res://assets/environment_detail/forest_quality" if forest.detail_enabled and forest.crown_quality_enabled else ("res://assets/environment_detail/trees" if forest.detail_enabled else "res://assets/models/trees")
+				for v3: String in ["spruce_a", "spruce_b", "spruce_c"]: tms.append(forest._load_mesh(bank + "/%s_far.glb" % v3))
+			add_child(backdrop)
+			backdrop.build(hrn as HorizonRidges, tms, forest.tree_mat() if forest != null else null)
+			await _ls("outpost.backdrop")
 		if loading:
 			discovered = (sv.get("discovered", {}) as Dictionary).duplicate()
 			# saves from before the flag: the O5a build seeded the garrison at new game; look for its sleepers

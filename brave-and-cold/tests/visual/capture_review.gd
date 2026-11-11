@@ -236,6 +236,17 @@ func run() -> void:
 	if want("lookout_inside"):
 		setup_time(17.8, Weather.S.FLURRY)
 		view(w.opening.home_point(Vector3(.40, Player.EYE, .25)), w.opening.home_point(Vector3(-1.45, .70, 1.05)), 72); await shot("lookout_inside")
+	if want("backdrop*") and w.outpost != null:   # W18 R1: the valley past the tile edge, behind the camp
+		setup_time(13.0, Weather.S.CLOUDY)
+		var op4: Outpost = w.outpost
+		var c4 := op4.world_xz(240.0, 70.0)
+		var g4 := func(q: Vector2, up: float) -> Vector3: return Vector3(q.x, w.player.ground_at(q.x, q.y) + up, q.y)
+		for v in [["backdrop_sw", g4.call(c4, Player.EYE), Vector3(-1500, 230, -1500), 70.0],
+				["backdrop_w", g4.call(c4, Player.EYE), Vector3(-1700, 220, -700), 70.0],
+				["backdrop_s", g4.call(c4, Player.EYE), Vector3(-700, 220, -1700), 70.0],
+				["backdrop_air", g4.call(c4 + Vector2(350, 300), 160.0), Vector3(-1150, 190, -1150), 62.0],
+				["backdrop_knoll", g4.call(op4.radar_pos() + Vector2(-30, 10), Player.EYE + 2.0), Vector3(-1600, 230, -1400), 66.0]]:
+			view(v[1], v[2], v[3]); await frames(4); await shot(v[0])
 	if want("place_card") and w.outpost != null:   # W18 O6: the location card, seen from inside the gate
 		setup_time(15.5, Weather.S.CLOUDY, true)
 		var op3: Outpost = w.outpost

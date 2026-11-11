@@ -49,13 +49,16 @@ void fragment() {
 		vec2 q = wp.xz * 0.17 + vec2(wp.y * 0.05, 0.0);
 		float cr = vn(q) * 0.7 + vn(q * 2.3 + 5.1) * 0.3;
 		float thin = vn(wp.xz * 0.012 + 1.3);                       // glades and thin patches (40-80 m)
-		float cover = mix(0.24, 0.50, thin);
+		// W18 R1: seen from above (radar knoll, the air) a stand opens up - the snow floor shows between crowns, as
+		// the tile's real forest does. At the grazing angles of the valley floor it stays a closed dark wall.
+		float top = smoothstep(0.25, 0.85, clamp(dot(NORMAL, VIEW), 0.0, 1.0));
+		float cover = mix(0.24, 0.50, thin) + 0.30 * top;
 		float crown = smoothstep(cover - 0.06, cover + 0.06, cr);
 		float px = length(fwidth(q));
 		float avg = 1.0 - cover;                                       // mean crown coverage
 		crown = mix(crown, avg, smoothstep(0.35, 0.9, px));
 		vec3 spruce = vec3(0.010, 0.016, 0.015) * (0.75 + 0.5 * vn(wp.xz * 0.05 + 9.0));
-		vec3 gap = vec3(0.13, 0.14, 0.16) * (0.8 + 0.2 * broad);   // snow in crown shade
+		vec3 gap = mix(vec3(0.13, 0.14, 0.16), vec3(0.40, 0.42, 0.46), top * 0.7) * (0.8 + 0.2 * broad);   // snow in crown shade (lit floor from above)
 		vec3 stand = mix(gap, spruce, crown);
 		// open glades / old burns: the bright snow patches that make a TLD hillside read as forest, not paint
 		float glade = smoothstep(0.55, 0.72, vn(wp.xz * 0.0065 + 4.2) * 0.75 + vn(wp.xz * 0.02 + 8.8) * 0.25);

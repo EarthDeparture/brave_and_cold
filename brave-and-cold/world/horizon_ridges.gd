@@ -27,11 +27,21 @@ const HAZE_SCALE := 0.42   # of the scene fog: full scene fog washed the far ran
 
 ## W15: optional loading-screen slice (a coroutine that yields a frame once ~25 ms of work piled up).
 var slice: Callable
+## W18 R1: optional fit of the NEAR ring to the tile edge, angle (rad) -> Vector3(weight, start radius, floor y).
+## Where the weight is 1 the ring starts right at the tile edge at the edge's own height and rises from there as
+## forested foothills, instead of a flat plain and then a 25 deg wall 150 m past the edge (Camp Northwind sits in
+## the tile's SW corner).
+var edge_fit: Callable
+const ROWS_FIT := 34   # finer radial rows on the fitted ring (its foot is seen from 200 m)
+var _q_ring: Array = []
+var _q_n: FastNoiseLite
+var _q_d: FastNoiseLite
 func build(center := Vector3.ZERO) -> void:
 	_mat.shader = preload("res://world/shaders/horizon_ridges.gdshader")
-	for ring: Array in RINGS:
+	for ri in RINGS.size():
+		var ring: Array = RINGS[ri]
 		var mi := MeshInstance3D.new()
-		mi.mesh = _ring_mesh(ring)
+		mi.mesh = _ring_mesh(ring, ri == 0 and edge_fit.is_valid())
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.material_override = _mat
 		mi.position = Vector3(center.x, 0.0, center.z)
@@ -47,39 +57,79 @@ static func _crest(n: FastNoiseLite, a: float, base: float, amp: float) -> float
 	var fine := n.get_noise_2d(c.x * 900.0 + 77.0, c.y * 900.0) * 0.5 + 0.5
 	return base + amp * (0.72 * pow(broad, 1.6) + 0.28 * fine * fine)   # distinct peaks and saddles, not a level wall
 
-func _ring_mesh(ring: Array) -> ArrayMesh:
+## Height of the fitted near ring at (x, z) (world, ring centred on the origin); NAN off its band. For props
+## (the outpost backdrop's trees) - matches the mesh within its row spacing.
+func near_height(x: float, z: float) -> float:
+	if _q_ring.is_empty(): return NAN
+	var a := fposmod(atan2(z, x), TAU)
+	return _ring_y(_q_ring, _q_n, _q_d, a, Vector2(x, z).length(), true)
+
+
+func _ring_y(ring: Array, n: FastNoiseLite, d: FastNoiseLite, a: float, rr: float, fit: bool) -> float:
 	var r0: float = ring[0]; var depth: float = ring[1]; var base: float = ring[2]; var amp: float = ring[3]
+	var floor_y := FLOOR_Y
+	var crest := _crest(n, a, base, amp)
+	var relief := 1.0
+	if fit:
+		var f: Vector3 = edge_fit.call(a)
+		r0 = lerpf(r0, f.y, f.x)
+		floor_y = lerpf(FLOOR_Y, f.z, f.x)
+		# the ring's heights are set for its 200 m floor; on the edge floor (the valley, ~15 m) keep the crest's height
+		# above its own floor, so foothills 100-160 m high, not a 300 m wall straight off the valley
+		crest = lerpf(crest, floor_y + (crest - FLOOR_Y) * 0.9 + 40.0, f.x)
+		# seen from 300 m, not 1.5 km: the craggy relief that breaks up a far range read as spiky snow teeth here.
+		# Rolling forested foothills (slopes the treeline colouring keeps as stands).
+		relief = lerpf(1.0, 0.32, f.x)
+		depth = maxf(depth, RINGS[1][0] + 60.0 - r0)   # reach under the next ring's foot (no gap seen from above)
+	var t := (rr - r0) / depth
+	if fit:   # the far side climbs back to the ring floor where the next range begins (no low plain behind the hills)
+		floor_y = lerpf(floor_y, FLOOR_Y, smoothstep(0.42, 1.0, t))
+	if t < 0.0 or t > 1.0: return NAN
+	var prof := sin(PI * clampf(t / 0.9, 0.0, 1.0))   # rises to the crest, falls away behind it
+	var p := Vector2(cos(a), sin(a)) * rr
+	var gully := d.get_noise_2d(p.x, p.y)              # spurs and gullies down the faces
+	# 2D ridged relief over the whole band: spurs, knolls and saddles (a single crest profile read as a wall)
+	var rel := 1.0 - absf(d.get_noise_2d(p.x * 1.7, p.y * 1.7))
+	return lerpf(floor_y, crest, prof) + (gully * 45.0 + (rel * rel - 0.45) * 0.30 * (crest - floor_y)) * prof * relief
+
+
+func _ring_mesh(ring: Array, fit := false) -> ArrayMesh:
+	var r0: float = ring[0]; var depth: float = ring[1]
 	var treeline: float = ring[4]
+	var rows := ROWS_FIT if fit else ROWS
 	var n := FastNoiseLite.new(); n.seed = int(ring[5]); n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	n.frequency = 0.01; n.fractal_octaves = 4
 	var d := FastNoiseLite.new(); d.seed = int(ring[5]) + 5; d.frequency = 0.004; d.fractal_octaves = 3
+	if fit: _q_ring = ring; _q_n = n; _q_d = d
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var verts: Array = []
 	for i in SEGMENTS + 1:
 		var a := TAU * float(i) / SEGMENTS
-		var crest := _crest(n, a, base, amp)
+		var ra := r0
+		var dep := depth
+		if fit:
+			var f: Vector3 = edge_fit.call(fposmod(a, TAU))
+			ra = lerpf(r0, f.y, f.x)
+			dep = maxf(depth, RINGS[1][0] + 60.0 - ra)
 		var dir := Vector3(cos(a), 0.0, sin(a))
 		var row: Array = []
-		for j in ROWS:
-			var t := float(j) / (ROWS - 1)               # 0 = near foot, ~0.45 = crest, 1 = far side
-			var prof := sin(PI * clampf(t / 0.9, 0.0, 1.0)) # rises to the crest, falls away behind it
-			var p := dir * (r0 + depth * t)
-			var gully := d.get_noise_2d(p.x, p.z)          # spurs and gullies down the faces
-			# 2D ridged relief over the whole band: spurs, knolls and saddles (a single crest profile read as a wall)
-			var rel := 1.0 - absf(d.get_noise_2d(p.x * 1.7, p.z * 1.7))
-			var y := lerpf(FLOOR_Y, crest, prof) + (gully * 45.0 + (rel * rel - 0.45) * 0.30 * (crest - FLOOR_Y)) * prof
+		for j in rows:
+			var t := float(j) / (rows - 1)               # 0 = near foot, ~0.45 = crest, 1 = far side
+			var rr := ra + dep * t
+			var y := _ring_y(ring, n, d, fposmod(a, TAU), minf(rr, ra + dep - 0.001), fit)
+			var p := dir * rr
 			row.append(Vector3(p.x, y, p.z))
 		verts.append(row)
 	var cn := FastNoiseLite.new(); cn.seed = int(ring[5]) + 9; cn.frequency = 0.006
 	# smooth shared-vertex relief (flat-shaded quads read as vertical streaks)
 	var flat: PackedVector3Array = []
 	for i in SEGMENTS + 1:
-		for j in ROWS: flat.append(verts[i][j])
+		for j in rows: flat.append(verts[i][j])
 	var nrm := PackedVector3Array(); nrm.resize(flat.size())
 	for i in SEGMENTS:
-		for j in ROWS - 1:
-			var ids := [i * ROWS + j, (i + 1) * ROWS + j, (i + 1) * ROWS + j + 1, i * ROWS + j + 1]
+		for j in rows - 1:
+			var ids := [i * rows + j, (i + 1) * rows + j, (i + 1) * rows + j + 1, i * rows + j + 1]
 			var fn := (flat[ids[1]] - flat[ids[0]]).cross(flat[ids[3]] - flat[ids[0]])
 			if fn.y < 0.0: fn = -fn
 			for k in ids: nrm[k] += fn
@@ -90,8 +140,8 @@ func _ring_mesh(ring: Array) -> ArrayMesh:
 		st.set_uv(Vector2.ZERO)
 		st.add_vertex(flat[k])
 	for i in SEGMENTS:
-		for j in ROWS - 1:
-			var a0 := i * ROWS + j; var a1 := (i + 1) * ROWS + j; var a2 := (i + 1) * ROWS + j + 1; var a3 := i * ROWS + j + 1
+		for j in rows - 1:
+			var a0 := i * rows + j; var a1 := (i + 1) * rows + j; var a2 := (i + 1) * rows + j + 1; var a3 := i * rows + j + 1
 			for k in [a0, a2, a1, a0, a3, a2]: st.add_index(k)
 	# W6 crest fringe: a forested ridge seen against the sky is a saw of spruce tips (TLD), not a smooth line.
 	# Vertical strips along each segment's highest vertex; vertex alpha 0 tells the shader to cut the tips.
@@ -100,9 +150,9 @@ func _ring_mesh(ring: Array) -> ArrayMesh:
 	# Strips run along mesh rows that are a radial local high (crest, spurs, knolls): seen from inside the map those
 	# rows are where the land meets the sky. Same row at both ends so the foot lies on a real mesh edge.
 	var arcs: Array = []
-	for j in ROWS: arcs.append(0.0)
+	for j in rows: arcs.append(0.0)
 	for i in SEGMENTS:
-		for j in range(1, ROWS - 1):
+		for j in range(1, rows - 1):
 			var pa: Vector3 = verts[i][j]; var pb: Vector3 = verts[i + 1][j]
 			var seg := Vector2(pb.x - pa.x, pb.z - pa.z).length()
 			var hi := _row_high(verts[i], j) or _row_high(verts[i + 1], j)
