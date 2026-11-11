@@ -583,7 +583,7 @@
     ]
    }
   ],
-  "triangles": 2820,
+  "triangles": 2804,
   "budget": 4200,
   "materials": [
    "Dark",
@@ -592,13 +592,15 @@
    "Interior",
    "Map",
    "Olive",
+   "Paper",
+   "PaperB",
    "Radome",
    "Snow",
    "Trim",
    "White"
   ],
-  "bytes": 212480,
-  "sha256": "f25007335057bca81318ee7840348488520d9575c88496713e31092f57b74835"
+  "bytes": 213072,
+  "sha256": "285ad49b4358e27051b5e0f3080b787f245c6e6cf6d14a61c29f0bb827ae950a"
  },
  "garage": {
   "props": [
@@ -942,13 +944,15 @@
    "Ice",
    "Interior",
    "Olive",
+   "Paper",
+   "PaperB",
    "Radome",
    "Snow",
    "Trim",
    "White"
   ],
-  "bytes": 163300,
-  "sha256": "5a07171ba969179e684eca837fda555fffaf7129f48d4f8bf7eadbf77a787d3b"
+  "bytes": 165060,
+  "sha256": "37816b703cb62e5cd5ff1df2ac6cd11182fa2b241268ea83d73ac1bed60e82a0"
  },
  "bar2": {
   "props": [],
@@ -1133,6 +1137,6 @@
   "generator": "tools/outpost/gen_outpost_buildings.py",
   "blender": "5.2.2 LTS",
   "license": "original project-authored",
-  "generator_sha256": "4b7c80803a9ab94705eaae3a5ed8c52bfcc649d0b81a42afabb6906e834a5285"
+  "generator_sha256": "99c9a3a0c37feac4c0d0c8e2ca28b50d141a741bb03e26fb4975a566cdca2072"
  }
 }

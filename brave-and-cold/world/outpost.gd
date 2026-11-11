@@ -570,6 +570,10 @@ static func shared_material(slot: String) -> Material:
 		"Radome":
 			m.albedo_color = Color(0.86, 0.86, 0.83)
 			m.roughness = 0.6
+		"Paper", "PaperB":   # litter: aged, dim, matte (pure white sheets glowed against the floor)
+			m.albedo_color = Color(0.50, 0.49, 0.45) if slot == "Paper" else Color(0.46, 0.42, 0.33)
+			m.roughness = 0.95
+			m.metallic_specular = 0.1
 		"Interior":
 			m.albedo_texture = load("res://assets/clinic/clinic_plaster.png")
 			m.uv1_triplanar = true
@@ -577,6 +581,7 @@ static func shared_material(slot: String) -> Material:
 			m.uv1_scale = Vector3(0.5, 0.5, 0.5)
 			m.albedo_color = Color(0.80, 0.84, 0.76)   # institutional pale green
 			m.roughness = 0.92
+			m.metallic_specular = 0.18   # matte distemper: at grazing angles the probe's reflection drew dark smeared bands
 		"Floor":
 			m.albedo_texture = load("res://assets/environment_detail/textures/timber_alb.png")
 			m.normal_enabled = true
@@ -586,6 +591,7 @@ static func shared_material(slot: String) -> Material:
 			m.uv1_scale = Vector3(0.6, 0.6, 0.6)
 			m.albedo_color = Color(0.78, 0.72, 0.64)
 			m.roughness = 0.88
+			m.metallic_specular = 0.3
 		"Map":
 			m.albedo_texture = load(MODEL_DIR + "hq_map.png")
 			m.roughness = 0.95

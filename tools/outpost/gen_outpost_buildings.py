@@ -358,7 +358,7 @@ def build_mesh(b: Bld):
             for li, uv in zip(poly.loop_indices, fu): uvl.data[li].uv = (float(uv[0]), float(uv[1]))
         if mat not in bpy.data.materials:
             m = bpy.data.materials.new(mat); m.use_nodes = True
-            col = {'Trim': (.6, .6, .55), 'TrimIn': (.45, .45, .42), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
+            col = {'Trim': (.6, .6, .55), 'TrimIn': (.45, .45, .42), 'Paper': (.5, .49, .45), 'PaperB': (.47, .43, .33), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
                    'Beacon': (1, .1, .05), 'Interior': (.62, .64, .58), 'Floor': (.35, .27, .18), 'Map': (.8, .78, .7), 'Olive': (.25, .27, .2), 'Yellow': (.6, .45, .12), 'White': (.8, .8, .76), 'Red': (.5, .08, .06), 'Rubber': (.04, .04, .04)}[mat]
             m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*col, 1)
         me.materials.append(bpy.data.materials[mat])
@@ -593,10 +593,12 @@ def hq():
         b.face('White', [V(-4.5 + dx - 0.15, FY + 1.6 + dy - 0.2, -hz + 0.24), V(-4.5 + dx + 0.15, FY + 1.6 + dy - 0.2, -hz + 0.24), V(-4.5 + dx + 0.15, FY + 1.6 + dy + 0.2, -hz + 0.24), V(-4.5 + dx - 0.15, FY + 1.6 + dy + 0.2, -hz + 0.24)], None, [0, 0, 1])
     import random as _r
     rr = _r.Random(77)
-    for k in range(26):   # dropped paperwork
+    for k in range(26):   # dropped paperwork (dim aged paper: bright white sheets read as UI blobs on a dark floor)
         x = rr.uniform(-6.0, 6.0) if k < 18 else rr.uniform(-13.5, -7.5); z = rr.uniform(-6.5, 6.0); a = rr.uniform(0, math.pi)
-        dx, dz = math.cos(a) * 0.15, math.sin(a) * 0.15; ex, ez = -math.sin(a) * 0.105, math.cos(a) * 0.105
-        b.face('White', [V(x - dx - ex, FY + 0.005, z - dz - ez), V(x + dx - ex, FY + 0.005, z + dz - ez), V(x + dx + ex, FY + 0.005, z + dz + ez), V(x - dx + ex, FY + 0.005, z - dz + ez)], None, [0, 1, 0])
+        sc = rr.uniform(0.7, 1.05)
+        if k % 3 == 2: continue   # fewer: 26 sheets carpeted the ops room
+        dx, dz = math.cos(a) * 0.15 * sc, math.sin(a) * 0.15 * sc; ex, ez = -math.sin(a) * 0.105 * sc, math.cos(a) * 0.105 * sc
+        b.face('Paper' if k % 2 else 'PaperB', [V(x - dx - ex, FY + 0.005, z - dz - ez), V(x + dx - ex, FY + 0.005, z + dz - ez), V(x + dx + ex, FY + 0.005, z + dz + ez), V(x - dx + ex, FY + 0.005, z - dz + ez)], None, [0, 1, 0])
     # spindrift under the office's side door: a low tongue, not a sheet
     sp = [V(-hx + 0.2, FY + 0.005, -0.55), V(-hx + 0.75, FY + 0.06, -0.35), V(-hx + 1.15, FY + 0.03, 0.05), V(-hx + 0.7, FY + 0.07, 0.4), V(-hx + 0.2, FY + 0.005, 0.55)]
     cc_ = V(-hx + 0.55, FY + 0.09, 0.0)
@@ -713,7 +715,7 @@ def barracks_room(name):
     for k in range(12):   # dropped kit: papers, a playing-card spill
         x = rr.uniform(-9.0, 9.0); z = rr.uniform(-1.2, 3.0); a = rr.uniform(0, math.pi)
         dx, dz = math.cos(a) * 0.12, math.sin(a) * 0.12; ex, ez = -math.sin(a) * 0.08, math.cos(a) * 0.08
-        b.face('White', [V(x - dx - ex, FY + 0.005, z - dz - ez), V(x + dx - ex, FY + 0.005, z + dz - ez), V(x + dx + ex, FY + 0.005, z + dz + ez), V(x - dx + ex, FY + 0.005, z - dz + ez)], None, [0, 1, 0])
+        b.face('Paper' if k % 2 else 'PaperB', [V(x - dx - ex, FY + 0.005, z - dz - ez), V(x + dx - ex, FY + 0.005, z + dz - ez), V(x + dx + ex, FY + 0.005, z + dz + ez), V(x - dx + ex, FY + 0.005, z - dz + ez)], None, [0, 1, 0])
     for x in (-5.0, 5.0): b.box([x, CEIL - 0.05, 0.5], [1.2, 0.08, 0.3], 'conc', mat='Radome', bottom=True)
     # skirting / dado
     for axis, c, inw, u0, u1, gaps in (('x', hz - 0.18, -1, -hx + 0.18, hx - 0.18, ((-0.5, 0.5),)), ('x', -hz + 0.18, 1, -hx + 0.18, hx - 0.18, ()),

@@ -75,9 +75,13 @@ func valley_dir(o: Vector3) -> Vector3:
 		if s < lo: lo = s; best = d
 	return best
 
+## only=a,b*,c: exact ids and prefix wildcards, mixed; a block guarded by want("x*") also runs for only=x_sub.
 func want(id: String) -> bool:
-	if only.contains(","): return id in only.split(",")
-	return only == "" or only == id or (only.ends_with("*") and id.begins_with(only.trim_suffix("*")))
+	if only == "": return true
+	for it: String in only.split(","):
+		if it == id or (it.ends_with("*") and id.begins_with(it.trim_suffix("*"))) or (id.ends_with("*") and it.begins_with(id.trim_suffix("*"))):
+			return true
+	return false
 
 func run() -> void:
 	create_timer(400).timeout.connect(func() -> void: push_error("review capture timeout"); quit(2))

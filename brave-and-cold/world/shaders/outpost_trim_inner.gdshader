@@ -16,11 +16,11 @@ uniform vec3 amb = vec3(0.11, 0.12, 0.13);
 varying float wy;
 void vertex() { wy = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y - MODEL_MATRIX[3].y; }
 void fragment() {
-	vec3 a = texture(alb, UV).rgb;
+	vec3 a = texture(alb, UV, 1.2).rgb;   // biased a mip: the 16 cm pitch aliased into rings on the far vault
 	vec3 m = textureLod(alb, UV, 4.0).rgb;
 	float grime = mix(0.72, 1.0, smoothstep(0.3, 4.5, wy));
 	ALBEDO = mix(m, a, stripe_keep) * tone * grime;
-	NORMAL_MAP = texture(nrm, UV).rgb;
+	NORMAL_MAP = texture(nrm, UV, 1.2).rgb;
 	NORMAL_MAP_DEPTH = 0.22;
 	EMISSION = ALBEDO * amb;
 	ROUGHNESS = 0.96;

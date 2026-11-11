@@ -320,6 +320,13 @@ func run() -> void:
 	w.rifle_up = false
 	w.inv = old_inv
 	check(hq != null and (hq.stock["strongbox"] as StorageChest).count("service_9") == 1, "the CO's pistol is in the HQ strongbox")
+	# ---- O7b: the interior ambient probe holds the inner wall faces and the ceiling, hard-edged (outside it a wall
+	# took the sky ambient; the old box stopped 0.22 m short with a 1 m blend: smeared bands, a bright ceiling)
+	for bi8: OutpostHQ in o.interiors:
+		var pr: ReflectionProbe = bi8.probe
+		var ceil8: float = float(o._manifest[bi8.building_id].get("ceiling_y", 3.1))
+		var ok8 := pr.size.x * 0.5 > bi8.hx - 0.2 and pr.size.z * 0.5 > bi8.hz - 0.2 and pr.size.x * 0.5 < bi8.hx and pr.position.y + pr.size.y * 0.5 >= ceil8 - 0.001 and pr.blend_distance <= 0.1 and pr.intensity < 0.1
+		check(ok8, "%s: probe box holds walls + ceiling, matte (no mirrored bands)" % bi8.building_id)
 	# ---- O7: hangar inside: matte inner shell with its own ambient (a box probe cannot fit the vault), daylight gaps
 	var hg7: OutpostHQ = null
 	for bi7: OutpostHQ in o.interiors:

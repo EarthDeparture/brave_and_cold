@@ -71,13 +71,19 @@ func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
 	probe.name = "InteriorAmbient"
 	probe.interior = true
 	var ch := float(m.get("ceiling_y", 3.1)) - fy
-	probe.size = Vector3(hx * 2.0 - 0.45, ch - 0.1, hz * 2.0 - 0.45)
-	probe.position = Vector3(0, fy + ch * 0.5 - 0.05, 0)
+	# the box must hold the inner wall faces (0.2 m in from the shell) with a hard edge: 0.45 short of the walls and
+	# the default 1 m blend left every wall in a smeared mix of sky and interior ambient
+	probe.size = Vector3(hx * 2.0 - 0.2, ch + 0.12, hz * 2.0 - 0.2)   # floor to just past the ceiling
+	probe.blend_distance = 0.05
+	probe.position = Vector3(0, fy + ch * 0.5, 0)
 	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
 	probe.ambient_color = Color(0.34, 0.37, 0.42)
 	probe.ambient_color_energy = 0.32
 	probe.update_mode = ReflectionProbe.UPDATE_ONCE
-	probe.intensity = 0.35
+	probe.box_projection = true   # reflections parallax-correct to the room's walls (not an infinitely far cube)
+	# reflections almost off: captured once, the cube's horizon is the dark dado/window band, and every matte wall
+	# seen at a grazing angle mirrored it as a dark smeared stripe at eye height. Rooms are matte (TLD).
+	probe.intensity = 0.06
 	add_child(probe)
 	if m.has("stove"):
 		var sv: Dictionary = m["stove"]
@@ -90,15 +96,15 @@ func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
 	add_child(interior)
 	# a 28 m hall must not take one room-wide fill: radius 6 keeps the light where the windows are
 	interior.fill_energy = 0.8
-	interior.build(openings, Vector3(0, 2.0, 0), float(m.get("light_radius", 6.0)), stove.fire if stove != null else null, stove.position if stove != null else Vector3.INF, 2)
+	interior.build(openings, Vector3(0, fy + 1.3, 0), float(m.get("light_radius", 6.0)), stove.fire if stove != null else null, stove.position if stove != null else Vector3.INF, 2)
 	_build_sun_gaps(m, fy)
-	# W18 O7: a vaulted hall (the hangar): the room fill's near-flat falloff cut off at its range drew the sphere's
-	# intersection with the vault as hard bright X-shaped swaths. A softer 1/d falloff over a range past the far
-	# ends grades the bounce light from the floor up the vault instead.
-	if float(m.get("ceiling_y", 3.1)) - fy > 5.0 and interior._fill != null:
-		interior._fill.omni_attenuation = 1.0
+	# W18 O7: the room fill is a bounce stand-in for a long hall, not a lamp: its short range (1.6 x radius) cut off
+	# inside the hall and drew a hot spot on the ceiling over the centre. A gentle 1/d^0.6 falloff reaching past
+	# the far ends keeps the bounce even; window pools and the door gaps carry the contrast.
+	if interior._fill != null:
+		interior._fill.omni_attenuation = 0.6
 		interior._fill.omni_range = maxf(hx, hz) * 2.1
-		interior.fill_energy = 1.25
+		interior.fill_energy = 1.0 if float(m.get("ceiling_y", 3.1)) - fy > 5.0 else 0.7
 
 
 var _sun_gaps: Array[SpotLight3D] = []
@@ -125,7 +131,8 @@ func _build_sun_gaps(m: Dictionary, fy: float) -> void:
 ## Daylight / weather drive the interior ambient (a fixed probe ambient would light the rooms at midnight).
 func update_light(day: float, overcast: float, precip: float) -> void:
 	if probe == null: return
-	probe.ambient_color_energy = 0.03 + 0.30 * day * (1.0 - 0.35 * overcast) * (1.0 - 0.35 * precip)
+	# walls / ceiling now actually sit in the probe (they were outside it, on sky ambient): a little more bounce
+	probe.ambient_color_energy = 0.035 + 0.42 * day * (1.0 - 0.35 * overcast) * (1.0 - 0.35 * precip)
 	probe.ambient_color = Color(0.30, 0.33, 0.40).lerp(Color(0.34, 0.37, 0.42), day)
 	for sp: SpotLight3D in _sun_gaps:
 		sp.light_energy = 3.2 * day * (1.0 - 0.55 * overcast) * (1.0 - 0.5 * precip)
