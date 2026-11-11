@@ -1,0 +1,400 @@
+{
+ "_note": "W18 outpost layout proposal. Frame: s along the strip from threshold A, d perpendicular toward the ridge (east-north). Metres. World = A + u*s + e*d.",
+ "A": [
+  -940,
+  -930
+ ],
+ "B": [
+  -680,
+  -600
+ ],
+ "items": [
+  {
+   "id": "runway",
+   "kind": "strip",
+   "s": [
+    0,
+    420
+   ],
+   "d": [
+    -15,
+    15
+   ],
+   "h": 0,
+   "label": "Ski/gravel strip 420 x 30 m (15/33)"
+  },
+  {
+   "id": "shoulders",
+   "kind": "zone",
+   "s": [
+    0,
+    420
+   ],
+   "d": [
+    -24,
+    24
+   ],
+   "h": 0,
+   "label": "cleared + graded 48 m"
+  },
+  {
+   "id": "apron",
+   "kind": "zone",
+   "s": [
+    230,
+    320
+   ],
+   "d": [
+    24,
+    80
+   ],
+   "h": 0,
+   "label": "apron"
+  },
+  {
+   "id": "hangar",
+   "kind": "bldg",
+   "s": [
+    255,
+    283
+   ],
+   "d": [
+    88,
+    118
+   ],
+   "h": 9.0,
+   "label": "Arched hangar 28x30x9"
+  },
+  {
+   "id": "atc",
+   "kind": "bldg",
+   "s": [
+    300,
+    306
+   ],
+   "d": [
+    30,
+    36
+   ],
+   "h": 11.5,
+   "label": "ATC tower 6x6, cab 9.5 m"
+  },
+  {
+   "id": "hq",
+   "kind": "bldg",
+   "s": [
+    288,
+    316
+   ],
+   "d": [
+    96,
+    110
+   ],
+   "h": 4.5,
+   "label": "HQ / ops 28x14"
+  },
+  {
+   "id": "garage",
+   "kind": "bldg",
+   "s": [
+    288,
+    306
+   ],
+   "d": [
+    116,
+    130
+   ],
+   "h": 5.5,
+   "label": "Motor pool 2-bay 18x14"
+  },
+  {
+   "id": "gen",
+   "kind": "bldg",
+   "s": [
+    310,
+    318
+   ],
+   "d": [
+    118,
+    126
+   ],
+   "h": 3.2,
+   "label": "Generator shed"
+  },
+  {
+   "id": "fuel",
+   "kind": "zone",
+   "s": [
+    332,
+    354
+   ],
+   "d": [
+    66,
+    90
+   ],
+   "h": 3.0,
+   "label": "Fuel farm (berm, 3 tanks)"
+  },
+  {
+   "id": "helipad",
+   "kind": "pad",
+   "s": [
+    190,
+    214
+   ],
+   "d": [
+    40,
+    64
+   ],
+   "h": 0,
+   "label": "Helipad"
+  },
+  {
+   "id": "windsock",
+   "kind": "point",
+   "s": [
+    226,
+    226
+   ],
+   "d": [
+    28,
+    28
+   ],
+   "h": 6,
+   "label": "windsock"
+  },
+  {
+   "id": "med1",
+   "kind": "tent",
+   "s": [
+    150,
+    162
+   ],
+   "d": [
+    94,
+    108
+   ],
+   "h": 3.6,
+   "label": "Field hospital"
+  },
+  {
+   "id": "med2",
+   "kind": "tent",
+   "s": [
+    166,
+    178
+   ],
+   "d": [
+    94,
+    108
+   ],
+   "h": 3.6,
+   "label": ""
+  },
+  {
+   "id": "med3",
+   "kind": "tent",
+   "s": [
+    150,
+    178
+   ],
+   "d": [
+    114,
+    122
+   ],
+   "h": 3.2,
+   "label": "decon line"
+  },
+  {
+   "id": "bar1",
+   "kind": "bldg",
+   "s": [
+    116,
+    136
+   ],
+   "d": [
+    70,
+    78
+   ],
+   "h": 3.8,
+   "label": "Barracks A 20x8"
+  },
+  {
+   "id": "bar2",
+   "kind": "bldg",
+   "s": [
+    116,
+    136
+   ],
+   "d": [
+    86,
+    94
+   ],
+   "h": 3.8,
+   "label": "Barracks B 20x8"
+  },
+  {
+   "id": "mess",
+   "kind": "bldg",
+   "s": [
+    142,
+    158
+   ],
+   "d": [
+    70,
+    84
+   ],
+   "h": 3.6,
+   "label": "Mess / ablutions 16x14"
+  },
+  {
+   "id": "gate",
+   "kind": "bldg",
+   "s": [
+    368,
+    372
+   ],
+   "d": [
+    58,
+    62
+   ],
+   "h": 2.8,
+   "label": "Gate + guard booth"
+  },
+  {
+   "id": "fence",
+   "kind": "fence",
+   "s": [
+    108,
+    376
+   ],
+   "d": [
+    22,
+    136
+   ],
+   "h": 2.4,
+   "label": "chain-link + wire"
+  },
+  {
+   "id": "wreck",
+   "kind": "wreck",
+   "s": [
+    42,
+    58
+   ],
+   "d": [
+    10,
+    24
+   ],
+   "h": 3,
+   "label": "Bush plane wreck (smoke)"
+  },
+  {
+   "id": "grader",
+   "kind": "veh",
+   "s": [
+    228,
+    236
+   ],
+   "d": [
+    -6,
+    -2
+   ],
+   "h": 3,
+   "label": "abandoned grader"
+  },
+  {
+   "id": "convoy",
+   "kind": "veh",
+   "s": [
+    384,
+    404
+   ],
+   "d": [
+    40,
+    48
+   ],
+   "h": 3,
+   "label": "truck + ambulance"
+  }
+ ],
+ "track_hamlet": [
+  [
+   -690,
+   180
+  ],
+  [
+   -695,
+   0
+  ],
+  [
+   -708,
+   -300
+  ],
+  [
+   -708,
+   -525
+  ],
+  [
+   -700,
+   -600
+  ],
+  [
+   -680,
+   -650
+  ],
+  [
+   -664,
+   -676
+  ]
+ ],
+ "bridge": [
+  [
+   -708,
+   -545
+  ],
+  [
+   -708,
+   -505
+  ]
+ ],
+ "track_radar": [
+  [
+   -640,
+   -700
+  ],
+  [
+   -600,
+   -735
+  ],
+  [
+   -540,
+   -760
+  ],
+  [
+   -470,
+   -720
+  ],
+  [
+   -400,
+   -760
+  ],
+  [
+   -330,
+   -735
+  ],
+  [
+   -260,
+   -705
+  ]
+ ],
+ "radar": {
+  "pos": [
+   -240,
+   -700
+  ],
+  "dome_d": 12,
+  "dome_h": 18,
+  "mast_h": 40
+ }
+}
