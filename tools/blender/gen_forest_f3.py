@@ -64,9 +64,11 @@ class Mesh:
    return
   # Cross-section follows a rounded drift, not a horizontal polygon fan.
   # Both LODs retain the same supported underside and full width/depth.
-  section=[(-1,0),(0,1),(1,0)] if far else [(-1,0),(-.55,.80),(.55,.80),(1,0)]
+  # G1: a pillow, not a tent - full-shouldered section (smooth normals round it), and the ends taper to a point so no blunt cut face shows
+  # (the shader then eats the outline into a broken rim)
+  section=[(-1,0),(0,1),(1,0)] if far else [(-1,0),(-.50,.92),(.50,.92),(1,0)]
   rings=[]
-  for t,s in [(0,.40),(.45,.95),(1,.30)]:
+  for t,s in [(0,.12),(.28,.92),(.66,.96),(1,.10)]:
    ring=[]
    for k,(side,level) in enumerate(section):
     p=a.lerp(b,t)+cross*side*width*s*(1+.18*math.sin(seed+t*8.7+side*1.3))
@@ -140,13 +142,13 @@ def build(name,cfg,far):
     m.needles(m_,tip,width*1.7,tilt,far,has_snow)
    if has_snow:
     # 1-3 broken clumps along the upper surface; gaps leave green showing between them
-    n_cl=1 if far else rng.choice([1,2,2,3])
+    n_cl=1 if far else rng.choice([1,1,2])   # G1: fewer, rounder pillows (tri budget: rounder sections cost 2x)
     for k in range(n_cl):
      t0=rng.uniform(.28,.60);t1=min(.95,t0+rng.uniform(.16,.30))   # clear of the trunk: near it the clumps read as a cap round each whorl
      pa=(a.lerp(m_,t0*2) if t0<.5 else m_.lerp(tip,(t0-.5)*2))
      pb=(a.lerp(m_,t1*2) if t1<.5 else m_.lerp(tip,(t1-.5)*2))
      lift=Vector((0,0,length*.03))
-     m.snow(pa+lift,pb+lift,width*rng.uniform(.32,.50),length*rng.uniform(.08,.13),far,tier*7+j*3+k)   # narrower, rounder lumps
+     m.snow(pa+lift,pb+lift,width*rng.uniform(.34,.52),length*rng.uniform(.11,.17),far,tier*7+j*3+k)   # G1: thicker pillows (thin lenses read as plates)
  for j in range(3):
   angle=j*math.tau/3
   a=trunk(.90);b=trunk(1)+Vector((math.cos(angle)*.004,math.sin(angle)*.004,0))

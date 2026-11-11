@@ -59,3 +59,19 @@ void fragment() {
 		EMISSION = col * glow * edge * far * 2.1;
 	}
 }
+
+// G0: the stove's fire light drew a broad orange GGX highlight on the lower panes in every deck vista (day and
+// night): a point light at roughness 0.24 on a big pane reads as a smudge, not a reflection. Local lights light the
+// glass diffusely only; the sun keeps its sharp specular glint.
+void light() {
+	float ndl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	DIFFUSE_LIGHT += ndl * ATTENUATION * LIGHT_COLOR / PI;
+	if (LIGHT_IS_DIRECTIONAL) {
+		vec3 hv = normalize(LIGHT + VIEW);
+		float ndh = clamp(dot(NORMAL, hv), 0.0, 1.0);
+		float a = 0.24 * 0.24;
+		float dd = ndh * ndh * (a * a - 1.0) + 1.0;
+		float ggx = a * a / (PI * dd * dd);
+		SPECULAR_LIGHT += ggx * ndl * ATTENUATION * LIGHT_COLOR * 0.04 * SPECULAR_AMOUNT;
+	}
+}

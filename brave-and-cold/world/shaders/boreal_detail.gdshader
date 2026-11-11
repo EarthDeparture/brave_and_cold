@@ -11,12 +11,16 @@ uniform float wind_speed=4.0;
 uniform float wind_phase=0.0;
 uniform float far_mass=0.75;
 varying float surface_kind;
+varying vec3 lpos;      // G1: model-space position (root-normalised 1 m tree) for stable snow-clump noise
+varying float tree_h;
 float h21b(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn2(vec2 p){vec2 i=floor(p);vec2 f=fract(p);f=f*f*(3.0-2.0*f);
     return mix(mix(h21b(i),h21b(i+vec2(1,0)),f.x),mix(h21b(i+vec2(0,1)),h21b(i+vec2(1,1)),f.x),f.y);}
 void vertex(){
     surface_kind=COLOR.a;
+    lpos=VERTEX;
     float height=length(MODEL_MATRIX[1].xyz);
+    tree_h=height;
     vec3 root=MODEL_MATRIX[3].xyz;
     float seed=dot(root.xz,vec2(0.033,0.047));
     float mask=pow(smoothstep(0.14,1.0,VERTEX.y),2.0);
@@ -45,7 +49,27 @@ void fragment(){
         // through a crown): let the camera pass through it like a real bough brushed aside
         ALPHA*=smoothstep(.45,1.5,-VERTEX.z);
     }else if(surface_kind>=.8){
-        ALBEDO=COLOR.rgb;
+        // G1 bough snow: the clumps were 4-point lofted tents - opaque, uniformly white, polygon-edged: from every
+        // trail they read as paper plates laid on the boughs. Now the outline is eaten by lumpy noise toward the
+        // clump's sides and ends (A2C turns the cut into a soft broken rim), the surface carries lumps (fake bump
+        // from the same noise) and it shades blue where it turns away from the sky. Far clumps stay whole masses.
+        vec3 q=lpos*tree_h*3.2;                                   // ~3 lumps per metre of real snow
+        float n1=vn2(q.xz+q.y*.7)*.62+vn2(q.zy*2.3+q.x*.9+7.1)*.38;
+        float side=abs(UV.y-.5)*2.0;                              // 0 crest .. 1 lower edges in the needles
+        float endk=abs(UV.x-.5)*2.0;                              // 0 middle .. 1 clump ends
+        float erode=max(side*side*.95,pow(endk,2.5)*.85);
+        float near_k=1.0-smoothstep(22.0,55.0,-VERTEX.z);
+        float keep=n1+.32-erode*near_k;
+        ALPHA=smoothstep(.30,.46,keep);
+        float e=.06;
+        float nx=vn2((q.xz+vec2(e*3.0,0.0))+q.y*.7)-vn2(q.xz+q.y*.7);
+        float nz=vn2((q.xz+vec2(0.0,e*3.0))+q.y*.7)-vn2(q.xz+q.y*.7);
+        vec3 bump=(VIEW_MATRIX*vec4(-nx*5.0,0.0,-nz*5.0,0.0)).xyz;
+        NORMAL=normalize(NORMAL+bump*near_k);
+        vec3 wn=(INV_VIEW_MATRIX*vec4(NORMAL,0.0)).xyz;
+        float up_k=smoothstep(-.15,.75,wn.y);
+        vec3 shade=vec3(.40,.47,.58);                             // snow turned from the sky: cold blue, not grey
+        ALBEDO=COLOR.rgb*mix(shade,vec3(1.0),up_k)*(.90+.10*n1);
     }else if(surface_kind<=.05){
         float grain=sin(UV.x*114.0+sin(UV.y*13.0)*1.4)*sin(UV.x*41.0+UV.y*2.0);
         ALBEDO=COLOR.rgb*(.86+.14*grain);

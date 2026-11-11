@@ -194,7 +194,9 @@ void sky() {
 		float moon_texture = 0.80 + 0.20*noise2(d.xz*630.0);
 		base += vec3(0.65,0.76,0.92) * moon_disk * moon_texture * moon_strength;
 		base += vec3(0.72,0.80,1.0) * pow(max(moon_dot,0.0),180.0) * moon_strength * 0.07;
-		base += vec3(0.62,0.74,0.98) * stars(d) * (1.0-daylight) * (1.0-overcast) * 0.65;
+		// G0: stars only where the sky itself is dark: they showed over the bright orange dusk glow
+		float sky_l = dot(base, vec3(0.30, 0.59, 0.11));
+		base += vec3(0.62,0.74,0.98) * stars(d) * (1.0-daylight) * (1.0-overcast) * 0.65 * (1.0 - smoothstep(0.018, 0.07, sky_l)) * (1.0 - daylight);
 		if (aurora > 0.001) {
 			float jit = hash21(FRAGCOORD.xy);
 			base += aurora_light(d, jit) * aurora * (1.0-daylight) * (1.0-overcast);
