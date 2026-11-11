@@ -14,13 +14,17 @@ func measure(vp: RID, n := 90) -> Array:
 
 func run() -> void:
 	root.size = Vector2i(1920, 1080); SaveGame.pending = {}
-	Settings.load_all(); Settings.graphics = "quality"
+	Settings.load_all()
+	if not Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("graphics=")): Settings.graphics = "quality"
 	w = load("res://world/game_world.gd").new(); root.add_child(w)
 	for f in 1500:
 		await process_frame
 		if w.opening != null and bool(w.get("built")): break
 	w.out_path = ""; w.hud.hide()
 	var vp := root.get_viewport_rid()
+	for a0: String in OS.get_cmdline_user_args():   # W19b: try SSAO quality levels (0 very low .. 3 high), half size
+		if a0.begins_with("ssao_q="):
+			RenderingServer.environment_set_ssao_quality(int(a0.substr(7)) as RenderingServer.EnvironmentSSAOQuality, true, 0.5, 2, 50.0, 300.0)
 	RenderingServer.viewport_set_measure_render_time(vp, true)
 	var env: Environment = w.get_viewport().world_3d.environment if w.get_viewport().world_3d.environment != null else null
 	for we in root.find_children("*", "WorldEnvironment", true, false): env = (we as WorldEnvironment).environment
