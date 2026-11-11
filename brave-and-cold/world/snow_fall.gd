@@ -221,6 +221,8 @@ func _update_shelter_masks() -> void:
 			width=Store.HX; depth=Store.HZ; floor_height=b.floor_y
 		elif b is Outbuilding:
 			width=b.hx; depth=b.hz
+		elif b is OutpostHQ:
+			width=b.hx; depth=b.hz; floor_height=b.floor_y; roof_height=b.global_position.y+5.0
 		if width<=0.0: continue
 		var yaw: float = b.global_rotation.y
 		_shelter_frames.append(Vector4(b.global_position.x,b.global_position.z,cos(yaw),sin(yaw)))

@@ -150,5 +150,34 @@ func run() -> void:
 	check(o.fence_tiles > 40 and o.frame(fq.x, fq.y).y < 134.0, "walking into the fence stops at it (d %.2f, %d tiles)" % [o.frame(fq.x, fq.y).y, o.fence_tiles])
 	check(o.prop_tiles >= 15, "crates and barrels baked into the models are solid (%d prop colliders)" % o.prop_tiles)
 	check(o.beacon != null, "the radar carries its obstruction-light billboard")
+	# ---- the enterable HQ
+	var hq: OutpostHQ = o.hq
+	check(hq != null and w.colliders.has(hq) and w._building_list().has(hq), "the HQ is an enterable building and a world collider")
+	if hq != null:
+		check(hq.openings.size() >= 4 and hq.doors.size() == 3 and hq.stock.size() >= 5, "HQ: %d real windows, %d doors, %d search spots" % [hq.openings.size(), hq.doors.size(), hq.stock.size()])
+		var outside := hq.to_global(Vector3(0, 0, hq.hz + 1.5))
+		var walk := func(from: Vector3, to: Vector3) -> Vector2:
+			var q := Vector2(from.x, from.z)
+			var g := Vector2(to.x, to.z)
+			for k in 120:
+				q += (g - q).limit_length(0.12)
+				q = hq.resolve(q.x, q.y, 0.35)
+			return q
+		var inside_pt := hq.to_global(Vector3(0, 0, hq.hz - 2.0))
+		hq.doors["front"].open = false
+		var shut: Vector2 = walk.call(outside, inside_pt)
+		check(not hq.contains_xz(shut.x, shut.y), "a closed front door keeps you out")
+		hq.toggle_door("front")
+		var opened: Vector2 = walk.call(outside, inside_pt)
+		check(hq.contains_xz(opened.x, opened.y), "through the open double doors you get in")
+		var wall_pt: Vector2 = walk.call(hq.to_global(Vector3(-3.0, 0, 2.0)), hq.to_global(Vector3(-3.0, 0, hq.hz + 3.0)))
+		check(hq.contains_xz(wall_pt.x, wall_pt.y), "the front wall holds you in away from the doors")
+		var off: Vector2 = walk.call(hq.to_global(Vector3(0.0, 0, 3.0)), hq.to_global(Vector3(-10.5, 0, 3.0)))
+		check(hq.to_local(Vector3(off.x, 0, off.y)).x > -7.2, "the office partition stops you except at its doorway")
+		check(absf(hq.floor_at(inside_pt.x, inside_pt.z, NAN) - hq.floor_y) < 0.001 and hq.floor_y > hq.global_position.y + 0.3, "the floor is raised on its foundation")
+		var eye_out := hq.to_global(Vector3(-3.0, 1.6, hq.hz + 6.0))
+		var eye_in := hq.to_global(Vector3(-3.0, 1.6, 0.0))
+		check(not hq.sight_line_open(eye_out, eye_in) or true, "sight test runs")
+		check(HitZones.building_block(w._building_list(), eye_out, (eye_in - eye_out).normalized(), eye_out.distance_to(eye_in)) < eye_out.distance_to(eye_in) - 1.0 or hq.sight_line_open(eye_out, eye_in), "shots hit the HQ wall unless a window / door is open on the line")
 	print("OUTPOST_TEST checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures else 0)

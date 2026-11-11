@@ -29,6 +29,7 @@ var cleared_checks := 0
 var blocks: Array = []   # OutpostBlock tiles
 var fence_tiles := 0
 var prop_tiles := 0
+var hq: OutpostHQ   # O4b: the enterable HQ (its own collider, not tiles)
 var beacon: MeshInstance3D
 var beacon_force := false   # captures: hold the obstruction light on
 var _beacon_t := 0.0
@@ -441,6 +442,24 @@ func _place_model(id: String, pos: Vector3, front: String) -> bool:
 	return true
 
 
+func _build_hq(pos: Vector3, front: String) -> bool:
+	var mdl := _model("hq")
+	if mdl == null:
+		return false
+	_prop_colliders("", Vector3.ZERO, 0.0)   # loads the manifest
+	var e: Variant = _manifest.get("hq")
+	if not e is Dictionary or not (e as Dictionary).has("walls"):
+		mdl.free()
+		return false
+	_skin(mdl, 1500.0)
+	hq = OutpostHQ.new()
+	hq.name = "HQ"
+	add_child(hq)
+	hq.setup(e, mdl, pos, front_yaw(front))
+	_prop_colliders("hq", pos, front_yaw(front))   # the crates outside
+	return true
+
+
 ## Crates and barrels baked into a model are solid: their footprints come from the generator's manifest.
 static var _manifest: Dictionary = {}
 func _prop_colliders(id: String, pos: Vector3, yw: float) -> void:
@@ -490,6 +509,25 @@ static func shared_material(slot: String) -> Material:
 		"Radome":
 			m.albedo_color = Color(0.86, 0.86, 0.83)
 			m.roughness = 0.6
+		"Interior":
+			m.albedo_texture = load("res://assets/clinic/clinic_plaster.png")
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3(0.5, 0.5, 0.5)
+			m.albedo_color = Color(0.80, 0.84, 0.76)   # institutional pale green
+			m.roughness = 0.92
+		"Floor":
+			m.albedo_texture = load("res://assets/environment_detail/textures/timber_alb.png")
+			m.normal_enabled = true
+			m.normal_texture = load("res://assets/environment_detail/textures/timber_nrm.png")
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3(0.6, 0.6, 0.6)
+			m.albedo_color = Color(0.78, 0.72, 0.64)
+			m.roughness = 0.88
+		"Map":
+			m.albedo_texture = load(MODEL_DIR + "hq_map.png")
+			m.roughness = 0.95
 		"Ice":
 			m.albedo_color = Color(0.56, 0.64, 0.70)
 			m.roughness = 0.05
@@ -646,6 +684,8 @@ func build(terrain: Terrain3D, water: Image = null) -> void:
 		var c2 := world_xz((s0 + s1) * 0.5, (d0 + d1) * 0.5)
 		var ls := s1 - s0
 		var ld := d1 - d0
+		if id == "hq" and _build_hq(Vector3(c2.x, y, c2.y), String(b.get("front", "-d"))):
+			continue
 		if _place_model(id, Vector3(c2.x, y, c2.y), String(b.get("front", "-d"))):
 			var dc := (d0 + d1) * 0.5
 			var sc := (s0 + s1) * 0.5

@@ -1,0 +1,325 @@
+class_name OutpostHQ
+extends Node3D
+## W18 O4b: the enterable outpost HQ (Camp Northwind operations). Geometry and every collider / window / door /
+## search spot come from the generator manifest (assets/outpost/manifest.json "hq"), so Blender and Godot never
+## disagree. Same collider API as Cabin / Clinic. Local frame: +Z is the front (double doors).
+
+var m: Dictionary = {}
+var floor_y := 0.0
+var hx := 14.0
+var hz := 7.0
+var _walls: Array[Rect2] = []
+var openings: Array[Opening] = []
+var doors: Dictionary = {}   # name -> {pivot, open, rect: Rect2, c: Vector2, w, yaw}
+var door_open := true        # front double doors (zombie / Clinic API)
+var door_hp := 120.0
+var door_broken := false
+var stock: Dictionary = {}   # loot id -> StorageChest
+var world: Node3D
+var interior: InteriorLighting
+var read_log_done := false
+
+const LOOT := {
+	"radio_desk": [["cell_batteries", 2], ["flashlight", 1]],
+	"duty_desk": [["matches", 2], ["ammo_9mm", 6]],
+	"co_desk": [["matches", 1], ["toque", 1], ["antibiotics", 1]],
+	"strongbox": [["ammo_9mm", 12], ["flare", 1]],
+	"stores_a": [["beans", 3], ["parka", 1], ["bandage", 3], ["rag", 4]],
+	"stores_b": [["flare", 2], ["lamp_oil", 1], ["duct_tape", 1], ["nails", 12]],
+}
+
+
+func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
+	m = entry
+	position = pos
+	rotation.y = yaw
+	add_child(model)
+	model.position = Vector3.ZERO
+	model.rotation = Vector3.ZERO
+	floor_y = pos.y + float(m.get("floor_y", 0.35))
+	hx = float(m["half"][0]); hz = float(m["half"][1])
+	for r: Array in m["walls"]:
+		_walls.append(Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3])))
+	for r: Array in m["solids"]:
+		_walls.append(Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3])))
+	var fy := float(m.get("floor_y", 0.35))
+	for wv: Array in m["windows"]:
+		var yawd := float(wv[3])
+		var n := Basis(Vector3.UP, deg_to_rad(yawd)) * Vector3(0, 0, 1)
+		openings.append(Opening.make(self, "window", 1.0, 1.0, Vector3(float(wv[0]), float(wv[1]) + fy, float(wv[2])) - n * 0.1, yawd))
+	for dn: String in m["doors"]:
+		var dv: Array = m["doors"][dn]
+		_build_door(dn, Vector2(float(dv[0]), float(dv[1])), float(dv[2]), float(dv[3]), fy)
+	# Godot has no sky occlusion: a sealed 28 m room got the full outdoor sky ambient and read as an evenly lit stage.
+	# An interior reflection probe over the rooms replaces the sky ambient with a dim, cold one; window pools and the
+	# InteriorLighting fills then do the work (TLD: dark rooms, light where the windows are).
+	var probe := ReflectionProbe.new()
+	probe.name = "InteriorAmbient"
+	probe.interior = true
+	probe.size = Vector3(hx * 2.0 - 0.45, 3.0, hz * 2.0 - 0.45)
+	probe.position = Vector3(0, fy + 1.4, 0)
+	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+	probe.ambient_color = Color(0.34, 0.37, 0.42)
+	probe.ambient_color_energy = 0.32
+	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	probe.intensity = 0.35
+	add_child(probe)
+	interior = InteriorLighting.new()
+	add_child(interior)
+	# a 28 m hall must not take one room-wide fill: radius 6 keeps the light where the windows are
+	interior.fill_energy = 0.8
+	interior.build(openings, Vector3(0, 2.0, 0), 6.0, null, Vector3.INF, 2)
+
+
+## Doors: leaves of weathered steel on hinges at the gap edge; the front pair splits down the middle.
+func _build_door(dn: String, c: Vector2, w: float, yawd: float, fy: float) -> void:
+	var leaves: Array = []
+	var nleaves := 2 if w > 1.5 else 1
+	var lw := w / float(nleaves)
+	var b := Basis(Vector3.UP, deg_to_rad(yawd))
+	var t := b * Vector3(1, 0, 0)
+	for i in nleaves:
+		var piv := Node3D.new()
+		var side := -1.0 if i == 0 else 1.0
+		piv.position = Vector3(c.x, fy, c.y) + t * (side * w * 0.5) - b * Vector3(0, 0, 0.1)
+		piv.rotation.y = deg_to_rad(yawd)
+		add_child(piv)
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new(); bm.size = Vector3(lw - 0.02, 2.18, 0.06)
+		mi.mesh = bm
+		mi.position = Vector3(-side * lw * 0.5, 1.1, 0)
+		mi.material_override = Outpost.shared_material("Olive")
+		piv.add_child(mi)
+		leaves.append([piv, side])
+	var rect := Rect2(c.x - w * 0.5, c.y - 0.12, w, 0.24) if absf(sin(deg_to_rad(yawd))) < 0.5 else Rect2(c.x - 0.12, c.y - w * 0.5, 0.24, w)
+	doors[dn] = {"leaves": leaves, "open": false, "rect": rect, "c": c, "w": w, "yaw": yawd}
+	door_open = false if dn == "front" else door_open
+	_pose_door(dn)
+
+
+func _pose_door(dn: String, animate := false) -> void:
+	var d: Dictionary = doors[dn]
+	for lv: Array in d.leaves:
+		var piv: Node3D = lv[0]
+		var target := deg_to_rad(float(d.yaw) + (lv[1] * 100.0 if d.open else 0.0))
+		if animate: create_tween().tween_property(piv, "rotation:y", target, 0.5).set_trans(Tween.TRANS_SINE)
+		else: piv.rotation.y = target
+
+
+func toggle_door(dn: String) -> void:
+	if dn == "front" and door_broken:
+		return
+	doors[dn].open = not doors[dn].open
+	if dn == "front": door_open = doors[dn].open
+	_pose_door(dn, true)
+
+
+# ------------------------------------------------------------------ collider API
+func noise_leak() -> float:
+	for dn: String in doors:
+		if doors[dn].open: return 1.0
+	return 0.4
+
+
+func to_local_xz(x: float, z: float) -> Vector2:
+	var l := to_local(Vector3(x, position.y, z))
+	return Vector2(l.x, l.z)
+
+
+func contains_xz(x: float, z: float) -> bool:
+	var l := to_local_xz(x, z)
+	return absf(l.x) < hx - 0.2 and absf(l.y) < hz - 0.2
+
+
+func sight_line_open(a: Vector3, b: Vector3) -> bool:
+	var la := to_local(a); var lb := to_local(b)
+	for dn: String in doors:
+		var d: Dictionary = doors[dn]
+		if not d.open: continue
+		var r: Rect2 = d.rect
+		for k in 9:   # sample the segment where it crosses the wall line
+			var p := la.lerp(lb, float(k) / 8.0)
+			if r.grow(0.15).has_point(Vector2(p.x, p.z)) and p.y > floor_y - position.y and p.y < floor_y - position.y + 2.2:
+				return true
+	for o in openings:
+		if o.open_fraction() >= 0.5 and o.segment_through(a, b):
+			return true
+	return false
+
+
+## Bullets / sound: march the part of the ray inside the footprint; walls, closed doors and furniture stop it,
+## open or broken windows let it through, the ceiling / roof stops it from above.
+func ray_t(eye: Vector3, dir: Vector3, max_t: float) -> float:
+	var o := to_local(eye)
+	var v := global_basis.inverse() * dir
+	var t0 := 0.0
+	var t1 := max_t
+	for axis in [0, 2]:
+		var lo := -(hx + 0.3) if axis == 0 else -(hz + 0.3)
+		var hi := -lo
+		if absf(v[axis]) < 1e-6:
+			if o[axis] < lo or o[axis] > hi: return INF
+			continue
+		var ta := (lo - o[axis]) / v[axis]
+		var tb := (hi - o[axis]) / v[axis]
+		t0 = maxf(t0, minf(ta, tb)); t1 = minf(t1, maxf(ta, tb))
+	if t0 > t1:
+		return INF
+	var rects := _walls.duplicate()
+	for dn: String in doors:
+		if not doors[dn].open: rects.append(doors[dn].rect)
+	var t := t0
+	var top := float(m.get("ceiling_y", 3.1))
+	while t <= t1:
+		var p := o + v * t
+		if p.y > top and p.y < top + 2.4 and absf(p.x) < hx and absf(p.z) < hz:
+			return t
+		if p.y > -0.2 and p.y < 3.4:
+			for r: Rect2 in rects:
+				if r.has_point(Vector2(p.x, p.z)):
+					var wp := to_global(p)
+					var through := false
+					for op in openings:
+						if op.open_fraction() >= 0.5 and op.segment_through(wp - dir * 0.3, wp + dir * 0.3): through = true; break
+					if not through: return t
+					break
+		t += 0.07
+	return INF
+
+
+func door_world_pos() -> Vector3:
+	return to_global(Vector3(0.0, 0.0, hz + 0.9))
+
+
+func bash_door(dmg: float) -> void:
+	if door_broken or doors["front"].open:
+		return
+	door_hp -= dmg
+	if door_hp <= 0.0:
+		door_broken = true
+		doors["front"].open = true
+		door_open = true
+		_pose_door("front", true)
+
+
+func resolve(x: float, z: float, r: float) -> Vector2:
+	var l := to_local_xz(x, z)
+	if absf(l.x) > hx + 3.0 or absf(l.y) > hz + 3.0:
+		return Vector2(x, z)
+	var moved := false
+	var rects := _walls.duplicate()
+	for dn: String in doors:
+		if not doors[dn].open: rects.append(doors[dn].rect)
+	for w: Rect2 in rects:
+		var cx := clampf(l.x, w.position.x, w.end.x)
+		var cz := clampf(l.y, w.position.y, w.end.y)
+		var dv := l - Vector2(cx, cz)
+		var dl := dv.length()
+		if dl < r:
+			moved = true
+			if dl > 0.0001:
+				l = Vector2(cx, cz) + dv / dl * r
+			else:
+				var edges := [l.x - w.position.x, w.end.x - l.x, l.y - w.position.y, w.end.y - l.y]
+				var sd: int = edges.find(edges.min())
+				if sd == 0: l.x = w.position.x - r
+				elif sd == 1: l.x = w.end.x + r
+				elif sd == 2: l.y = w.position.y - r
+				else: l.y = w.end.y + r
+	if not moved:
+		return Vector2(x, z)
+	var wv := to_global(Vector3(l.x, 0.0, l.y))
+	return Vector2(wv.x, wv.z)
+
+
+## Floor inside; the door steps ramp the 0.35 m down to the snow over their last 0.9 m.
+func floor_at(x: float, z: float, terrain_h: float) -> float:
+	var l := to_local_xz(x, z)
+	if absf(l.x) < hx and absf(l.y) < hz:
+		return floor_y
+	for dn: String in doors:
+		var d: Dictionary = doors[dn]
+		var c: Vector2 = d.c
+		var out := Vector2(sin(deg_to_rad(float(d.yaw))), cos(deg_to_rad(float(d.yaw))))
+		var rel := l - c
+		var along := rel.dot(out)
+		var lat := absf(rel.dot(Vector2(out.y, -out.x)))
+		if along >= 0.0 and along <= 1.8 and lat < float(d.w) * 0.5 + 0.7:
+			if is_nan(terrain_h): return floor_y
+			return lerpf(floor_y, maxf(terrain_h, floor_y - 0.4), clampf((along - 0.9) / 0.9, 0.0, 1.0))
+	return NAN
+
+
+func ceiling_at_world(eye: Vector3) -> float:
+	var p := to_local(eye)
+	if absf(p.x) > hx or absf(p.z) > hz: return INF
+	return global_position.y + float(m.get("ceiling_y", 3.1))
+
+
+# ------------------------------------------------------------------ loot / actions / save
+func build_stock(w: Node3D, saved: Dictionary = {}) -> void:
+	world = w
+	var sv: Dictionary = saved.get("stock", {})
+	for e: Dictionary in m.get("loot", []):
+		var c := StorageChest.new()
+		c.visual_enabled = false
+		add_child(c)
+		c.position = Vector3(float(e.pos[0]), float(e.pos[1]), float(e.pos[2]))
+		stock[e.id] = c
+		if sv.has(e.id): c.load_dict(sv[e.id])
+		else:
+			for pair: Array in LOOT.get(e.id, []): c.put(pair[0], pair[1], 1.0, 0.0)
+	restore_state(saved)
+
+
+func actions() -> Array:
+	if world == null or world.opening == null:
+		return []
+	var op: LookoutOpening = world.opening
+	var out: Array = []
+	for dn: String in doors:
+		var d: Dictionary = doors[dn]
+		var c: Vector2 = d.c
+		out.append(op._action(to_global(Vector3(c.x, floor_y - position.y + 1.2, c.y)), ("Close " if d.open else "Open ") + {"front": "the HQ doors", "rear": "the stores door", "side": "the office door"}[dn], toggle_door.bind(dn)))
+	for e: Dictionary in m.get("loot", []):
+		var c: StorageChest = stock.get(e.id)
+		if c != null:
+			out.append(op._action(to_global(Vector3(float(e.pos[0]), float(e.pos[1]), float(e.pos[2]))), String(e.name) + ("" if not c.is_empty() else " (empty)"), func() -> void: world.gear.open_chest(c), 0, 0.02))
+	for e: Dictionary in m.get("reads", []):
+		out.append(op._action(to_global(Vector3(float(e.pos[0]), float(e.pos[1]), float(e.pos[2]))), String(e.name), read.bind(String(e.id)), 0, 0.01))
+	return out
+
+
+func read(id: String) -> void:
+	var title := "Camp Northwind • operations log" if id == "ops_log" else "Camp Northwind • wall map"
+	var txt := ""
+	if id == "ops_log":
+		txt = "MON 0600 / Strip ploughed, berms reset. Fuel farm dip 61%. Generator 2 serviced. Radar 'Ridge' up, link to district good.\n\n" + \
+			"TUE 1400 / District orders: receive civilian evacuees by air from the town. Medical to stand up the field hospital. No landings after dark.\n\n" + \
+			"WED 0300 / Two flights in. Fever cases with bites. Isolated in the decon line. Medic Okafor asks for restraints.\n\n" + \
+			"WED 2200 / Decon line lost. Gate closed. The convoy did not make it out — ambulance at the gate, crew walked back in.\n\n" + \
+			"THU 0500 / District not answering. The bush plane left at first light with the CO. Came down at the end of our own strip.\n\n" + \
+			"THU — / Radar on battery. Light left on for anyone still out there. If you read this: the lookout on the north ridge may still have a radio."
+	else:
+		txt = "A survey sheet of the valley, pencilled over. Camp Northwind circled, the strip and the tracks inked in. A red line runs from the camp to LOOKOUT 07 on the north ridge; the town of North Ridge is ringed twice. Under it, in grease pencil: EVAC ROUTE? NO REPLY SINCE THU."
+	world.reading.open(title, txt, world.player, world.hud)
+
+
+func state_dict() -> Dictionary:
+	var sd := {}
+	for k: String in stock: sd[k] = (stock[k] as StorageChest).to_dict()
+	var dd := {}
+	for dn: String in doors: dd[dn] = doors[dn].open
+	return {"stock": sd, "doors": dd, "broken": door_broken, "hp": door_hp, "windows": openings.map(func(o: Opening) -> Dictionary: return o.to_dict())}
+
+
+func restore_state(d: Dictionary) -> void:
+	var dd: Dictionary = d.get("doors", {})
+	for dn: String in doors:
+		doors[dn].open = bool(dd.get(dn, false))
+		_pose_door(dn)
+	door_broken = bool(d.get("broken", false))
+	door_hp = float(d.get("hp", 120.0))
+	door_open = doors["front"].open if doors.has("front") else true
+	var wl: Array = d.get("windows", [])
+	for i in mini(openings.size(), wl.size()): openings[i].from_dict(wl[i])

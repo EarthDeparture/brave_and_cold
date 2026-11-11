@@ -30,7 +30,7 @@ def norm(a):
 def dot(a, b): return sum(x * y for x, y in zip(a, b))
 
 class Bld:
-    def __init__(self, name, board=True): self.name = name; self.geo = {}; self.board = board; self.ice = True; self.props = []
+    def __init__(self, name, board=True): self.name = name; self.geo = {}; self.board = board; self.ice = True; self.props = []; self.solids = []; self.meta = {}
     def face(self, mat, pts, uvs=None, hint=None):
         """Winding is made to agree with `hint` (the intended outward normal); without one the face points away from
         the building's core (0, 1.5, 0) - right for walls, roofs and snow, so soffits / undersides pass hints."""
@@ -122,7 +122,7 @@ class Bld:
         self.face('Snow', [lA2, lB2, lipB, lipA])
         for e0, e1, t0, t1 in [(a2, d, A, D), (b2, c, B, C)]:
             self.face('Snow', [e1, e0, t0, t1] if e0 is a2 else [e0, e1, t1, t0])
-    def drift(self, hx, hz, h=0.55, out=1.4, seed=1.0, step=1.6, c=(0.0, 0.0)):
+    def drift(self, hx, hz, h=0.55, out=1.4, seed=1.0, step=1.6, c=(0.0, 0.0), clear=()):
         """Wind-packed snow banked against the walls (TLD: no building meets the snow with a clean line). A strip from
         the wall (varying 0.2-0.75 m up) out to below the ground, walked round the footprint; ~4 tris per 1.6 m."""
         per = [V(-hx, 0, hz), V(hx, 0, hz), V(hx, 0, -hz), V(-hx, 0, -hz)]
@@ -137,7 +137,11 @@ class Bld:
             if abs(abs(p[0]) - hx) < 1e-4: o[0] = math.copysign(1, p[0])
             if abs(abs(p[2]) - hz) < 1e-4: o[2] = math.copysign(1, p[2])
             return norm(o)
-        def hh(i): t = i * 0.83 + seed; return h * (0.55 + 0.30 * math.sin(t) + 0.20 * math.sin(t * 2.7 + 1.3))
+        def hh(i):
+            t = i * 0.83 + seed; k = 1.0
+            for (qx, qz, qr) in clear:   # dug out in front of working doors
+                dd = math.hypot(pts[i][0] - qx, pts[i][2] - qz); k = min(k, max(0.08, min(1.0, (dd - qr * 0.5) / qr)))
+            return h * k * (0.55 + 0.30 * math.sin(t) + 0.20 * math.sin(t * 2.7 + 1.3))
         def oo(i): t = i * 0.61 + seed * 2; return out * (0.8 + 0.25 * math.sin(t * 1.9))
         for i in range(N):
             j = (i + 1) % N; p0, p1 = pts[i], pts[j]; o0, o1 = outward(p0), outward(p1)
@@ -150,12 +154,12 @@ class Bld:
         t = norm([n[2], 0.0, -n[0]]); p = add(c, mul(n, 0.07))
         self.box(add(p, [0, 0, 0]), [abs(t[0]) * w + abs(n[0]) * 0.14 + 0.001, 0.07, abs(t[2]) * w + abs(n[2]) * 0.14 + 0.001], 'conc', sides=(True, True, True, True))
     # --- assemblies
-    def gable(self, L, D, eave, rise, row, roof_row='galv', over=0.45, snow=True, foundation=0.45):
+    def gable(self, L, D, eave, rise, row, roof_row='galv', over=0.45, snow=True, foundation=0.45, walls=True, clear=()):
         """Rectangular L (x) x D (z) building, walls to `eave`, gable roof ridge along x."""
         hx, hz = L / 2, D / 2
-        self.box([0, eave / 2, 0], [L, eave, D], row, top=False)
+        if walls: self.box([0, eave / 2, 0], [L, eave, D], row, top=False)
         if foundation: self.box([0, -foundation / 2 + 0.05, 0], [L + 0.12, foundation + 0.1, D + 0.12], 'conc', top=False)
-        self.drift(hx + 0.06, hz + 0.06, seed=L * 0.37 + D)
+        self.drift(hx + 0.06, hz + 0.06, seed=L * 0.37 + D, clear=clear)
         ridge = eave + rise
         for sx in (-1, 1):   # gable ends
             x = sx * hx; pts = [V(x, eave, -hz), V(x, eave, hz), V(x, ridge, 0)]
@@ -251,6 +255,77 @@ class Bld:
                     a, b2 = ring[k], ring[(k + 1) % 3]; m = mul(add(a, b2), 0.5)
                     self.face('Ice', [a, b2, tip], None, [m[0] - x, -0.3, m[2] - z])
             x += 0.22 + 0.12 * (math.sin(i * 2.3) + 1)
+    def thick_wall(self, axis, c, out, u0, u1, y0, y1, holes, row, t=0.2, in_y=(0.35, 3.1)):
+        """Exterior wall with real openings. axis 'x': runs along x at z=c, outward normal (0,0,out); axis 'z': runs
+        along z at x=c, outward (out,0,0). holes: (ua, ub, ya, yb). Outer face = trim row, inner face + reveals =
+        Interior. Returns the wall's collider rects (local x/z)."""
+        def P(u, y, w):   # w = depth inward from the outer face
+            return V(u, y, c - out * w) if axis == 'x' else V(c - out * w, y, u)
+        nout = [0, 0, out] if axis == 'x' else [out, 0, 0]; nin = mul(nout, -1)
+        cuts = sorted({u0, u1, *[h[0] for h in holes], *[h[1] for h in holes]})
+        rects = []
+        for a, bb in zip(cuts[:-1], cuts[1:]):
+            mid = (a + bb) / 2; hs = [h for h in holes if h[0] <= mid <= h[1]]
+            spans = [(y0, y1)] if not hs else [(y0, hs[0][2]), (hs[0][3], y1)]
+            for ya, yb in spans:
+                if yb - ya < 1e-3: continue
+                self.wall([P(a, ya, 0), P(bb, ya, 0), P(bb, yb, 0), P(a, yb, 0)], row, y1, y1 - y0, hint=nout)
+                iya, iyb = max(ya, in_y[0]), min(yb, in_y[1])
+                if iyb > iya: self.face('Interior', [P(a, iya, t), P(bb, iya, t), P(bb, iyb, t), P(a, iyb, t)], None, nin)
+            if hs:
+                ha = hs[0]
+                for yy, hn in ((ha[2], [0, 1, 0]), (ha[3], [0, -1, 0])):   # sill / head reveals
+                    self.face('Interior', [P(a, yy, 0), P(bb, yy, 0), P(bb, yy, t), P(a, yy, t)], None, hn)
+        for ha in holes:
+            for uu, sgn in ((ha[0], 1), (ha[1], -1)):   # jamb reveals
+                hn = [sgn, 0, 0] if axis == 'x' else [0, 0, sgn]
+                self.face('Interior', [P(uu, ha[2], 0), P(uu, ha[3], 0), P(uu, ha[3], t), P(uu, ha[2], t)], None, hn)
+        # collider rects: the wall minus door gaps (windows stay solid to walkers)
+        doors = sorted([h for h in holes if h[2] <= 0.5])
+        u = u0
+        for h in doors + [(u1, u1, 0, 0)]:
+            if h[0] - u > 0.01:
+                if axis == 'x': rects.append([u, min(c, c - out * t), h[0] - u, t])
+                else: rects.append([min(c, c - out * t), u, t, h[0] - u])
+            u = h[1]
+        return rects
+    def partition(self, axis, c, u0, u1, door, y0=0.35, y1=3.1, t=0.12):
+        """Interior stud wall, both faces Interior, one doorway (ua, ub) 2.2 m high."""
+        def P(u, y, w): return V(u, y, c + w) if axis == 'x' else V(c + w, y, u)
+        n = [0, 0, 1] if axis == 'x' else [1, 0, 0]
+        segs = [(u0, door[0], y0, y1), (door[1], u1, y0, y1), (door[0], door[1], y0 + 2.2, y1)]
+        for a, bb, ya, yb in segs:
+            for w, hn in ((t / 2, n), (-t / 2, mul(n, -1))):
+                self.face('Interior', [P(a, ya, w), P(bb, ya, w), P(bb, yb, w), P(a, yb, w)], None, hn)
+        for uu, sgn in ((door[0], 1), (door[1], -1)):
+            hn = [sgn, 0, 0] if axis == 'x' else [0, 0, sgn]
+            self.face('Interior', [P(uu, y0, -t / 2), P(uu, y0 + 2.2, -t / 2), P(uu, y0 + 2.2, t / 2), P(uu, y0, t / 2)], None, hn)
+        self.face('Interior', [P(door[0], y0 + 2.2, -t / 2), P(door[1], y0 + 2.2, -t / 2), P(door[1], y0 + 2.2, t / 2), P(door[0], y0 + 2.2, t / 2)], None, [0, -1, 0])
+        if axis == 'x': return [[u0, c - t / 2, door[0] - u0, t], [door[1], c - t / 2, u1 - door[1], t]]
+        return [[c - t / 2, u0, t, door[0] - u0], [c - t / 2, door[1], t, u1 - door[1]]]
+    def desk(self, c, s, mat='Olive', top='Floor', panel=True):
+        """Table / desk: top slab, four legs, an optional modesty panel and a drawer pedestal."""
+        x, y, z = c; w, h, d = s
+        self.box([x, y + h - 0.025, z], [w, 0.05, d], 'conc', mat=top)
+        for sx in (-1, 1):
+            for sz in (-1, 1): self.box([x + sx * (w / 2 - 0.05), y + (h - 0.05) / 2, z + sz * (d / 2 - 0.05)], [0.05, h - 0.05, 0.05], 'conc', mat=mat, top=False)
+        if panel:
+            self.box([x, y + h * 0.55, z - d / 2 + 0.04], [w - 0.1, h * 0.6, 0.02], 'conc', mat=mat, top=False)
+            self.box([x + w / 2 - 0.25, y + (h - 0.05) / 2, z], [0.42, h - 0.05, d - 0.08], 'conc', mat=mat)
+        self.solids.append([round(x - w / 2, 3), round(z - d / 2, 3), round(w, 3), round(d, 3)])
+    def chair(self, c, yaw=0.0, fallen=False):
+        x, y, z = c; cs, sn = math.cos(yaw), math.sin(yaw)
+        def R(dx, dy, dz): return V(x + dx * cs + dz * sn, y + dy, z - dx * sn + dz * cs)
+        if fallen:   # on its back
+            self.box([x, y + 0.03, z], [0.45, 0.05, 0.45], 'conc', mat='Olive'); self.box([x, y + 0.25, z + 0.25], [0.45, 0.45, 0.04], 'conc', mat='Olive'); return
+        self.box([x, y + 0.45, z], [0.44, 0.04, 0.44], 'conc', mat='Olive'); self.box([x, y + 0.72, z - 0.2], [0.44, 0.5, 0.03], 'conc', mat='Olive')
+        for sx in (-1, 1):
+            for sz in (-1, 1): self.box([x + sx * 0.19, y + 0.22, z + sz * 0.19], [0.03, 0.44, 0.03], 'conc', mat='Olive', top=False)
+    def furn(self, c, s, mat='Olive', solid=True, top=None):
+        """Furniture block (local centre on the floor), returns its collider rect when solid."""
+        self.box(add(c, [0, s[1] / 2, 0]), s, 'conc', mat=mat)
+        if top: self.box(add(c, [0, s[1] + 0.02, 0]), [s[0] + 0.06, 0.04, s[2] + 0.06], 'conc', mat=top)
+        if solid: self.solids.append([round(c[0] - s[0] / 2, 3), round(c[2] - s[2] / 2, 3), round(s[0], 3), round(s[2], 3)])
     # --- props (baked into the building that owns them: no extra draw calls)
     def barrel(self, p, tipped=False, ang=0.0):
         self.props.append([round(p[0], 2), round(p[2], 2), 0.5 if tipped else 0.32, 0.5 if tipped else 0.32, 0.9])
@@ -279,7 +354,7 @@ def build_mesh(b: Bld):
         if mat not in bpy.data.materials:
             m = bpy.data.materials.new(mat); m.use_nodes = True
             col = {'Trim': (.6, .6, .55), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
-                   'Beacon': (1, .1, .05), 'Olive': (.25, .27, .2), 'Yellow': (.6, .45, .12), 'White': (.8, .8, .76), 'Red': (.5, .08, .06), 'Rubber': (.04, .04, .04)}[mat]
+                   'Beacon': (1, .1, .05), 'Interior': (.62, .64, .58), 'Floor': (.35, .27, .18), 'Map': (.8, .78, .7), 'Olive': (.25, .27, .2), 'Yellow': (.6, .45, .12), 'White': (.8, .8, .76), 'Red': (.5, .08, .06), 'Rubber': (.04, .04, .04)}[mat]
             m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*col, 1)
         me.materials.append(bpy.data.materials[mat])
         for p in me.polygons: p.use_smooth = mat in ('Snow', 'Radome')
@@ -294,7 +369,7 @@ def export(b: Bld, budget):
     assert tri <= budget, (b.name, tri, budget)
     out = RT / (b.name + '.glb')
     bpy.ops.export_scene.gltf(filepath=str(out), export_format='GLB', export_yup=True, export_materials='EXPORT', export_normals=True, export_texcoords=True)
-    receipt[b.name] = {'props': b.props, 'triangles': tri, 'budget': budget, 'materials': sorted(b.geo.keys()), 'bytes': out.stat().st_size, 'sha256': hashlib.sha256(out.read_bytes()).hexdigest()}
+    receipt[b.name] = {'props': b.props, 'solids': b.solids, **b.meta, 'triangles': tri, 'budget': budget, 'materials': sorted(b.geo.keys()), 'bytes': out.stat().st_size, 'sha256': hashlib.sha256(out.read_bytes()).hexdigest()}
     print('EXPORT', b.name, tri)
 
 F = [0, 0, 1]; BK = [0, 0, -1]; RX = [1, 0, 0]; LX = [-1, 0, 0]
@@ -353,19 +428,123 @@ def atc():
         for n, c in [(F, V(0, y, S / 2)), (LX, V(-S / 2, y, 0)), (BK, V(0, y, -S / 2))]: b.decal(c, n, 1.0, 1.0, 'window')
     return b
 def hq():
-    b = Bld('hq'); L, D, E, Rr = 28.0, 14.0, 3.4, 1.6
-    b.gable(L, D, E, Rr, 'ply', 'galv', over=0.5)
-    b.decal(V(0, 1.0, D / 2), F, 2.0, 2.0, 'dbl'); b.decal(V(0, 2.75, D / 2), F, 3.2, 0.6, 'sign_ops')
-    b.box([0, 3.05, D / 2 + 0.9], [3.6, 0.16, 1.8], 'olive'); b.box([0, 3.22, D / 2 + 0.9], [3.7, 0.16, 1.9], 'conc', mat='Snow')   # door canopy
-    b.box([0, 0.1, D / 2 + 0.9], [3.4, 0.3, 1.8], 'conc')   # step
+    """Enterable HQ / ops building. Floor 0.35 m up on its foundation, ceiling 3.1 m.
+    Rooms: CO office (x < -7) | operations room (|x| < 7, front double doors) | stores (x > 7, rear door).
+    Unboarded windows are real holes (Godot puts breakable, boardable Openings in them); boarded ones stay solid."""
+    b = Bld('hq'); L, D, E, Rr = 28.0, 14.0, 3.4, 1.6; hx, hz = L / 2, D / 2; FY = 0.35
+    doors = {'front': (-1.0, 1.0), 'rear': (7.5, 8.5), 'side': (-0.5, 0.5)}
+    b.gable(L, D, E, Rr, 'ply', 'galv', over=0.5, walls=False, clear=((0, 0, hz + 0.1, 0) if False else (0.0, hz, 2.2), (8.0, -hz, 1.5), (-hx, 0.0, 1.5)))
     xs = [-12, -9, -6, -3.2, 3.2, 6, 9, 12]
-    b.windows(1.75, xs, D / 2, F, 1.0, 1.0); b.windows(1.75, [-x for x in xs], -D / 2, BK, 1.0, 1.0)
-    for z in (-3.5, 3.5): b.decal(V(L / 2, 1.75, z), RX, 1.0, 1.0, 'window'); b.decal(V(-L / 2, 1.75, -z), LX, 1.0, 1.0, 'window')
-    b.decal(V(-L / 2, 1.0, 0), LX, 1.0, 2.0, 'door'); b.decal(V(8, 1.0, -D / 2), BK, 1.0, 2.0, 'door')
-    b.cyl(V(-8, 4.0, -2.5), V(-8, 6.4, -2.5), 0.18, 8, 'galv'); b.box([-8, 6.5, -2.5], [0.6, 0.06, 0.6], 'galv')   # stove flue
-    b.box([6, 4.6, -1.5], [1.2, 0.6, 1.2], 'galv')   # roof vent box
-    for x in (-13.2, 13.2): b.box([x, 0.6, D / 2 + 0.5], [1.0, 1.2, 0.6], 'olive')   # electrical cabinets
-    b.crate(V(-4.2, 0, D / 2 + 1.0), (1.2, 0.8, 0.9)); b.crate(V(-4.0, 0.8, D / 2 + 1.0), (0.9, 0.6, 0.7)); b.pallet(V(4.5, 0, D / 2 + 1.4))
+    def boarded(c): return int(abs(c[0] * 7.31 + c[2] * 3.17 + c[1] * 1.73) * 10) % 3 == 0
+    wins = []; walls = []
+    def side(axis, c, out, u0, u1, wlist, door=None):
+        holes = []
+        for u, n in wlist:
+            cc = V(u, 1.75, c) if axis == 'x' else V(c, 1.75, u)
+            if boarded(cc): b.decal(cc, n, 1.0, 1.0, 'window')
+            else:
+                holes.append((u - 0.5, u + 0.5, 1.25, 2.25)); bo = b.board; b.board = False; b.window_dressing(cc, n, 1.0, 1.0); b.board = bo
+                yaw = {(0, 0, 1): 0, (0, 0, -1): 180, (1, 0, 0): 90, (-1, 0, 0): -90}[tuple(int(v) for v in n)]
+                wins.append([round(cc[0], 3), round(cc[1] - FY + 0.0, 3), round(cc[2] - mul(n, 0.1)[2] if axis == 'x' else cc[2], 3) if False else round(cc[2], 3), yaw])
+        if door: holes.append((door[0], door[1], 0.0, FY + 2.2))
+        walls.extend(b.thick_wall(axis, c, 1 if c > 0 else -1, u0, u1, 0.0, E, holes, 'ply'))
+    side('x', hz, 1, -hx, hx, [(x, F) for x in xs], doors['front'])
+    side('x', -hz, -1, -hx, hx, [(-x, BK) for x in xs], doors['rear'])
+    side('z', hx, 1, -hz, hz, [(-3.5, RX), (3.5, RX)])
+    side('z', -hx, -1, -hz, hz, [(-3.5, LX), (3.5, LX)], doors['side'])
+    # thresholds / trims at the doors (exterior)
+    b.decal(V(0, 2.75, hz), F, 3.2, 0.6, 'sign_ops')
+    b.box([0, 3.05, hz + 0.9], [3.6, 0.16, 1.8], 'olive'); b.box([0, 3.22, hz + 0.9], [3.7, 0.16, 1.9], 'conc', mat='Snow')
+    b.box([0, 0.17, hz + 0.9], [3.4, 0.34, 1.8], 'conc')   # step up to the floor
+    b.box([8, 0.17, -hz - 0.6], [1.6, 0.34, 1.0], 'conc'); b.box([-hx - 0.6, 0.17, 0], [1.0, 0.34, 1.6], 'conc')
+    # floor / ceiling
+    b.face('Floor', [V(-hx + 0.2, FY, hz - 0.2), V(hx - 0.2, FY, hz - 0.2), V(hx - 0.2, FY, -hz + 0.2), V(-hx + 0.2, FY, -hz + 0.2)], None, [0, 1, 0])
+    for (xa, xb) in ((-1.0, 1.0), (7.5, 8.5)):
+        pass
+    b.face('Floor', [V(-1.0, FY, hz), V(1.0, FY, hz), V(1.0, FY, hz - 0.2), V(-1.0, FY, hz - 0.2)], None, [0, 1, 0])
+    b.face('Floor', [V(7.5, FY, -hz + 0.2), V(8.5, FY, -hz + 0.2), V(8.5, FY, -hz), V(7.5, FY, -hz)], None, [0, 1, 0])
+    b.face('Floor', [V(-hx, FY, 0.5), V(-hx + 0.2, FY, 0.5), V(-hx + 0.2, FY, -0.5), V(-hx, FY, -0.5)], None, [0, 1, 0])
+    b.face('Interior', [V(-hx, 3.1, hz), V(hx, 3.1, hz), V(hx, 3.1, -hz), V(-hx, 3.1, -hz)], None, [0, -1, 0])
+    # partitions (doorways near the back so the front reads as one ops room)
+    walls.extend(b.partition('z', -7.0, -hz + 0.2, hz - 0.2, (-4.2, -3.0)))
+    walls.extend(b.partition('z', 7.0, -hz + 0.2, hz - 0.2, (-4.2, -3.0)))
+    # --- operations room
+    b.desk(V(0, FY, -0.6), [3.2, 0.86, 1.6], 'Olive', top='Interior', panel=False)          # map table
+    b.face('Map', [V(-1.4, FY + 0.87, 0.1), V(1.4, FY + 0.87, 0.1), V(1.4, FY + 0.87, -1.3), V(-1.4, FY + 0.87, -1.3)], [(0, 0), (1, 0), (1, 1), (0, 1)], [0, 1, 0])
+    b.desk(V(-2.2, FY, -6.4), [3.6, 0.78, 0.8], 'Olive', top='Floor')                       # radio desk
+    for x, sz in ((-3.3, (0.8, 0.45, 0.5)), (-2.2, (0.9, 0.55, 0.5)), (-1.1, (0.6, 0.35, 0.45))):
+        b.box([x, FY + 0.8 + sz[1] / 2, -6.45], list(sz), 'conc', mat='Olive')
+        b.face('Dark', [V(x - sz[0] * 0.4, FY + 0.86, -6.19), V(x + sz[0] * 0.4, FY + 0.86, -6.19), V(x + sz[0] * 0.4, FY + 0.78 + sz[1] * 0.9, -6.19), V(x - sz[0] * 0.4, FY + 0.78 + sz[1] * 0.9, -6.19)], None, [0, 0, 1])
+    b.face('Map', [V(2.0, FY + 1.0, -hz + 0.21), V(5.2, FY + 1.0, -hz + 0.21), V(5.2, FY + 2.6, -hz + 0.21), V(2.0, FY + 2.6, -hz + 0.21)], [(0, 0), (1, 0), (1, 1), (0, 1)], [0, 0, 1])   # wall map
+    b.chair(V(-2.6, FY, -5.5), 0.2); b.chair(V(-1.2, FY, -5.4), -0.3); b.chair(V(1.6, FY, 0.9), 2.6, fallen=True); b.chair(V(-1.6, FY, 0.7), 3.0)
+    for z in (-6.2, -5.4): b.furn(V(6.35, FY, z), [0.5, 1.3, 0.7], 'Olive')                # filing cabinets
+    b.desk(V(5.6, FY, 5.9), [1.8, 0.9, 0.7], 'Olive', top='Floor')                            # duty desk by the door
+    b.chair(V(5.6, FY, 5.2), 3.14)
+    # --- CO office
+    b.desk(V(-10.5, FY, 3.0), [1.8, 0.78, 0.9], 'Olive', top='Floor')
+    b.chair(V(-10.5, FY, 3.8), 3.14)
+    b.furn(V(-13.3, FY, 5.6), [0.6, 1.3, 0.8], 'Olive')
+    b.furn(V(-12.0, FY, -5.6), [2.0, 0.45, 0.85], 'Olive', top='Interior')                  # cot
+    b.furn(V(-8.0, FY, -6.3), [0.8, 0.7, 0.6], 'Dark')                                      # strongbox
+    # --- stores
+    for x0 in (8.2, 10.4, 12.6):
+        for k in range(4):
+            b.box([x0, FY + 0.15 + k * 0.5, 5.9], [1.8, 0.04, 0.55], 'conc', mat='Olive')
+        for xx in (x0 - 0.88, x0 + 0.88): b.box([xx, FY + 0.95, 5.9], [0.05, 1.9, 0.55], 'conc', mat='Olive')
+        b.solids.append([round(x0 - 0.9, 3), 5.62, 1.8, 0.56])
+    for x0 in (11.0, 13.2):
+        for k in range(4): b.box([13.35, FY + 0.15 + k * 0.5, x0 - 12.0 + 0.0 if False else (-1.0 if x0 == 11.0 else 1.4)], [0.55, 0.04, 1.8], 'conc', mat='Olive')
+    b.solids.append([13.07, -1.9, 0.56, 1.8]); b.solids.append([13.07, 0.5, 0.56, 1.8])
+    b.crate(V(9.5, FY, -1.0), (1.1, 0.7, 0.9), snow=False); b.crate(V(9.6, FY + 0.7, -1.0), (0.8, 0.5, 0.6), snow=False); b.crate(V(10.8, FY, -5.0), (1.2, 0.8, 1.0), snow=False)
+    b.solids.append([8.95, -1.45, 1.1, 0.9]); b.solids.append([10.2, -5.5, 1.2, 1.0])
+    b.props = [p_ for p_ in b.props if abs(p_[0]) > hx or abs(p_[1]) > hz]   # inside items use 'solids'
+    # institutional dressing: skirting + dado rail on every inner wall run, ceiling light boxes, notice boards,
+    # paper litter, snow blown in under the office's side door
+    def runs():
+        yield ('x', hz - 0.2, -1, -hx + 0.2, -7.06, ()); yield ('x', hz - 0.2, -1, -6.94, 6.94, ((-1.0, 1.0),)); yield ('x', hz - 0.2, -1, 7.06, hx - 0.2, ())
+        yield ('x', -hz + 0.2, 1, -hx + 0.2, -7.06, ()); yield ('x', -hz + 0.2, 1, -6.94, 6.94, ()); yield ('x', -hz + 0.2, 1, 7.06, hx - 0.2, ((7.5, 8.5),))
+        yield ('z', hx - 0.2, -1, -hz + 0.2, hz - 0.2, ()); yield ('z', -hx + 0.2, 1, -hz + 0.2, hz - 0.2, ((-0.5, 0.5),))
+        for xp in (-7.0, 7.0):
+            for sg in (-1, 1): yield ('z', xp + sg * 0.06, sg, -hz + 0.2, hz - 0.2, ((-4.2, -3.0),))
+    for axis, c, inw, u0, u1, gaps in runs():
+        cuts = [u0] + [g for gg in gaps for g in gg] + [u1]
+        for k in range(0, len(cuts), 2):
+            a_, b_ = cuts[k], cuts[k + 1]
+            if b_ - a_ < 0.05: continue
+            for yy, hh_, th in ((FY + 0.06, 0.12, 0.025), (FY + 1.2, 0.05, 0.02)):
+                cc = V((a_ + b_) / 2, yy, c + inw * th / 2) if axis == 'x' else V(c + inw * th / 2, yy, (a_ + b_) / 2)
+                sz = [b_ - a_, hh_, th] if axis == 'x' else [th, hh_, b_ - a_]
+                b.box(cc, sz, 'conc', mat='Olive', top=True)
+    for x in (-10.5, -3.5, 3.5, 10.5):
+        for z in (-3.0, 3.0): b.box([x, 3.05, z], [1.3, 0.08, 0.32], 'conc', mat='Radome', bottom=True)
+    b.box([-4.5, FY + 1.6, -hz + 0.22], [1.6, 1.0, 0.03], 'conc', mat='Floor')            # cork notice board
+    for k, (dx, dy) in enumerate(((-0.5, 0.2), (0.1, 0.25), (0.45, -0.15), (-0.2, -0.25))):
+        b.face('White', [V(-4.5 + dx - 0.15, FY + 1.6 + dy - 0.2, -hz + 0.24), V(-4.5 + dx + 0.15, FY + 1.6 + dy - 0.2, -hz + 0.24), V(-4.5 + dx + 0.15, FY + 1.6 + dy + 0.2, -hz + 0.24), V(-4.5 + dx - 0.15, FY + 1.6 + dy + 0.2, -hz + 0.24)], None, [0, 0, 1])
+    import random as _r
+    rr = _r.Random(77)
+    for k in range(26):   # dropped paperwork
+        x = rr.uniform(-6.0, 6.0) if k < 18 else rr.uniform(-13.5, -7.5); z = rr.uniform(-6.5, 6.0); a = rr.uniform(0, math.pi)
+        dx, dz = math.cos(a) * 0.15, math.sin(a) * 0.15; ex, ez = -math.sin(a) * 0.105, math.cos(a) * 0.105
+        b.face('White', [V(x - dx - ex, FY + 0.005, z - dz - ez), V(x + dx - ex, FY + 0.005, z + dz - ez), V(x + dx + ex, FY + 0.005, z + dz + ez), V(x - dx + ex, FY + 0.005, z - dz + ez)], None, [0, 1, 0])
+    # spindrift under the office's side door: a low tongue, not a sheet
+    sp = [V(-hx + 0.2, FY + 0.005, -0.55), V(-hx + 0.75, FY + 0.06, -0.35), V(-hx + 1.15, FY + 0.03, 0.05), V(-hx + 0.7, FY + 0.07, 0.4), V(-hx + 0.2, FY + 0.005, 0.55)]
+    cc_ = V(-hx + 0.55, FY + 0.09, 0.0)
+    for k in range(len(sp) - 1): b.face('Snow', [sp[k], sp[k + 1], cc_], None, [0, 1, 0])
+    # exterior dressing kept from the shell version
+    b.cyl(V(-8, 4.0, -2.5), V(-8, 6.4, -2.5), 0.18, 8, 'galv'); b.box([-8, 6.5, -2.5], [0.6, 0.06, 0.6], 'galv')
+    b.box([6, 4.6, -1.5], [1.2, 0.6, 1.2], 'galv')
+    for x in (-13.2, 13.2): b.box([x, 0.6, hz + 0.5], [1.0, 1.2, 0.6], 'olive')
+    b.crate(V(-4.2, 0, hz + 1.0), (1.2, 0.8, 0.9)); b.crate(V(-4.0, 0.8, hz + 1.0), (0.9, 0.6, 0.7)); b.pallet(V(4.5, 0, hz + 1.4))
+    b.meta = {'floor_y': FY, 'ceiling_y': 3.1, 'half': [hx, hz], 'walls': [[round(v, 3) for v in r] for r in walls], 'windows': wins,
+              'doors': {'front': [0.0, hz, 2.0, 0], 'rear': [8.0, -hz, 1.0, 180], 'side': [-hx, 0.0, 1.0, -90]},
+              'rooms': {'office': [-hx, -hz, 7.0, D], 'ops': [-7.0, -hz, 14.0, D], 'stores': [7.0, -hz, 7.0, D]},
+              'loot': [{'id': 'radio_desk', 'name': 'Search radio desk', 'pos': [-2.2, FY + 0.9, -6.0]},
+                       {'id': 'duty_desk', 'name': 'Search duty desk', 'pos': [5.6, FY + 0.95, 5.5]},
+                       {'id': 'co_desk', 'name': "Search the CO's desk", 'pos': [-10.5, FY + 0.85, 2.5]},
+                       {'id': 'strongbox', 'name': 'Open strongbox', 'pos': [-8.0, FY + 0.75, -5.9]},
+                       {'id': 'stores_a', 'name': 'Search stores shelving', 'pos': [10.4, FY + 1.2, 5.6]},
+                       {'id': 'stores_b', 'name': 'Search crates', 'pos': [9.6, FY + 1.3, -1.0]}],
+              'reads': [{'id': 'ops_log', 'name': 'Read the ops log', 'pos': [-1.1, FY + 1.0, -6.1]}, {'id': 'wall_map', 'name': 'Study the wall map', 'pos': [3.6, FY + 1.8, -6.6]}]}
     return b
 def garage():
     b = Bld('garage'); L, D, E, Rr = 18.0, 14.0, 5.0, 1.3
@@ -587,7 +766,7 @@ def wreck():
     return b
 
 if __name__ == '__main__':
-    for fn, budget in [(hangar, 2500), (atc, 2200), (hq, 1800), (garage, 1400), (gen, 900), (lambda: barracks('bar1'), 1400), (lambda: barracks('bar2'), 1400),
+    for fn, budget in [(hangar, 2500), (atc, 2200), (hq, 4200), (garage, 1400), (gen, 900), (lambda: barracks('bar1'), 1400), (lambda: barracks('bar2'), 1400),
                        (mess, 1400), (lambda: shelter('med1', 12.0, 14.0, 3.6, 'z'), 900), (lambda: shelter('med2', 12.0, 14.0, 3.6, 'z', sign=False), 900),
                        (lambda: shelter('med3', 8.0, 28.0, 3.2, 'x', sag=lambda z: 1.0 - 0.62 * math.exp(-((z + 6.0) / 4.5) ** 2)), 1100), (booth, 800), (fuel, 2400), (radar, 3200), (convoy, 2400), (grader, 1200), (wreck, 1200)]:
         export(fn(), budget)

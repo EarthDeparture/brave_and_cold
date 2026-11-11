@@ -37,6 +37,7 @@
     0.9
    ]
   ],
+  "solids": [],
   "triangles": 1350,
   "budget": 2500,
   "materials": [
@@ -49,6 +50,7 @@
  },
  "atc": {
   "props": [],
+  "solids": [],
   "triangles": 692,
   "budget": 2200,
   "materials": [
@@ -69,15 +71,348 @@
     0.8
    ]
   ],
-  "triangles": 1158,
-  "budget": 1800,
-  "materials": [
-   "Ice",
-   "Snow",
-   "Trim"
+  "solids": [
+   [
+    -1.6,
+    -1.4,
+    3.2,
+    1.6
+   ],
+   [
+    -4.0,
+    -6.8,
+    3.6,
+    0.8
+   ],
+   [
+    6.1,
+    -6.55,
+    0.5,
+    0.7
+   ],
+   [
+    6.1,
+    -5.75,
+    0.5,
+    0.7
+   ],
+   [
+    4.7,
+    5.55,
+    1.8,
+    0.7
+   ],
+   [
+    -11.4,
+    2.55,
+    1.8,
+    0.9
+   ],
+   [
+    -13.6,
+    5.2,
+    0.6,
+    0.8
+   ],
+   [
+    -13.0,
+    -6.025,
+    2.0,
+    0.85
+   ],
+   [
+    -8.4,
+    -6.6,
+    0.8,
+    0.6
+   ],
+   [
+    7.3,
+    5.62,
+    1.8,
+    0.56
+   ],
+   [
+    9.5,
+    5.62,
+    1.8,
+    0.56
+   ],
+   [
+    11.7,
+    5.62,
+    1.8,
+    0.56
+   ],
+   [
+    13.07,
+    -1.9,
+    0.56,
+    1.8
+   ],
+   [
+    13.07,
+    0.5,
+    0.56,
+    1.8
+   ],
+   [
+    8.95,
+    -1.45,
+    1.1,
+    0.9
+   ],
+   [
+    10.2,
+    -5.5,
+    1.2,
+    1.0
+   ]
   ],
-  "bytes": 89256,
-  "sha256": "df681e3534a028d32018887e0d8abf33f86801b6d0ba939836e9b2dfa56410a5"
+  "floor_y": 0.35,
+  "ceiling_y": 3.1,
+  "half": [
+   14.0,
+   7.0
+  ],
+  "walls": [
+   [
+    -14.0,
+    6.8,
+    13.0,
+    0.2
+   ],
+   [
+    1.0,
+    6.8,
+    13.0,
+    0.2
+   ],
+   [
+    -14.0,
+    -7.0,
+    21.5,
+    0.2
+   ],
+   [
+    8.5,
+    -7.0,
+    5.5,
+    0.2
+   ],
+   [
+    13.8,
+    -7.0,
+    0.2,
+    14.0
+   ],
+   [
+    -14.0,
+    -7.0,
+    0.2,
+    6.5
+   ],
+   [
+    -14.0,
+    0.5,
+    0.2,
+    6.5
+   ],
+   [
+    -7.06,
+    -6.8,
+    0.12,
+    2.6
+   ],
+   [
+    -7.06,
+    -3.0,
+    0.12,
+    9.8
+   ],
+   [
+    6.94,
+    -6.8,
+    0.12,
+    2.6
+   ],
+   [
+    6.94,
+    -3.0,
+    0.12,
+    9.8
+   ]
+  ],
+  "windows": [
+   [
+    -12.0,
+    1.4,
+    7.0,
+    0
+   ],
+   [
+    9.0,
+    1.4,
+    7.0,
+    0
+   ],
+   [
+    12.0,
+    1.4,
+    7.0,
+    0
+   ],
+   [
+    12.0,
+    1.4,
+    -7.0,
+    180
+   ],
+   [
+    9.0,
+    1.4,
+    -7.0,
+    180
+   ],
+   [
+    -3.2,
+    1.4,
+    -7.0,
+    180
+   ]
+  ],
+  "doors": {
+   "front": [
+    0.0,
+    7.0,
+    2.0,
+    0
+   ],
+   "rear": [
+    8.0,
+    -7.0,
+    1.0,
+    180
+   ],
+   "side": [
+    -14.0,
+    0.0,
+    1.0,
+    -90
+   ]
+  },
+  "rooms": {
+   "office": [
+    -14.0,
+    -7.0,
+    7.0,
+    14.0
+   ],
+   "ops": [
+    -7.0,
+    -7.0,
+    14.0,
+    14.0
+   ],
+   "stores": [
+    7.0,
+    -7.0,
+    7.0,
+    14.0
+   ]
+  },
+  "loot": [
+   {
+    "id": "radio_desk",
+    "name": "Search radio desk",
+    "pos": [
+     -2.2,
+     1.25,
+     -6.0
+    ]
+   },
+   {
+    "id": "duty_desk",
+    "name": "Search duty desk",
+    "pos": [
+     5.6,
+     1.2999999999999998,
+     5.5
+    ]
+   },
+   {
+    "id": "co_desk",
+    "name": "Search the CO's desk",
+    "pos": [
+     -10.5,
+     1.2,
+     2.5
+    ]
+   },
+   {
+    "id": "strongbox",
+    "name": "Open strongbox",
+    "pos": [
+     -8.0,
+     1.1,
+     -5.9
+    ]
+   },
+   {
+    "id": "stores_a",
+    "name": "Search stores shelving",
+    "pos": [
+     10.4,
+     1.5499999999999998,
+     5.6
+    ]
+   },
+   {
+    "id": "stores_b",
+    "name": "Search crates",
+    "pos": [
+     9.6,
+     1.65,
+     -1.0
+    ]
+   }
+  ],
+  "reads": [
+   {
+    "id": "ops_log",
+    "name": "Read the ops log",
+    "pos": [
+     -1.1,
+     1.35,
+     -6.1
+    ]
+   },
+   {
+    "id": "wall_map",
+    "name": "Study the wall map",
+    "pos": [
+     3.6,
+     2.15,
+     -6.6
+    ]
+   }
+  ],
+  "triangles": 2820,
+  "budget": 4200,
+  "materials": [
+   "Dark",
+   "Floor",
+   "Ice",
+   "Interior",
+   "Map",
+   "Olive",
+   "Radome",
+   "Snow",
+   "Trim",
+   "White"
+  ],
+  "bytes": 212480,
+  "sha256": "f25007335057bca81318ee7840348488520d9575c88496713e31092f57b74835"
  },
  "garage": {
   "props": [
@@ -117,6 +452,7 @@
     0.6
    ]
   ],
+  "solids": [],
   "triangles": 602,
   "budget": 1400,
   "materials": [
@@ -130,6 +466,7 @@
  },
  "gen": {
   "props": [],
+  "solids": [],
   "triangles": 293,
   "budget": 900,
   "materials": [
@@ -142,6 +479,7 @@
  },
  "bar1": {
   "props": [],
+  "solids": [],
   "triangles": 733,
   "budget": 1400,
   "materials": [
@@ -154,6 +492,7 @@
  },
  "bar2": {
   "props": [],
+  "solids": [],
   "triangles": 733,
   "budget": 1400,
   "materials": [
@@ -181,6 +520,7 @@
     0.9
    ]
   ],
+  "solids": [],
   "triangles": 677,
   "budget": 1400,
   "materials": [
@@ -193,6 +533,7 @@
  },
  "med1": {
   "props": [],
+  "solids": [],
   "triangles": 258,
   "budget": 900,
   "materials": [
@@ -204,6 +545,7 @@
  },
  "med2": {
   "props": [],
+  "solids": [],
   "triangles": 226,
   "budget": 900,
   "materials": [
@@ -230,6 +572,7 @@
     0.5
    ]
   ],
+  "solids": [],
   "triangles": 290,
   "budget": 1100,
   "materials": [
@@ -241,6 +584,7 @@
  },
  "gate": {
   "props": [],
+  "solids": [],
   "triangles": 211,
   "budget": 800,
   "materials": [
@@ -253,6 +597,7 @@
  },
  "fuel": {
   "props": [],
+  "solids": [],
   "triangles": 464,
   "budget": 2400,
   "materials": [
@@ -263,6 +608,7 @@
  },
  "radar": {
   "props": [],
+  "solids": [],
   "triangles": 710,
   "budget": 3200,
   "materials": [
@@ -276,6 +622,7 @@
  },
  "convoy": {
   "props": [],
+  "solids": [],
   "triangles": 1012,
   "budget": 2400,
   "materials": [
@@ -293,6 +640,7 @@
  },
  "grader": {
   "props": [],
+  "solids": [],
   "triangles": 490,
   "budget": 1200,
   "materials": [
@@ -307,6 +655,7 @@
  },
  "wreck": {
   "props": [],
+  "solids": [],
   "triangles": 290,
   "budget": 1200,
   "materials": [
@@ -324,6 +673,6 @@
   "generator": "tools/outpost/gen_outpost_buildings.py",
   "blender": "5.2.2 LTS",
   "license": "original project-authored",
-  "generator_sha256": "7e2e6a54ab54aa8ee8137eb4343e6b301a76feabdb72427c960e992aaeaaaec6"
+  "generator_sha256": "413b339c7fba594e0a06fd5a5c60e28c374015504f80479a017a50fdc15c0970"
  }
 }

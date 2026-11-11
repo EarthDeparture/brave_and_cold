@@ -180,6 +180,17 @@ func run() -> void:
 			if op.beacon != null and v[0].ends_with("night"):
 				var cam3: Camera3D = root.get_viewport().get_camera_3d()
 				print("BEACON ", v[0], " on_screen=", not cam3.is_position_behind(op.beacon.global_position), " px=", cam3.unproject_position(op.beacon.global_position), " vis=", op.beacon.visible)
+	if want("hq*") and w.outpost != null and w.outpost.hq != null:   # W18 O4b: inside Camp Northwind HQ
+		var hq: OutpostHQ = w.outpost.hq
+		for dn: String in hq.doors: hq.doors[dn].open = true; hq._pose_door(dn)
+		var fy := hq.floor_y - hq.global_position.y
+		for v in [["hq_ops", Vector3(3.5, fy + Player.EYE, 4.5), Vector3(-2.0, fy + 0.9, -6.5), 13.0, Weather.S.CLEAR],
+				["hq_map", Vector3(3.6, fy + Player.EYE, -3.6), Vector3(3.6, fy + 1.7, -7.0), 13.0, Weather.S.CLOUDY],
+				["hq_office", Vector3(-8.2, fy + Player.EYE, -3.6), Vector3(-11.5, fy + 0.6, 3.0), 15.0, Weather.S.CLOUDY],
+				["hq_stores", Vector3(7.8, fy + Player.EYE, -3.6), Vector3(11.0, fy + 0.8, 4.5), 11.0, Weather.S.CLEAR],
+				["hq_door", Vector3(0.0, fy + Player.EYE, -2.0), Vector3(0.0, fy + 1.0, 9.0), 16.5, Weather.S.FLURRY]]:
+			if not want(v[0]): continue
+			setup_time(v[3], v[4]); view(hq.to_global(v[1]), hq.to_global(v[2]), 72.0); await frames(120); await shot(v[0])
 	if want("lookout_inside"):
 		setup_time(17.8, Weather.S.FLURRY)
 		view(w.opening.home_point(Vector3(.40, Player.EYE, .25)), w.opening.home_point(Vector3(-1.45, .70, 1.05)), 72); await shot("lookout_inside")
