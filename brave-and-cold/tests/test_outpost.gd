@@ -285,5 +285,30 @@ func run() -> void:
 	var zf: Zombie = w.pop.acquire(Vector3(far_c.x, 0, far_c.y), -1, 0)
 	check(zf.outfit == "", "one materialised far away wears its own clothes")
 	w.pop.park(zq); w.pop.park(zf)
+	# ---- the holster: a sidearm beside the long gun, 1 / 2 / 3 switching
+	var iv := Inventory.new(BodyTemperature.new())
+	iv.add("timber_bolt_carbine", 1)
+	iv.add("service_9", 1)
+	var cells_ids := iv.stacks().map(func(st: Dictionary) -> String: return String(st.id))
+	check(not cells_ids.has("service_9") and not cells_ids.has("timber_bolt_carbine"), "pistol in the holster, carbine on the sling: neither takes a pack cell")
+	check(iv.long_gun_id() == "timber_bolt_carbine" and iv.sidearm_id() == "service_9" and iv.firearm_id() == "timber_bolt_carbine", "long gun in hand by default, sidearm holstered")
+	var old_inv: Inventory = w.inv
+	w.inv = iv
+	w._select_firearm(iv.sidearm_id(), "")
+	w._tick_draw(1.0)
+	check(iv.firearm_id() == "service_9" and w.rifle_up, "2 draws the sidearm")
+	var cells2 := iv.stacks().map(func(st: Dictionary) -> String: return String(st.id))
+	check(not cells2.has("timber_bolt_carbine") and not cells2.has("service_9"), "pistol in hand: carbine stays slung, not dumped into the pack")
+	iv.add("ridge_scout_rifle", 1)
+	var cells3 := iv.stacks().map(func(st: Dictionary) -> String: return String(st.id))
+	check(cells3.has("ridge_scout_rifle") and not cells3.has("timber_bolt_carbine"), "a second long gun does ride in the pack")
+	iv.remove("ridge_scout_rifle", 1)
+	w._select_firearm(iv.long_gun_id(), "")
+	check(not w.rifle_up, "switching lowers the pistol first (no model pop)")
+	w._tick_draw(1.0)
+	check(iv.firearm_id() == "timber_bolt_carbine" and w.rifle_up, "then the long gun comes up")
+	w.rifle_up = false
+	w.inv = old_inv
+	check(hq != null and (hq.stock["strongbox"] as StorageChest).count("service_9") == 1, "the CO's pistol is in the HQ strongbox")
 	print("OUTPOST_TEST checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures else 0)

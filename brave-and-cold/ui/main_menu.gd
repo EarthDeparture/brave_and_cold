@@ -320,7 +320,7 @@ func _page(title: String) -> VBoxContainer:
 const BINDS := [
 	["W A S D", "Move"], ["Shift", "Sprint"], ["Space", "Jump"], ["C", "Crouch: quieter, harder to see"],
 	["E (hold)", "Interact, search, stoke, cook"], ["Mouse wheel", "Choose between actions"],
-	["Left mouse / F", "Attack, fire"], ["Right mouse", "Aim / scope"], ["X", "Raise or lower the rifle"], ["R", "Reload"],
+	["Left mouse / F", "Attack, fire"], ["Right mouse", "Aim / scope"], ["X", "Raise or lower the weapon"], ["1 / 2 / 3", "Long gun / sidearm / hatchet"], ["R", "Reload"],
 	["V", "Light a road flare"], ["B", "Build a campfire"], ["Tab", "Gear: clothing, food, crafting"], ["Esc", "Pause"],
 ]
 

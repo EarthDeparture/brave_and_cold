@@ -285,10 +285,11 @@ func top() -> String:
 func stacks_for(cnt: Dictionary, worn: Array) -> Array:
 	var out: Array = []
 	var eq := _equipped_rifle(cnt)
+	var lg := _long_gun(cnt)   # W18: the slung long gun and the holstered sidearm both live in equipment slots
 	for id in cnt.keys():
 		if EQUIP_ITEMS.has(id):
 			continue
-		var n: int = int(cnt[id]) - (1 if worn.has(id) or id == eq else 0)
+		var n: int = int(cnt[id]) - (1 if worn.has(id) or id == eq or id == lg or id == RifleDB.PISTOL else 0)
 		var sm := stack_max(id)
 		while n > 0:
 			out.append({"id": id, "n": mini(n, sm)})
@@ -316,6 +317,8 @@ func can_add(id: String, n: int = 1) -> bool:
 	if id == "rifle": return true   # legacy query: the equipment slot always takes a rifle
 	if EQUIP_ITEMS.has(id) or (is_firearm(id) and firearm_id() == ""):
 		return true
+	if id == RifleDB.PISTOL and count(RifleDB.PISTOL) == 0:
+		return true   # the holster is free
 	if total_weight() + weight_of(id) * float(n) > WEIGHT_HARD:
 		return false
 	var c := counts.duplicate()
@@ -349,6 +352,23 @@ func rifle_id() -> String:
 
 func firearm_id() -> String:
 	return _equipped_rifle(counts)
+
+
+## W18: a holster. The sidearm rides on the belt, not in the pack: one pistol never takes a backpack cell, and you
+## can always pick one up (like the long gun's sling). active_rifle says which of the two is in your hands.
+func sidearm_id() -> String:
+	return RifleDB.PISTOL if count(RifleDB.PISTOL) > 0 else ""
+
+
+func long_gun_id() -> String:
+	return rifle_id()
+
+
+func _long_gun(cnt: Dictionary) -> String:
+	if is_rifle(active_rifle) and int(cnt.get(active_rifle, 0)) > 0: return active_rifle
+	for r: String in RIFLE_IDS:
+		if int(cnt.get(r, 0)) > 0: return r
+	return ""
 
 
 func _equipped_rifle(cnt: Dictionary) -> String:

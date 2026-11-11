@@ -206,25 +206,40 @@ func _slot_rect(slot: String) -> Rect2:
 	var ci := Inventory.EXTRA_SLOTS.find(slot)
 	if ci >= 0:
 		return Rect2(Vector2(140 + ci * 62, 330), Vector2(56, 56))
-	var i := {"primary": 0, "tool": 1}[slot] as int
+	var i := {"primary": 0, "sidearm": 1, "tool": 2}[slot] as int
 	return Rect2(Vector2(140 + i * 112, 196), Vector2(CELL, CELL))
 
 
 func _slot_item(slot: String) -> String:
 	match slot:
 		"primary":
-			return inv.firearm_id()
+			return inv.long_gun_id()
+		"sidearm":
+			return inv.sidearm_id()
 		"tool":
 			return "axe" if inv.count("axe") > 0 else ""
 	return String(inv.extra.get(slot, ""))
 
 
 func _in_hand(slot: String) -> bool:
-	if slot == "primary":
-		return world.rifle_up and inv.firearm_id() != ""
+	if slot == "primary" or slot == "sidearm":
+		var sid := _slot_item(slot)
+		return world.rifle_up and sid != "" and inv.firearm_id() == sid
 	if slot == "tool":
 		return (not world.rifle_up or inv.firearm_id() == "") and inv.count("axe") > 0
 	return false
+
+
+## W18: drag between hand slots = take that one into your hands (long gun, sidearm or hatchet).
+func _hold(slot: String) -> void:
+	if slot == "tool":
+		world.gear_hands(false)
+		return
+	var id := _slot_item(slot)
+	if id == "":
+		return
+	inv.active_rifle = id
+	world.gear_hands(true)
 
 
 func _validate_sel() -> void:
@@ -352,7 +367,7 @@ func _drop_on(target: Dictionary) -> void:
 					_put(id, 1)
 			else:
 				if tk == "equip" and target["slot"] != slot:
-					world.gear_hands(target["slot"] == "primary")
+					_hold(String(target["slot"]))
 				elif to_ground:
 					_put(id, 1)
 		"ground":
@@ -600,8 +615,8 @@ func _hit_cond(id: String, hit: Dictionary) -> float:
 
 func _draw_equipment() -> void:
 	DZ.text(_c, "EQUIPMENT", Vector2(140, 178), 16, DZ.DIM)
-	var names := {"primary": "PRIMARY", "tool": "TOOL"}
-	for slot in ["primary", "tool"]:
+	var names := {"primary": "LONG GUN", "sidearm": "SIDEARM", "tool": "TOOL"}
+	for slot in ["primary", "sidearm", "tool"]:
 		var r := _slot_rect(slot)
 		var id := _slot_item(slot)
 		if id == "":
@@ -612,7 +627,7 @@ func _draw_equipment() -> void:
 		var lab := String(names[slot])
 		var col := DZ.DIM
 		if _in_hand(slot):
-			lab += "  (in hands)"
+			lab += " (in hands)"
 			col = DZ.ACCENT
 		DZ.text(_c, lab, Vector2(r.position.x, r.end.y + 20), 13, col)
 	var cn := {"head": "HEAD", "top": "TOP", "jacket": "JACKET", "legs": "LEGS", "hands": "HANDS", "feet": "FEET"}

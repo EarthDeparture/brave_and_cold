@@ -28,7 +28,7 @@ const LOOT := {
 	"radio_desk": [["cell_batteries", 2], ["flashlight", 1]],
 	"duty_desk": [["matches", 2], ["ammo_9mm", 6]],
 	"co_desk": [["matches", 1], ["toque", 1], ["antibiotics", 1]],
-	"strongbox": [["ammo_9mm", 12], ["flare", 1]],
+	"strongbox": [["service_9", 1], ["ammo_9mm", 12], ["flare", 1]],   # the CO's sidearm (holster slot: W18)
 	"stores_a": [["beans", 3], ["parka", 1], ["bandage", 3], ["rag", 4]],
 	"stores_b": [["flare", 2], ["lamp_oil", 1], ["duct_tape", 1], ["nails", 12]],
 	"workbench": [["hammer", 1], ["screwdriver", 1], ["duct_tape", 1], ["nails", 20]],

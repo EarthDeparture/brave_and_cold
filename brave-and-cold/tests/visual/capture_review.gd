@@ -337,7 +337,10 @@ func run() -> void:
 	if want("gear"):
 		setup_time(13.0, Weather.S.CLOUDY, true)
 		view(t_eye, t_tgt, 70)
+		var had9: bool = w.inv.count("service_9") > 0
+		if not had9: w.inv.add("service_9", 1)   # show the holster slot filled
 		w._ensure_gear(); w.gear.open()
 		await shot("gear")
 		w.gear.close()
+		if not had9: w.inv.remove("service_9", 1)
 	quit(0)

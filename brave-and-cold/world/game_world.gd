@@ -976,6 +976,7 @@ func _process(delta: float) -> void:
 	Zombie.ambient_c = clock.ambient_c()
 	if prof_on: _pm('weather_sky')
 	pop.tick(delta)
+	_tick_draw(delta)
 	if prof_on: _pm('pop_tick')
 	_attack_cd = maxf(0.0, _attack_cd - delta)
 	Carcass.wind_dir = weather.wind_dir
@@ -2910,12 +2911,54 @@ func _unhandled_input(e: InputEvent) -> void:
 		_toggle_weapon_light()
 	elif e.keycode == KEY_B and inv != null:
 		_build_campfire()
+	elif e.keycode == KEY_1 and inv != null:
+		_select_firearm(inv.long_gun_id(), 'No long gun')
+	elif e.keycode == KEY_2 and inv != null:
+		_select_firearm(inv.sidearm_id(), 'No sidearm')
+	elif e.keycode == KEY_3 and inv != null:
+		_act_cancel()
+		_draw_pending = ''
+		rifle_up = false
+		_say('Hatchet in hands' if inv.count('axe') > 0 else 'Empty hands')
 	elif e.keycode == KEY_X and inv != null and inv.firearm_id() != '':
 		_act_cancel()
 		rifle_up = not rifle_up
 		_say('%s raised' % inv.name_of(inv.firearm_id()) if rifle_up else 'Lowered weapon')
 	elif e.keycode == KEY_F:
 		_attack()
+
+
+## W18: 1 long gun, 2 sidearm, 3 hands / hatchet. Switching while a weapon is up lowers it first and raises the
+## other after a short draw (no instant model pop); the same key again lowers it.
+var _draw_pending := ''
+var _draw_t := 0.0
+func _select_firearm(id: String, none_msg: String) -> void:
+	if id == '':
+		_say(none_msg)
+		return
+	_act_cancel()
+	if inv.firearm_id() == id and rifle_up:
+		rifle_up = false
+		_draw_pending = ''
+		_say('Lowered weapon')
+		return
+	var was_up := rifle_up
+	inv.active_rifle = id
+	rifle_up = false
+	_draw_pending = id
+	_draw_t = 0.45 if was_up else 0.12
+
+
+func _tick_draw(delta: float) -> void:
+	if _draw_pending == '':
+		return
+	_draw_t -= delta
+	if _draw_t > 0.0:
+		return
+	if inv != null and inv.firearm_id() == _draw_pending:
+		rifle_up = true
+		_say('%s raised' % inv.name_of(_draw_pending))
+	_draw_pending = ''
 
 
 func _throw_flare() -> void:
