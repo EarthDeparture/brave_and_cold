@@ -813,7 +813,8 @@ def barracks_room(name):
         x = rr.uniform(-9.0, 9.0); z = rr.uniform(-1.2, 3.0); a = rr.uniform(0, math.pi)
         dx, dz = math.cos(a) * 0.12, math.sin(a) * 0.12; ex, ez = -math.sin(a) * 0.08, math.cos(a) * 0.08
         b.face('Paper' if k % 2 else 'PaperB', [V(x - dx - ex, FY + 0.005, z - dz - ez), V(x + dx - ex, FY + 0.005, z + dz - ez), V(x + dx + ex, FY + 0.005, z + dz + ez), V(x - dx + ex, FY + 0.005, z - dz + ez)], None, [0, 1, 0])
-    for x in (-5.0, 5.0): b.box([x, CEIL - 0.05, 0.5], [1.2, 0.08, 0.3], 'conc', mat='Radome', bottom=True)
+    for x in (-5.0, 5.0):   # dead troffers: painted housing + dim diffuser (Radome-white slabs glowed)
+        b.box([x, CEIL - 0.04, 0.5], [1.24, 0.07, 0.32], 'conc', mat='CabSill'); b.box([x, CEIL - 0.078, 0.5], [1.16, 0.006, 0.24], 'conc', mat='Paper')
     # skirting / dado
     for axis, c, inw, u0, u1, gaps in (('x', hz - 0.18, -1, -hx + 0.18, hx - 0.18, ((-0.5, 0.5),)), ('x', -hz + 0.18, 1, -hx + 0.18, hx - 0.18, ()),
                                        ('z', hx - 0.18, -1, -hz + 0.18, hz - 0.18, ((-0.5, 0.5),)), ('z', -hx + 0.18, 1, -hz + 0.18, hz - 0.18, ())):
@@ -835,15 +836,166 @@ def barracks_room(name):
               'reads': [{'id': 'bunk_letter', 'name': 'Read the letter on the bunk', 'pos': [6.7, FY + 1.6, -hz + 1.3]}]}
     return b
 def mess():
-    b = Bld('mess'); L, D, E, Rr = 16.0, 14.0, 3.1, 1.6
-    b.gable(L, D, E, Rr, 'ply', 'galv', over=0.45)
-    b.decal(V(-3, 1.0, D / 2), F, 2.0, 2.0, 'dbl')
-    b.windows(1.7, [-6.5, 1, 4, 6.5], D / 2, F, 1.0, 1.0); b.windows(1.7, [-6, -3, 3, 6], -D / 2, BK, 1.0, 1.0)
-    b.decal(V(2, 1.0, -D / 2), BK, 1.0, 2.0, 'door')
-    for z in (-4, 4): b.decal(V(L / 2, 2.2, z), RX, 1.1, 0.9, 'vent')
-    b.cyl(V(-4, 4.0, -2), V(-4, 6.6, -2), 0.2, 8, 'galv'); b.cyl(V(3, 4.0, -2), V(3, 5.6, -2), 0.14, 8, 'galv')
-    b.box([L / 2 + 0.8, 0.9, -4], [1.2, 1.8, 2.4], 'olive')   # dumpster / refuse box
-    b.barrel(V(L / 2 + 0.9, 0, -1.8)); b.barrel(V(L / 2 + 1.6, 0, -1.4), True, 2.0)
+    """W19e: enterable mess hall. Front: the dining hall (long tables + benches, the serving line along the kitchen
+    wall, cots of the GREEN cold-injury overflow along the west end, a table barricade shoved off the doors, a
+    pot-belly heater in the east corner). Back: the kitchen (range under a hood + flue, prep tables, pot rack, sinks,
+    pantry shelving with tins and cases). The front double doors and the kitchen back door are real."""
+    b = Bld('mess'); L, D, E, Rr = 16.0, 14.0, 3.1, 1.6; hx, hz = L / 2, D / 2; FY = 0.3; CEIL = 2.85; PZ = -2.4
+    b.gable(L, D, E, Rr, 'ply', 'galv', over=0.45, walls=False, clear=((-3.0, hz, 2.6), (3.0, -hz, 1.5)))
+    def boarded(c): return int(abs(c[0] * 7.31 + c[2] * 3.17 + c[1] * 1.73) * 10) % 3 == 0
+    wins = []; walls = []
+    def side(axis, c, out, u0, u1, wlist, door=None):
+        holes = []
+        for u, n in wlist:
+            cc = V(u, 1.6, c) if axis == 'x' else V(c, 1.6, u)
+            if boarded(cc): b.decal(cc, n, 0.9, 0.9, 'window')
+            else:
+                holes.append((u - 0.45, u + 0.45, 1.15, 2.05)); bo = b.board; b.board = False; b.window_dressing(cc, n, 0.9, 0.9); b.board = bo
+                yaw = {(0, 0, 1): 0, (0, 0, -1): 180, (1, 0, 0): 90, (-1, 0, 0): -90}[tuple(int(v) for v in n)]
+                wins.append([round(cc[0], 3), round(1.6 - FY, 3), round(cc[2], 3), yaw])
+        if door: holes.append((door[0], door[1], 0.0, FY + 2.1))
+        walls.extend(b.thick_wall(axis, c, out, u0, u1, 0.0, E, holes, 'ply', t=0.18, in_y=(FY, CEIL)))
+    side('x', hz, 1, -hx, hx, [(x, F) for x in (-6.5, 1.0, 4.0, 6.5)], (-4.0, -2.0))
+    side('x', -hz, -1, -hx, hx, [(x, BK) for x in (-6.0, -1.0, 6.0)], (2.5, 3.5))
+    side('z', hx, 1, -hz, hz, [(2.0, RX)])
+    side('z', -hx, -1, -hz, hz, [(0.6, LX), (4.2, LX)])
+    b.decal(V(hx, 2.2, -4.6), RX, 1.1, 0.9, 'vent')
+    b.box([-3.0, 2.62, hz + 0.55], [2.8, 0.12, 1.1], 'olive'); b.box([-3.0, 0.15, hz + 0.55], [2.6, 0.3, 1.1], 'conc'); b.box([3.0, 0.15, -hz - 0.55], [1.6, 0.3, 1.1], 'conc')
+    b.box([hx + 0.8, 0.9, -4.6], [1.2, 1.8, 2.4], 'olive')   # refuse box by the kitchen end
+    b.barrel(V(hx + 0.9, 0, -2.4)); b.barrel(V(hx + 1.6, 0, -2.0), True, 2.0)
+    # floor, sills, ceiling
+    b.face('Floor', [V(-hx + 0.18, FY, hz - 0.18), V(hx - 0.18, FY, hz - 0.18), V(hx - 0.18, FY, -hz + 0.18), V(-hx + 0.18, FY, -hz + 0.18)], None, [0, 1, 0])
+    b.face('Floor', [V(-4.0, FY, hz), V(-2.0, FY, hz), V(-2.0, FY, hz - 0.18), V(-4.0, FY, hz - 0.18)], None, [0, 1, 0])
+    b.face('Floor', [V(2.5, FY, -hz + 0.18), V(3.5, FY, -hz + 0.18), V(3.5, FY, -hz), V(2.5, FY, -hz)], None, [0, 1, 0])
+    b.face('Interior', [V(-hx, CEIL, hz), V(hx, CEIL, hz), V(hx, CEIL, -hz), V(-hx, CEIL, -hz)], None, [0, -1, 0])
+    for x in (-4.5, 0.5, 5.0):   # dead fluorescent troffers: painted housing, dim diffuser (white slabs glowed on sky ambient)
+        for z in (-4.6, 2.4):
+            b.box([x, CEIL - 0.04, z], [1.24, 0.07, 0.32], 'conc', mat='CabSill', bottom=False)
+            b.box([x, CEIL - 0.078, z], [1.16, 0.006, 0.24], 'conc', mat='Paper')
+    # two-tone institutional paint: a darker band to 0.8 m with a rail on top (the rooms were one flat plaster tone)
+    for axis, c, inw, gaps in (('x', hz - 0.18, -1, ((-4.0, -2.0),)), ('x', -hz + 0.18, 1, ((2.5, 3.5),)), ('z', hx - 0.18, -1, ()), ('z', -hx + 0.18, 1, ())):
+        u0, u1 = (-hx + 0.18, hx - 0.18) if axis == 'x' else (-hz + 0.18, hz - 0.18)
+        cuts = [u0] + [g_ for gg in gaps for g_ in gg] + [u1]
+        for k in range(0, len(cuts), 2):
+            a_, b_ = cuts[k], cuts[k + 1]
+            for yy, hh_, th, mt in ((FY + 0.4, 0.8, 0.008, 'CabSill'), (FY + 0.81, 0.04, 0.025, 'Olive')):
+                cc = V((a_ + b_) / 2, yy, c + inw * th / 2) if axis == 'x' else V(c + inw * th / 2, yy, (a_ + b_) / 2)
+                b.box(cc, [b_ - a_, hh_, th] if axis == 'x' else [th, hh_, b_ - a_], 'conc', mat=mt, top=False)
+    # posters / notices on the long walls (paper, a little skew is not possible on boxes: kept square)
+    for (x, y, w_, h_, m_) in ((-5.0, 1.75, 0.5, 0.7, 'Paper'), (2.6, 1.7, 0.45, 0.6, 'PaperB'), (-0.6, 1.8, 0.7, 0.5, 'Paper')):
+        b.face(m_, [V(x - w_ / 2, FY + y - h_ / 2, hz - 0.185), V(x + w_ / 2, FY + y - h_ / 2, hz - 0.185), V(x + w_ / 2, FY + y + h_ / 2, hz - 0.185), V(x - w_ / 2, FY + y + h_ / 2, hz - 0.185)][::-1], None, BK)
+    b.face('Paper', [V(-hx + 0.185, FY + 1.3, 2.6), V(-hx + 0.185, FY + 1.3, 3.1), V(-hx + 0.185, FY + 1.95, 3.1), V(-hx + 0.185, FY + 1.95, 2.6)], None, RX)
+    # kitchen wall with the doorway at the east end
+    walls.extend(b.partition('x', PZ, -hx + 0.18, hx - 0.18, (4.6, 5.8), y0=FY, y1=CEIL))
+    rr = __import__('random').Random(23)
+    # ---- serving line: steel counter, four steam wells, tray rail, glass guard on posts, tray stacks
+    b.furn(V(-1.2, FY, PZ + 0.5), [10.0, 0.9, 0.7], mat='Steel', top='Steel')
+    for x in (-5.0, -3.5, -2.0, -0.5):
+        b.face('Dark', [V(x - 0.55, FY + 0.945, PZ + 0.3), V(x - 0.55, FY + 0.945, PZ + 0.72), V(x + 0.55, FY + 0.945, PZ + 0.72), V(x + 0.55, FY + 0.945, PZ + 0.3)], None, [0, 1, 0])
+    b.box([-1.2, FY + 0.82, PZ + 0.98], [10.0, 0.04, 0.26], 'conc', mat='Steel')
+    for x in (-6.0, -3.6, -1.2, 1.2, 3.6):
+        b.box([x, FY + 1.18, PZ + 0.62], [0.03, 0.5, 0.03], 'conc', mat='Steel', top=False)
+    b.box([-1.2, FY + 1.43, PZ + 0.58], [9.6, 0.015, 0.4], 'conc', mat='CabGlass')
+    for k, x in enumerate((2.4, 2.9, 3.4)):
+        for j in range(2 + k % 2):
+            b.box([x, FY + 0.97 + j * 0.035, PZ + 0.5], [0.42, 0.03, 0.32], 'conc', mat='Steel', top=j == 1 + k % 2)
+    # ---- dining: three rows of tables with benches; one row shoved into a barricade, then dragged off the doors
+    def bench(x, z, l=2.4, tipped=False):
+        if tipped:
+            b.box([x, FY + 0.15, z], [l, 0.3, 0.05], 'conc', mat='Floor'); b.box([x, FY + 0.03, z + 0.18], [l, 0.06, 0.3], 'conc', mat='Olive'); return
+        b.box([x, FY + 0.44, z], [l, 0.05, 0.3], 'conc', mat='Floor')
+        for sx in (-1, 1): b.box([x + sx * (l / 2 - 0.2), FY + 0.21, z], [0.05, 0.42, 0.26], 'conc', mat='Olive', top=False)
+    for x in (-2.6, 1.4, 5.2):
+        for z in (0.7, 3.7):
+            if (x, z) == (5.2, 3.7): continue   # its table is in the barricade
+            b.desk(V(x, FY, z), [2.4, 0.76, 0.8], 'Olive', top='Floor', panel=False)
+            bench(x, z - 0.7, tipped=(x, z) == (1.4, 0.7)); bench(x, z + 0.7)
+            for k in range(rr.randint(1, 3)):   # left trays, cups
+                tx = x + rr.uniform(-0.9, 0.9); tz = z + rr.choice((-0.2, 0.2))
+                b.box([tx, FY + 0.775, tz], [0.42, 0.02, 0.3], 'conc', mat='Steel')
+                if rr.random() < 0.5: b.cyl(V(tx + 0.12, FY + 0.785, tz), V(tx + 0.12, FY + 0.88, tz), 0.04, 6, 'conc', mat='White')
+    # barricade: a table on its side and a bench across the doors, pulled 1.5 m clear (someone got out - or in)
+    b.box([-6.1, FY + 0.4, 5.9], [2.4, 0.8, 0.05], 'conc', mat='Floor')
+    for sx in (-1, 1):
+        for yy in (0.08, 0.72): b.box([-6.1 + sx * 1.1, FY + yy, 5.55], [0.05, 0.05, 0.7], 'conc', mat='Olive')
+    b.solids.append([-7.3, 5.15, 2.4, 0.8])
+    bench(-5.6, 4.9, tipped=True)
+    # cots: the GREEN overflow (cold injuries) along the west end
+    for k, z in enumerate((-0.9, 0.6, 2.1, 3.6)):
+        x = -6.95
+        b.box([x, FY + 0.40, z], [1.9, 0.04, 0.72], 'conc', mat='Olive')
+        b.box([x, FY + 0.45, z], [1.84, 0.06, 0.66], 'canvas', top_row='canvas')
+        for sx in (-0.9, 0.9):
+            for sz in (-0.33, 0.33): b.box([x + sx, FY + 0.2, z + sz], [0.04, 0.4, 0.04], 'conc', mat='Olive', top=False)
+        if k != 2: b.box([x + rr.uniform(-0.3, 0.1), FY + 0.5, z + rr.uniform(-0.05, 0.05)], [1.1, 0.05, 0.74], 'conc', mat='Olive')   # blanket
+        b.solids.append([round(x - 0.95, 3), round(z - 0.36, 3), 1.9, 0.72])
+    b.box([-5.6, FY + 0.03, 1.4], [0.9, 0.06, 0.6], 'conc', mat='Olive')   # a blanket kicked off onto the floor
+    # stove plinth (the shared pot-belly Stove sits on it in Godot)
+    b.box([6.5, FY + 0.03, 5.5], [1.3, 0.06, 1.3], 'conc')
+    # ---- kitchen
+    b.furn(V(-4.0, FY, -6.37), [2.4, 0.9, 0.85], mat='Steel', top='Dark')   # range + griddle
+    for x in (-4.6, -3.4):
+        b.face('Dark', [V(x - 0.5, FY + 0.15, -5.935), V(x + 0.5, FY + 0.15, -5.935), V(x + 0.5, FY + 0.7, -5.935), V(x - 0.5, FY + 0.7, -5.935)], None, F)
+        b.box([x, FY + 0.76, -5.92], [0.8, 0.03, 0.03], 'conc', mat='Steel')   # oven handle
+    b.box([-4.0, FY + 2.15, -6.3], [2.7, 0.45, 1.05], 'conc', mat='Steel', bottom=True)   # hood
+    b.cyl(V(-4.0, FY + 2.36, -6.3), V(-4.0, 5.2, -6.3), 0.17, 8, 'galv')   # flue up through the roof
+    b.cyl(V(-4.5, FY + 0.95, -6.35), V(-4.5, FY + 1.3, -6.35), 0.2, 10, 'conc', mat='Steel')   # stockpot
+    b.desk(V(-0.3, FY, -4.4), [2.0, 0.9, 0.8], 'Steel', top='Steel', panel=False)
+    b.desk(V(2.3, FY, -4.4), [2.0, 0.9, 0.8], 'Steel', top='Steel', panel=False)
+    b.box([1.0, FY + 2.0, -4.4], [4.6, 0.04, 0.04], 'conc', mat='Steel', top=False)   # pot rack rail
+    for k, x in enumerate((-0.6, 0.2, 1.3, 2.4)):
+        r = 0.14 + 0.03 * (k % 2)
+        b.box([x, FY + 1.9, -4.4], [0.01, 0.18, 0.01], 'conc', mat='Steel', top=False)
+        b.cyl(V(x, FY + 1.58, -4.4), V(x, FY + 1.81, -4.4), r, 8, 'conc', mat='Steel')
+    b.box([0.6, FY + 0.92, -4.3], [0.5, 0.03, 0.3], 'conc', mat='Floor')   # chopping board
+    b.furn(V(0.2, FY, -6.48), [2.2, 0.9, 0.6], mat='Steel', top='Steel')   # double sink
+    for x in (-0.3, 0.7):
+        b.face('Dark', [V(x - 0.4, FY + 0.945, -6.7), V(x - 0.4, FY + 0.945, -6.28), V(x + 0.4, FY + 0.945, -6.28), V(x + 0.4, FY + 0.945, -6.7)], None, [0, 1, 0])
+    b.cyl(V(0.2, FY + 0.92, -6.72), V(0.2, FY + 1.22, -6.72), 0.02, 6, 'conc', mat='Steel')
+    b.cyl(V(6.8, FY, -3.2), V(6.8, FY + 0.4, -3.2), 0.18, 8, 'conc', mat='Yellow')   # mop bucket
+    # pantry shelving along the west end: steel uprights, four shelves, tins and cardboard cases (half of it taken)
+    x0 = -hx + 0.55
+    for z in (-6.7, -4.7, -2.75):
+        for dx in (-0.25, 0.25): b.box([x0 + dx, FY + 1.0, z], [0.03, 2.0, 0.03], 'conc', mat='Steel', top=False)
+    for yy in (0.15, 0.65, 1.15, 1.65):
+        b.box([x0, FY + yy, -4.72], [0.55, 0.025, 3.95], 'conc', mat='Steel')
+        z = -6.5
+        while z < -2.95:
+            if rr.random() < 0.55:
+                if rr.random() < 0.4: b.box([x0, FY + yy + 0.16, z + 0.2], [0.42, 0.3, 0.4], 'conc', mat='PaperB'); z += 0.45
+                else:
+                    for j in range(rr.randint(1, 3)): b.box([x0 - 0.12 + j * 0.12, FY + yy + 0.07, z], [0.09, 0.11, 0.09], 'conc', mat='Steel', top=True)
+                    z += 0.14
+            z += 0.18
+    b.solids.append([round(x0 - 0.3, 3), -6.75, 0.6, 4.0])
+    for k in range(5):   # tins on the floor
+        b.box([rr.uniform(-6.6, -5.6), FY + 0.045, rr.uniform(-6.0, -3.2)], [0.09, 0.09, 0.11], 'conc', mat='Steel')
+    # blood: a drag smear from the kitchen doorway out to the back door, prints on the partition
+    for k in range(9):
+        t = k / 8.0; cx = 5.2 + (3.0 - 5.2) * t; cz = PZ - 0.4 + (-hz + 0.5 - PZ + 0.4) * t
+        w = 0.22 + 0.12 * math.sin(k * 1.7); l = 0.42
+        b.face('Blood', [V(cx - w, FY + 0.004, cz + l / 2), V(cx + w, FY + 0.004, cz + l / 2), V(cx + w, FY + 0.004, cz - l / 2), V(cx - w, FY + 0.004, cz - l / 2)], None, [0, 1, 0])
+    for x, y in ((4.3, 1.1), (4.45, 1.3)):
+        b.face('Blood', [V(x - 0.07, FY + y - 0.09, PZ + 0.065), V(x + 0.07, FY + y - 0.09, PZ + 0.065), V(x + 0.07, FY + y + 0.09, PZ + 0.065), V(x - 0.07, FY + y + 0.09, PZ + 0.065)], None, F)
+    # notice board on the dining face of the kitchen wall, by the doorway
+    b.box([7.0, FY + 1.55, PZ + 0.075], [1.05, 0.75, 0.03], 'conc', mat='Olive')
+    b.face('Paper', [V(6.6, FY + 1.3, PZ + 0.094), V(7.15, FY + 1.3, PZ + 0.094), V(7.15, FY + 1.85, PZ + 0.094), V(6.6, FY + 1.85, PZ + 0.094)], None, F)
+    b.face('PaperB', [V(7.2, FY + 1.4, PZ + 0.093), V(7.45, FY + 1.4, PZ + 0.093), V(7.45, FY + 1.75, PZ + 0.093), V(7.2, FY + 1.75, PZ + 0.093)], None, F)
+    for k in range(10):   # litter
+        x = rr.uniform(-5.0, 7.0); z = rr.uniform(-1.4, 6.0); a = rr.uniform(0, math.pi)
+        dx, dz = math.cos(a) * 0.12, math.sin(a) * 0.12; ex, ez = -math.sin(a) * 0.08, math.cos(a) * 0.08
+        b.face('Paper' if k % 2 else 'PaperB', [V(x - dx - ex, FY + 0.005, z - dz - ez), V(x + dx - ex, FY + 0.005, z + dz - ez), V(x + dx + ex, FY + 0.005, z + dz + ez), V(x - dx + ex, FY + 0.005, z - dz + ez)], None, [0, 1, 0])
+    b.props = [p_ for p_ in b.props if abs(p_[0]) > hx or abs(p_[1]) > hz]
+    b.meta = {'floor_y': FY, 'ceiling_y': CEIL, 'half': [hx, hz], 'walls': [[round(v, 3) for v in r] for r in walls], 'windows': wins,
+              'doors': {'front': [-3.0, hz, 2.0, 0, 'the mess doors'], 'rear': [3.0, -hz, 1.0, 180, 'the kitchen door']},
+              'rooms': {'dining': [-hx, PZ, L, hz - PZ], 'kitchen': [-hx, -hz, L, PZ + hz]}, 'doorways': {'kitchen': [5.2, PZ, 'dining']}, 'light_radius': 6.0,
+              'stove': {'kind': 'pot_belly', 'pos': [6.5, FY + 0.06, 5.5], 'chimney': [6.5, E + Rr + 0.9, 5.5], 'yaw': math.pi},
+              'loot': [{'id': 'mess_pantry', 'name': 'Search the pantry shelves', 'pos': [x0 + 0.2, FY + 1.2, -4.7]},
+                       {'id': 'mess_prep', 'name': 'Search the prep table drawers', 'pos': [-0.3, FY + 0.8, -4.0]},
+                       {'id': 'mess_range', 'name': 'Search the range', 'pos': [-4.0, FY + 1.0, -5.9]},
+                       {'id': 'mess_line', 'name': 'Search the serving line', 'pos': [-1.2, FY + 0.95, PZ + 0.9]},
+                       {'id': 'mess_cots', 'name': 'Search the cots', 'pos': [-6.4, FY + 0.6, 1.4]}],
+              'reads': [{'id': 'mess_notice', 'name': 'Read the mess notice board', 'pos': [6.9, FY + 1.55, PZ + 0.3]}]}
     return b
 def shelter(name, span, length, rise, axis, sign=True, sag=None):
     b = Bld(name)
@@ -1157,7 +1309,7 @@ def wreck():
 
 if __name__ == '__main__':
     for fn, budget in [(hangar, 4500), (atc, 6000), (hq, 4200), (garage, 1400), (gen, 900), (lambda: barracks_room('bar1'), 6000), (lambda: barracks('bar2'), 1400),
-                       (mess, 1400), (lambda: tent_room('med1', True), 5200), (lambda: tent_room('med2', False), 5200),
+                       (mess, 6000), (lambda: tent_room('med1', True), 5200), (lambda: tent_room('med2', False), 5200),
                        (lambda: shelter('med3', 8.0, 28.0, 3.2, 'x', sag=lambda z: 1.0 - 0.62 * math.exp(-((z + 6.0) / 4.5) ** 2)), 1100), (booth, 800), (fuel, 2400), (radar, 3200), (convoy, 2400), (grader, 1200), (wreck, 1200)]:
         export(fn(), budget)
     receipt['_provenance'] = {'generator': 'tools/outpost/gen_outpost_buildings.py', 'blender': bpy.app.version_string, 'license': 'original project-authored',

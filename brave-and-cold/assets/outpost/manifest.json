@@ -1395,9 +1395,10 @@
     ]
    }
   ],
-  "triangles": 2149,
+  "triangles": 2165,
   "budget": 6000,
   "materials": [
+   "CabSill",
    "Dark",
    "Floor",
    "Ice",
@@ -1405,13 +1406,12 @@
    "Olive",
    "Paper",
    "PaperB",
-   "Radome",
    "Snow",
    "Trim",
    "White"
   ],
-  "bytes": 165060,
-  "sha256": "37816b703cb62e5cd5ff1df2ac6cd11182fa2b241268ea83d73ac1bed60e82a0"
+  "bytes": 166380,
+  "sha256": "66f18d4a6ccb61635cf4c4848aef4819908bd4a8abd0289d5cf2c28222b6b607"
  },
  "bar2": {
   "props": [],
@@ -1430,29 +1430,342 @@
   "props": [
    [
     8.9,
-    -1.8,
+    -2.4,
     0.32,
     0.32,
     0.9
    ],
    [
     9.6,
-    -1.4,
+    -2.0,
     0.5,
     0.5,
     0.9
    ]
   ],
-  "solids": [],
-  "triangles": 677,
-  "budget": 1400,
-  "materials": [
-   "Ice",
-   "Snow",
-   "Trim"
+  "solids": [
+   [
+    -6.2,
+    -2.25,
+    10.0,
+    0.7
+   ],
+   [
+    -3.8,
+    0.3,
+    2.4,
+    0.8
+   ],
+   [
+    -3.8,
+    3.3,
+    2.4,
+    0.8
+   ],
+   [
+    0.2,
+    0.3,
+    2.4,
+    0.8
+   ],
+   [
+    0.2,
+    3.3,
+    2.4,
+    0.8
+   ],
+   [
+    4.0,
+    0.3,
+    2.4,
+    0.8
+   ],
+   [
+    -7.3,
+    5.15,
+    2.4,
+    0.8
+   ],
+   [
+    -7.9,
+    -1.26,
+    1.9,
+    0.72
+   ],
+   [
+    -7.9,
+    0.24,
+    1.9,
+    0.72
+   ],
+   [
+    -7.9,
+    1.74,
+    1.9,
+    0.72
+   ],
+   [
+    -7.9,
+    3.24,
+    1.9,
+    0.72
+   ],
+   [
+    -5.2,
+    -6.795,
+    2.4,
+    0.85
+   ],
+   [
+    -1.3,
+    -4.8,
+    2.0,
+    0.8
+   ],
+   [
+    1.3,
+    -4.8,
+    2.0,
+    0.8
+   ],
+   [
+    -0.9,
+    -6.78,
+    2.2,
+    0.6
+   ],
+   [
+    -7.75,
+    -6.75,
+    0.6,
+    4.0
+   ]
   ],
-  "bytes": 53096,
-  "sha256": "59e9617fbcfe8cbc735a5f92c3fec3e0bc7a2c9a69ebf96f6fed198c8e3182cb"
+  "floor_y": 0.3,
+  "ceiling_y": 2.85,
+  "half": [
+   8.0,
+   7.0
+  ],
+  "walls": [
+   [
+    -8.0,
+    6.82,
+    4.0,
+    0.18
+   ],
+   [
+    -2.0,
+    6.82,
+    10.0,
+    0.18
+   ],
+   [
+    -8.0,
+    -7.0,
+    10.5,
+    0.18
+   ],
+   [
+    3.5,
+    -7.0,
+    4.5,
+    0.18
+   ],
+   [
+    7.82,
+    -7.0,
+    0.18,
+    14.0
+   ],
+   [
+    -8.0,
+    -7.0,
+    0.18,
+    14.0
+   ],
+   [
+    -7.82,
+    -2.46,
+    12.42,
+    0.12
+   ],
+   [
+    5.8,
+    -2.46,
+    2.02,
+    0.12
+   ]
+  ],
+  "windows": [
+   [
+    1.0,
+    1.3,
+    7.0,
+    0
+   ],
+   [
+    4.0,
+    1.3,
+    7.0,
+    0
+   ],
+   [
+    6.5,
+    1.3,
+    7.0,
+    0
+   ],
+   [
+    -6.0,
+    1.3,
+    -7.0,
+    180
+   ],
+   [
+    6.0,
+    1.3,
+    -7.0,
+    180
+   ],
+   [
+    -8.0,
+    1.3,
+    0.6,
+    -90
+   ]
+  ],
+  "doors": {
+   "front": [
+    -3.0,
+    7.0,
+    2.0,
+    0,
+    "the mess doors"
+   ],
+   "rear": [
+    3.0,
+    -7.0,
+    1.0,
+    180,
+    "the kitchen door"
+   ]
+  },
+  "rooms": {
+   "dining": [
+    -8.0,
+    -2.4,
+    16.0,
+    9.4
+   ],
+   "kitchen": [
+    -8.0,
+    -7.0,
+    16.0,
+    4.6
+   ]
+  },
+  "doorways": {
+   "kitchen": [
+    5.2,
+    -2.4,
+    "dining"
+   ]
+  },
+  "light_radius": 6.0,
+  "stove": {
+   "kind": "pot_belly",
+   "pos": [
+    6.5,
+    0.36,
+    5.5
+   ],
+   "chimney": [
+    6.5,
+    5.6000000000000005,
+    5.5
+   ],
+   "yaw": 3.141592653589793
+  },
+  "loot": [
+   {
+    "id": "mess_pantry",
+    "name": "Search the pantry shelves",
+    "pos": [
+     -7.25,
+     1.5,
+     -4.7
+    ]
+   },
+   {
+    "id": "mess_prep",
+    "name": "Search the prep table drawers",
+    "pos": [
+     -0.3,
+     1.1,
+     -4.0
+    ]
+   },
+   {
+    "id": "mess_range",
+    "name": "Search the range",
+    "pos": [
+     -4.0,
+     1.3,
+     -5.9
+    ]
+   },
+   {
+    "id": "mess_line",
+    "name": "Search the serving line",
+    "pos": [
+     -1.2,
+     1.25,
+     -1.5
+    ]
+   },
+   {
+    "id": "mess_cots",
+    "name": "Search the cots",
+    "pos": [
+     -6.4,
+     0.8999999999999999,
+     1.4
+    ]
+   }
+  ],
+  "reads": [
+   {
+    "id": "mess_notice",
+    "name": "Read the mess notice board",
+    "pos": [
+     6.9,
+     1.85,
+     -2.1
+    ]
+   }
+  ],
+  "triangles": 3251,
+  "budget": 6000,
+  "materials": [
+   "Blood",
+   "CabGlass",
+   "CabSill",
+   "Dark",
+   "Floor",
+   "Ice",
+   "Interior",
+   "Olive",
+   "Paper",
+   "PaperB",
+   "Snow",
+   "Steel",
+   "Trim",
+   "White",
+   "Yellow"
+  ],
+  "bytes": 243104,
+  "sha256": "b6be9e15a1cc83cd319e515ddfb037f597be4d786265d59679ad4cb8e9b096fc"
  },
  "med1": {
   "props": [],
@@ -1941,6 +2254,6 @@
   "generator": "tools/outpost/gen_outpost_buildings.py",
   "blender": "5.2.2 LTS",
   "license": "original project-authored",
-  "generator_sha256": "8301ea3f2ee3a7e298c1a6b2cd5069dd9c741fd6bfb295434821eb9dfa68dd9f"
+  "generator_sha256": "ffa569af37dea61c84cb3eb6547c143ffe192dc608c29661c65bdc3b0b727cbb"
  }
 }

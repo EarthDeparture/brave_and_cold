@@ -256,6 +256,31 @@ func run() -> void:
 		var sd2: Dictionary = br.state_dict()
 		check(float((sd2["fire"] as Dictionary).get("fuel_s", (sd2["fire"] as Dictionary).get("fuel", 0.0))) > 0.0 or not (sd2["fire"] as Dictionary).is_empty(), "the stove's fire is saved")
 		check(br.stock.size() == 4, "lockers and footlockers to search")
+	# ---- W19e mess hall: front doors into the dining hall, kitchen through its doorway, a world stove, searches
+	var msh: OutpostHQ = null
+	for bi: OutpostHQ in o.interiors:
+		if bi.building_id == "mess": msh = bi
+	check(msh != null and msh.stove != null and w._stove_buildings().has(msh), "the mess hall is enterable and its heater is a world stove")
+	if msh != null:
+		msh.doors["front"].open = true
+		var mq := Vector2(msh.to_global(Vector3(-3.0, 0, msh.hz + 1.5)).x, msh.to_global(Vector3(-3.0, 0, msh.hz + 1.5)).z)
+		var mg := msh.to_global(Vector3(-3.0, 0, 5.0))
+		for k in 120:
+			mq += (Vector2(mg.x, mg.z) - mq).limit_length(0.12)
+			mq = msh.resolve(mq.x, mq.y, 0.35)
+		check(msh.contains_xz(mq.x, mq.y) and msh.room_of(Vector3(mq.x, 0, mq.y)) == "dining", "through the mess doors you are in the dining hall")
+		var kit := msh.to_global(Vector3(-2.0, msh.floor_y - msh.global_position.y, -5.0))
+		var mpos := Vector3(mq.x, kit.y, mq.y)
+		for k in 400:
+			var tg := msh.route_point(mpos, kit)
+			var st := Vector2(tg.x - mpos.x, tg.z - mpos.z).limit_length(0.12)
+			var nx := msh.resolve(mpos.x + st.x, mpos.z + st.y, 0.35)
+			mpos = Vector3(nx.x, mpos.y, nx.y)
+		check(msh.room_of(mpos) == "kitchen", "routing finds the kitchen through its doorway (%s)" % msh.room_of(mpos))
+		check(msh.stock.size() == 5 and msh.actions().size() >= 8, "pantry, prep, range, line, cots + the notice board")
+		msh.doors["rear"].open = true
+		var ent := msh.route_entry(msh.to_global(Vector3(3.0, 0, -msh.hz - 6.0)), kit)
+		check(msh.to_local(ent).z < -msh.hz, "a walker behind the mess goes in by the kitchen door")
 	# ---- the garrison: uniforms by place, sleepers by room, wanderers on the strip
 	var inside_c := o.world_xz(300.0, 100.0)
 	var med_c := o.world_xz(164.0, 108.0)

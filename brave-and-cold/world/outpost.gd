@@ -445,7 +445,7 @@ func _place_model(id: String, pos: Vector3, front: String) -> bool:
 
 
 ## Manifest buildings that are enterable (OutpostHQ); W19c adds the two field-hospital tents.
-const INTERIOR_IDS := ["hq", "hangar", "bar1", "med1", "med2"]
+const INTERIOR_IDS := ["hq", "hangar", "bar1", "med1", "med2", "mess"]
 
 
 func _build_tower(pos: Vector3, front: String) -> bool:
@@ -522,7 +522,8 @@ func garrison_spots() -> Dictionary:
 		var fy := bi.floor_y - bi.global_position.y
 		var pts: Array = {"hq": [Vector3(1.5, 0, -4.8), Vector3(-2.5, 0, 2.5), Vector3(-11.5, 0, -2.0), Vector3(10.6, 0, -3.2)],
 			"hangar": [Vector3(3.5, 0, -2.0), Vector3(-9.5, 0, 4.5)],
-			"bar1": [Vector3(-6.7, 0, -1.4), Vector3(4.8, 0, 0.6)]}.get(bi.building_id, [])
+			"bar1": [Vector3(-6.7, 0, -1.4), Vector3(4.8, 0, 0.6)],
+			"mess": [Vector3(-1.5, 0, -5.3), Vector3(-5.4, 0, 2.8)]}.get(bi.building_id, [])
 		for q: Vector3 in pts:
 			sl.append(bi.to_global(Vector3(q.x, fy, q.z)))
 	for sd: Array in [[150.0, 88.0], [180.0, 112.0], [172.0, 126.0], [396.0, 36.0], [388.0, 52.0], [54.0, 30.0]]:   # med lines, convoy, wreck

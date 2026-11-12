@@ -44,6 +44,12 @@ const LOOT := {
 	"ward_desk": [["antibiotics", 1], ["matches", 1]],
 	"or_cabinet": [["antiseptic", 2], ["antibiotics", 2], ["bandage", 2]],
 	"or_trolley": [["sewing_kit", 1], ["rag", 2]],
+	# W19e mess hall
+	"mess_pantry": [["beans", 4], ["potato", 2], ["carrot", 2], ["veg_soup", 1]],
+	"mess_prep": [["knife", 1], ["matches", 1], ["rag", 2]],
+	"mess_range": [["cooking_pot", 1]],
+	"mess_line": [["beans", 1], ["empty_bottle", 2], ["clean_water", 1]],
+	"mess_cots": [["bandage", 2], ["sweater", 1]],
 }
 var building_id := "hq"
 
@@ -339,13 +345,28 @@ func route_entry(z: Vector3, p: Vector3) -> Vector3:
 		var c: Vector2 = d.c
 		var out := Vector2(sin(deg_to_rad(float(d.yaw))), cos(deg_to_rad(float(d.yaw))))
 		var w := to_global(Vector3(c.x + out.x * 0.9, 0.0, c.y + out.y * 0.9))
-		var cost := Vector2(w.x - z.x, w.z - z.z).length() - (30.0 if DOOR_ROOM.get(dn, "") == want else 0.0)
+		var cost := Vector2(w.x - z.x, w.z - z.z).length() - (30.0 if _door_room(dn) == want else 0.0)
 		if cost < bd:
 			bd = cost; best = w
 	return best if best != Vector3.INF else door_world_pos()
 
 
+## The room a door opens into: the room just inside it (any layout), else the HQ's named map.
+func _door_room(dn: String) -> String:
+	var d: Dictionary = doors[dn]
+	var c: Vector2 = d.c
+	var inn := c - Vector2(sin(deg_to_rad(float(d.yaw))), cos(deg_to_rad(float(d.yaw)))) * 0.6
+	for rn: String in m.get("rooms", {}):
+		var r: Array = m["rooms"][rn]
+		if Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3])).has_point(inn):
+			return rn
+	return String(DOOR_ROOM.get(dn, ""))
+
+
 func door_world_pos() -> Vector3:
+	if doors.has("front"):
+		var c: Vector2 = doors["front"].c
+		return to_global(Vector3(c.x, 0.0, c.y + 0.9))
 	return to_global(Vector3(0.0, 0.0, hz + 0.9))
 
 
@@ -489,6 +510,9 @@ func read(id: String) -> void:
 		return
 	if id == "triage_board":
 		world.reading.open("Field hospital • triage board", "GREEN — walking wounded, cold injuries → mess tent\nYELLOW — bites under 2 h → this tent, bay A\nRED — fever → decon line ONLY\nBLACK — tag, bag, burn pit behind the motor pool\n\nChalked over it, in a different hand: WE RAN OUT OF BLACK TAGS", world.player, world.hud)
+		return
+	if id == "mess_notice":
+		world.reading.open("Camp Northwind • mess notice board", "MESS — NOTICE\nHot meals 0600 / 1200 / 1800 until further notice.\nGREEN tags (cold injuries) bunk in here. Keep the heater fed. Keep the doors SHUT.\nRation the tins. The resupply flight is not coming.\n— Sgt. Pryce, cook\n\nPinned under it, a duty roster. Names crossed off one by one. At the bottom, in pencil:\nRuiz went out the kitchen door for the motor pool. We barred the front behind him.\nIf you can read this, the front isn't barred any more.", world.player, world.hud)
 		return
 	if id == "bunk_letter":
 		title = "A letter tucked under a pillow"

@@ -246,6 +246,21 @@ func run() -> void:
 				if not want(v[0]): continue
 				br.stove.fire.fuel_s = 3600.0 if v[5] else 0.0
 				setup_time(v[3], v[4]); view(br.to_global(v[1]), br.to_global(v[2]), 72.0); await frames(120); await shot(v[0])
+	if want("mess*") and w.outpost != null:   # W19e: mess hall
+		var ms: OutpostHQ = null
+		for bi: OutpostHQ in w.outpost.interiors:
+			if bi.building_id == "mess": ms = bi
+		if ms != null:
+			for dn: String in ms.doors: ms.doors[dn].open = true; ms._pose_door(dn)
+			var my := ms.floor_y - ms.global_position.y
+			for v in [["mess_in", Vector3(-3.0, my + Player.EYE, 6.2), Vector3(-0.5, my + 1.0, -2.4), 13.0, Weather.S.CLOUDY, false],
+					["mess_line", Vector3(4.6, my + Player.EYE, 1.2), Vector3(-3.0, my + 0.9, -2.2), 11.0, Weather.S.CLEAR, false],
+					["mess_kitchen", Vector3(5.4, my + Player.EYE, -3.0), Vector3(-4.0, my + 0.9, -6.0), 12.0, Weather.S.CLOUDY, false],
+					["mess_night", Vector3(1.5, my + Player.EYE, 1.0), Vector3(6.5, my + 0.6, 5.5), 21.5, Weather.S.CLEAR, true],
+					["mess_out", Vector3(-3.0, 1.6, 17.0), Vector3(0.0, 1.5, 0.0), 14.0, Weather.S.FLURRY, true]]:
+				if not want(v[0]): continue
+				ms.stove.fire.fuel_s = 3600.0 if v[5] else 0.0
+				setup_time(v[3], v[4]); view(ms.to_global(v[1]), ms.to_global(v[2]), 72.0); await frames(120); await shot(v[0])
 	if want("garrison") and w.outpost != null:   # W18 O5: soldier / medic infected in front of the HQ
 		var op2: Outpost = w.outpost
 		setup_time(12.5, Weather.S.CLOUDY)
