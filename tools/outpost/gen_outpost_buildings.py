@@ -378,7 +378,7 @@ class Bld:
     def scatter(self, rng, rect, y, n, kinds):
         x0, z0, x1, z1 = rect
         for k in range(n): self.item(rng, rng.uniform(x0, x1), y, rng.uniform(z0, z1), rng.choice(kinds))
-    def joists(self, x0, x1, z0, z1, y, spacing=2.0, w=0.11, d=0.15, mat='Wood'):
+    def joists(self, x0, x1, z0, z1, y, spacing=2.0, w=0.11, d=0.15, mat='Beam'):
         """Exposed joists spanning z, spaced along x, with a plate along both long walls (rooms had flat lids)."""
         x = x0 + spacing / 2
         while x < x1 - 0.1:
@@ -418,7 +418,7 @@ def build_mesh(b: Bld):
             for li, uv in zip(poly.loop_indices, fu): uvl.data[li].uv = (float(uv[0]), float(uv[1]))
         if mat not in bpy.data.materials:
             m = bpy.data.materials.new(mat); m.use_nodes = True
-            col = {'Trim': (.6, .6, .55), 'TrimIn': (.45, .45, .42), 'CanvasIn': (.5, .48, .4), 'Blood': (.2, .03, .02), 'CabGlass': (.3, .35, .4), 'Wood': (.45, .3, .17), 'Blue': (.17, .26, .42), 'BottleG': (.1, .18, .12), 'Rug': (.45, .12, .08), 'Lino': (.66, .62, .54), 'CabCeil': (.14, .145, .15), 'CabSill': (.36, .37, .36), 'Steel': (.5, .52, .52), 'Paper': (.5, .49, .45), 'PaperB': (.47, .43, .33), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
+            col = {'Trim': (.6, .6, .55), 'TrimIn': (.45, .45, .42), 'CanvasIn': (.5, .48, .4), 'Blood': (.2, .03, .02), 'CabGlass': (.3, .35, .4), 'Wood': (.45, .3, .17), 'Beam': (.45, .3, .17), 'Felt': (.12, .25, .15), 'Blue': (.17, .26, .42), 'BottleG': (.1, .18, .12), 'Rug': (.45, .12, .08), 'Lino': (.66, .62, .54), 'CabCeil': (.14, .145, .15), 'CabSill': (.36, .37, .36), 'Steel': (.5, .52, .52), 'Paper': (.5, .49, .45), 'PaperB': (.47, .43, .33), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
                    'Beacon': (1, .1, .05), 'Interior': (.62, .64, .58), 'Floor': (.35, .27, .18), 'Map': (.8, .78, .7), 'Olive': (.25, .27, .2), 'Yellow': (.6, .45, .12), 'White': (.8, .8, .76), 'Red': (.5, .08, .06), 'Rubber': (.04, .04, .04)}[mat]
             m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*col, 1)
         me.materials.append(bpy.data.materials[mat])
@@ -914,6 +914,115 @@ def barracks_room(name):
                        {'id': 'footlockers', 'name': 'Search footlockers', 'pos': [-2.9, FY + 0.5, -hz + 2.55]}],
               'reads': [{'id': 'bunk_letter', 'name': 'Read the letter on the bunk', 'pos': [6.7, FY + 1.6, -hz + 1.3]}]}
     return b
+def barracks_nco(name):
+    """W19h: enterable barracks B (bar2). NCO room (west, behind a stud wall), bunk bay (middle, pot-belly stove),
+    rec room (east: ping-pong table, couch, TV, card table, dartboard). The rec room's end door was barricaded with
+    mattresses - dragged half aside. Front door + east end door are real."""
+    b = Bld(name); L, D, E, Rr = 20.0, 8.0, 2.9, 1.3; hx, hz = L / 2, D / 2; FY = 0.3; CEIL = 2.6
+    b.gable(L, D, E, Rr, 'ply', 'galv', over=0.45, walls=False, clear=((0.0, hz, 1.5), (hx, 0.0, 1.5)))
+    def boarded(c): return int(abs(c[0] * 5.13 + c[2] * 2.71 + c[1] * 1.37) * 10) % 3 == 0
+    wins = []; walls = []
+    def side(axis, c, out, u0, u1, wlist, door=None):
+        holes = []
+        for u, n in wlist:
+            cc = V(u, 1.6, c) if axis == 'x' else V(c, 1.6, u)
+            if boarded(cc): b.decal(cc, n, 0.9, 0.9, 'window')
+            else:
+                holes.append((u - 0.45, u + 0.45, 1.15, 2.05)); bo = b.board; b.board = False; b.window_dressing(cc, n, 0.9, 0.9); b.board = bo
+                yaw = {(0, 0, 1): 0, (0, 0, -1): 180, (1, 0, 0): 90, (-1, 0, 0): -90}[tuple(int(v) for v in n)]
+                wins.append([round(cc[0], 3), round(1.6 - FY, 3), round(cc[2], 3), yaw])
+        if door: holes.append((door[0], door[1], 0.0, FY + 2.1))
+        walls.extend(b.thick_wall(axis, c, out, u0, u1, 0.0, E, holes, 'ply', t=0.18, in_y=(FY, CEIL)))
+    side('x', hz, 1, -hx, hx, [(x, F) for x in (-8.0, -6.5, -3.0, 3.0, 6.5, 8.5)], (-0.5, 0.5))
+    side('x', -hz, -1, -hx, hx, [(x, BK) for x in (-8.0, -6.5, -3.5, 3.5, 6.5, 8.0)])
+    side('z', hx, 1, -hz, hz, [], (-0.5, 0.5))
+    side('z', -hx, -1, -hz, hz, [(1.0, LX)])
+    b.decal(V(0, 2.45, hz), F, 2.2, 0.42, 'sign_bar')
+    b.box([0, 2.62, hz + 0.55], [1.8, 0.12, 1.1], 'olive'); b.box([0, 0.15, hz + 0.55], [1.6, 0.3, 1.1], 'conc'); b.box([hx + 0.55, 0.15, 0], [1.1, 0.3, 1.6], 'conc')
+    b.face('Floor', [V(-hx + 0.18, FY, hz - 0.18), V(hx - 0.18, FY, hz - 0.18), V(hx - 0.18, FY, -hz + 0.18), V(-hx + 0.18, FY, -hz + 0.18)], None, [0, 1, 0])
+    b.face('Floor', [V(-0.5, FY, hz), V(0.5, FY, hz), V(0.5, FY, hz - 0.18), V(-0.5, FY, hz - 0.18)], None, [0, 1, 0])
+    b.face('Floor', [V(hx - 0.18, FY, 0.5), V(hx, FY, 0.5), V(hx, FY, -0.5), V(hx - 0.18, FY, -0.5)], None, [0, 1, 0])
+    b.face('Interior', [V(-hx, CEIL, hz), V(hx, CEIL, hz), V(hx, CEIL, -hz), V(-hx, CEIL, -hz)], None, [0, -1, 0])
+    b.joists(-hx + 0.18, hx - 0.18, -hz + 0.18, hz - 0.18, CEIL)
+    for x in (-7.5, 0.0, 7.5): b.troffer(x, CEIL - 0.2, 0.3)
+    walls.extend(b.partition('z', -5.0, -hz + 0.18, hz - 0.18, (1.2, 2.2), y0=FY, y1=CEIL))
+    walls.extend(b.partition('z', 5.0, -hz + 0.18, hz - 0.18, (1.2, 2.2), y0=FY, y1=CEIL))
+    rr = __import__('random').Random(29)
+    # ---- bunk bay: four two-tier bunks either side of the stove, footlockers, a drying line
+    for x in (-3.9, -2.0, 2.0, 3.9):
+        z0, z1 = -hz + 0.25, -hz + 2.25
+        for sx in (-0.42, 0.42):
+            for zz in (z0 + 0.03, z1 - 0.03): b.box([x + sx, FY + 0.85, zz], [0.05, 1.7, 0.05], 'conc', mat='Olive', top=False)
+        for hh in (0.38, 1.38):
+            b.box([x, FY + hh, (z0 + z1) / 2], [0.9, 0.05, 2.0], 'conc', mat='Olive')
+            b.box([x, FY + hh + 0.09, (z0 + z1) / 2], [0.82, 0.12, 1.9], 'canvas', top_row='canvas')
+            if rr.random() < 0.7: b.rbox(V(x + rr.uniform(-0.1, 0.1), FY + hh + 0.17, z1 - 0.6 - rr.uniform(0, 0.3)), [0.86, 0.05, 0.7], rr.choice(('Red', 'Olive', 'Blue')), rr.uniform(-0.25, 0.25))
+        b.box([x, FY + 0.22, z1 + 0.3], [0.7, 0.44, 0.4], 'conc', mat='Wood')
+        b.solids.append([round(x - 0.47, 3), round(z0, 3), 0.94, round(z1 - z0 + 0.52, 3)])
+    b.box([0, FY + 0.03, -2.6], [1.3, 0.06, 1.3], 'conc')
+    for x in (-1.5, 1.5): b.box([x, FY + 1.1, -1.2], [0.04, 2.2, 0.04], 'conc', mat='Olive', top=False)
+    b.box([0, FY + 2.2, -1.2], [3.0, 0.02, 0.02], 'conc', mat='Olive', top=False)
+    for k, x in enumerate((-1.0, -0.3, 0.6)):
+        for nz in ((0, 0, 1), (0, 0, -1)):
+            b.face(('Red', 'White', 'Olive')[k], [V(x - 0.2, FY + 1.7, -1.2), V(x + 0.2, FY + 1.7, -1.2), V(x + 0.2, FY + 2.19, -1.2), V(x - 0.2, FY + 2.19, -1.2)], None, list(nz))
+    for x in (-4.0, 4.0):   # lockers on the front wall
+        for dx in (-0.27, 0.27):
+            b.box([x + dx, FY + 0.9, hz - 0.45], [0.5, 1.8, 0.5], 'conc', mat='Olive')
+            b.box([x + dx, FY + 1.5, hz - 0.69], [0.3, 0.12, 0.02], 'conc', mat='Dark')
+        b.solids.append([round(x - 0.55, 3), round(hz - 0.72, 3), 1.1, 0.55])
+    b.extinguisher(1.2, FY + 0.35, hz - 0.18, BK)
+    # ---- NCO room (x < -5): a single cot, desk, locker, rug, photos; the sergeant kept it neat until the end
+    b.furn(V(-8.6, FY, -2.6), [0.85, 0.42, 2.0], 'Olive')
+    b.box([-8.6, FY + 0.5, -2.6], [0.8, 0.12, 1.9], 'canvas', top_row='canvas')
+    b.rbox(V(-8.6, FY + 0.58, -2.3), [0.84, 0.05, 1.2], 'Red', 0.05)
+    b.desk(V(-6.2, FY, -3.25), [1.4, 0.76, 0.7], 'Olive', top='Wood')
+    b.chair(V(-6.2, FY, -2.6), 3.14)
+    b.scatter(rr, (-6.8, -3.5, -5.6, -3.0), FY + 0.76, 4, ('paper', 'mug', 'books', 'paper'))
+    b.item(rr, -5.7, FY + 0.76, -3.4, 'lamp')
+    b.furn(V(-9.5, FY, 2.9), [0.55, 1.8, 0.5], 'Olive')   # locker
+    b.box([-7.6, FY + 0.22, 3.4], [0.7, 0.44, 0.4], 'conc', mat='Wood')   # footlocker
+    b.face('Rug', [V(-9.0, FY + 0.004, -1.2), V(-6.4, FY + 0.004, -1.2), V(-6.4, FY + 0.004, 0.9), V(-9.0, FY + 0.004, 0.9)], [(0, 0), (1, 0), (1, 1), (0, 1)], [0, 1, 0])
+    for k, (x, y) in enumerate(((-7.0, 1.7), (-6.6, 1.75), (-6.25, 1.65))):   # photos pinned above the desk
+        b.face('Paper' if k % 2 else 'PaperB', [V(x - 0.1, FY + y - 0.13, -hz + 0.185), V(x + 0.1, FY + y - 0.13, -hz + 0.185), V(x + 0.1, FY + y + 0.13, -hz + 0.185), V(x - 0.1, FY + y + 0.13, -hz + 0.185)], None, F)
+    b.box([-8.0, FY + 1.5, -hz + 0.2], [0.5, 0.65, 0.02], 'conc', mat='Wood'); b.face('White', [V(-8.2, FY + 1.22, -hz + 0.215), V(-7.8, FY + 1.22, -hz + 0.215), V(-7.8, FY + 1.75, -hz + 0.215), V(-8.2, FY + 1.75, -hz + 0.215)], None, F)   # calendar
+    # ---- rec room (x > 5): ping-pong table, couch, TV on a crate, card table, dartboard, beer cases, a barricade
+    b.desk(V(7.4, FY, -1.6), [2.7, 0.76, 1.5], 'Olive', top='Felt', panel=False)
+    b.box([7.4, FY + 0.86, -1.6], [0.02, 0.15, 1.5], 'conc', mat='White', top=False)   # the net
+    b.box([7.4, FY + 0.785, -1.6], [2.7, 0.006, 0.02], 'conc', mat='White')            # centre line
+    for (x, z) in ((6.6, -1.0), (8.2, -2.1)): b.rbox(V(x, FY + 0.77, z), [0.15, 0.015, 0.25], 'Red', rr.uniform(0, 3))   # bats
+    b.furn(V(9.3, FY, 2.6), [0.9, 0.42, 2.2], 'Blue')                     # couch seat
+    b.box([9.7, FY + 0.65, 2.6], [0.2, 0.5, 2.2], 'conc', mat='Blue')      # back
+    for z in (1.45, 3.75): b.box([9.3, FY + 0.55, z], [0.9, 0.28, 0.16], 'conc', mat='Blue')
+    b.box([6.0, FY + 0.25, 2.9], [0.7, 0.5, 0.5], 'ply', top_row='ply')    # crate
+    b.box([6.0, FY + 0.72, 2.9], [0.55, 0.44, 0.45], 'conc', mat='Dark')   # TV
+    b.face('Glass', [V(6.27, FY + 0.56, 2.7), V(6.27, FY + 0.56, 3.1), V(6.27, FY + 0.88, 3.1), V(6.27, FY + 0.88, 2.7)], None, RX)
+    b.solids.append([5.65, 2.65, 0.7, 0.5])
+    b.desk(V(7.6, FY, 2.3), [1.0, 0.72, 1.0], 'Olive', top='Wood', panel=False)   # card table
+    b.chair(V(7.6, FY, 1.6), 0.0); b.chair(V(8.3, FY, 2.3), -1.57); b.chair(V(6.9, FY, 2.4), 1.2, fallen=True)
+    for k in range(6):   # the hand that was being played
+        b.item(rr, 7.6 + rr.uniform(-0.35, 0.35), FY + 0.72, 2.3 + rr.uniform(-0.35, 0.35), 'paper' if k < 4 else 'mug')
+    b.cyl(V(5.065, FY + 1.55, -2.9), V(5.09, FY + 1.55, -2.9), 0.22, 12, 'conc', mat='Red')   # dartboard on the stud wall
+    b.cyl(V(5.09, FY + 1.55, -2.9), V(5.095, FY + 1.55, -2.9), 0.12, 10, 'conc', mat='White')
+    for x in (5.6, 5.9): b.box([x, FY + 0.15, -3.3], [0.28, 0.3, 0.4], 'conc', mat='PaperB')   # beer cases
+    b.scatter(rr, (5.4, -3.6, 9.6, -0.4), FY, 5, ('bottle', 'tin_down', 'paper', 'bottle'))
+    b.rbox(V(hx - 0.45, FY + 0.9, -1.1), [0.12, 1.8, 0.85], 'canvas' if False else 'Olive', 0.0, 0.0, -0.18)   # mattress against the wall
+    b.rbox(V(hx - 0.9, FY + 0.06, 1.3), [0.85, 0.12, 1.9], 'Olive', 0.5)                                       # one dragged off the door
+    b.face('Blood', [V(hx - 1.6, FY + 0.004, 0.2), V(hx - 0.3, FY + 0.004, -0.2), V(hx - 0.3, FY + 0.004, 0.25), V(hx - 1.6, FY + 0.004, 0.55)], None, [0, 1, 0])
+    b.extinguisher(5.15, FY + 0.35, -2.5, RX)
+    b.scatter(rr, (-4.5, -1.0, 4.5, 3.0), FY, 7, ('tin_down', 'rag', 'book', 'paper', 'mug'))
+    b.props = [p_ for p_ in b.props if abs(p_[0]) > hx or abs(p_[1]) > hz]
+    b.meta = {'floor_y': FY, 'ceiling_y': CEIL, 'half': [hx, hz], 'walls': [[round(v, 3) for v in r] for r in walls], 'windows': wins,
+              'doors': {'front': [0.0, hz, 1.0, 0, 'the barracks door'], 'east': [hx, 0.0, 1.0, 90, 'the rec room door']},
+              'rooms': {'nco': [-hx, -hz, hx - 5.0, D], 'bunks': [-5.0, -hz, 10.0, D], 'rec': [5.0, -hz, hx - 5.0, D]},
+              'doorways': {'nco': [-5.0, 1.7, 'bunks'], 'rec': [5.0, 1.7, 'bunks']}, 'light_radius': 5.0,
+              'stove': {'kind': 'pot_belly', 'pos': [0.0, FY + 0.06, -2.6], 'chimney': [0.0, E + Rr + 0.9, -2.6], 'yaw': 0.0},
+              'loot': [{'id': 'bar2_nco_desk', 'name': 'Search the sergeant\'s desk', 'pos': [-6.2, FY + 0.9, -3.2]},
+                       {'id': 'bar2_nco_locker', 'name': 'Search locker', 'pos': [-9.5, FY + 1.2, 2.6]},
+                       {'id': 'bar2_lockers', 'name': 'Search lockers', 'pos': [-4.0, FY + 1.2, hz - 0.7]},
+                       {'id': 'bar2_footlockers', 'name': 'Search footlockers', 'pos': [2.0, FY + 0.5, -hz + 2.55]},
+                       {'id': 'bar2_rec', 'name': 'Search the rec room', 'pos': [6.0, FY + 0.6, 2.4]}],
+              'reads': [{'id': 'bar2_log', 'name': 'Read the sergeant\'s notebook', 'pos': [-6.4, FY + 0.85, -3.3]}]}
+    return b
 def mess():
     """W19e: enterable mess hall. Front: the dining hall (long tables + benches, the serving line along the kitchen
     wall, cots of the GREEN cold-injury overflow along the west end, a table barricade shoved off the doors, a
@@ -1404,7 +1513,7 @@ def wreck():
     return b
 
 if __name__ == '__main__':
-    for fn, budget in [(hangar, 4500), (atc, 6000), (hq, 6000), (garage, 1400), (gen, 900), (lambda: barracks_room('bar1'), 6000), (lambda: barracks('bar2'), 1400),
+    for fn, budget in [(hangar, 4500), (atc, 6000), (hq, 6000), (garage, 1400), (gen, 900), (lambda: barracks_room('bar1'), 6000), (lambda: barracks_nco('bar2'), 6000),
                        (mess, 6000), (lambda: tent_room('med1', True), 5200), (lambda: tent_room('med2', False), 5200),
                        (lambda: shelter('med3', 8.0, 28.0, 3.2, 'x', sag=lambda z: 1.0 - 0.62 * math.exp(-((z + 6.0) / 4.5) ** 2)), 1100), (booth, 800), (fuel, 2400), (radar, 3200), (convoy, 2400), (grader, 1200), (wreck, 1200)]:
         export(fn(), budget)

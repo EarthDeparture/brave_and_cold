@@ -133,6 +133,14 @@ static func ssao_enabled() -> bool:
 	return graphics != "performance"
 
 
+## W19h: dusty air indoors (volumetric fog only under a roof): window light becomes TLD's sun / moon shafts,
+## a stove and a lantern get a faint haze. `haze=0/1` for A/B; off on Performance.
+static func interior_haze() -> bool:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("haze="): return arg.substr(5) == "1"
+	return graphics != "performance"
+
+
 ## W19b: outdoor SSAO is off in every preset (see AtmosphereRig.apply_shelter); `ssao_outdoors=1` for A/B.
 static func ssao_outdoors() -> bool:
 	return OS.get_cmdline_user_args().has("ssao_outdoors=1")

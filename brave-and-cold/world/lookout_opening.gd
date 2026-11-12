@@ -156,6 +156,7 @@ func build(w: Node3D, assignment: LookoutAssignment, saved: Dictionary = {}) -> 
 	fire_light.light_color = Color(1,.55,.24); fire_light.omni_range = 4.8; fire_light.shadow_enabled = true
 	fire_bounce = OmniLight3D.new(); tower.add_child(fire_bounce); fire_bounce.position = Vector3(-.6,FireLookout.DECK_Y+1.15,1.0)
 	fire_bounce.light_color = Color(1,.67,.40); fire_bounce.omni_range = 4.2; fire_bounce.shadow_enabled = false
+	fire_bounce.light_volumetric_fog_energy = 0.0
 	ember = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(.22,.17); ember.mesh = q
 	var em := ShaderMaterial.new(); em.shader = preload("res://world/shaders/stove_embers.gdshader")
 	ember.material_override = em; ember.position = stove_point(Vector3(0,.42,.301)); ember.rotation.y=FireLookout.STOVE_YAW; tower.add_child(ember)

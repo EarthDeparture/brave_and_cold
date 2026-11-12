@@ -246,6 +246,20 @@ func run() -> void:
 				if not want(v[0]): continue
 				br.stove.fire.fuel_s = 3600.0 if v[5] else 0.0
 				setup_time(v[3], v[4]); view(br.to_global(v[1]), br.to_global(v[2]), 72.0); await frames(120); await shot(v[0])
+	if want("b2*") and w.outpost != null:   # W19h: barracks B
+		var b2: OutpostHQ = null
+		for bi: OutpostHQ in w.outpost.interiors:
+			if bi.building_id == "bar2": b2 = bi
+		if b2 != null:
+			for dn: String in b2.doors: b2.doors[dn].open = true; b2._pose_door(dn)
+			var y2 := b2.floor_y - b2.global_position.y
+			for v in [["b2_rec", Vector3(5.6, y2 + Player.EYE, 3.2), Vector3(8.6, y2 + 0.7, -1.6), 10.5, Weather.S.CLEAR, false],
+					["b2_nco", Vector3(-5.6, y2 + Player.EYE, 2.4), Vector3(-8.4, y2 + 0.6, -2.2), 15.0, Weather.S.CLOUDY, false],
+					["b2_bunks", Vector3(-4.6, y2 + Player.EYE, 2.6), Vector3(3.5, y2 + 0.8, -2.5), 9.5, Weather.S.CLEAR, false],
+					["b2_night", Vector3(3.2, y2 + Player.EYE, 2.6), Vector3(0.0, y2 + 0.5, -2.6), 22.0, Weather.S.CLEAR, true]]:
+				if not want(v[0]): continue
+				b2.stove.fire.fuel_s = 3600.0 if v[5] else 0.0
+				setup_time(v[3], v[4]); view(b2.to_global(v[1]), b2.to_global(v[2]), 72.0); await frames(120); await shot(v[0])
 	if want("mess*") and w.outpost != null:   # W19e: mess hall
 		var ms: OutpostHQ = null
 		for bi: OutpostHQ in w.outpost.interiors:

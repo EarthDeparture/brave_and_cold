@@ -34,6 +34,7 @@ func build(p_owner: Node3D, p_kind: String, local_pos: Vector3, chimney_top_loca
 	_light = OmniLight3D.new(); add_child(_light); _light.position = spec.ember + Vector3(0, .1, .35)
 	_light.light_color = Color(1.0, .62, .36); _light.omni_range = 4.5; _light.shadow_enabled = false; _light.light_energy = 0.0
 	_light.distance_fade_enabled = true; _light.distance_fade_begin = 40.0; _light.distance_fade_length = 10.0
+	_light.light_volumetric_fog_energy = 0.35   # W19h: a faint warm haze round the stove
 	_snd = AudioStreamPlayer3D.new(); add_child(_snd); _snd.stream = Sfx.get_stream("fire")
 	_snd.unit_size = 2.5; _snd.max_distance = 18.0; _snd.volume_db = -8.0; _snd.position = Vector3(0, .35, 0)
 	smoke = FireVisual.smoke(p_owner, chimney_top_local, 16, 1.4)

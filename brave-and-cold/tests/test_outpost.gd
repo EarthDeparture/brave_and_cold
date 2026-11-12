@@ -256,6 +256,21 @@ func run() -> void:
 		var sd2: Dictionary = br.state_dict()
 		check(float((sd2["fire"] as Dictionary).get("fuel_s", (sd2["fire"] as Dictionary).get("fuel", 0.0))) > 0.0 or not (sd2["fire"] as Dictionary).is_empty(), "the stove's fire is saved")
 		check(br.stock.size() == 4, "lockers and footlockers to search")
+	# ---- W19h barracks B: NCO room | bunk bay | rec room, a world stove, searches, the sergeant's notebook
+	var b2: OutpostHQ = null
+	for bi: OutpostHQ in o.interiors:
+		if bi.building_id == "bar2": b2 = bi
+	check(b2 != null and b2.stove != null and w._stove_buildings().has(b2), "barracks B is enterable and its stove is a world stove")
+	if b2 != null:
+		check(b2.stock.size() == 5 and b2.actions().size() >= 8, "five searches, two doors, the notebook (%d actions)" % b2.actions().size())
+		var nco := b2.to_global(Vector3(-7.5, b2.floor_y - b2.global_position.y, 0.0))
+		var bp := b2.to_global(Vector3(0.0, b2.floor_y - b2.global_position.y, 1.0))
+		for k in 500:
+			var tg2 := b2.route_point(bp, nco)
+			var st3 := Vector2(tg2.x - bp.x, tg2.z - bp.z).limit_length(0.12)
+			var nb := b2.resolve(bp.x + st3.x, bp.z + st3.y, 0.35)
+			bp = Vector3(nb.x, bp.y, nb.y)
+		check(b2.room_of(bp) == "nco", "the bunk bay leads into the NCO room through its doorway (%s)" % b2.room_of(bp))
 	# ---- W19e mess hall: front doors into the dining hall, kitchen through its doorway, a world stove, searches
 	var msh: OutpostHQ = null
 	for bi: OutpostHQ in o.interiors:

@@ -43,6 +43,7 @@ func build(p_openings: Array, room_center: Vector3, room_radius: float, p_fire: 
 		spot.light_specular = 0.15
 		spot.shadow_enabled = shadows > 0; shadows -= 1
 		spot.shadow_blur = 2.5
+		spot.light_volumetric_fog_energy = 0.7   # W19h: the window pool is the shaft through the dust
 		_fade(spot); _spots.append(spot)
 	# W11 moon squares: the inside pools are wide soft cones (a whole-floor glow at night, no window shape).
 	# Moonlight through a window is a crisp pale square on the floor: a narrow shadowed spot outside the
@@ -58,15 +59,18 @@ func build(p_openings: Array, room_center: Vector3, room_radius: float, p_fire: 
 		ms.light_color = Color(.55, .66, .95); ms.light_specular = 0.05
 		ms.shadow_enabled = true; ms.shadow_blur = 1.2; ms.shadow_bias = 0.03
 		ms.light_energy = 0.0; ms.visible = false
+		ms.light_volumetric_fog_energy = 0.8   # moon shafts
 		_fade(ms); _moon.append(ms); _moon_open.append(o)
 	_fill = OmniLight3D.new(); add_child(_fill)
 	_fill.position = room_center; _fill.omni_range = room_radius * 1.6; _fill.omni_attenuation = 0.7
 	_fill.shadow_enabled = false; _fill.light_specular = 0.0; _fade(_fill)
+	_fill.light_volumetric_fog_energy = 0.0   # fake bounce: must not show in the dust
 	if fire != null and fire_local != Vector3.INF:
 		_fire_fill = OmniLight3D.new(); add_child(_fire_fill)
 		_fire_fill.position = fire_local + Vector3.UP * 1.5  # ceiling bounce above the stove
 		_fire_fill.omni_range = room_radius * 1.7; _fire_fill.omni_attenuation = 0.8
 		_fire_fill.light_color = FIRE_COLOR; _fire_fill.shadow_enabled = false; _fire_fill.light_specular = 0.0
+		_fire_fill.light_volumetric_fog_energy = 0.0
 		_fade(_fire_fill)
 
 func _fade(light: Light3D) -> void:

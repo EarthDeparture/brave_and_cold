@@ -183,6 +183,23 @@ func apply_shelter(indoor: float) -> void:
 	env.ssao_enabled = Settings.ssao_enabled() and (k > 0.02 or Settings.ssao_outdoors())
 	env.ssao_light_affect = lerpf(0.05, 0.35, k)
 	env.ssao_intensity = lerpf(1.0, 1.7, k)
+	# W19h: dust in the air under a roof - the window light turns into shafts (TLD's rooms), the fire a faint haze.
+	# Volumetric fog only indoors: outdoors its froxel pass would cost for a haze the depth fog already gives.
+	var haze := Settings.interior_haze() and k > 0.25
+	env.volumetric_fog_enabled = haze
+	if haze:
+		var hd := 0.05   # A/B 0 / 0.03 / 0.12: 0.03 invisible, 0.12 fogged the rooms; +0.4-0.5 ms indoors (1080 Ti)
+		for a0: String in OS.get_cmdline_user_args():
+			if a0.begins_with("haze_d="): hd = float(a0.substr(7))
+		env.volumetric_fog_density = hd * k
+		env.volumetric_fog_albedo = Color(0.93, 0.90, 0.84)
+		env.volumetric_fog_anisotropy = 0.6   # forward scatter: shafts read looking toward the window
+		env.volumetric_fog_length = 22.0
+		env.volumetric_fog_detail_spread = 2.0
+		env.volumetric_fog_ambient_inject = 0.0
+		env.volumetric_fog_sky_affect = 0.0
+		env.volumetric_fog_emission_energy = 0.0
+		env.volumetric_fog_temporal_reprojection_enabled = true
 
 func to_dict() -> Dictionary:
 	return {"cloud_offset":[cloud_offset.x,cloud_offset.y]}

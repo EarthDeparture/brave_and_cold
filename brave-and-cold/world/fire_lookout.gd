@@ -92,6 +92,7 @@ func build(site_data: Dictionary, with_model: bool = true) -> void:
 		_window_fill.position = Vector3(0.0, DECK_Y + 2.1, 0.0)
 		_window_fill.light_color = Color(1.0, 0.72, 0.45); _window_fill.light_energy = 0.0
 		_window_fill.omni_range = 4.6; _window_fill.shadow_enabled = false
+		_window_fill.light_volumetric_fog_energy = 0.0
 		add_child(_window_fill)
 		if detail_enabled:
 			var panel:Node3D=(load("res://assets/route_detail/field_power_panel.glb") as PackedScene).instantiate()

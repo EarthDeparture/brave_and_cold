@@ -107,6 +107,8 @@ wool = nd.gaussian_filter(np.random.default_rng(7).normal(size=(RH, RW)), 1.0)
 wear = nd.gaussian_filter(np.random.default_rng(8).normal(size=(RH, RW)), 30)
 rug = rug * (1 + 0.08 * wool[..., None]) * (1 - 0.18 * np.clip(wear * 6, 0, 1)[..., None])
 rug = np.stack([nd.median_filter(rug[..., c], size=3) for c in range(3)], -1)
+rug = rug * 0.82 + lum(rug)[..., None] * 0.18   # worn and faded: fresh it read as a graphic print
+rug *= 1 - 0.15 * np.clip(nd.gaussian_filter(np.random.default_rng(9).normal(size=(RH, RW)), 12) * 8, 0, 1)[..., None]
 save(rug, 'rug_alb.png')
 
 (OUT / 'LICENSE_CC0.md').write_text("""# CC0 sources (ambientCG, https://ambientcg.com, CC0 1.0 Universal)

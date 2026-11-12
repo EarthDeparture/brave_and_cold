@@ -445,7 +445,7 @@ func _place_model(id: String, pos: Vector3, front: String) -> bool:
 
 
 ## Manifest buildings that are enterable (OutpostHQ); W19c adds the two field-hospital tents.
-const INTERIOR_IDS := ["hq", "hangar", "bar1", "med1", "med2", "mess"]
+const INTERIOR_IDS := ["hq", "hangar", "bar1", "bar2", "med1", "med2", "mess"]
 
 
 func _build_tower(pos: Vector3, front: String) -> bool:
@@ -523,7 +523,8 @@ func garrison_spots() -> Dictionary:
 		var pts: Array = {"hq": [Vector3(1.5, 0, -4.8), Vector3(-2.5, 0, 2.5), Vector3(-11.5, 0, -2.0), Vector3(10.6, 0, -3.2)],
 			"hangar": [Vector3(3.5, 0, -2.0), Vector3(-9.5, 0, 4.5)],
 			"bar1": [Vector3(-6.7, 0, -1.4), Vector3(4.8, 0, 0.6)],
-			"mess": [Vector3(-1.5, 0, -5.3), Vector3(-5.4, 0, 2.8)]}.get(bi.building_id, [])
+			"mess": [Vector3(-1.5, 0, -5.3), Vector3(-5.4, 0, 2.8)],
+			"bar2": [Vector3(-7.6, 0, -0.6), Vector3(7.4, 0, 0.4), Vector3(1.0, 0, 0.8)]}.get(bi.building_id, [])
 		for q: Vector3 in pts:
 			sl.append(bi.to_global(Vector3(q.x, fy, q.z)))
 	for sd: Array in [[150.0, 88.0], [180.0, 112.0], [172.0, 126.0], [396.0, 36.0], [388.0, 52.0], [54.0, 30.0]]:   # med lines, convoy, wreck
@@ -691,6 +692,29 @@ static func shared_material(slot: String) -> Material:
 			m.uv1_scale = Vector3(0.7, 0.7, 0.7)
 			m.albedo_color = Color(1.15, 1.05, 0.95)
 			m.roughness = 0.7
+		"Beam":   # W19h: exposed joists. Lit only from below by the room's bounce, which Godot has no term for:
+			# their undersides read near-black against the plaster (TLD's rafters are warm-lit). A grain-textured
+			# emission that OutpostHQ.update_light scales with the room ambient stands in for the bounce.
+			m.albedo_texture = load("res://assets/cc0/wood_warm_alb.png")
+			m.normal_enabled = true
+			m.normal_texture = load("res://assets/cc0/planks_nrm.png")
+			m.normal_scale = 0.5
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3(0.7, 0.7, 0.7)
+			m.albedo_color = Color(1.1, 1.0, 0.9)
+			m.roughness = 0.75
+			m.emission_enabled = true
+			m.emission_texture = load("res://assets/cc0/wood_warm_alb.png")
+			m.emission = Color(1.0, 0.85, 0.7)
+			m.emission_energy_multiplier = 0.0
+		"Felt":   # W19h: the rec room's ping-pong table top, worn dark green
+			m.albedo_texture = load("res://assets/cc0/plaster_alb.png")
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3(1.5, 1.5, 1.5)
+			m.albedo_color = Color(0.13, 0.27, 0.17)
+			m.roughness = 0.9
 		"Blue":   # W19g accents: tins, blankets, books, mugs
 			m.albedo_color = Color(0.2, 0.26, 0.36)   # wool / enamel blue (0.16,0.25,0.42 read as toy blue)
 			m.roughness = 0.75

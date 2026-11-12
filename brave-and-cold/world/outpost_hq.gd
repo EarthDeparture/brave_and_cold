@@ -50,6 +50,12 @@ const LOOT := {
 	"mess_range": [["cooking_pot", 1]],
 	"mess_line": [["beans", 1], ["empty_bottle", 2], ["clean_water", 1]],
 	"mess_cots": [["bandage", 2], ["sweater", 1]],
+	# W19h barracks B
+	"bar2_nco_desk": [["ammo_9mm", 6], ["matches", 1], ["flashlight", 1]],
+	"bar2_nco_locker": [["parka", 1], ["work_gloves", 1]],
+	"bar2_lockers": [["toque", 1], ["bandage", 2], ["rag", 2]],
+	"bar2_footlockers": [["jerky", 2], ["cordage", 2], ["matches", 1]],
+	"bar2_rec": [["cell_batteries", 2], ["beans", 1], ["empty_bottle", 2]],
 }
 var building_id := "hq"
 
@@ -112,7 +118,8 @@ func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
 	if bool(m.get("canvas", false)):
 		_canvas_glow = OmniLight3D.new()
 		add_child(_canvas_glow)
-		_canvas_glow.position = Vector3(0, fy + 1.3, 0)   # low: lights the deck and the canvas evenly (under the crown it painted a hot spot)
+		_canvas_glow.position = Vector3(0, fy + 1.3, 0)
+		_canvas_glow.light_volumetric_fog_energy = 0.0   # low: lights the deck and the canvas evenly (under the crown it painted a hot spot)
 		_canvas_glow.omni_range = maxf(hx, hz) * 2.0
 		_canvas_glow.omni_attenuation = 0.8
 		_canvas_glow.shadow_enabled = false
@@ -146,6 +153,7 @@ func _build_sun_gaps(m: Dictionary, fy: float) -> void:
 		sp.shadow_enabled = true; sp.shadow_blur = 1.6; sp.shadow_bias = 0.04
 		sp.light_specular = 0.1
 		sp.light_color = Color(0.86, 0.90, 1.0)
+		sp.light_volumetric_fog_energy = 0.9   # W19h: a shaft through the dust from the gap
 		sp.distance_fade_enabled = true; sp.distance_fade_begin = 60.0; sp.distance_fade_length = 15.0
 		_sun_gaps.append(sp)
 
@@ -161,6 +169,7 @@ func update_light(day: float, overcast: float, precip: float) -> void:
 		sp.visible = sp.light_energy > 0.02
 	var ac := probe.ambient_color * probe.ambient_color_energy   # the shells' inside faces take the same ambient
 	(Outpost.shared_material("TrimIn") as ShaderMaterial).set_shader_parameter("amb", Vector3(ac.r, ac.g, ac.b))
+	(Outpost.shared_material("Beam") as StandardMaterial3D).emission_energy_multiplier = probe.ambient_color_energy * 0.16   # W19h: bounce on the joists (0.55 glowed like light strips)
 	if bool(m.get("canvas", false)):
 		var cm := Outpost.shared_material("CanvasIn") as ShaderMaterial
 		cm.set_shader_parameter("amb", Vector3(ac.r, ac.g, ac.b))
@@ -510,6 +519,9 @@ func read(id: String) -> void:
 		return
 	if id == "triage_board":
 		world.reading.open("Field hospital • triage board", "GREEN — walking wounded, cold injuries → mess tent\nYELLOW — bites under 2 h → this tent, bay A\nRED — fever → decon line ONLY\nBLACK — tag, bag, burn pit behind the motor pool\n\nChalked over it, in a different hand: WE RAN OUT OF BLACK TAGS", world.player, world.hud)
+		return
+	if id == "bar2_log":
+		world.reading.open("Sgt. Kowalchuk's notebook", "Thu — Ruiz back from the motor pool, says the deuce won't start. Fuel's gelled. The CO is gone with the Beaver and the medical officer's list.\nFri — Hale has the fever. Okafor says six to ten hours. We tied him to his bunk with webbing.\nFri night — he got loose. Put him out the rec room door with the pool cue and stacked the mattresses on it. Nobody sleeps on that end.\nSat — heard the tower stairs ringing all night. They climb, slow, but they climb. Don't go up there thinking it's safe.\nSun — going for the lookout on the ridge. Long-range set. If anyone reads this: the stove draws fine, the damper's fixed.", world.player, world.hud)
 		return
 	if id == "mess_notice":
 		world.reading.open("Camp Northwind • mess notice board", "MESS — NOTICE\nHot meals 0600 / 1200 / 1800 until further notice.\nGREEN tags (cold injuries) bunk in here. Keep the heater fed. Keep the doors SHUT.\nRation the tins. The resupply flight is not coming.\n— Sgt. Pryce, cook\n\nPinned under it, a duty roster. Names crossed off one by one. At the bottom, in pencil:\nRuiz went out the kitchen door for the motor pool. We barred the front behind him.\nIf you can read this, the front isn't barred any more.", world.player, world.hud)
