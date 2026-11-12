@@ -101,13 +101,22 @@ static func apply_graphics(vp: Viewport) -> void:
 
 
 static func ssao_enabled() -> bool:
+	for arg: String in OS.get_cmdline_user_args():   # look-dev / perf A/B
+		if arg.begins_with("ssao="): return arg.substr(5) == "1"
 	return graphics != "performance"
 
 
+## W19b: outdoor SSAO is off in every preset (see AtmosphereRig.apply_shelter); `ssao_outdoors=1` for A/B.
+static func ssao_outdoors() -> bool:
+	return OS.get_cmdline_user_args().has("ssao_outdoors=1")
+
+
+## W19b: near crowns cast through the few-card far crown in every preset now: -3.5 to -3.9 ms in every view
+## (perf_gpu) for shadows an A/B on the trail, forest, hamlet and outpost could not tell apart (TLD shadows are soft).
 static func forest_shadow_proxies() -> bool:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("shadow_proxies="): return arg.substr(15) == "1"
-	return graphics == "performance"
+	return true
 
 
 ## P8: first-run preset from the GPU (Troy's PC ran Performance and saw the stripped look: no SSAO, no near tree
@@ -122,6 +131,6 @@ static func recommended_graphics(adapter: String) -> String:
 ## What each preset gives up (Options shows it under the picker).
 static func graphics_note(preset: String) -> String:
 	match preset:
-		"performance": return "Turns off ambient occlusion and near-tree shadows; FXAA instead of MSAA; 2048 sun shadows."
-		"quality": return "Everything on: MSAA 4x, ambient occlusion, soft high sun shadows."
-	return "Recommended: ambient occlusion and tree shadows on, 2048 sun shadows, MSAA 2x."
+		"performance": return "Turns off indoor ambient occlusion; FXAA instead of MSAA; low-soft 2048 sun shadows."
+		"quality": return "Everything on: MSAA 4x, indoor ambient occlusion, soft high sun shadows."
+	return "Recommended: indoor ambient occlusion, soft sun shadows, MSAA 2x."

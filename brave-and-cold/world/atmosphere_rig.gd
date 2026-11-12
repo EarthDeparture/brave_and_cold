@@ -176,6 +176,11 @@ func apply_shelter(indoor: float) -> void:
 	env.ambient_light_color = _base_ambient_color.lerp(Color(0.55,0.49,0.41),0.12*k)
 	# W8e: indoors the light is mostly fill/bounce, which ignores SSAO (light_affect .05) - rooms read flat with no
 	# contact shade under shelves, tables, beds. TLD interiors are heavy in the corners.
+	# W19b: SSAO only under a roof. Outdoors its cost is a whole extra normal/roughness pass over the forest
+	# (~5 ms of the trail's 31 at 1080p) for contact shade an A/B could not tell apart on snow; indoors it is what
+	# makes corners, shelves and beds read (TLD rooms are heavy in the corners). The pipelines are already built
+	# (the loading frames render with it on), so the switch at a doorway does not hitch.
+	env.ssao_enabled = Settings.ssao_enabled() and (k > 0.02 or Settings.ssao_outdoors())
 	env.ssao_light_affect = lerpf(0.05, 0.35, k)
 	env.ssao_intensity = lerpf(1.0, 1.7, k)
 
