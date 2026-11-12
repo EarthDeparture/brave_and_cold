@@ -1043,11 +1043,14 @@
     ]
    }
   ],
-  "triangles": 2804,
-  "budget": 4200,
+  "triangles": 4094,
+  "budget": 6000,
   "materials": [
+   "Blue",
+   "BottleG",
+   "CabSill",
    "Dark",
-   "Floor",
+   "Glass",
    "Ice",
    "Interior",
    "Lino",
@@ -1055,13 +1058,17 @@
    "Olive",
    "Paper",
    "PaperB",
-   "Radome",
+   "Red",
+   "Rug",
    "Snow",
+   "Steel",
    "Trim",
-   "White"
+   "White",
+   "Wood",
+   "Yellow"
   ],
-  "bytes": 213840,
-  "sha256": "15405e9bace208d1581cf9669c6ebe981b0ef476fb0d734b940b85e6f791850c"
+  "bytes": 306528,
+  "sha256": "f578f4c3993126506555510d40576a245126416f7334ffb878ad5f8b9972ffb3"
  },
  "garage": {
   "props": [
@@ -1397,23 +1404,30 @@
     ]
    }
   ],
-  "triangles": 2165,
+  "triangles": 2875,
   "budget": 6000,
   "materials": [
+   "Blue",
+   "BottleG",
    "CabSill",
    "Dark",
    "Floor",
+   "Glass",
    "Ice",
    "Interior",
    "Olive",
    "Paper",
    "PaperB",
+   "Red",
    "Snow",
+   "Steel",
    "Trim",
-   "White"
+   "White",
+   "Wood",
+   "Yellow"
   ],
-  "bytes": 166380,
-  "sha256": "66f18d4a6ccb61635cf4c4848aef4819908bd4a8abd0289d5cf2c28222b6b607"
+  "bytes": 219752,
+  "sha256": "5c19923ac10241a03f01725e0fa8f4f2907b844bd3c4d66cf74461fb7c24dcf4"
  },
  "bar2": {
   "props": [],
@@ -1747,28 +1761,32 @@
     ]
    }
   ],
-  "triangles": 3251,
+  "triangles": 4885,
   "budget": 6000,
   "materials": [
    "Blood",
+   "Blue",
+   "BottleG",
    "CabGlass",
    "CabSill",
    "Dark",
-   "Floor",
+   "Glass",
    "Ice",
    "Interior",
    "Lino",
    "Olive",
    "Paper",
    "PaperB",
+   "Red",
    "Snow",
    "Steel",
    "Trim",
    "White",
+   "Wood",
    "Yellow"
   ],
-  "bytes": 244084,
-  "sha256": "e415bbe7629049ef547d590e9fd0862274d2c523437d19194460f83d0c20de88"
+  "bytes": 350236,
+  "sha256": "83e6549f6775edd11459249c7326d64698399cb9852cdade3dbac6543696c242"
  },
  "med1": {
   "props": [],
@@ -2257,6 +2275,6 @@
   "generator": "tools/outpost/gen_outpost_buildings.py",
   "blender": "5.2.2 LTS",
   "license": "original project-authored",
-  "generator_sha256": "4564c50dcd18138f8206f4287ceb2bb32d7ee49cca24eca7da5b1367a3052cc2"
+  "generator_sha256": "e69d64c2bc549561abb5f1fe3dbcbbc55b2e2b568208868b5ec0036a71b12f0c"
  }
 }

@@ -122,6 +122,72 @@ func ceiling_at_world(eye: Vector3) -> float:
 	return INF
 
 
+# ------------------------------------------------------------------ W19g: infected climb the stair
+## The route up, in tower-local space: stair foot, each flight's ends via the landings, the top landing, the rail gap,
+## through the cab door. Infected that follow it are slow on the treads (CLIMB_SPEED) - the cab is no safe room.
+const CLIMB_SPEED := 0.55
+static var WP: Array = _climb_wp()
+
+
+## Foot, then per flight: its bottom tread, its top tread, the landing, across to the next lane; then the top
+## landing, the rail gap, through the cab door. Points sit on the real treads (a straight foot-to-landing line
+## lifted off the flight and the walker dithered at its top).
+static func _climb_wp() -> Array:
+	var lanes := [5.0, 6.1]
+	var rise := 9.1 / 4.0
+	var out: Array = [Vector3(5.0, 0.0, 3.4)]
+	for f in 4:
+		var zb := 1.9 if f % 2 == 0 else -1.9
+		var lz := -2.5 if f % 2 == 0 else 2.5
+		out.append(Vector3(lanes[f % 2], f * rise, zb))
+		out.append(Vector3(lanes[f % 2], (f + 1) * rise, -zb))
+		out.append(Vector3(lanes[f % 2], (f + 1) * rise, lz))
+		if f < 3: out.append(Vector3(lanes[(f + 1) % 2], (f + 1) * rise, lz))
+	out.append_array([Vector3(4.6, 9.1, 2.5), Vector3(3.7, 9.1, 2.0), Vector3(2.4, 9.1, 2.0), Vector3(0.6, 9.1, 0.6)])
+	return out
+
+
+static func _seg_d(p: Vector3, a: Vector3, b: Vector3) -> float:
+	var ab := b - a
+	var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+	var d := p - (a + ab * t)
+	return Vector2(d.x, d.z).length() + absf(d.y) * 2.0   # height counts double: the flights stack 4.5 m apart
+
+
+func _up_local(l: Vector3) -> bool:
+	return l.y > 0.6 and not is_nan(_floor_local(Vector2(l.x, l.z), l.y))
+
+
+## Next point for a walker at `wpos` heading for `goal`, or Vector3.INF when the tower has nothing to say (both on
+## the ground, or far away). Up or down the polyline; straight at the goal once on the same deck.
+func route_climb(wpos: Vector3, goal: Vector3) -> Vector3:
+	var zl := to_local(wpos)
+	var tl := to_local(goal)
+	var z_up := _up_local(zl)
+	var t_up := _up_local(tl)
+	if not z_up and not t_up: return Vector3.INF
+	if Vector2(zl.x, zl.z).length() > 40.0: return Vector3.INF
+	var top := _ft - 0.4
+	var z_cab := _cab.has_point(Vector2(zl.x, zl.z)) and zl.y > top
+	var t_cab := _cab.has_point(Vector2(tl.x, tl.z)) and tl.y > top
+	if z_up and t_up and zl.y > top and tl.y > top and z_cab == t_cab: return goal
+	var bk := 0
+	var bd := INF
+	for k in WP.size() - 1:
+		var d := _seg_d(zl, WP[k], WP[k + 1])
+		if d < bd: bd = d; bk = k
+	var nxt := 0
+	if t_up and (not z_up or tl.y > zl.y - 0.3):   # going up
+		if not z_up and bk == 0 and _seg_d(Vector3(zl.x, 0.0, zl.z), WP[0], WP[1]) > 0.8: return to_global(WP[0])   # off the foot line: to the foot first
+		nxt = bk + 1
+		if (zl - (WP[nxt] as Vector3)).length() < 0.65: nxt = mini(nxt + 1, WP.size() - 1)
+	else:   # coming down after a goal below
+		nxt = bk
+		if (zl - (WP[nxt] as Vector3)).length() < 0.65: nxt -= 1
+		if nxt < 0: return Vector3.INF
+	return to_global(WP[nxt])
+
+
 ## Is a foot point up on the tower (stair, catwalk, cab)? The plinth tile lets the player pass over it then.
 func foot_up(foot: Vector3) -> bool:
 	return not is_nan(floor_at_world(foot)) and to_local(foot).y > 1.2

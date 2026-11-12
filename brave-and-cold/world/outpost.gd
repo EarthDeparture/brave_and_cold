@@ -681,6 +681,27 @@ static func shared_material(slot: String) -> Material:
 			m.uv1_scale = Vector3(0.9, 0.9, 0.9)
 			m.albedo_color = Color(0.34, 0.37, 0.28)
 			m.roughness = 0.8
+		"Wood":   # W19g: warm varnished pine - benches, tables, footlockers, exposed joists (TLD rooms are warm wood)
+			m.albedo_texture = load("res://assets/cc0/wood_warm_alb.png")
+			m.normal_enabled = true
+			m.normal_texture = load("res://assets/cc0/planks_nrm.png")
+			m.normal_scale = 0.5
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3(0.7, 0.7, 0.7)
+			m.albedo_color = Color(1.15, 1.05, 0.95)
+			m.roughness = 0.7
+		"Blue":   # W19g accents: tins, blankets, books, mugs
+			m.albedo_color = Color(0.2, 0.26, 0.36)   # wool / enamel blue (0.16,0.25,0.42 read as toy blue)
+			m.roughness = 0.75
+		"BottleG":   # dark green bottle glass
+			m.albedo_color = Color(0.08, 0.17, 0.11)
+			m.roughness = 0.15
+			m.metallic_specular = 0.7
+		"Rug":   # W19g: trade-blanket rug (procedural), UV-mapped
+			m.albedo_texture = load("res://assets/cc0/rug_alb.png")
+			m.roughness = 0.97
+			m.metallic_specular = 0.1
 		"Lino":   # W19f: 30 cm vinyl tiles, oatmeal with dark accent tiles, chip mottle, scuffs (offices, mess, cab)
 			m.albedo_texture = load("res://assets/cc0/lino_alb.png")
 			m.normal_enabled = true

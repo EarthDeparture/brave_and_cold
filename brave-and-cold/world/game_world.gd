@@ -233,6 +233,7 @@ func _sub_progress(a: float, b: float, text: String) -> Callable:
 
 
 func _ready() -> void:
+	Zombie.climbers.clear()   # W19g: static, one world at a time
 	Settings.load_all()
 	var opts := _args()
 	environment_detail_enabled = opts.get("detail","winter") != "baseline" and opts.get("atmosphere","winter") != "baseline"
@@ -521,6 +522,7 @@ func _ready() -> void:
 		player.walk_ribbons.append_array(outpost.ribbons)
 		if outpost.tower != null:   # W19d: the control tower is walked like the lookout (stair, catwalk, cab)
 			player.spatial_structures.append(outpost.tower)
+			Zombie.climbers.append(outpost.tower)   # W19g: the infected climb its stair too (no safe room in the cab)
 			outpost.tower.build_stock(self, (sv.get("outpost_tower", {}) as Dictionary) if loading else {})
 			for tb: OutpostBlock in outpost.blocks:
 				if tb.pass_over != null: tb.player_ref = player
@@ -862,6 +864,7 @@ func _build_fire_lookout(opts: Dictionary) -> void:
 		understory.prune_polyline(fire_lookout.site.path.points_world_xyz, 2.0)
 	if fire_lookout.access_ribbon!=null:player.walk_ribbons.append(fire_lookout.access_ribbon)
 	player.spatial_structures.append(fire_lookout)
+	Zombie.climbers.append(fire_lookout)   # W19g: its 10 flights are climbable for the infected (door bashed at the top)
 	fire_lookout.event.connect(_on_opening_event)
 	if route_detail_enabled:
 		var path:Array=parsed.get("route",[])

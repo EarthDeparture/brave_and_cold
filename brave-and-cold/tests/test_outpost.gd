@@ -376,6 +376,78 @@ func run() -> void:
 		check(is_nan(tow.floor_at_world(tow.to_global(Vector3(6.1, 0.0, -1.0)))), "under the upper flights is just ground")
 		var base_blocks_tw := o.blocks.filter(func(bb: OutpostBlock) -> bool: return bb.pass_over == tow)
 		check(base_blocks_tw.size() >= 1, "the plinth stays solid at ground level")
+	# ---- W19g: the infected follow the stair up to the cab (it was a perfect safe room)
+	if tow != null:
+		check(Zombie.climbers.has(tow), "the tower is a climber structure for the infected")
+		var zp := tow.to_global(Vector3(9.0, 0.0, 6.0)); zp.y = t.data.get_height(zp)
+		var cab_goal := tow.to_global(Vector3(0.0, 9.1, 0.0))
+		var maxy := -INF
+		for k in 3000:
+			var rt: Vector3 = tow.route_climb(zp, cab_goal)
+			var tg: Vector3 = cab_goal if rt == Vector3.INF else rt
+			var stp := Vector2(tg.x - zp.x, tg.z - zp.z).limit_length(0.06)
+			var np := Vector3(zp.x + stp.x, zp.y, zp.z + stp.y)
+			var qq: Vector2 = tow.resolve_at(np, zp, 0.4)
+			np = Vector3(qq.x, zp.y, qq.y)
+			var fh: float = tow.floor_at_world(np)
+			np.y = fh if not is_nan(fh) else t.data.get_height(np)
+			zp = np
+			maxy = maxf(maxy, tow.to_local(zp).y)
+			if tow.contains_room(zp + Vector3(0, 1.6, 0)): break
+		check(tow.contains_room(zp + Vector3(0, 1.6, 0)), "a walker routed by the tower gets from the ground into the cab (top %.1f m, at %s)" % [maxy, str(tow.to_local(zp))])
+		var down := tow.to_global(Vector3(8.0, 0.0, 6.0)); down.y = t.data.get_height(down)
+		var zq2 := zp
+		for k in 3000:
+			var rt2: Vector3 = tow.route_climb(zq2, down)
+			if rt2 == Vector3.INF: break
+			var st2 := Vector2(rt2.x - zq2.x, rt2.z - zq2.z).limit_length(0.06)
+			var np2 := Vector3(zq2.x + st2.x, zq2.y, zq2.z + st2.y)
+			var q3: Vector2 = tow.resolve_at(np2, zq2, 0.4)
+			np2 = Vector3(q3.x, zq2.y, q3.y)
+			var fh2: float = tow.floor_at_world(np2)
+			np2.y = fh2 if not is_nan(fh2) else t.data.get_height(np2)
+			zq2 = np2
+		check(tow.to_local(zq2).y < 0.8, "and back down to the ground after a goal below (%.1f m)" % tow.to_local(zq2).y)
+		# a real infected (Zombie._tick, its own _move) chasing a player who hid in the cab
+		var pp0: Vector3 = w.player.position
+		w.player.position = tow.to_global(Vector3(0.0, 9.1, 0.0))
+		var zs: Vector3 = tow.to_global(Vector3(8.0, 0.0, 5.0)); zs.y = t.data.get_height(zs)
+		var zc: Zombie = w.pop.acquire(zs, -1, 0)
+		var zmax := -INF
+		if zc != null:
+			zc.global_position = zs
+			zc._set_state(Zombie.State.CHASE)
+			for k in 2400:   # 120 s at 20 Hz
+				zc.awareness = 1.0; zc._last_seen_t = 0.0
+				zc._tick(0.05)
+				zmax = maxf(zmax, tow.to_local(zc.global_position).y)
+				if tow.to_local(zc.global_position).y > 8.8: break
+		check(zc != null and zmax > 8.8, "an infected chasing a player in the cab climbs the stair (reached %.1f m)" % zmax)
+		if zc != null: w.pop.park(zc)
+		w.player.position = pp0
+	var flo: FireLookout = w.fire_lookout
+	if flo != null:
+		check(Zombie.climbers.has(flo), "the fire lookout is a climber structure too")
+		var was_open: bool = flo.door_open
+		flo.door_open = true
+		var piv_y: float = flo._door_pivot.rotation.y
+		flo._door_pivot.rotation.y = deg_to_rad(105)   # swung open (toggle_door tweens it over frames)
+		var lp := flo.to_global(Vector3(8.0, 0.0, 7.0)); lp.y = t.data.get_height(lp)
+		var room_goal := flo.to_global(Vector3(0.0, FireLookout.DECK_Y, 0.0))
+		for k in 6000:
+			var rl: Vector3 = flo.route_climb(lp, room_goal)
+			var tgl: Vector3 = room_goal if rl == Vector3.INF else rl
+			var sl := Vector2(tgl.x - lp.x, tgl.z - lp.z).limit_length(0.06)
+			var nl := Vector3(lp.x + sl.x, lp.y, lp.z + sl.y)
+			var ql: Vector2 = flo.resolve_at(nl, lp, 0.3)
+			nl = Vector3(ql.x, lp.y, ql.y)
+			var fl: float = flo.floor_at_world(nl)
+			nl.y = fl if not is_nan(fl) else t.data.get_height(nl)
+			lp = nl
+			if flo.contains_room(lp + Vector3(0, 1.6, 0)): break
+		check(flo.contains_room(lp + Vector3(0, 1.6, 0)), "a walker climbs the lookout's 10 flights into the cabin (at %s)" % str(flo.to_local(lp)))
+		flo.door_open = was_open
+		flo._door_pivot.rotation.y = piv_y
 	# ---- W19c: field-hospital tents are enterable through the tied-back flap, solid elsewhere, stocked
 	for tid: String in ["med1", "med2"]:
 		var tb: OutpostHQ = null

@@ -75,6 +75,9 @@ static var _mats: Array[StandardMaterial3D] = []     # shared tints (batching) i
 static var _scw_frame := -1
 static var _scw_val = null
 static var _scw_any = null
+static var climbers: Array = []   # W19g: height-aware structures infected can climb (OutpostTower.route_climb)
+var _climb: Node3D = null          # the one it is on right now
+var _bash_t := 0.0
 const AI_EVERY_NEAR := 2                              # 20-60 m: brain+move every 2nd frame
 const AI_EVERY_FAR := 6                               # > 60 m: every 6th frame
 const GROUND_GAIT_M:=20.0 # precise sole contact where encounter detail is visible
@@ -679,6 +682,24 @@ func _tick(delta: float) -> void:
 				_target = Vector3(rp.x, _target.y, rp.z)
 			if _last_seen_t > 8.0 and cb == null:
 				_set_state(State.INVESTIGATE)
+	if not climbers.is_empty() and state in [State.CHASE, State.INVESTIGATE]:   # W19g: up (or down) the tower stair
+		var goal: Vector3 = pp if state == State.CHASE else _target
+		for cs in climbers:
+			var rp3: Vector3 = cs.route_climb(global_position, goal)
+			if rp3 != Vector3.INF:
+				_target = rp3
+				break
+		# at the lookout's shut cabin door with the player inside: bash it (boards first), like a cabin breach
+		if _climb != null and _climb.has_method("bash_door") and not _climb.door_open and state == State.CHASE:
+			var dw: Vector3 = _climb.door_world_pos()
+			if Vector2(dw.x - global_position.x, dw.z - global_position.z).length() < 1.4 and absf(dw.y - 1.15 - global_position.y) < 1.0:
+				want = 0.0
+				_face(dw, delta, 6.0)
+				_bash_t -= delta
+				if _bash_t <= 0.0:
+					_bash_t = 1.3
+					_climb.bash_door(14.0 if kind == Kind.HEAVY else 7.0)
+					if _bus != null: _bus.emit_noise(dw, 18.0, self)   # the banging carries: more come
 	if _attack_windup>=0:
 		_attack_windup-=delta
 		if _attack_windup<=0:
@@ -814,6 +835,16 @@ func _move(want: float, delta: float) -> void:
 			if absf(cbn.position.x - pos.x) < 9.6 and absf(cbn.position.z - pos.z) < 9.6:
 				_near_cabins.append(cbn)
 	var mult := _mcache * _cold_mult() * (0.35 if crawling else 1.0) * (0.9 if kind == Kind.HEAVY else 1.0)
+	_climb = null
+	var ch := NAN
+	for cs in climbers:
+		if absf(cs.global_position.x - pos.x) > 12.0 or absf(cs.global_position.z - pos.z) > 12.0: continue   # cheap: most are nowhere near
+		ch = cs.floor_at_world(pos)
+		if not is_nan(ch) and (pos.y - cs.global_position.y > 0.6 or cs.speed_mult_at(pos) < 1.0):
+			_climb = cs
+			mult *= cs.CLIMB_SPEED if cs.speed_mult_at(pos) < 1.0 else 1.0
+			break
+		ch = NAN
 	speed_now = lerpf(speed_now, want * mult, minf(1.0, delta * 5.0))
 	if v3 and speed_now > 0.03:
 		# a walker does not swing round on its planted boots: facing well away from where it wants to go, it slows
@@ -833,9 +864,15 @@ func _move(want: float, delta: float) -> void:
 			var q := forest.resolve_trunks(np.x, np.z, 0.35)
 			np.x = q.x
 			np.z = q.y
+		if _climb != null:
+			var qc: Vector2 = _climb.resolve_at(np, pos, 0.3)   # the lookout's door is a player-width gap
+			np.x = qc.x
+			np.z = qc.y
 		for cb in _near_cabins:
 			if absf(cb.position.x - np.x) > 9.0 or absf(cb.position.z - np.z) > 9.0:
 				continue
+			if _climb != null and cb.get("pass_over") == _climb and _climb.foot_up(pos):
+				continue   # up on the tower: the plinth tile is below it
 			var q2: Vector2 = cb.resolve(np.x, np.z, 0.4)
 			np.x = q2.x
 			np.z = q2.y
@@ -843,7 +880,11 @@ func _move(want: float, delta: float) -> void:
 		np.x=road_q.x;np.z=road_q.y
 		pos = np
 	var h: float = _hcache
+	if _climb != null:
+		var hc: float = _climb.floor_at_world(Vector3(pos.x, global_position.y, pos.z))
+		if not is_nan(hc): h = hc
 	for cb2 in _near_cabins:
+		if _climb != null and not is_nan(h) and h > _hcache + 0.6: break
 		if absf(cb2.position.x - pos.x) < 9.0 and absf(cb2.position.z - pos.z) < 9.0:
 			var fh: float = cb2.floor_at(pos.x, pos.z, _hcache)
 			if not is_nan(fh):

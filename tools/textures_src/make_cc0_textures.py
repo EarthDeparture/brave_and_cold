@@ -86,10 +86,34 @@ h = seam.astype(np.float32) * -1.0; h = nd.gaussian_filter(h, 1.0, mode='wrap') 
 gy, gx = np.gradient(h); n3 = np.stack([-gx * 3, -gy * 3, np.ones_like(h)], -1); n3 /= np.linalg.norm(n3, axis=-1, keepdims=True)
 save(n3 * 0.5 + 0.5, 'lino_nrm.png')
 
+# W19g warm wood (benches, tables, footlockers, joists): the same planks, varnish kept, warmer and lighter
+w2 = paint(load('WoodFloor043', 'Color'), 512, med=5, keep=0.7, big=12)
+g2 = lum(w2)[..., None]; w2 = (w2 * 0.8 + g2 * 0.2) * np.array([1.08, 0.96, 0.82])
+save(w2, 'wood_warm_alb.png')
+
+# W19g rug (TLD's lodges): procedural Navajo-style trade blanket rug, red field, cream + navy stepped diamond, wool noise
+RW, RH = 512, 768
+yy, xx = np.mgrid[0:RH, 0:RW].astype(np.float32)
+u = np.abs(xx / RW - 0.5) * 2; v = np.abs(yy / RH - 0.5) * 2
+red = np.array([0.50, 0.11, 0.07]); cream = np.array([0.80, 0.72, 0.56]); navy = np.array([0.12, 0.14, 0.24]); blk = np.array([0.09, 0.06, 0.05])
+rug = np.zeros((RH, RW, 3), np.float32) + red
+edge = np.maximum(u, v)
+for lo, hi, c in ((0.94, 1.01, blk), (0.88, 0.94, cream), (0.84, 0.88, navy), (0.80, 0.84, cream)):
+    m = (edge >= lo) & (edge < hi); rug[m] = c
+d = np.floor((u * 0.62 + v * 0.38) * 10) / 10   # stepped diamond rings
+for lo, hi, c in ((0.0, 0.12, navy), (0.12, 0.2, cream), (0.2, 0.3, blk), (0.3, 0.4, cream), (0.4, 0.5, navy)):
+    m = (d >= lo) & (d < hi) & (edge < 0.78); rug[m] = c
+wool = nd.gaussian_filter(np.random.default_rng(7).normal(size=(RH, RW)), 1.0)
+wear = nd.gaussian_filter(np.random.default_rng(8).normal(size=(RH, RW)), 30)
+rug = rug * (1 + 0.08 * wool[..., None]) * (1 - 0.18 * np.clip(wear * 6, 0, 1)[..., None])
+rug = np.stack([nd.median_filter(rug[..., c], size=3) for c in range(3)], -1)
+save(rug, 'rug_alb.png')
+
 (OUT / 'LICENSE_CC0.md').write_text("""# CC0 sources (ambientCG, https://ambientcg.com, CC0 1.0 Universal)
 Processed (painterly filter, recolour, resize) by tools/textures_src/make_cc0_textures.py.
 - plaster_* <- PaintedPlaster017
 - paint_worn_* <- PaintedMetal006
-- planks_* <- WoodFloor043
+- planks_*, wood_warm_alb <- WoodFloor043
+- rug_alb <- procedural (no source)
 - lino_* <- procedural tiles, chip mottle from Concrete048
 """)

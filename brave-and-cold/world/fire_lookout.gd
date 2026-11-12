@@ -546,6 +546,60 @@ func _build_door() -> void:
 		if leaf != null:leaf.reparent(_door_pivot,true)
 	_door_planks=Node3D.new();_door_planks.name="LookoutDoorBoards";add_child(_door_planks)
 
+# ------------------------------------------------------------------ W19g: the infected climb the lookout too
+## 10 switchback flights to 21 m: a long slow climb (CLIMB_SPEED), then the cabin door - which they bash like a
+## cabin's (boards first). Same route API as OutpostTower: Zombie.climbers.
+const CLIMB_SPEED := 0.5
+static var _wp: Array = []
+
+
+static func climb_waypoints() -> Array:
+	if not _wp.is_empty(): return _wp
+	_wp = [Vector3(4.45, 0.0, 3.0)]
+	for f in FLIGHT_COUNT:   # on the real treads: bottom, top, landing, across (see OutpostTower._climb_wp)
+		var zb := 1.7 if f % 2 == 0 else -1.7
+		var lz := -2.2 if f % 2 == 0 else 2.2
+		_wp.append(Vector3(STAIR_LANES[f % 2], f * FLIGHT_RISE, zb))
+		_wp.append(Vector3(STAIR_LANES[f % 2], (f + 1) * FLIGHT_RISE, -zb))
+		_wp.append(Vector3(STAIR_LANES[f % 2], (f + 1) * FLIGHT_RISE, lz))
+		if f < FLIGHT_COUNT - 1: _wp.append(Vector3(STAIR_LANES[(f + 1) % 2], (f + 1) * FLIGHT_RISE, lz))
+	_wp.append_array([Vector3(4.2, DECK_Y, 2.5), Vector3(2.6, DECK_Y, 2.75), Vector3(0.0, DECK_Y, 2.75), Vector3(0.0, DECK_Y, 1.2)])
+	return _wp
+
+
+func foot_up(foot: Vector3) -> bool:
+	return not is_nan(floor_at_world(foot)) and to_local(foot).y > 1.2
+
+
+func route_climb(wpos: Vector3, goal: Vector3) -> Vector3:
+	var zl := to_local(wpos)
+	var tl := to_local(goal)
+	var z_up := zl.y > 0.6 and not is_nan(_floor_local(Vector2(zl.x, zl.z), zl.y))
+	var t_up := tl.y > 0.6 and not is_nan(_floor_local(Vector2(tl.x, tl.z), tl.y))
+	if not z_up and not t_up: return Vector3.INF
+	if Vector2(zl.x, zl.z).length() > 45.0: return Vector3.INF
+	var top := DECK_Y - 0.4
+	var z_in := ROOM.has_point(Vector2(zl.x, zl.z)) and zl.y > top
+	var t_in := ROOM.has_point(Vector2(tl.x, tl.z)) and tl.y > top
+	if z_up and t_up and zl.y > top and tl.y > top and z_in == t_in: return goal
+	var wp := climb_waypoints()
+	var bk := 0
+	var bd := INF
+	for k in wp.size() - 1:
+		var d := OutpostTower._seg_d(zl, wp[k], wp[k + 1])
+		if d < bd: bd = d; bk = k
+	var nxt := 0
+	if t_up and (not z_up or tl.y > zl.y - 0.3):
+		if not z_up and bk == 0 and OutpostTower._seg_d(Vector3(zl.x, 0.0, zl.z), wp[0], wp[1]) > 0.8: return to_global(wp[0])
+		nxt = bk + 1
+		if (zl - (wp[nxt] as Vector3)).length() < 0.65: nxt = mini(nxt + 1, wp.size() - 1)
+	else:
+		nxt = bk
+		if (zl - (wp[nxt] as Vector3)).length() < 0.65: nxt -= 1
+		if nxt < 0: return Vector3.INF
+	return to_global(wp[nxt])
+
+
 func door_world_pos() -> Vector3:
 	return to_global(Vector3(0,DECK_Y+1.15,2.19))
 
