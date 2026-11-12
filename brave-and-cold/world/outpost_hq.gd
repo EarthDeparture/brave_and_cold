@@ -39,6 +39,11 @@ const LOOT := {
 	"locker_b": [["work_gloves", 1], ["rag", 2], ["matches", 1]],
 	"locker_c": [["bandage", 2], ["beans", 1]],
 	"footlockers": [["jerky", 2], ["matches", 1], ["cordage", 2]],
+	# W19c field hospital: the medicine that matters is here, not in the town (PZ: the hospital is the prize)
+	"ward_crates": [["bandage", 4], ["antiseptic", 2], ["rag", 3]],
+	"ward_desk": [["antibiotics", 1], ["matches", 1]],
+	"or_cabinet": [["antiseptic", 2], ["antibiotics", 2], ["bandage", 2]],
+	"or_trolley": [["sewing_kit", 1], ["rag", 2]],
 }
 var building_id := "hq"
 
@@ -70,7 +75,7 @@ func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
 	probe = ReflectionProbe.new()
 	probe.name = "InteriorAmbient"
 	probe.interior = true
-	var ch := float(m.get("ceiling_y", 3.1)) - fy
+	var ch := float(m.get("probe_top", m.get("ceiling_y", 3.1))) - fy   # W19c: under a curved roof the box stops low (the canvas takes its own ambient)
 	# the box must hold the inner wall faces (0.2 m in from the shell) with a hard edge: 0.45 short of the walls and
 	# the default 1 m blend left every wall in a smeared mix of sky and interior ambient
 	probe.size = Vector3(hx * 2.0 - 0.2, ch + 0.12, hz * 2.0 - 0.2)   # floor to just past the ceiling
@@ -98,6 +103,16 @@ func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
 	interior.fill_energy = 0.8
 	interior.build(openings, Vector3(0, fy + 1.3, 0), float(m.get("light_radius", 6.0)), stove.fire if stove != null else null, stove.position if stove != null else Vector3.INF, 2)
 	_build_sun_gaps(m, fy)
+	if bool(m.get("canvas", false)):
+		_canvas_glow = OmniLight3D.new()
+		add_child(_canvas_glow)
+		_canvas_glow.position = Vector3(0, fy + 1.3, 0)   # low: lights the deck and the canvas evenly (under the crown it painted a hot spot)
+		_canvas_glow.omni_range = maxf(hx, hz) * 2.0
+		_canvas_glow.omni_attenuation = 0.8
+		_canvas_glow.shadow_enabled = false
+		_canvas_glow.light_specular = 0.0
+		_canvas_glow.light_color = Color(1.0, 0.86, 0.66)
+		_canvas_glow.distance_fade_enabled = true; _canvas_glow.distance_fade_begin = 50.0; _canvas_glow.distance_fade_length = 10.0
 	# W18 O7: the room fill is a bounce stand-in for a long hall, not a lamp: its short range (1.6 x radius) cut off
 	# inside the hall and drew a hot spot on the ceiling over the centre. A gentle 1/d^0.6 falloff reaching past
 	# the far ends keeps the bounce even; window pools and the door gaps carry the contrast.
@@ -108,6 +123,7 @@ func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
 
 
 var _sun_gaps: Array[SpotLight3D] = []
+var _canvas_glow: OmniLight3D   # W19c: daylight through tent canvas lights the floor (soft, warm, shadowless)
 
 
 ## W18 O7: daylight through openings that are not windows (the hangar's door gap, a torn sheet): shadowed spots
@@ -139,6 +155,14 @@ func update_light(day: float, overcast: float, precip: float) -> void:
 		sp.visible = sp.light_energy > 0.02
 	var ac := probe.ambient_color * probe.ambient_color_energy   # the shells' inside faces take the same ambient
 	(Outpost.shared_material("TrimIn") as ShaderMaterial).set_shader_parameter("amb", Vector3(ac.r, ac.g, ac.b))
+	if bool(m.get("canvas", false)):
+		var cm := Outpost.shared_material("CanvasIn") as ShaderMaterial
+		cm.set_shader_parameter("amb", Vector3(ac.r, ac.g, ac.b))
+		var tk := 0.40 * day * day * (1.0 - 0.45 * overcast) * (1.0 - 0.3 * precip)   # day^2: no glow from moonlight
+		cm.set_shader_parameter("trans", Vector3(1.0, 0.86, 0.66) * tk)
+		if _canvas_glow != null:
+			_canvas_glow.light_energy = 2.2 * tk
+			_canvas_glow.visible = tk > 0.01
 
 
 ## Doors: leaves of weathered steel on hinges at the gap edge; the front pair splits down the middle.
@@ -460,6 +484,12 @@ func actions() -> Array:
 func read(id: String) -> void:
 	var title := "Camp Northwind • operations log" if id == "ops_log" else "Camp Northwind • wall map"
 	var txt := ""
+	if id == "ward_chart":
+		world.reading.open("Field hospital • ward chart", "BED 1  Pte. Mills — bite, L forearm. Fever 39.8. Restrained 0300.\nBED 2  Civ. (female, ~40) — bite, shoulder. Moved to decon.\nBED 3  — empty —\nBED 4  Cpl. Danny Ruiz — exposure only. Fit to return.\nBED 5  Civ. (child) — no bite found. Evacuated with the CO?\nBED 6  Pte. Hale — blank.\n\nOKAFOR: Fever then 6–10 h of nothing, then they get up. Do NOT let them sleep unrestrained. Keep the antibiotics for wounds — they do nothing for this.", world.player, world.hud)
+		return
+	if id == "triage_board":
+		world.reading.open("Field hospital • triage board", "GREEN — walking wounded, cold injuries → mess tent\nYELLOW — bites under 2 h → this tent, bay A\nRED — fever → decon line ONLY\nBLACK — tag, bag, burn pit behind the motor pool\n\nChalked over it, in a different hand: WE RAN OUT OF BLACK TAGS", world.player, world.hud)
+		return
 	if id == "bunk_letter":
 		title = "A letter tucked under a pillow"
 		txt = "Mum —\n\nThey have us flying people out of the town tomorrow. Nobody will say what it is. Okafor says it's a fever that makes them violent and that we are to keep them in the white tents and not let them bite. I am fine. It is cold and the stove in our hut smokes but Danny fixed the damper.\n\nIf the post stops, don't worry. The radar boys say the lookout up on the ridge has a long-range set. If the lines go down I'll get word out that way.\n\nYour loving son,\nPte. R. Hale"

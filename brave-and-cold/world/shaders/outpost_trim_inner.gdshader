@@ -13,6 +13,7 @@ uniform sampler2D nrm : hint_normal, filter_linear_mipmap_anisotropic;
 uniform float stripe_keep = 0.38;
 uniform float tone = 0.72;
 uniform vec3 amb = vec3(0.11, 0.12, 0.13);
+uniform vec3 trans = vec3(0.0);   // W19c tent canvas: daylight diffusing through the fabric (warm glow, no sun shadows)
 varying float wy;
 void vertex() { wy = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y - MODEL_MATRIX[3].y; }
 void fragment() {
@@ -22,7 +23,7 @@ void fragment() {
 	ALBEDO = mix(m, a, stripe_keep) * tone * grime;
 	NORMAL_MAP = texture(nrm, UV, 1.2).rgb;
 	NORMAL_MAP_DEPTH = 0.22;
-	EMISSION = ALBEDO * amb;
+	EMISSION = ALBEDO * amb + ALBEDO * trans;
 	ROUGHNESS = 0.96;
 	SPECULAR = 0.18;
 }

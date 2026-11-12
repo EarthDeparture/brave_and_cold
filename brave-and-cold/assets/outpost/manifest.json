@@ -997,27 +997,372 @@
  },
  "med1": {
   "props": [],
-  "solids": [],
-  "triangles": 258,
-  "budget": 900,
-  "materials": [
-   "Snow",
-   "Trim"
+  "solids": [
+   [
+    -3.6,
+    -6.4,
+    0.8,
+    2.0
+   ],
+   [
+    2.8,
+    -6.4,
+    0.8,
+    2.0
+   ],
+   [
+    -3.6,
+    -4.0,
+    0.8,
+    2.0
+   ],
+   [
+    3.0,
+    -4.0,
+    0.45,
+    2.0
+   ],
+   [
+    -3.6,
+    -1.6,
+    0.8,
+    2.0
+   ],
+   [
+    2.8,
+    -1.6,
+    0.8,
+    2.0
+   ],
+   [
+    -3.6,
+    0.8,
+    0.8,
+    2.0
+   ],
+   [
+    2.8,
+    0.8,
+    0.8,
+    2.0
+   ],
+   [
+    1.9,
+    4.85,
+    1.4,
+    0.7
+   ],
+   [
+    -3.65,
+    5.3,
+    0.9,
+    0.6
+   ],
+   [
+    -2.4,
+    5.65,
+    0.6,
+    0.5
+   ],
+   [
+    -0.3,
+    -6.55,
+    0.6,
+    0.5
+   ]
   ],
-  "bytes": 19648,
-  "sha256": "61eecef95738569fe6f77c61cc2af9f660ee203e7245eb993fe13c8dc4ccf512"
+  "floor_y": 0.22,
+  "ceiling_y": 3.4,
+  "probe_top": 1.45,
+  "half": [
+   4.0,
+   6.85
+  ],
+  "walls": [
+   [
+    -6.0,
+    -7.0,
+    2.0,
+    14.0
+   ],
+   [
+    4.0,
+    -7.0,
+    2.0,
+    14.0
+   ],
+   [
+    -6.0,
+    -7.15,
+    12.0,
+    0.3
+   ],
+   [
+    -6.0,
+    6.85,
+    5.1,
+    0.3
+   ],
+   [
+    0.3,
+    6.85,
+    5.7,
+    0.3
+   ]
+  ],
+  "windows": [],
+  "doors": {
+   "flap": [
+    -0.3,
+    7.0,
+    1.2,
+    0,
+    "the tent flap",
+    true
+   ]
+  },
+  "rooms": {
+   "tent": [
+    -4.0,
+    -7.0,
+    8.0,
+    14.0
+   ]
+  },
+  "doorways": {},
+  "light_radius": 6.0,
+  "canvas": true,
+  "sun_gaps": [
+   [
+    -0.3,
+    3.2,
+    8.6,
+    -0.3,
+    0.0,
+    3.5,
+    34.0,
+    9.0
+   ]
+  ],
+  "loot": [
+   {
+    "id": "ward_crates",
+    "name": "Search the medical crates",
+    "pos": [
+     -3.0,
+     1.22,
+     5.4
+    ]
+   },
+   {
+    "id": "ward_desk",
+    "name": "Search the ward desk",
+    "pos": [
+     2.6,
+     1.07,
+     5.0
+    ]
+   }
+  ],
+  "reads": [
+   {
+    "id": "ward_chart",
+    "name": "Read the ward chart",
+    "pos": [
+     2.3,
+     1.04,
+     5.15
+    ]
+   }
+  ],
+  "triangles": 1557,
+  "budget": 5200,
+  "materials": [
+   "Blood",
+   "CanvasIn",
+   "Dark",
+   "Floor",
+   "Olive",
+   "Paper",
+   "Radome",
+   "Red",
+   "Snow",
+   "Steel",
+   "Trim",
+   "TrimIn",
+   "White"
+  ],
+  "bytes": 122564,
+  "sha256": "870e45ea06c5be7a9fc782875fec42224083d552be4cbc09518c50cd52128e66"
  },
  "med2": {
   "props": [],
-  "solids": [],
-  "triangles": 226,
-  "budget": 900,
-  "materials": [
-   "Snow",
-   "Trim"
+  "solids": [
+   [
+    -0.4,
+    -2.55,
+    0.8,
+    2.1
+   ],
+   [
+    -3.4,
+    -5.6,
+    0.8,
+    2.0
+   ],
+   [
+    2.6,
+    -5.6,
+    0.8,
+    2.0
+   ],
+   [
+    -3.4,
+    1.6,
+    0.8,
+    2.0
+   ],
+   [
+    2.6,
+    1.6,
+    0.8,
+    2.0
+   ],
+   [
+    -4.0,
+    -6.525,
+    1.0,
+    0.45
+   ],
+   [
+    3.0,
+    -6.525,
+    1.0,
+    0.45
+   ]
   ],
-  "bytes": 17420,
-  "sha256": "34f4aac8ebf1c8e94fc0cf163a1cb29dc3cf00152a4d0a3bb787ec5eb5e16b85"
+  "floor_y": 0.22,
+  "ceiling_y": 3.4,
+  "probe_top": 1.45,
+  "half": [
+   4.0,
+   6.85
+  ],
+  "walls": [
+   [
+    -6.0,
+    -7.0,
+    2.0,
+    14.0
+   ],
+   [
+    4.0,
+    -7.0,
+    2.0,
+    14.0
+   ],
+   [
+    -6.0,
+    -7.15,
+    12.0,
+    0.3
+   ],
+   [
+    -6.0,
+    6.85,
+    5.1,
+    0.3
+   ],
+   [
+    0.3,
+    6.85,
+    5.7,
+    0.3
+   ]
+  ],
+  "windows": [],
+  "doors": {
+   "flap": [
+    -0.3,
+    7.0,
+    1.2,
+    0,
+    "the tent flap",
+    true
+   ]
+  },
+  "rooms": {
+   "tent": [
+    -4.0,
+    -7.0,
+    8.0,
+    14.0
+   ]
+  },
+  "doorways": {},
+  "light_radius": 6.0,
+  "canvas": true,
+  "sun_gaps": [
+   [
+    -0.3,
+    3.2,
+    8.6,
+    -0.3,
+    0.0,
+    3.5,
+    34.0,
+    9.0
+   ]
+  ],
+  "loot": [
+   {
+    "id": "or_cabinet",
+    "name": "Search the supply cabinet",
+    "pos": [
+     -3.5,
+     1.42,
+     -6.0
+    ]
+   },
+   {
+    "id": "or_trolley",
+    "name": "Search the instrument trolley",
+    "pos": [
+     1.3,
+     1.17,
+     -2.4
+    ]
+   }
+  ],
+  "reads": [
+   {
+    "id": "triage_board",
+    "name": "Read the triage board",
+    "pos": [
+     3.5,
+     1.52,
+     -6.05
+    ]
+   }
+  ],
+  "triangles": 1320,
+  "budget": 5200,
+  "materials": [
+   "Blood",
+   "CanvasIn",
+   "Dark",
+   "Floor",
+   "Olive",
+   "Paper",
+   "Radome",
+   "Snow",
+   "Steel",
+   "Trim",
+   "TrimIn",
+   "White"
+  ],
+  "bytes": 105080,
+  "sha256": "54be9bc5e79c16d5a0facae100dc320570512728f34e8eca4bcebbe80b509311"
  },
  "med3": {
   "props": [
@@ -1137,6 +1482,6 @@
   "generator": "tools/outpost/gen_outpost_buildings.py",
   "blender": "5.2.2 LTS",
   "license": "original project-authored",
-  "generator_sha256": "99c9a3a0c37feac4c0d0c8e2ca28b50d141a741bb03e26fb4975a566cdca2072"
+  "generator_sha256": "79c9751f915d04e7362852940ae1928b4831f52a7f3a27b4cfc8ec69c1f89928"
  }
 }

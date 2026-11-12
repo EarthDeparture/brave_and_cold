@@ -66,11 +66,11 @@ class Bld:
              [V(x0, y0, z0), V(x0, y0, z1), V(x0, y1, z1), V(x0, y1, z0)]]   # -x
         for f, on, hn in zip(F, sides, ([0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0])):
             if on:
-                if mat == 'Trim': self.wall(f, row, y1, y1 - y0, hint=hn)
+                if mat in ('Trim', 'TrimIn', 'CanvasIn'): self.wall(f, row, y1, y1 - y0, mat=mat, hint=hn)
                 else: self.face(mat, f, hint=hn)
         if top:
             q = [V(x0, y1, z1), V(x1, y1, z1), V(x1, y1, z0), V(x0, y1, z0)]
-            self.flat(q, top_row or row) if mat == 'Trim' else self.face(mat, q, hint=[0, 1, 0])
+            self.flat(q, top_row or row, mat=mat) if mat in ('Trim', 'TrimIn', 'CanvasIn') else self.face(mat, q, hint=[0, 1, 0])
         if bottom:
             q = [V(x0, y0, z0), V(x1, y0, z0), V(x1, y0, z1), V(x0, y0, z1)]
             self.flat(q, top_row or row, hint=(0, -1, 0)) if mat == 'Trim' else self.face(mat, q, hint=[0, -1, 0])
@@ -179,7 +179,7 @@ class Bld:
         for sx in (-1, 1):   # gable fascia (verge boards)
             x = sx * rx; p = [V(x, ye, -rz), V(x, ye, rz), V(x, ridge, 0)]
             self.wall(p, 'olive', hint=[sx, 0, 0])
-    def arch(self, span, rise, length, row, segs=16, ribs=0, snow_frac=0.55, ends=True, end_row=None, axis='z', sag=None, inner=False):
+    def arch(self, span, rise, length, row, segs=16, ribs=0, snow_frac=0.55, ends=True, end_row=None, axis='z', sag=None, inner=False, inner_mat='TrimIn'):
         """Segmental arch (Quonset / Weatherhaven), axis along z (or x), sheets' ribs follow the arc."""
         r = (span * span / 4 + rise * rise) / (2 * rise); cy = rise - r; th0 = math.asin((span / 2) / r)
         angs = [-th0 + 2 * th0 * i / segs for i in range(segs + 1)]
@@ -200,7 +200,7 @@ class Bld:
                 ki = 1 - 0.06 / r
                 qi = [P(xa * ki, cy + (ya - cy) * ki, hl), P(xb * ki, cy + (yb - cy) * ki, hl), P(xb * ki, cy + (yb - cy) * ki, -hl), P(xa * ki, cy + (ya - cy) * ki, -hl)]
                 # 'TrimIn': same sheet, dusty matte interior response (low-contrast corrugation, no glossy streaks)
-                self.face('TrimIn', qi, [uvpx(hl * 128, va), uvpx(hl * 128, vb), uvpx(-hl * 128, vb), uvpx(-hl * 128, va)], mul(P(mx, my - cy, 0), -1) if axis == 'z' else V(0, -(my - cy), mx))
+                self.face(inner_mat, qi, [uvpx(hl * 128, va), uvpx(hl * 128, vb), uvpx(-hl * 128, vb), uvpx(-hl * 128, va)], mul(P(mx, my - cy, 0), -1) if axis == 'z' else V(0, -(my - cy), mx))
         for k in range(ribs):   # raised arch ribs: thin bands, silhouette at the ends
             z = -hl + length * (k + 0.5) / ribs
             for i in range(segs):
@@ -358,7 +358,7 @@ def build_mesh(b: Bld):
             for li, uv in zip(poly.loop_indices, fu): uvl.data[li].uv = (float(uv[0]), float(uv[1]))
         if mat not in bpy.data.materials:
             m = bpy.data.materials.new(mat); m.use_nodes = True
-            col = {'Trim': (.6, .6, .55), 'TrimIn': (.45, .45, .42), 'Paper': (.5, .49, .45), 'PaperB': (.47, .43, .33), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
+            col = {'Trim': (.6, .6, .55), 'TrimIn': (.45, .45, .42), 'CanvasIn': (.5, .48, .4), 'Blood': (.2, .03, .02), 'Steel': (.5, .52, .52), 'Paper': (.5, .49, .45), 'PaperB': (.47, .43, .33), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
                    'Beacon': (1, .1, .05), 'Interior': (.62, .64, .58), 'Floor': (.35, .27, .18), 'Map': (.8, .78, .7), 'Olive': (.25, .27, .2), 'Yellow': (.6, .45, .12), 'White': (.8, .8, .76), 'Red': (.5, .08, .06), 'Rubber': (.04, .04, .04)}[mat]
             m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*col, 1)
         me.materials.append(bpy.data.materials[mat])
@@ -766,6 +766,143 @@ def shelter(name, span, length, rise, axis, sign=True, sag=None):
         for sx in (1, -1): b.decal(V(sx * length / 2, 1.0, 0), [sx, 0, 0], 2.0, 2.0, 'dbl', 0.04)
         if sign: b.decal(V(length / 2, 2.4, 0), RX, 2.2, 0.42, 'sign_med', 0.05)
     return b
+def tent_room(name, ward=True):
+    """W19c: enterable field-hospital tent (Weatherhaven type, 12 x 14 m, 3.6 m crown). Entered through the tied-back
+    front flap (a fixed 1.2 m gap). Canvas seen from inside is its own matte, daylight-translucent response
+    ('CanvasIn': the sun comes through as a warm glow, not as shadows). Walkable to |x| < 4 (the eaves drop below
+    head height past it). med1 = ward (cots, IV stands, supply crates, a desk); med2 = triage / surgery (table,
+    lamp, trolleys, curtained bays). Abandoned mid-shift: stripped beds, overturned trolley, dried blood."""
+    span, length, rise = 12.0, 14.0, 3.6; hz = length / 2; FY = 0.22; WX = 4.0
+    b = Bld(name)
+    r = (span * span / 4 + rise * rise) / (2 * rise); cy = rise - r
+    def top(x): return cy + math.sqrt(max(0.0, r * r - x * x))
+    b.arch(span, rise, length, 'canvas', segs=12, ribs=0, snow_frac=0.5, ends=False, axis='z', inner=True, inner_mat='CanvasIn')
+    def end_wall(z, out, holes):
+        xs = sorted({-span / 2, span / 2, *[h[0] for h in holes], *[h[1] for h in holes]} | {round(-span / 2 + k * span / 8, 3) for k in range(1, 8)})
+        for xa, xb in zip(xs[:-1], xs[1:]):
+            hs = [h for h in holes if h[0] <= (xa + xb) / 2 <= h[1]]
+            spans = [(0.0, None)] if not hs else [(0.0, hs[0][2]), (hs[0][3], None)]
+            for ya, yb in spans:
+                if yb is not None and yb - ya < 1e-3: continue
+                pts = [V(xa, ya, z), V(xb, ya, z), V(xb, yb if yb is not None else top(xb), z), V(xa, yb if yb is not None else top(xa), z)]
+                if pts[2][1] <= ya + 1e-3 and pts[3][1] <= ya + 1e-3: continue
+                for hn in ([0, 0, out], [0, 0, -out]):
+                    zz = z if hn[2] == out else z - out * 0.05
+                    q = [V(p_[0], p_[1], zz) for p_ in pts]
+                    b.face('Trim' if hn[2] == out else 'CanvasIn', q, b.wall_uvs(q, hn, 'canvas', rise, rise), hn)
+    end_wall(hz, 1, [(-0.9, 0.9, 0.0, 2.15)])
+    end_wall(-hz, -1, [])
+    # front flap: one half tied back against the wall (rolled), one half hanging: the gap is x -0.9 .. 0.3
+    b.box([0.6, FY + 1.05, hz + 0.04], [0.62, 2.0, 0.03], 'canvas', top_row='canvas')
+    b.cyl(V(-1.15, FY + 0.15, hz + 0.08), V(-1.15, FY + 2.1, hz + 0.08), 0.09, 6, 'canvas')
+    b.box([0, FY + 2.22, hz + 0.05], [2.1, 0.1, 0.08], 'olive')        # door frame head
+    b.decal(V(0, 1.0, -hz), BK, 1.0, 2.0, 'door', 0.04)
+    if ward: b.decal(V(0, 2.7, hz), F, 2.4, 0.45, 'sign_med', 0.04)
+    b.drift(span / 2 + 0.25, hz + 0.25, h=0.5, out=1.3, seed=span + length, clear=((0.0, hz, 1.6),))
+    b.box([0, 0.1, 0], [span + 0.4, 0.2, length + 0.4], 'conc', top=False)   # plywood deck (sides)
+    b.box([span / 2 + 0.9, 0.6, -hz + 2], [1.0, 1.2, 1.8], 'olive')          # heater / ECU box
+    b.cyl(V(span / 2 + 0.9, 1.2, -hz + 2), V(span / 2 * 0.7, 2.2, -hz + 2), 0.18, 8, 'canvas', caps=False)
+    if name == 'med1':
+        for k in range(3): b.box([-span / 2 - 1.2, 0.35, -2.0 + k * 1.1], [0.6, 0.12, 1.9], 'canvas', top_row='canvas')   # stretchers left outside
+    # ---- interior
+    b.face('Floor', [V(-span / 2 + 0.6, FY, hz - 0.06), V(span / 2 - 0.6, FY, hz - 0.06), V(span / 2 - 0.6, FY, -hz + 0.06), V(-span / 2 + 0.6, FY, -hz + 0.06)], None, [0, 1, 0])
+    for x in (-3.0, 3.0):   # frame: aluminium arch ribs inside the canvas, every 3.5 m
+        pass
+    for z in (-3.5, 0.0, 3.5):
+        prev = None
+        for k in range(9):
+            xx = -span / 2 * 0.86 + span * 0.86 * k / 8; yy = top(xx) - 0.12
+            if prev: b.cyl(V(prev[0], prev[1], z), V(xx, yy, z), 0.03, 4, 'galv', mat='TrimIn', caps=False)   # above the probe box: own ambient (Steel took the blue sky ambient there)
+            prev = (xx, yy)
+    for z in (-4.5, 0.0, 4.5):   # dead bulbs on a ridge wire
+        b.box([0, top(0) - 0.55, z], [0.12, 0.16, 0.12], 'conc', mat='Radome', bottom=True)
+        b.box([0, top(0) - 0.28, z], [0.01, 0.4, 0.01], 'conc', mat='Dark', top=False)
+    b.box([0, top(0) - 0.12, 0], [0.012, 0.012, length - 0.4], 'conc', mat='Dark', top=False)
+    import random as _r
+    rr = _r.Random(410 + (0 if ward else 7))
+    def cot(x, z, stripped=False, tipped=False):
+        if tipped:   # on its side
+            b.box([x, FY + 0.35, z], [0.05, 0.7, 1.9], 'canvas', top_row='canvas')
+            for zz in (z - 0.9, z + 0.9): b.box([x + 0.12, FY + 0.35, zz], [0.25, 0.04, 0.04], 'conc', mat='Steel', top=False)
+            b.solids.append([round(x - 0.2, 3), round(z - 1.0, 3), 0.45, 2.0]); return
+        for sx in (-0.36, 0.36):
+            b.box([x + sx, FY + 0.43, z], [0.035, 0.035, 1.95], 'conc', mat='Steel', top=False)
+            for zz in (z - 0.85, z + 0.85): b.box([x + sx, FY + 0.21, zz], [0.03, 0.42, 0.03], 'conc', mat='Steel', top=False)
+        b.box([x, FY + 0.45, z], [0.72, 0.03, 1.88], 'canvas', top_row='canvas')
+        if not stripped:
+            b.box([x, FY + 0.5, z - 0.1 + rr.uniform(-0.1, 0.1)], [0.74, 0.06, 1.2], 'conc', mat='Olive')   # blanket, pulled back
+            b.box([x, FY + 0.53, z + 0.78], [0.5, 0.09, 0.3], 'conc', mat='White')                          # pillow
+        b.solids.append([round(x - 0.4, 3), round(z - 1.0, 3), 0.8, 2.0])
+    def iv(x, z):
+        b.box([x, FY + 0.9, z], [0.025, 1.8, 0.025], 'conc', mat='Steel', top=False)
+        for a_ in (0, 1.6, 3.2): b.box([x + 0.12 * math.cos(a_), FY + 0.03, z + 0.12 * math.sin(a_)], [0.24, 0.02, 0.02], 'conc', mat='Steel', top=False)
+        b.box([x + 0.08, FY + 1.6, z], [0.1, 0.18, 0.04], 'conc', mat='White'); b.box([x + 0.08, FY + 1.1, z], [0.006, 0.8, 0.006], 'conc', mat='White', top=False)
+    def med_crate(x, z, s=(0.9, 0.55, 0.6), y=FY):
+        b.box([x, y + s[1] / 2, z], list(s), 'conc', mat='Olive')
+        for cx, cw, ch in ((x, 0.24, 0.07), (x, 0.07, 0.24)):   # red cross on the lid
+            b.face('Red', [V(cx - cw / 2, y + s[1] + 0.003, z - ch / 2), V(cx + cw / 2, y + s[1] + 0.003, z - ch / 2), V(cx + cw / 2, y + s[1] + 0.003, z + ch / 2), V(cx - cw / 2, y + s[1] + 0.003, z + ch / 2)], None, [0, 1, 0])
+        if y <= FY + 0.01: b.solids.append([round(x - s[0] / 2, 3), round(z - s[2] / 2, 3), s[0], s[2]])
+    def stain(x, z, rad, seed):
+        rs = _r.Random(seed); n = 9
+        pts = [V(x + rad * (0.55 + 0.45 * rs.random()) * math.cos(k * math.tau / n), FY + 0.004, z + rad * 0.8 * (0.55 + 0.45 * rs.random()) * math.sin(k * math.tau / n)) for k in range(n)]
+        for k in range(n): b.face('Blood', [V(x, FY + 0.004, z), pts[k], pts[(k + 1) % n]], None, [0, 1, 0])
+    def curtain(x0, x1, z, h=2.0):
+        b.box([(x0 + x1) / 2, FY + 2.15, z], [x1 - x0, 0.03, 0.03], 'conc', mat='Steel', top=False)
+        n = max(2, int((x1 - x0) / 0.5))
+        for k in range(n):   # pleats: alternating offsets read as hanging cloth
+            xa = x0 + (x1 - x0) * k / n; xb = x0 + (x1 - x0) * (k + 1) / n; dz = 0.05 if k % 2 else -0.05
+            b.box([(xa + xb) / 2, FY + 2.12 - h / 2, z + dz], [xb - xa + 0.02, h - 0.2, 0.02], 'canvas', top_row='canvas', mat='CanvasIn')   # pale liner cloth, lit through like the walls
+    loot = []; reads = []
+    if ward:
+        for k, z in enumerate((-5.4, -3.0, -0.6, 1.8)):
+            cot(-3.2, z, stripped=(k == 2)); cot(3.2, z, tipped=(k == 1))
+            if k in (0, 3): iv(-2.55, z + 0.6)
+            if k == 0: iv(2.55, z + 0.6)
+        stain(-2.6, -2.2, 0.55, 3); stain(2.2, 1.0, 0.35, 5); stain(-0.4, 3.9, 0.3, 8)
+        b.desk(V(2.6, FY, 5.2), [1.4, 0.76, 0.7], 'Olive', top='Floor'); b.chair(V(2.6, FY, 4.6), 3.14)
+        b.box([2.3, FY + 0.78, 5.25], [0.3, 0.02, 0.22], 'conc', mat='Paper')
+        med_crate(-3.2, 5.6); med_crate(-3.25, 5.6, (0.7, 0.4, 0.5), FY + 0.55); med_crate(-2.1, 5.9, (0.6, 0.45, 0.5))
+        b.box([0.0, FY + 0.45, -6.3], [0.6, 0.9, 0.5], 'conc', mat='Olive'); b.face('Dark', [V(-0.22, FY + 0.15, -6.04), V(0.22, FY + 0.15, -6.04), V(0.22, FY + 0.7, -6.04), V(-0.22, FY + 0.7, -6.04)], None, [0, 0, 1])   # space heater
+        b.solids.append([-0.3, -6.55, 0.6, 0.5])
+        loot = [{'id': 'ward_crates', 'name': 'Search the medical crates', 'pos': [-3.0, FY + 1.0, 5.4]},
+                {'id': 'ward_desk', 'name': "Search the ward desk", 'pos': [2.6, FY + 0.85, 5.0]}]
+        reads = [{'id': 'ward_chart', 'name': 'Read the ward chart', 'pos': [2.3, FY + 0.82, 5.15]}]
+    else:
+        # surgery: a table under the lamp, curtained triage bays to each side, trolleys
+        b.box([0, FY + 0.82, -1.5], [0.7, 0.08, 2.0], 'conc', mat='Steel'); b.box([0, FY + 0.4, -1.5], [0.2, 0.8, 1.2], 'conc', mat='Steel')
+        b.solids.append([-0.4, -2.55, 0.8, 2.1])
+        b.box([0.9, FY + 1.0, -0.8], [0.04, 2.0, 0.04], 'conc', mat='Steel', top=False); b.box([0.5, FY + 2.0, -1.1], [0.9, 0.04, 0.04], 'conc', mat='Steel', top=False)
+        b.cyl(V(0.1, FY + 1.95, -1.3), V(0.1, FY + 1.80, -1.3), 0.28, 10, 'conc', mat='Radome')   # lamp head
+        b.box([1.3, FY + 0.45, -2.6], [0.6, 0.04, 0.45], 'conc', mat='Steel'); b.box([1.3, FY + 0.85, -2.6], [0.6, 0.04, 0.45], 'conc', mat='Steel')
+        for sx in (-0.28, 0.28):
+            for sz in (-0.2, 0.2): b.box([1.3 + sx, FY + 0.43, -2.6 + sz], [0.02, 0.86, 0.02], 'conc', mat='Steel', top=False)
+        b.box([-1.4, FY + 0.12, 0.6], [0.6, 0.04, 0.45], 'conc', mat='Steel'); b.box([-1.3, FY + 0.35, 0.95], [0.6, 0.45, 0.04], 'conc', mat='Steel')   # trolley on its side
+        for zc in (-4.6, 2.6):
+            curtain(-WX + 0.2, -1.6, zc - 1.3); curtain(1.6, WX - 0.2, zc - 1.3)
+            cot(-3.0, zc); cot(3.0, zc, stripped=True)
+        b.box([-1.0, FY + 0.2, 4.6], [0.6, 0.06, 1.9], 'canvas', top_row='canvas')   # stretcher on the deck
+        for sx in (-0.33, 0.33): b.box([-1.0 + sx, FY + 0.1, 4.6], [0.04, 0.04, 2.3], 'conc', mat='Steel', top=False)
+        for x in (-3.5, 3.5): b.furn(V(x, FY, -6.3), [1.0, 1.6, 0.45], 'Olive')   # supply cabinets
+        stain(0.2, -1.0, 0.75, 11); stain(0.9, -0.2, 0.35, 12); stain(-0.8, 4.8, 0.4, 13); stain(-2.6, -4.2, 0.3, 14)
+        loot = [{'id': 'or_cabinet', 'name': 'Search the supply cabinet', 'pos': [-3.5, FY + 1.2, -6.0]},
+                {'id': 'or_trolley', 'name': 'Search the instrument trolley', 'pos': [1.3, FY + 0.95, -2.4]}]
+        reads = [{'id': 'triage_board', 'name': 'Read the triage board', 'pos': [3.5, FY + 1.3, -6.05]}]
+        b.box([3.5, FY + 1.95, -6.04], [0.8, 0.5, 0.02], 'conc', mat='Paper')
+    for k in range(9):   # dropped dressings and paperwork
+        x = rr.uniform(-3.4, 3.4); z = rr.uniform(-6.0, 6.0); a = rr.uniform(0, math.pi); sc = rr.uniform(0.6, 1.0)
+        dx, dz = math.cos(a) * 0.14 * sc, math.sin(a) * 0.14 * sc; ex, ez = -math.sin(a) * 0.1 * sc, math.cos(a) * 0.1 * sc
+        b.face('Paper' if k % 3 else 'White', [V(x - dx - ex, FY + 0.005, z - dz - ez), V(x + dx - ex, FY + 0.005, z + dz - ez), V(x + dx + ex, FY + 0.005, z + dz + ez), V(x - dx + ex, FY + 0.005, z - dz + ez)], None, [0, 1, 0])
+    sp = [V(-0.85, FY + 0.003, hz - 0.08), V(-0.6, FY + 0.03, hz - 0.45), V(-0.25, FY + 0.02, hz - 0.75), V(0.1, FY + 0.035, hz - 0.4), V(0.25, FY + 0.003, hz - 0.08)]
+    for k in range(len(sp) - 1): b.face('Snow', [sp[k], sp[k + 1], V(-0.3, FY + 0.05, hz - 0.3)], None, [0, 1, 0])   # spindrift through the flap: a small tongue
+    b.props = [p_ for p_ in b.props if abs(p_[0]) > span / 2 or abs(p_[1]) > hz]
+    # the low eaves are solid from outside too
+    walls = [[-span / 2, -hz, span / 2 - WX, length], [WX, -hz, span / 2 - WX, length], [-span / 2, -hz - 0.15, span, 0.3], [-span / 2, hz - 0.15, span / 2 - 0.9, 0.3], [0.3, hz - 0.15, span / 2 - 0.3, 0.3]]
+    b.meta = {'floor_y': FY, 'ceiling_y': round(top(0) - 0.2, 3), 'probe_top': 1.45, 'half': [WX, hz - 0.15], 'walls': walls, 'windows': [],
+              'doors': {'flap': [-0.3, hz, 1.2, 0, 'the tent flap', True]},
+              'rooms': {'tent': [-WX, -hz, 2 * WX, length]}, 'doorways': {}, 'light_radius': 6.0, 'canvas': True,
+              'sun_gaps': [[-0.3, 3.2, hz + 1.6, -0.3, 0.0, hz - 3.5, 34.0, 9.0]],
+              'loot': loot, 'reads': reads}
+    return b
 def booth():
     b = Bld('gate'); S, E, Rr = 3.0, 2.5, 0.5
     b.gable(S, S, E, Rr, 'ply', 'galv', over=0.35, foundation=0.3)
@@ -923,7 +1060,7 @@ def wreck():
 
 if __name__ == '__main__':
     for fn, budget in [(hangar, 4500), (atc, 2200), (hq, 4200), (garage, 1400), (gen, 900), (lambda: barracks_room('bar1'), 6000), (lambda: barracks('bar2'), 1400),
-                       (mess, 1400), (lambda: shelter('med1', 12.0, 14.0, 3.6, 'z'), 900), (lambda: shelter('med2', 12.0, 14.0, 3.6, 'z', sign=False), 900),
+                       (mess, 1400), (lambda: tent_room('med1', True), 5200), (lambda: tent_room('med2', False), 5200),
                        (lambda: shelter('med3', 8.0, 28.0, 3.2, 'x', sag=lambda z: 1.0 - 0.62 * math.exp(-((z + 6.0) / 4.5) ** 2)), 1100), (booth, 800), (fuel, 2400), (radar, 3200), (convoy, 2400), (grader, 1200), (wreck, 1200)]:
         export(fn(), budget)
     receipt['_provenance'] = {'generator': 'tools/outpost/gen_outpost_buildings.py', 'blender': bpy.app.version_string, 'license': 'original project-authored',

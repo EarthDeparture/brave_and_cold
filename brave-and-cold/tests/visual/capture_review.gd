@@ -210,6 +210,20 @@ func run() -> void:
 					["hangar_hole", Vector3(-3.0, hy + Player.EYE, -8.0), Vector3(-6.9, hy + 3.8, -15.0), 11.0, Weather.S.CLEAR]]:
 				if not want(v[0]): continue
 				setup_time(v[3], v[4]); view(hg.to_global(v[1]), hg.to_global(v[2]), 72.0); await frames(120); await shot(v[0])
+	if want("tent*") and w.outpost != null:   # W19c: field-hospital tents
+		for bi: OutpostHQ in w.outpost.interiors:
+			if not bi.building_id.begins_with("med"): continue
+			var ty := bi.floor_y - bi.global_position.y
+			var vs: Array = []
+			if bi.building_id == "med1":
+				vs = [["tent_ward", Vector3(0.4, ty + Player.EYE, 6.0), Vector3(-0.6, ty + 0.7, -5.0), 13.0, Weather.S.CLOUDY],
+					["tent_ward_night", Vector3(0.4, ty + Player.EYE, 6.0), Vector3(-0.6, ty + 0.7, -5.0), 22.5, Weather.S.CLEAR],
+					["tent_out", Vector3(2.5, Player.EYE + 0.1, 15.0), Vector3(0.0, 1.4, 0.0), 14.0, Weather.S.CLOUDY]]
+			else:
+				vs = [["tent_or", Vector3(2.8, ty + Player.EYE, 5.5), Vector3(-0.2, ty + 0.6, -2.0), 11.5, Weather.S.CLEAR]]
+			for v in vs:
+				if not want(v[0]): continue
+				setup_time(v[3], v[4]); view(bi.to_global(v[1]), bi.to_global(v[2]), 72.0); await frames(120); await shot(v[0])
 	if want("bar*") and w.outpost != null:   # W18 O4d: barracks A
 		var br: OutpostHQ = null
 		for bi: OutpostHQ in w.outpost.interiors:

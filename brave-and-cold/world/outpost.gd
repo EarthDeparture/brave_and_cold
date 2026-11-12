@@ -443,6 +443,10 @@ func _place_model(id: String, pos: Vector3, front: String) -> bool:
 	return true
 
 
+## Manifest buildings that are enterable (OutpostHQ); W19c adds the two field-hospital tents.
+const INTERIOR_IDS := ["hq", "hangar", "bar1", "med1", "med2"]
+
+
 func _build_hq(pos: Vector3, front: String, id := "hq") -> bool:
 	var mdl := _model(id)
 	if mdl == null:
@@ -570,6 +574,23 @@ static func shared_material(slot: String) -> Material:
 		"Radome":
 			m.albedo_color = Color(0.86, 0.86, 0.83)
 			m.roughness = 0.6
+		"CanvasIn":   # tent canvas from inside: matte, own ambient, daylight glows through it (OutpostHQ.update_light)
+			var sc := ShaderMaterial.new()
+			sc.shader = preload("res://world/shaders/outpost_trim_inner.gdshader")
+			sc.set_shader_parameter("alb", load(MODEL_DIR + "outpost_trim_alb.png"))
+			sc.set_shader_parameter("nrm", load(MODEL_DIR + "outpost_trim_nrm.png"))
+			sc.set_shader_parameter("tone", 0.78)
+			sc.set_shader_parameter("stripe_keep", 0.75)
+			_shared[slot] = sc
+			return sc
+		"Blood":   # dried, soaked into plywood: dark, matte
+			m.albedo_color = Color(0.17, 0.025, 0.02)
+			m.roughness = 0.82
+			m.metallic_specular = 0.25
+		"Steel":   # painted / aluminium tube frames
+			m.albedo_color = Color(0.42, 0.44, 0.44)
+			m.roughness = 0.55
+			m.metallic = 0.35
 		"Paper", "PaperB":   # litter: aged, dim, matte (pure white sheets glowed against the floor)
 			m.albedo_color = Color(0.50, 0.49, 0.45) if slot == "Paper" else Color(0.46, 0.42, 0.33)
 			m.roughness = 0.95
@@ -751,7 +772,7 @@ func build(terrain: Terrain3D, water: Image = null) -> void:
 		var c2 := world_xz((s0 + s1) * 0.5, (d0 + d1) * 0.5)
 		var ls := s1 - s0
 		var ld := d1 - d0
-		if id in ["hq", "hangar", "bar1"] and _build_hq(Vector3(c2.x, y, c2.y), String(b.get("front", "-d")), id):
+		if id in INTERIOR_IDS and _build_hq(Vector3(c2.x, y, c2.y), String(b.get("front", "-d")), id):
 			continue
 		if _place_model(id, Vector3(c2.x, y, c2.y), String(b.get("front", "-d"))):
 			var dc := (d0 + d1) * 0.5

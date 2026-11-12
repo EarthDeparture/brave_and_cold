@@ -320,11 +320,41 @@ func run() -> void:
 	w.rifle_up = false
 	w.inv = old_inv
 	check(hq != null and (hq.stock["strongbox"] as StorageChest).count("service_9") == 1, "the CO's pistol is in the HQ strongbox")
+	# ---- W19c: field-hospital tents are enterable through the tied-back flap, solid elsewhere, stocked
+	for tid: String in ["med1", "med2"]:
+		var tb: OutpostHQ = null
+		for bi9: OutpostHQ in o.interiors:
+			if bi9.building_id == tid: tb = bi9
+		check(tb != null, "%s is an interior" % tid)
+		if tb == null: continue
+		var fy9 := tb.floor_y - tb.global_position.y
+		var t_out := tb.to_global(Vector3(-0.3, fy9, 9.0))
+		var t_in := tb.to_global(Vector3(-0.3, fy9, 4.0))
+		var p9 := t_out
+		for k in 60:   # walk in through the flap
+			var nxt := p9.move_toward(t_in, 0.12)
+			var r9: Vector2 = tb.resolve(nxt.x, nxt.z, 0.3)
+			p9 = Vector3(r9.x, nxt.y, r9.y)
+		check(p9.distance_to(t_in) < 0.3, "%s: walk in through the flap" % tid)
+		var side_out := tb.to_global(Vector3(-8.0, fy9, -2.0))
+		var side_in := tb.to_global(Vector3(-2.0, fy9, -2.0))
+		p9 = side_out
+		for k in 80:   # walk at the canvas side
+			var nxt2 := p9.move_toward(side_in, 0.12)
+			var r10: Vector2 = tb.resolve(nxt2.x, nxt2.z, 0.3)
+			p9 = Vector3(r10.x, nxt2.y, r10.y)
+		check(tb.to_local(p9).x < -5.5, "%s: the canvas side is solid" % tid)
+		var stocked := 0
+		for e9: Dictionary in tb.m.get("loot", []):
+			var c9: StorageChest = tb.stock.get(e9.id)
+			if c9 != null and not c9.is_empty(): stocked += 1
+		check(stocked >= 2, "%s: medical stock in its containers (%d)" % [tid, stocked])
 	# ---- O7b: the interior ambient probe holds the inner wall faces and the ceiling, hard-edged (outside it a wall
 	# took the sky ambient; the old box stopped 0.22 m short with a 1 m blend: smeared bands, a bright ceiling)
 	for bi8: OutpostHQ in o.interiors:
 		var pr: ReflectionProbe = bi8.probe
-		var ceil8: float = float(o._manifest[bi8.building_id].get("ceiling_y", 3.1))
+		var me8: Dictionary = o._manifest[bi8.building_id]
+		var ceil8: float = float(me8.get("probe_top", me8.get("ceiling_y", 3.1)))   # tents: the box stops under the curved canvas
 		var ok8 := pr.size.x * 0.5 > bi8.hx - 0.2 and pr.size.z * 0.5 > bi8.hz - 0.2 and pr.size.x * 0.5 < bi8.hx and pr.position.y + pr.size.y * 0.5 >= ceil8 - 0.001 and pr.blend_distance <= 0.1 and pr.intensity < 0.1
 		check(ok8, "%s: probe box holds walls + ceiling, matte (no mirrored bands)" % bi8.building_id)
 	# ---- O7: hangar inside: matte inner shell with its own ambient (a box probe cannot fit the vault), daylight gaps
