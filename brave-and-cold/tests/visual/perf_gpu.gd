@@ -51,10 +51,21 @@ func run() -> void:
 		if night: e.y = w.player.ground_at(e.x, e.z) + 1.7 if vn == "hamlet_night" else e.y
 		w.player.frozen = true; w.player.sim_on = false; w.player.position = e; w.player._ready_ground = true
 		w.player.cam.position = Vector3.ZERO; w.player.cam.look_at(t); w.terrain.set_camera(w.player.cam)
-		var variants := ["base", "no_ssao", "sun_shadow_off"] if OS.get_cmdline_user_args().has("quick") else ["base", "msaa2", "msaa0", "no_ssao", "sun_shadow_off", "shadow_1024", "shadow_dist_150", "no_fog_vol"]
+		var ssao0: bool = env.ssao_enabled   # what the shipped rig chose for this view (W19b: indoors only)
+		var aa_sweep := OS.get_cmdline_user_args().has("aa_sweep")
+		var variants := ["msaa4", "msaa2", "fxaa", "smaa", "taa", "taa_smaa", "fsr_native", "fsr"] if aa_sweep else ["base", "no_ssao", "sun_shadow_off"] if OS.get_cmdline_user_args().has("quick") else ["base", "msaa2", "msaa0", "no_ssao", "sun_shadow_off", "shadow_1024", "shadow_dist_150", "no_fog_vol"]
 		for v: String in variants:
 			root.msaa_3d = Viewport.MSAA_4X; env.ssao_enabled = true; sun.shadow_enabled = true
 			RenderingServer.directional_shadow_atlas_set_size(2048, true); sun.directional_shadow_max_distance = 300.0
+			root.use_taa = false; root.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+			root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; root.scaling_3d_scale = 1.0
+			if aa_sweep:   # W19f: AA modes at the shipped SSAO state
+				env.ssao_enabled = ssao0
+				root.msaa_3d = {"msaa4": Viewport.MSAA_4X, "msaa2": Viewport.MSAA_2X}.get(v, Viewport.MSAA_DISABLED)
+				root.screen_space_aa = {"fxaa": Viewport.SCREEN_SPACE_AA_FXAA, "smaa": Viewport.SCREEN_SPACE_AA_SMAA, "taa_smaa": Viewport.SCREEN_SPACE_AA_SMAA}.get(v, Viewport.SCREEN_SPACE_AA_DISABLED)
+				root.use_taa = v.begins_with("taa")
+				if v.begins_with("fsr"):
+					root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2; root.scaling_3d_scale = 1.0 if v == "fsr_native" else 0.67
 			match v:
 				"msaa2": root.msaa_3d = Viewport.MSAA_2X
 				"msaa0": root.msaa_3d = Viewport.MSAA_DISABLED

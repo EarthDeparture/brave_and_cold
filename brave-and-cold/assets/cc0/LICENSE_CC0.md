@@ -1,0 +1,6 @@
+# CC0 sources (ambientCG, https://ambientcg.com, CC0 1.0 Universal)
+Processed (painterly filter, recolour, resize) by tools/textures_src/make_cc0_textures.py.
+- plaster_* <- PaintedPlaster017
+- paint_worn_* <- PaintedMetal006
+- planks_* <- WoodFloor043
+- lino_* <- procedural tiles, chip mottle from Concrete048

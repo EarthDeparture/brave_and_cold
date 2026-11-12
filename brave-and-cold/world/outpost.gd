@@ -627,29 +627,36 @@ static func shared_material(slot: String) -> Material:
 			m.albedo_color = Color(0.27, 0.275, 0.28)
 			m.roughness = 0.97
 			m.metallic_specular = 0.08
-		"CabSill":   # cab sill panels / T-bar: dull painted steel, grey-green
-			m.albedo_texture = load("res://assets/clinic/clinic_plaster.png")
+		"CabSill":   # cab sills, dado bands, troffers: worn grey-green paint (W19f: CC0 PaintedMetal006, chips + rust)
+			m.albedo_texture = load("res://assets/cc0/paint_worn_alb.png")
+			m.normal_enabled = true
+			m.normal_texture = load("res://assets/cc0/paint_worn_nrm.png")
+			m.normal_scale = 0.5
 			m.uv1_triplanar = true
 			m.uv1_world_triplanar = true
-			m.albedo_color = Color(0.36, 0.38, 0.36)
+			m.uv1_scale = Vector3(0.7, 0.7, 0.7)
+			m.albedo_color = Color(0.44, 0.47, 0.43)
 			m.roughness = 0.8
 			m.metallic_specular = 0.3
-		"Interior":
-			m.albedo_texture = load("res://assets/clinic/clinic_plaster.png")
+		"Interior":   # W19f: CC0 painted plaster (PaintedPlaster017 + 006 stains, painterly-filtered)
+			m.albedo_texture = load("res://assets/cc0/plaster_alb.png")
+			m.normal_enabled = true
+			m.normal_texture = load("res://assets/cc0/plaster_nrm.png")
+			m.normal_scale = 0.6
 			m.uv1_triplanar = true
 			m.uv1_world_triplanar = true
-			m.uv1_scale = Vector3(0.5, 0.5, 0.5)
-			m.albedo_color = Color(0.80, 0.84, 0.76)   # institutional pale green
+			m.uv1_scale = Vector3(0.4, 0.4, 0.4)
+			m.albedo_color = Color(0.92, 0.97, 0.88)   # institutional pale green
 			m.roughness = 0.92
 			m.metallic_specular = 0.18   # matte distemper: at grazing angles the probe's reflection drew dark smeared bands
-		"Floor":
-			m.albedo_texture = load("res://assets/environment_detail/textures/timber_alb.png")
+		"Floor":   # W19f: weathered planks (CC0 WoodFloor043, dulled) - barracks, tents' decks, table tops
+			m.albedo_texture = load("res://assets/cc0/planks_alb.png")
 			m.normal_enabled = true
-			m.normal_texture = load("res://assets/environment_detail/textures/timber_nrm.png")
+			m.normal_texture = load("res://assets/cc0/planks_nrm.png")
 			m.uv1_triplanar = true
 			m.uv1_world_triplanar = true
-			m.uv1_scale = Vector3(0.6, 0.6, 0.6)
-			m.albedo_color = Color(0.78, 0.72, 0.64)
+			m.uv1_scale = Vector3(0.45, 0.45, 0.45)
+			m.albedo_color = Color(1.05, 0.98, 0.9)
 			m.roughness = 0.88
 			m.metallic_specular = 0.3
 		"Map":
@@ -664,9 +671,27 @@ static func shared_material(slot: String) -> Material:
 			m.emission_enabled = true
 			m.emission = Color(1.0, 0.12, 0.05)
 			m.emission_energy_multiplier = 0.0
-		"Olive":
-			m.albedo_color = Color(0.29, 0.31, 0.24)
+		"Olive":   # W19f: olive-drab paint, chipped to primer, a little rust (CC0 PaintedMetal006 recoloured)
+			m.albedo_texture = load("res://assets/cc0/paint_worn_alb.png")
+			m.normal_enabled = true
+			m.normal_texture = load("res://assets/cc0/paint_worn_nrm.png")
+			m.normal_scale = 0.5
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3(0.9, 0.9, 0.9)
+			m.albedo_color = Color(0.34, 0.37, 0.28)
 			m.roughness = 0.8
+		"Lino":   # W19f: 30 cm vinyl tiles, oatmeal with dark accent tiles, chip mottle, scuffs (offices, mess, cab)
+			m.albedo_texture = load("res://assets/cc0/lino_alb.png")
+			m.normal_enabled = true
+			m.normal_texture = load("res://assets/cc0/lino_nrm.png")
+			m.normal_scale = 0.6
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3(1.0 / 2.4, 1.0 / 2.4, 1.0 / 2.4)
+			m.albedo_color = Color(0.92, 0.92, 0.9)
+			m.roughness = 0.62
+			m.metallic_specular = 0.4
 		"Yellow":
 			m.albedo_color = Color(0.58, 0.45, 0.17)   # faded highway-yellow under grime
 			m.roughness = 0.8

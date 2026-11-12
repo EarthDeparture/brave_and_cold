@@ -358,7 +358,7 @@ def build_mesh(b: Bld):
             for li, uv in zip(poly.loop_indices, fu): uvl.data[li].uv = (float(uv[0]), float(uv[1]))
         if mat not in bpy.data.materials:
             m = bpy.data.materials.new(mat); m.use_nodes = True
-            col = {'Trim': (.6, .6, .55), 'TrimIn': (.45, .45, .42), 'CanvasIn': (.5, .48, .4), 'Blood': (.2, .03, .02), 'CabGlass': (.3, .35, .4), 'CabCeil': (.14, .145, .15), 'CabSill': (.36, .37, .36), 'Steel': (.5, .52, .52), 'Paper': (.5, .49, .45), 'PaperB': (.47, .43, .33), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
+            col = {'Trim': (.6, .6, .55), 'TrimIn': (.45, .45, .42), 'CanvasIn': (.5, .48, .4), 'Blood': (.2, .03, .02), 'CabGlass': (.3, .35, .4), 'Lino': (.66, .62, .54), 'CabCeil': (.14, .145, .15), 'CabSill': (.36, .37, .36), 'Steel': (.5, .52, .52), 'Paper': (.5, .49, .45), 'PaperB': (.47, .43, .33), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
                    'Beacon': (1, .1, .05), 'Interior': (.62, .64, .58), 'Floor': (.35, .27, .18), 'Map': (.8, .78, .7), 'Olive': (.25, .27, .2), 'Yellow': (.6, .45, .12), 'White': (.8, .8, .76), 'Red': (.5, .08, .06), 'Rubber': (.04, .04, .04)}[mat]
             m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*col, 1)
         me.materials.append(bpy.data.materials[mat])
@@ -512,7 +512,7 @@ def atc():
         b.box([0, y0 + Hc - 0.06, zz], [1.24, 0.07, 0.3], 'conc', mat='CabSill')
         b.box([0, y0 + Hc - 0.098, zz], [1.18, 0.006, 0.24], 'conc', mat='Paper')   # dead diffuser
     b.box([0, y0 + Hc + 0.42, 0], [C + 1.0, 0.24, C + 1.0], 'conc', mat='Snow')
-    b.face('Floor', [V(-cg + 0.06, FT + 0.004, cg - 0.06), V(cg - 0.06, FT + 0.004, cg - 0.06), V(cg - 0.06, FT + 0.004, -cg + 0.06), V(-cg + 0.06, FT + 0.004, -cg + 0.06)], None, [0, 1, 0])
+    b.face('Lino', [V(-cg + 0.06, FT + 0.004, cg - 0.06), V(cg - 0.06, FT + 0.004, cg - 0.06), V(cg - 0.06, FT + 0.004, -cg + 0.06), V(-cg + 0.06, FT + 0.004, -cg + 0.06)], None, [0, 1, 0])
     # catwalk rails, open where the stair arrives (+x edge, z 2..3)
     rr = CW - 0.05; RH = FT + 1.05
     for s_ in (-1, 1):
@@ -626,12 +626,12 @@ def hq():
     b.box([0, 0.17, hz + 0.9], [3.4, 0.34, 1.8], 'conc')   # step up to the floor
     b.box([8, 0.17, -hz - 0.6], [1.6, 0.34, 1.0], 'conc'); b.box([-hx - 0.6, 0.17, 0], [1.0, 0.34, 1.6], 'conc')
     # floor / ceiling
-    b.face('Floor', [V(-hx + 0.2, FY, hz - 0.2), V(hx - 0.2, FY, hz - 0.2), V(hx - 0.2, FY, -hz + 0.2), V(-hx + 0.2, FY, -hz + 0.2)], None, [0, 1, 0])
+    b.face('Lino', [V(-hx + 0.2, FY, hz - 0.2), V(hx - 0.2, FY, hz - 0.2), V(hx - 0.2, FY, -hz + 0.2), V(-hx + 0.2, FY, -hz + 0.2)], None, [0, 1, 0])
     for (xa, xb) in ((-1.0, 1.0), (7.5, 8.5)):
         pass
-    b.face('Floor', [V(-1.0, FY, hz), V(1.0, FY, hz), V(1.0, FY, hz - 0.2), V(-1.0, FY, hz - 0.2)], None, [0, 1, 0])
-    b.face('Floor', [V(7.5, FY, -hz + 0.2), V(8.5, FY, -hz + 0.2), V(8.5, FY, -hz), V(7.5, FY, -hz)], None, [0, 1, 0])
-    b.face('Floor', [V(-hx, FY, 0.5), V(-hx + 0.2, FY, 0.5), V(-hx + 0.2, FY, -0.5), V(-hx, FY, -0.5)], None, [0, 1, 0])
+    b.face('Lino', [V(-1.0, FY, hz), V(1.0, FY, hz), V(1.0, FY, hz - 0.2), V(-1.0, FY, hz - 0.2)], None, [0, 1, 0])
+    b.face('Lino', [V(7.5, FY, -hz + 0.2), V(8.5, FY, -hz + 0.2), V(8.5, FY, -hz), V(7.5, FY, -hz)], None, [0, 1, 0])
+    b.face('Lino', [V(-hx, FY, 0.5), V(-hx + 0.2, FY, 0.5), V(-hx + 0.2, FY, -0.5), V(-hx, FY, -0.5)], None, [0, 1, 0])
     b.face('Interior', [V(-hx, 3.1, hz), V(hx, 3.1, hz), V(hx, 3.1, -hz), V(-hx, 3.1, -hz)], None, [0, -1, 0])
     # partitions (doorways near the back so the front reads as one ops room)
     walls.extend(b.partition('z', -7.0, -hz + 0.2, hz - 0.2, (-4.2, -3.0)))
@@ -864,9 +864,9 @@ def mess():
     b.box([hx + 0.8, 0.9, -4.6], [1.2, 1.8, 2.4], 'olive')   # refuse box by the kitchen end
     b.barrel(V(hx + 0.9, 0, -2.4)); b.barrel(V(hx + 1.6, 0, -2.0), True, 2.0)
     # floor, sills, ceiling
-    b.face('Floor', [V(-hx + 0.18, FY, hz - 0.18), V(hx - 0.18, FY, hz - 0.18), V(hx - 0.18, FY, -hz + 0.18), V(-hx + 0.18, FY, -hz + 0.18)], None, [0, 1, 0])
-    b.face('Floor', [V(-4.0, FY, hz), V(-2.0, FY, hz), V(-2.0, FY, hz - 0.18), V(-4.0, FY, hz - 0.18)], None, [0, 1, 0])
-    b.face('Floor', [V(2.5, FY, -hz + 0.18), V(3.5, FY, -hz + 0.18), V(3.5, FY, -hz), V(2.5, FY, -hz)], None, [0, 1, 0])
+    b.face('Lino', [V(-hx + 0.18, FY, hz - 0.18), V(hx - 0.18, FY, hz - 0.18), V(hx - 0.18, FY, -hz + 0.18), V(-hx + 0.18, FY, -hz + 0.18)], None, [0, 1, 0])
+    b.face('Lino', [V(-4.0, FY, hz), V(-2.0, FY, hz), V(-2.0, FY, hz - 0.18), V(-4.0, FY, hz - 0.18)], None, [0, 1, 0])
+    b.face('Lino', [V(2.5, FY, -hz + 0.18), V(3.5, FY, -hz + 0.18), V(3.5, FY, -hz), V(2.5, FY, -hz)], None, [0, 1, 0])
     b.face('Interior', [V(-hx, CEIL, hz), V(hx, CEIL, hz), V(hx, CEIL, -hz), V(-hx, CEIL, -hz)], None, [0, -1, 0])
     for x in (-4.5, 0.5, 5.0):   # dead fluorescent troffers: painted housing, dim diffuser (white slabs glowed on sky ambient)
         for z in (-4.6, 2.4):

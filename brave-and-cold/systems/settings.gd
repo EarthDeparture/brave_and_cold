@@ -20,6 +20,12 @@ const GRAPHICS := ["performance", "balanced", "quality"]
 static var graphics := "balanced"
 static var track_hints := true
 static var stealth_eye := true     # A5 awareness eye above the crosshair    # TLD-style read of tracks / blood when looking down at them
+## W19f: anti-aliasing on its own picker ("preset" = what the graphics preset uses). Measured 1080 Ti, 1080p,
+## Quality preset, trail / hamlet night / cabin night GPU ms: MSAA 4x 24.6 / 22.8 / 21.5, SMAA 21.3 / 17.9 / 16.8,
+## TAA 22.7 / 19.8 / 18.0, FSR2 native 22.9 / 19.5 / 18.4, FSR2 quality (0.67 render scale) 16.3 / 13.5 / 12.8.
+const AA := ["preset", "msaa4", "msaa2", "smaa", "taa", "fsr_native", "fsr"]
+const AA_NAMES := {"preset": "From preset", "msaa4": "MSAA 4x", "msaa2": "MSAA 2x", "smaa": "SMAA", "taa": "TAA", "fsr_native": "FSR 2 (native)", "fsr": "FSR 2 (quality)"}
+static var aa := "preset"
 static var show_fps := false   # Options: FPS / frame-time counter in the HUD corner
 static var _loaded := false
 
@@ -40,6 +46,8 @@ static func load_all() -> void:
 		track_hints = bool(c.get_value("gameplay", "track_hints", track_hints))
 		stealth_eye = bool(c.get_value("gameplay", "stealth_eye", stealth_eye))
 		show_fps = bool(c.get_value("video", "show_fps", show_fps))
+		aa = String(c.get_value("video", "aa", aa))
+		if not AA.has(aa): aa = "preset"
 	for a: String in OS.get_cmdline_user_args():   # explicit override for probes / reviews
 		if a.begins_with("graphics="): graphics = a.substr(9)
 	if first_run and not SaveGame.is_test_run(): graphics = recommended_graphics(RenderingServer.get_video_adapter_name())
@@ -62,6 +70,7 @@ static func save_all() -> void:
 	c.set_value("gameplay", "track_hints", track_hints)
 	c.set_value("gameplay", "stealth_eye", stealth_eye)
 	c.set_value("video", "show_fps", show_fps)
+	c.set_value("video", "aa", aa)
 	c.save(path())
 
 
@@ -98,6 +107,24 @@ static func apply_graphics(vp: Viewport) -> void:
 			_:
 				vp.msaa_3d = Viewport.MSAA_DISABLED
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+		var mode := aa
+		for arg: String in OS.get_cmdline_user_args():   # W19f: AA look-dev / perf A/B
+			if arg.begins_with("aa="): mode = arg.substr(3)
+		apply_aa(vp, mode)
+
+
+## W19f: one AA mode over whatever the preset set ("preset" leaves it).
+static func apply_aa(vp: Viewport, mode: String) -> void:
+	vp.use_taa = false
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = 1.0
+	if mode == "preset" or not AA.has(mode) and not mode.begins_with("taa"): return
+	vp.msaa_3d = {"msaa4": Viewport.MSAA_4X, "msaa2": Viewport.MSAA_2X}.get(mode, Viewport.MSAA_DISABLED)
+	vp.screen_space_aa = {"fxaa": Viewport.SCREEN_SPACE_AA_FXAA, "smaa": Viewport.SCREEN_SPACE_AA_SMAA, "taa_smaa": Viewport.SCREEN_SPACE_AA_SMAA}.get(mode, Viewport.SCREEN_SPACE_AA_DISABLED)
+	vp.use_taa = mode.begins_with("taa")
+	if mode.begins_with("fsr"):   # FSR 2 brings its own temporal AA; quality = 0.67 render scale, native = AA only
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
+		vp.scaling_3d_scale = 1.0 if mode == "fsr_native" else 0.67
 
 
 static func ssao_enabled() -> bool:

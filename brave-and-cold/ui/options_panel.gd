@@ -65,6 +65,20 @@ func _init() -> void:
 		Settings.apply_graphics(get_viewport()))   # SSAO and tree shadow casters follow on the next load
 	grid.add_child(gfx)
 	grid.add_child(Control.new()); grid.add_child(gnote)
+	grid.add_child(_label("Anti-aliasing"))   # W19f
+	var aab := OptionButton.new()
+	aab.add_theme_font_override("font", MenuStyle.item_font()); aab.add_theme_font_size_override("font_size", 18)
+	aab.add_theme_color_override("font_color", MenuStyle.TEXT); aab.add_theme_color_override("font_hover_color", MenuStyle.BRIGHT)
+	for k in ["normal", "pressed"]: aab.add_theme_stylebox_override(k, flat)
+	for k in ["hover", "focus"]: aab.add_theme_stylebox_override(k, flat_h)
+	for mode: String in Settings.AA: aab.add_item(String(Settings.AA_NAMES[mode]))
+	aab.selected = maxi(Settings.AA.find(Settings.aa), 0)
+	aab.custom_minimum_size = Vector2(260, 0)
+	aab.tooltip_text = "TAA / FSR 2 smooth shimmering needles but soften the image; FSR 2 (quality) renders at 67 % and is ~8 ms faster on the forest trail."
+	aab.item_selected.connect(func(i: int) -> void:
+		Settings.aa = Settings.AA[i]
+		Settings.apply_graphics(get_viewport()))
+	grid.add_child(aab)
 	grid.add_child(_label("Developer menu"))
 	var dev := CheckButton.new()
 	dev.text = "` key in game"

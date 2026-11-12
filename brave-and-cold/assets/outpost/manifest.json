@@ -683,6 +683,7 @@
    "CabSill",
    "Dark",
    "Floor",
+   "Lino",
    "Olive",
    "Paper",
    "PaperB",
@@ -690,8 +691,8 @@
    "Snow",
    "Trim"
   ],
-  "bytes": 149108,
-  "sha256": "899388b885d14a21569f1ac47257784a9229ca87475762243c838caf1b4e409d"
+  "bytes": 149940,
+  "sha256": "c4e3a7a7a84ff8899b2d0c8335900e526428bdb255d3b8b7d0d5004796e67d7a"
  },
  "hq": {
   "props": [
@@ -1049,6 +1050,7 @@
    "Floor",
    "Ice",
    "Interior",
+   "Lino",
    "Map",
    "Olive",
    "Paper",
@@ -1058,8 +1060,8 @@
    "Trim",
    "White"
   ],
-  "bytes": 213072,
-  "sha256": "285ad49b4358e27051b5e0f3080b787f245c6e6cf6d14a61c29f0bb827ae950a"
+  "bytes": 213840,
+  "sha256": "15405e9bace208d1581cf9669c6ebe981b0ef476fb0d734b940b85e6f791850c"
  },
  "garage": {
   "props": [
@@ -1755,6 +1757,7 @@
    "Floor",
    "Ice",
    "Interior",
+   "Lino",
    "Olive",
    "Paper",
    "PaperB",
@@ -1764,8 +1767,8 @@
    "White",
    "Yellow"
   ],
-  "bytes": 243104,
-  "sha256": "b6be9e15a1cc83cd319e515ddfb037f597be4d786265d59679ad4cb8e9b096fc"
+  "bytes": 244084,
+  "sha256": "e415bbe7629049ef547d590e9fd0862274d2c523437d19194460f83d0c20de88"
  },
  "med1": {
   "props": [],
@@ -2254,6 +2257,6 @@
   "generator": "tools/outpost/gen_outpost_buildings.py",
   "blender": "5.2.2 LTS",
   "license": "original project-authored",
-  "generator_sha256": "ffa569af37dea61c84cb3eb6547c143ffe192dc608c29661c65bdc3b0b727cbb"
+  "generator_sha256": "4564c50dcd18138f8206f4287ceb2bb32d7ee49cca24eca7da5b1367a3052cc2"
  }
 }
