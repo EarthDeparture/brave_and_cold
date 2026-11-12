@@ -210,6 +210,15 @@ func run() -> void:
 					["hangar_hole", Vector3(-3.0, hy + Player.EYE, -8.0), Vector3(-6.9, hy + 3.8, -15.0), 11.0, Weather.S.CLEAR]]:
 				if not want(v[0]): continue
 				setup_time(v[3], v[4]); view(hg.to_global(v[1]), hg.to_global(v[2]), 72.0); await frames(120); await shot(v[0])
+	if want("atc*") and w.outpost != null and w.outpost.tower != null:   # W19d: control tower
+		var tw: OutpostTower = w.outpost.tower
+		var ft := float(tw.m.floor_top)
+		for v in [["atc_stair", Vector3(9.0, Player.EYE, 6.5), Vector3(4.5, 4.0, 0.0), 13.5, Weather.S.CLOUDY],
+				["atc_catwalk", Vector3(3.9, ft + Player.EYE, -3.6), Vector3(3.6, ft + 0.8, 3.5), 14.0, Weather.S.CLOUDY],
+				["atc_cab", Vector3(1.6, ft + Player.EYE, 1.8), Vector3(-1.8, ft + 0.9, -3.0), 12.0, Weather.S.CLEAR],
+				["atc_view", Vector3(0.0, ft + Player.EYE, 1.0), Vector3(0.0, ft - 6.0, 30.0), 15.0, Weather.S.CLEAR]]:
+			if not want(v[0]): continue
+			setup_time(v[3], v[4]); view(tw.to_global(v[1]), tw.to_global(v[2]), 72.0); await frames(120); await shot(v[0])
 	if want("tent*") and w.outpost != null:   # W19c: field-hospital tents
 		for bi: OutpostHQ in w.outpost.interiors:
 			if not bi.building_id.begins_with("med"): continue

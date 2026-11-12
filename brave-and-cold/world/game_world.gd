@@ -519,6 +519,11 @@ func _ready() -> void:
 		for bi: OutpostHQ in outpost.interiors:
 			bi.build_stock(self, osv.get(bi.building_id, {}))   # openings are wired with the other colliders in _build_huts
 		player.walk_ribbons.append_array(outpost.ribbons)
+		if outpost.tower != null:   # W19d: the control tower is walked like the lookout (stair, catwalk, cab)
+			player.spatial_structures.append(outpost.tower)
+			outpost.tower.build_stock(self, (sv.get("outpost_tower", {}) as Dictionary) if loading else {})
+			for tb: OutpostBlock in outpost.blocks:
+				if tb.pass_over != null: tb.player_ref = player
 		if backdrop != null:
 			var hrn := get_node_or_null("HorizonRidges")
 			var tms: Array = []
@@ -2273,6 +2278,10 @@ func _update_prompt() -> void:
 			var point: Vector3 = it.pos
 			if _aim_ok(point,float(it.get("r",2.1)),float(it.get("tol",.8))):
 				it["m"] = _lm; it["d"] = point.distance_to(player.position)+float(it.get("dbias",0)); cands.append(it)
+	if outpost != null and outpost.tower != null and outpost.tower.global_position.distance_to(player.position) < 25.0:
+		for it: Dictionary in outpost.tower.actions():
+			var pt4: Vector3 = it.pos
+			if _aim_ok(pt4, float(it.get("r", 2.1)), float(it.get("tol", .8))): it["m"] = _lm; it["d"] = pt4.distance_to(player.position) + float(it.get("dbias", 0)); cands.append(it)
 	for bi: OutpostHQ in (outpost.interiors if outpost != null else []):
 		if bi.global_position.distance_to(player.position) > 25.0: continue
 		for it:Dictionary in bi.actions():
@@ -4731,6 +4740,7 @@ func _save_data() -> Dictionary:
 		var oi := {}
 		for bi: OutpostHQ in outpost.interiors: oi[bi.building_id] = bi.state_dict()
 		d["outpost_interiors"] = oi
+		if outpost.tower != null: d["outpost_tower"] = outpost.tower.state_dict()
 		d["discovered"] = discovered.duplicate()
 		d["garrison_seeded"] = garrison_seeded
 	if town_life!=null:d["town_life"]=town_life.to_dict()

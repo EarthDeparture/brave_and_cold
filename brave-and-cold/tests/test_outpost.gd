@@ -320,6 +320,37 @@ func run() -> void:
 	w.rifle_up = false
 	w.inv = old_inv
 	check(hq != null and (hq.stock["strongbox"] as StorageChest).count("service_9") == 1, "the CO's pistol is in the HQ strongbox")
+	# ---- W19d: the control tower: climb the outside stair, walk the catwalk, enter the cab
+	var tow: OutpostTower = o.tower
+	check(tow != null, "the control tower is a walkable structure")
+	if tow != null:
+		var route_tw: Array[Vector2] = [Vector2(5.0, 2.6), Vector2(5.0, -2.5), Vector2(6.1, -2.5), Vector2(6.1, 2.5), Vector2(5.0, 2.5), Vector2(5.0, -2.5),
+			Vector2(6.1, -2.5), Vector2(6.1, 2.5), Vector2(3.8, 2.5), Vector2(2.9, 2.0), Vector2(0.0, 0.0)]
+		var lf_tw := Vector3(5.0, 0.0, 3.4)
+		var maxjump_tw := 0.0
+		for wp_tw: Vector2 in route_tw:
+			for k_tw in 200:
+				var tgt_tw := Vector3(wp_tw.x, lf_tw.y, wp_tw.y)
+				if Vector2(lf_tw.x, lf_tw.z).distance_to(wp_tw) < 0.05: break
+				var nl_tw := lf_tw.move_toward(tgt_tw, 0.1)
+				var gw_tw := tow.to_global(nl_tw); var gp_tw := tow.to_global(lf_tw)
+				var r11_tw: Vector2 = tow.resolve_at(gw_tw, gp_tw, 0.3)
+				var nw_tw := Vector3(r11_tw.x, gw_tw.y, r11_tw.y)
+				var fh_tw: float = tow.floor_at_world(nw_tw)
+				var nl2_tw := tow.to_local(nw_tw)
+				if not is_nan(fh_tw): nl2_tw.y = fh_tw - tow.global_position.y
+				maxjump_tw = maxf(maxjump_tw, absf(nl2_tw.y - lf_tw.y))
+				lf_tw = nl2_tw
+		check(absf(lf_tw.y - float(tow.m.floor_top)) < 0.05 and Vector2(lf_tw.x, lf_tw.z).length() < 0.3, "up the stair, along the catwalk, into the cab (at %s)" % str(lf_tw))
+		check(maxjump_tw < 0.25, "no step taller than a tread on the way (%.2f m)" % maxjump_tw)
+		check(tow.contains_room(tow.to_global(lf_tw + Vector3(0, Player.EYE, 0))), "the cab is a room (shelter)")
+		var cw0_tw := tow.to_global(Vector3(3.8, float(tow.m.floor_top), -1.0))
+		var cw1_tw := tow.to_global(Vector3(5.5, float(tow.m.floor_top), -1.0))
+		var rr12_tw: Vector2 = tow.resolve_at(cw1_tw, cw0_tw, 0.3)
+		check(tow.to_local(Vector3(rr12_tw.x, cw1_tw.y, rr12_tw.y)).x < 4.3, "the catwalk rail holds")
+		check(is_nan(tow.floor_at_world(tow.to_global(Vector3(6.1, 0.0, -1.0)))), "under the upper flights is just ground")
+		var base_blocks_tw := o.blocks.filter(func(bb: OutpostBlock) -> bool: return bb.pass_over == tow)
+		check(base_blocks_tw.size() >= 1, "the plinth stays solid at ground level")
 	# ---- W19c: field-hospital tents are enterable through the tied-back flap, solid elsewhere, stocked
 	for tid: String in ["med1", "med2"]:
 		var tb: OutpostHQ = null

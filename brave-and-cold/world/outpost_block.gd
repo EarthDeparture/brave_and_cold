@@ -81,7 +81,14 @@ func contains_xz(_x: float, _z: float) -> bool:
 	return false   # solid graybox: never "inside" (no shelter, no muffling)
 
 
+## W19d: a footprint something can stand on top of (the control tower plinth): the player passes once up on it.
+var pass_over: Node3D = null    # OutpostTower
+var player_ref: Node3D = null
+
+
 func resolve(x: float, z: float, r: float) -> Vector2:
+	if pass_over != null and player_ref != null and absf(player_ref.position.x - x) < 0.0005 and absf(player_ref.position.z - z) < 0.0005:
+		if pass_over.call("foot_up", Vector3(x, player_ref.position.y - float(player_ref.get("eye_h")), z)): return Vector2(x, z)
 	var l := to_local_xz(x, z)
 	var cx := clampf(l.x, -hx, hx)
 	var cz := clampf(l.y, -hz, hz)

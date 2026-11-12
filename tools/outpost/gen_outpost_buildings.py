@@ -358,7 +358,7 @@ def build_mesh(b: Bld):
             for li, uv in zip(poly.loop_indices, fu): uvl.data[li].uv = (float(uv[0]), float(uv[1]))
         if mat not in bpy.data.materials:
             m = bpy.data.materials.new(mat); m.use_nodes = True
-            col = {'Trim': (.6, .6, .55), 'TrimIn': (.45, .45, .42), 'CanvasIn': (.5, .48, .4), 'Blood': (.2, .03, .02), 'Steel': (.5, .52, .52), 'Paper': (.5, .49, .45), 'PaperB': (.47, .43, .33), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
+            col = {'Trim': (.6, .6, .55), 'TrimIn': (.45, .45, .42), 'CanvasIn': (.5, .48, .4), 'Blood': (.2, .03, .02), 'CabGlass': (.3, .35, .4), 'Steel': (.5, .52, .52), 'Paper': (.5, .49, .45), 'PaperB': (.47, .43, .33), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
                    'Beacon': (1, .1, .05), 'Interior': (.62, .64, .58), 'Floor': (.35, .27, .18), 'Map': (.8, .78, .7), 'Olive': (.25, .27, .2), 'Yellow': (.6, .45, .12), 'White': (.8, .8, .76), 'Red': (.5, .08, .06), 'Rubber': (.04, .04, .04)}[mat]
             m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*col, 1)
         me.materials.append(bpy.data.materials[mat])
@@ -467,36 +467,126 @@ def hangar():
               'reads': [{'id': 'work_order', 'name': 'Read the work order', 'pos': [-10.6, FY + 1.0, 5.7]}]}
     return b
 def atc():
+    """W19d: enterable control tower. A steel switchback stair on the +x face (4 flights, 30 deg) climbs to the
+    catwalk at 9.2 m; the cab door is on the +x face beside the stair head. The cab is glazed all round (CabGlass:
+    clear, casts no shadow, so the sun comes in), with a console along two walls, radios, binoculars, a wind dial,
+    the traffic log. The plinth storey stays sealed. Walking surfaces, rails and the cab walls are data
+    ('surfaces' / 'blockers' in the manifest) for OutpostTower in Godot."""
     b = Bld('atc'); S, Hb, Hc = 6.0, 8.9, 2.5
+    CW = 4.3; C = 6.4; cg = C / 2; y0 = Hb + 0.2; FT = y0        # catwalk half-width, cab width, floor top
     b.box([0, Hb / 2, 0], [S, Hb, S], 'olive', top=False)
     b.box([0, 1.2, 0], [S + 0.12, 2.4, S + 0.12], 'conc', top=False)   # cast plinth storey
     b.box([0, 2.45, 0], [S + 0.2, 0.12, S + 0.2], 'conc')
     b.box([0, -0.2, 0], [S + 0.2, 0.6, S + 0.2], 'conc', top=False)
-    b.drift(S / 2 + 0.1, S / 2 + 0.1, h=0.6, out=1.5, seed=7.0)
-    b.box([0, Hb + 0.1, 0], [S + 1.6, 0.2, S + 1.6], 'conc')     # cab floor slab + catwalk
-    C = S + 1.0; y0 = Hb + 0.2
-    b.box([0, y0 + 0.45, 0], [C, 0.9, C], 'olive', top=False)    # cab sill
-    g = C / 2 - 0.02
-    for n, p in [(F, lambda t: V(t, 0, g)), (BK, lambda t: V(-t, 0, -g)), (RX, lambda t: V(g, 0, -t)), (LX, lambda t: V(-g, 0, t))]:
-        a0 = p(-C / 2); a1 = p(C / 2)
-        b.face('Glass', [add(a0, [0, y0 + 0.9, 0]), add(a1, [0, y0 + 0.9, 0]), add(a1, [0, y0 + Hc, 0]), add(a0, [0, y0 + Hc, 0])])
+    b.drift(S / 2 + 0.1, S / 2 + 0.1, h=0.6, out=1.5, seed=7.0, clear=((S / 2 + 1.5, 0.0, 2.2),))
+    b.box([0, Hb + 0.1, 0], [2 * CW, 0.2, 2 * CW], 'conc', bottom=True)    # cab floor slab + catwalk
+    b.box([0, y0 + 0.45, 0], [C, 0.9, C], 'olive', top=False)              # cab sill
+    # sill seen from inside, with the door cut on +x (z 1.5..2.5)
+    for n, a0, a1 in ((BK, V(-cg + 0.06, 0, -cg + 0.06), V(cg - 0.06, 0, -cg + 0.06)), (F, V(cg - 0.06, 0, cg - 0.06), V(-cg + 0.06, 0, cg - 0.06)),
+                      (LX, V(-cg + 0.06, 0, cg - 0.06), V(-cg + 0.06, 0, -cg + 0.06))):
+        inn = mul(n, -1)
+        b.face('Interior', [add(a0, [0, FT, 0]), add(a1, [0, FT, 0]), add(a1, [0, FT + 0.9, 0]), add(a0, [0, FT + 0.9, 0])], None, inn)
+    for za, zb in ((-cg + 0.06, 1.5), (2.5, cg - 0.06)):
+        b.face('Interior', [V(cg - 0.06, FT, za), V(cg - 0.06, FT, zb), V(cg - 0.06, FT + 0.9, zb), V(cg - 0.06, FT + 0.9, za)], None, LX)
+    b.box([cg - 0.03, y0 + 0.92, 0], [0.12, 0.04, C], 'conc', mat='Floor')   # sill board
+    for n, p in [(F, lambda t: V(t, 0, cg)), (BK, lambda t: V(-t, 0, -cg)), (RX, lambda t: V(cg, 0, -t)), (LX, lambda t: V(-cg, 0, t))]:
+        a0 = p(-cg); a1 = p(cg)
+        if n == RX:   # leave the door bay open (z 1.5..2.5 on +x)
+            for (ta, tb) in ((-cg, -2.5), (-1.5, cg)):
+                q0 = p(ta); q1 = p(tb)
+                b.face('CabGlass', [add(q0, [0, y0 + 0.9, 0]), add(q1, [0, y0 + 0.9, 0]), add(q1, [0, y0 + Hc, 0]), add(q0, [0, y0 + Hc, 0])], None, n)
+        else:
+            b.face('CabGlass', [add(a0, [0, y0 + 0.9, 0]), add(a1, [0, y0 + 0.9, 0]), add(a1, [0, y0 + Hc, 0]), add(a0, [0, y0 + Hc, 0])], None, n)
         for k in range(5):   # mullions
-            t = -C / 2 + C * k / 4; m = p(t); b.box(add(m, [0, y0 + 0.9 + (Hc - 0.9) / 2, 0]), [0.12, Hc - 0.9, 0.12], 'olive', top=False)
-    b.box([0, y0 + Hc + 0.15, 0], [C + 0.9, 0.3, C + 0.9], 'olive')   # roof slab with overhang
+            t = -cg + C * k / 4; m = p(t); b.box(add(m, [0, y0 + 0.9 + (Hc - 0.9) / 2, 0]), [0.12, Hc - 0.9, 0.12], 'olive', top=False)
+    b.box([cg, y0 + 1.05, 2.0], [0.1, 2.1, 1.0], 'olive', top=False) if False else None
+    for zz in (1.45, 2.55): b.box([cg, y0 + 1.1, zz], [0.12, 2.2, 0.1], 'olive', top=False)     # door jambs
+    b.box([cg + 0.45, y0 + 1.05, 2.9], [0.9, 2.05, 0.05], 'olive')                              # door leaf, swung out against the glass
+    b.box([0, y0 + Hc + 0.15, 0], [C + 0.9, 0.3, C + 0.9], 'olive', bottom=True)               # roof slab with overhang (underside seen from the cab)
+    b.face('Interior', [V(-cg, y0 + Hc - 0.001, cg), V(cg, y0 + Hc - 0.001, cg), V(cg, y0 + Hc - 0.001, -cg), V(-cg, y0 + Hc - 0.001, -cg)], None, [0, -1, 0])
     b.box([0, y0 + Hc + 0.42, 0], [C + 1.0, 0.24, C + 1.0], 'conc', mat='Snow')
-    for s in (-1, 1):   # catwalk rails
-        rr = (S + 1.6) / 2 - 0.05
-        b.box([0, Hb + 1.2, s * rr], [S + 1.6, 0.06, 0.06], 'olive', top=False); b.box([s * rr, Hb + 1.2, 0], [0.06, 0.06, S + 1.6], 'olive', top=False)
-        for t in (-1, 0, 1):
-            b.box([t * rr, Hb + 0.7, s * rr], [0.06, 1.0, 0.06], 'olive', top=False); b.box([s * rr, Hb + 0.7, t * rr], [0.06, 1.0, 0.06], 'olive', top=False)
+    b.face('Floor', [V(-cg + 0.06, FT + 0.004, cg - 0.06), V(cg - 0.06, FT + 0.004, cg - 0.06), V(cg - 0.06, FT + 0.004, -cg + 0.06), V(-cg + 0.06, FT + 0.004, -cg + 0.06)], None, [0, 1, 0])
+    # catwalk rails, open where the stair arrives (+x edge, z 2..3)
+    rr = CW - 0.05; RH = FT + 1.05
+    for s_ in (-1, 1):
+        b.box([0, RH, s_ * rr], [2 * CW, 0.06, 0.06], 'olive', top=False)
+    b.box([-rr, RH, 0], [0.06, 0.06, 2 * CW], 'olive', top=False)
+    b.box([rr, RH, -0.65], [0.06, 0.06, CW + 2.0 - 0.7], 'olive', top=False)
+    b.box([rr, RH, 3.65], [0.06, 0.06, 1.3], 'olive', top=False)
+    for t in (-1, 0, 1):
+        for s_ in (-1, 1): b.box([t * rr, FT + 0.52, s_ * rr], [0.06, 1.05, 0.06], 'olive', top=False); b.box([s_ * rr, FT + 0.52, t * rr], [0.06, 1.05, 0.06], 'olive', top=False)
     b.box([1.5, y0 + Hc + 2.3, 1.5], [0.12, 4.0, 0.12], 'galv', top=False)   # antenna mast
     b.box([-2.0, y0 + Hc + 0.9, -1.5], [0.08, 1.2, 0.08], 'galv', top=False)
-    # ladder up the +x face (rails + 4 broad rungs read at distance; climbing comes with interiors)
-    for z in (-0.35, 0.35): b.box([S / 2 + 0.25, Hb / 2 + 0.2, z], [0.06, Hb + 0.4, 0.06], 'galv', top=False)
-    for k in range(9): b.box([S / 2 + 0.25, 0.8 + k * 1.0, 0], [0.05, 0.05, 0.7], 'galv', top=False)
+    # ---- steel switchback stair on the +x face: lanes x 4.5..5.5 (A) and 5.6..6.6 (B), flights z -2..2
+    LA, LB, Z0, Z1 = (4.5, 5.5), (5.6, 6.6), -2.0, 2.0; NF = 4; rise = FT / NF; NS = 13
+    surfaces = []; blockers = []
+    for f in range(NF):
+        lane = LA if f % 2 == 0 else LB; down = (f % 2 == 0)   # A flights climb toward -z, B toward +z
+        ya = f * rise; yb = (f + 1) * rise
+        for k in range(NS):
+            tt = (k + 0.5) / NS; zc = (Z1 - (Z1 - Z0) * tt) if down else (Z0 + (Z1 - Z0) * tt)
+            h = ya + rise * (k + 1) / NS
+            b.box([(lane[0] + lane[1]) / 2, h - 0.03, zc], [lane[1] - lane[0], 0.05, (Z1 - Z0) / NS + 0.02], 'galv', top_row='galv')   # grating tread
+        for xs_ in lane:   # stringers
+            za, zb = (Z1, Z0) if down else (Z0, Z1)
+            b.cyl(V(xs_, ya - 0.05, za), V(xs_, yb - 0.05, zb), 0.05, 4, 'olive')
+        xo = lane[1] if lane == LB else lane[0]
+        za, zb = (Z1, Z0) if down else (Z0, Z1)
+        b.cyl(V(xo, ya + 0.95, za), V(xo, yb + 0.95, zb), 0.025, 4, 'olive')   # handrail
+        surfaces.append({'rect': [lane[0], Z0, lane[1] - lane[0], Z1 - Z0], 'y0': round(ya, 3), 'y1': round(yb, 3), 'axis': 'z', 'dir': -1 if down else 1, 'steps': NS})
+        blockers.append({'rect': [xo - 0.05, Z0, 0.1, Z1 - Z0], 'y0': round(ya, 3), 'y1': round(yb + 1.0, 3)})
+    blockers.append({'rect': [5.5, Z0, 0.1, Z1 - Z0], 'y0': 0.0, 'y1': round(FT + 1.0, 3)})   # between the lanes
+    for L_ in range(1, NF + 1):
+        zl = (-3.0, -2.0) if L_ % 2 == 1 else (2.0, 3.0); yl = L_ * rise
+        x0_ = 4.3 if L_ == NF else LA[0]
+        b.box([(x0_ + LB[1]) / 2, yl - 0.04, (zl[0] + zl[1]) / 2], [LB[1] - x0_, 0.08, 1.0], 'galv', top_row='galv')
+        surfaces.append({'rect': [x0_, zl[0], LB[1] - x0_, 1.0], 'y0': round(yl, 3), 'y1': round(yl, 3), 'axis': '', 'dir': 0})
+        ze = zl[0] if L_ % 2 == 1 else zl[1]
+        b.box([(x0_ + LB[1]) / 2, yl + 0.95, ze], [LB[1] - x0_, 0.05, 0.05], 'olive', top=False)
+        b.box([LB[1], yl + 0.95, (zl[0] + zl[1]) / 2], [0.05, 0.05, 1.0], 'olive', top=False)
+        blockers.append({'rect': [x0_, ze - 0.05, LB[1] - x0_, 0.1], 'y0': round(yl - 0.3, 3), 'y1': round(yl + 1.0, 3)})
+        blockers.append({'rect': [LB[1] - 0.05, zl[0], 0.1, 1.0], 'y0': round(yl - 0.3, 3), 'y1': round(yl + 1.0, 3)})
+        if L_ < NF: blockers.append({'rect': [LA[0] - 0.05, zl[0], 0.1, 1.0], 'y0': round(yl - 0.3, 3), 'y1': round(yl + 1.0, 3)})
+        for xx in (x0_, LB[1]):
+            b.box([xx, yl / 2, ze], [0.1, yl, 0.1], 'olive', top=False)   # posts to the ground
+    blockers.append({'rect': [LA[0] - 0.05, Z0, 0.1, Z1 - Z0], 'y0': 0.0, 'y1': round(FT + 1.0, 3)})   # inner side of lane A (air over the plinth)
+    # catwalk + cab
+    surfaces.append({'rect': [-CW, -CW, 2 * CW, 2 * CW], 'y0': round(FT, 3), 'y1': round(FT, 3), 'axis': '', 'dir': 0})
+    blockers += [{'rect': [-CW, -CW - 0.05, 2 * CW, 0.1], 'y0': FT - 0.3, 'y1': FT + 1.1}, {'rect': [-CW, CW - 0.05, 2 * CW, 0.1], 'y0': FT - 0.3, 'y1': FT + 1.1},
+                 {'rect': [-CW - 0.05, -CW, 0.1, 2 * CW], 'y0': FT - 0.3, 'y1': FT + 1.1}, {'rect': [CW - 0.05, -CW, 0.1, CW + 2.0], 'y0': FT - 0.3, 'y1': FT + 1.1},
+                 {'rect': [CW - 0.05, 3.0, 0.1, CW - 3.0], 'y0': FT - 0.3, 'y1': FT + 1.1},
+                 # cab walls (door bay open on +x, z 1.5..2.5)
+                 {'rect': [-cg - 0.06, -cg - 0.06, C + 0.12, 0.12], 'y0': FT - 0.3, 'y1': FT + Hc}, {'rect': [-cg - 0.06, cg - 0.06, C + 0.12, 0.12], 'y0': FT - 0.3, 'y1': FT + Hc},
+                 {'rect': [-cg - 0.06, -cg, 0.12, C], 'y0': FT - 0.3, 'y1': FT + Hc},
+                 {'rect': [cg - 0.06, -cg, 0.12, 1.5 + cg], 'y0': FT - 0.3, 'y1': FT + Hc}, {'rect': [cg - 0.06, 2.5, 0.12, cg - 2.5], 'y0': FT - 0.3, 'y1': FT + Hc}]
+    # ---- cab dressing: L-shaped console under the -z and -x windows, radios, binoculars, wind dial, log, locker
+    b.desk(V(-0.4, FT, -cg + 0.5), [4.6, 0.82, 0.75], 'Olive', top='Floor', panel=True)
+    b.desk(V(-cg + 0.5, FT, 0.6), [0.75, 0.82, 3.2], 'Olive', top='Floor', panel=False)
+    for x, sz in ((-2.0, (0.7, 0.4, 0.45)), (-1.1, (0.8, 0.5, 0.45)), (0.2, (0.6, 0.3, 0.4))):
+        b.box([x, FT + 0.82 + sz[1] / 2, -cg + 0.42], list(sz), 'conc', mat='Olive')
+        b.face('Dark', [V(x - sz[0] * 0.42, FT + 0.86, -cg + 0.42 + sz[2] / 2 + 0.003), V(x + sz[0] * 0.42, FT + 0.86, -cg + 0.42 + sz[2] / 2 + 0.003), V(x + sz[0] * 0.42, FT + 0.8 + sz[1] * 0.9, -cg + 0.42 + sz[2] / 2 + 0.003), V(x - sz[0] * 0.42, FT + 0.8 + sz[1] * 0.9, -cg + 0.42 + sz[2] / 2 + 0.003)], None, F)
+    for dz in (-0.06, 0.06): b.cyl(V(1.2, FT + 0.88, -cg + 0.6 + dz), V(1.38, FT + 0.88, -cg + 0.6 + dz), 0.045, 6, 'conc', mat='Dark')   # binoculars
+    b.box([-cg + 0.5, FT + 0.835, 1.2], [0.3, 0.025, 0.4], 'conc', mat='Paper')                                                  # the traffic log
+    b.cyl(V(-1.6, FT + 0.55, cg - 0.07), V(-1.6, FT + 0.55, cg - 0.13), 0.17, 12, 'conc', mat='Radome')                           # wind dial on the sill (a disc above it floated in the glass)
+    b.box([-1.6, FT + 0.55, cg - 0.135], [0.02, 0.15, 0.005], 'conc', mat='Dark')                                                   # its needle
+    b.furn(V(2.4, FT, -cg + 0.45), [0.6, 1.5, 0.5], 'Olive')                                                                     # locker
+    b.chair(V(-0.8, FT, -cg + 1.2), 0.3); b.chair(V(-cg + 1.3, FT, 1.0), 1.4, fallen=True)
+    import random as _r
+    rr_ = _r.Random(23)
+    for k in range(7):
+        x = rr_.uniform(-2.6, 2.4); z = rr_.uniform(-1.8, 2.6); a = rr_.uniform(0, math.pi)
+        dx, dz = math.cos(a) * 0.13, math.sin(a) * 0.13; ex, ez = -math.sin(a) * 0.09, math.cos(a) * 0.09
+        b.face('Paper' if k % 2 else 'PaperB', [V(x - dx - ex, FT + 0.008, z - dz - ez), V(x + dx - ex, FT + 0.008, z + dz - ez), V(x + dx + ex, FT + 0.008, z + dz + ez), V(x - dx + ex, FT + 0.008, z - dz + ez)], None, [0, 1, 0])
+    sp = [V(cg - 0.05, FT + 0.006, 1.5), V(cg - 0.5, FT + 0.04, 1.7), V(cg - 0.7, FT + 0.02, 2.1), V(cg - 0.45, FT + 0.05, 2.4), V(cg - 0.05, FT + 0.006, 2.5)]
+    for k in range(len(sp) - 1): b.face('Snow', [sp[k], sp[k + 1], V(cg - 0.3, FT + 0.06, 2.0)], None, [0, 1, 0])
     b.decal(V(0, 1.0, S / 2), F, 1.0, 2.0, 'door'); b.decal(V(0, 2.5, S / 2), F, 2.4, 0.45, 'sign_ops')
     for y in (4.2, 6.8):
         for n, c in [(F, V(0, y, S / 2)), (LX, V(-S / 2, y, 0)), (BK, V(0, y, -S / 2))]: b.decal(c, n, 1.0, 1.0, 'window')
+    b.meta = {'tower': True, 'floor_top': round(FT, 3), 'cab': [-cg, -cg, C, C], 'cab_ceiling': round(FT + Hc, 3), 'base': [-S / 2 - 0.1, -S / 2 - 0.1, S + 0.2, S + 0.2],
+              'surfaces': surfaces, 'blockers': blockers,
+              'loot': [{'id': 'atc_console', 'name': 'Search the console', 'pos': [-1.1, FT + 1.0, -cg + 0.6]},
+                       {'id': 'atc_locker', 'name': 'Open the locker', 'pos': [2.4, FT + 1.2, -cg + 0.7]}],
+              'reads': [{'id': 'traffic_log', 'name': 'Read the traffic log', 'pos': [-cg + 0.5, FT + 0.9, 1.2]}]}
     return b
 def hq():
     """Enterable HQ / ops building. Floor 0.35 m up on its foundation, ceiling 3.1 m.
@@ -1059,7 +1149,7 @@ def wreck():
     return b
 
 if __name__ == '__main__':
-    for fn, budget in [(hangar, 4500), (atc, 2200), (hq, 4200), (garage, 1400), (gen, 900), (lambda: barracks_room('bar1'), 6000), (lambda: barracks('bar2'), 1400),
+    for fn, budget in [(hangar, 4500), (atc, 6000), (hq, 4200), (garage, 1400), (gen, 900), (lambda: barracks_room('bar1'), 6000), (lambda: barracks('bar2'), 1400),
                        (mess, 1400), (lambda: tent_room('med1', True), 5200), (lambda: tent_room('med2', False), 5200),
                        (lambda: shelter('med3', 8.0, 28.0, 3.2, 'x', sag=lambda z: 1.0 - 0.62 * math.exp(-((z + 6.0) / 4.5) ** 2)), 1100), (booth, 800), (fuel, 2400), (radar, 3200), (convoy, 2400), (grader, 1200), (wreck, 1200)]:
         export(fn(), budget)

@@ -30,6 +30,7 @@ var blocks: Array = []   # OutpostBlock tiles
 var fence_tiles := 0
 var prop_tiles := 0
 var hq: OutpostHQ   # O4b: the enterable HQ (its own collider, not tiles)
+var tower: OutpostTower   # W19d: the enterable control tower (stair, catwalk, cab)
 var interiors: Array[OutpostHQ] = []   # every enterable building (HQ, hangar)
 var beacon: MeshInstance3D
 var beacon_force := false   # captures: hold the obstruction light on
@@ -447,6 +448,22 @@ func _place_model(id: String, pos: Vector3, front: String) -> bool:
 const INTERIOR_IDS := ["hq", "hangar", "bar1", "med1", "med2"]
 
 
+func _build_tower(pos: Vector3, front: String) -> bool:
+	var mdl := _model("atc")
+	if mdl == null: return false
+	_prop_colliders("", Vector3.ZERO, 0.0)
+	var e: Variant = _manifest.get("atc")
+	if not e is Dictionary or not (e as Dictionary).has("surfaces"):
+		mdl.free()
+		return false
+	_skin(mdl, 1500.0)
+	tower = OutpostTower.new()
+	tower.name = "ATC"
+	add_child(tower)
+	tower.setup(e, mdl, pos, front_yaw(front))
+	return true
+
+
 func _build_hq(pos: Vector3, front: String, id := "hq") -> bool:
 	var mdl := _model(id)
 	if mdl == null:
@@ -591,6 +608,12 @@ static func shared_material(slot: String) -> Material:
 			m.albedo_color = Color(0.42, 0.44, 0.44)
 			m.roughness = 0.55
 			m.metallic = 0.35
+		"CabGlass":   # the tower cab: clear glass with a faint sky sheen; transparent, so it casts no shadow (sun in the cab)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.albedo_color = Color(0.55, 0.62, 0.68, 0.16)
+			m.roughness = 0.05
+			m.metallic_specular = 0.7
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		"Paper", "PaperB":   # litter: aged, dim, matte (pure white sheets glowed against the floor)
 			m.albedo_color = Color(0.50, 0.49, 0.45) if slot == "Paper" else Color(0.46, 0.42, 0.33)
 			m.roughness = 0.95
@@ -773,6 +796,12 @@ func build(terrain: Terrain3D, water: Image = null) -> void:
 		var ls := s1 - s0
 		var ld := d1 - d0
 		if id in INTERIOR_IDS and _build_hq(Vector3(c2.x, y, c2.y), String(b.get("front", "-d")), id):
+			continue
+		if id == "atc" and _build_tower(Vector3(c2.x, y, c2.y), String(b.get("front", "-d"))):
+			var nb := blocks.size()
+			_add_tiles(id, s0, s1, d0, d1, y, h)   # the plinth: zombies, bullets, the player at ground level
+			for t2: OutpostBlock in blocks.slice(nb):
+				t2.pass_over = tower
 			continue
 		if _place_model(id, Vector3(c2.x, y, c2.y), String(b.get("front", "-d"))):
 			var dc := (d0 + d1) * 0.5
