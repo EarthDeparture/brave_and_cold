@@ -675,13 +675,14 @@
     ]
    }
   ],
-  "triangles": 1842,
+  "triangles": 1982,
   "budget": 6000,
   "materials": [
+   "CabCeil",
    "CabGlass",
+   "CabSill",
    "Dark",
    "Floor",
-   "Interior",
    "Olive",
    "Paper",
    "PaperB",
@@ -689,8 +690,8 @@
    "Snow",
    "Trim"
   ],
-  "bytes": 138316,
-  "sha256": "4a44b1090e515da3bcdc5f00377961746b6f442d2a0b1f4044baf8abb7e069cc"
+  "bytes": 149108,
+  "sha256": "899388b885d14a21569f1ac47257784a9229ca87475762243c838caf1b4e409d"
  },
  "hq": {
   "props": [
@@ -1940,6 +1941,6 @@
   "generator": "tools/outpost/gen_outpost_buildings.py",
   "blender": "5.2.2 LTS",
   "license": "original project-authored",
-  "generator_sha256": "550d234d073a07b411ebf8ad76c7a323cca00ad9774016792b0478d0481d45a4"
+  "generator_sha256": "8301ea3f2ee3a7e298c1a6b2cd5069dd9c741fd6bfb295434821eb9dfa68dd9f"
  }
 }

@@ -358,7 +358,7 @@ def build_mesh(b: Bld):
             for li, uv in zip(poly.loop_indices, fu): uvl.data[li].uv = (float(uv[0]), float(uv[1]))
         if mat not in bpy.data.materials:
             m = bpy.data.materials.new(mat); m.use_nodes = True
-            col = {'Trim': (.6, .6, .55), 'TrimIn': (.45, .45, .42), 'CanvasIn': (.5, .48, .4), 'Blood': (.2, .03, .02), 'CabGlass': (.3, .35, .4), 'Steel': (.5, .52, .52), 'Paper': (.5, .49, .45), 'PaperB': (.47, .43, .33), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
+            col = {'Trim': (.6, .6, .55), 'TrimIn': (.45, .45, .42), 'CanvasIn': (.5, .48, .4), 'Blood': (.2, .03, .02), 'CabGlass': (.3, .35, .4), 'CabCeil': (.14, .145, .15), 'CabSill': (.36, .37, .36), 'Steel': (.5, .52, .52), 'Paper': (.5, .49, .45), 'PaperB': (.47, .43, .33), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
                    'Beacon': (1, .1, .05), 'Interior': (.62, .64, .58), 'Floor': (.35, .27, .18), 'Map': (.8, .78, .7), 'Olive': (.25, .27, .2), 'Yellow': (.6, .45, .12), 'White': (.8, .8, .76), 'Red': (.5, .08, .06), 'Rubber': (.04, .04, .04)}[mat]
             m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*col, 1)
         me.materials.append(bpy.data.materials[mat])
@@ -485,9 +485,9 @@ def atc():
     for n, a0, a1 in ((BK, V(-cg + 0.06, 0, -cg + 0.06), V(cg - 0.06, 0, -cg + 0.06)), (F, V(cg - 0.06, 0, cg - 0.06), V(-cg + 0.06, 0, cg - 0.06)),
                       (LX, V(-cg + 0.06, 0, cg - 0.06), V(-cg + 0.06, 0, -cg + 0.06))):
         inn = mul(n, -1)
-        b.face('Interior', [add(a0, [0, FT, 0]), add(a1, [0, FT, 0]), add(a1, [0, FT + 0.9, 0]), add(a0, [0, FT + 0.9, 0])], None, inn)
+        b.face('CabSill', [add(a0, [0, FT, 0]), add(a1, [0, FT, 0]), add(a1, [0, FT + 0.9, 0]), add(a0, [0, FT + 0.9, 0])], None, inn)
     for za, zb in ((-cg + 0.06, 1.5), (2.5, cg - 0.06)):
-        b.face('Interior', [V(cg - 0.06, FT, za), V(cg - 0.06, FT, zb), V(cg - 0.06, FT + 0.9, zb), V(cg - 0.06, FT + 0.9, za)], None, LX)
+        b.face('CabSill', [V(cg - 0.06, FT, za), V(cg - 0.06, FT, zb), V(cg - 0.06, FT + 0.9, zb), V(cg - 0.06, FT + 0.9, za)], None, LX)
     b.box([cg - 0.03, y0 + 0.92, 0], [0.12, 0.04, C], 'conc', mat='Floor')   # sill board
     for n, p in [(F, lambda t: V(t, 0, cg)), (BK, lambda t: V(-t, 0, -cg)), (RX, lambda t: V(cg, 0, -t)), (LX, lambda t: V(-cg, 0, t))]:
         a0 = p(-cg); a1 = p(cg)
@@ -503,7 +503,14 @@ def atc():
     for zz in (1.45, 2.55): b.box([cg, y0 + 1.1, zz], [0.12, 2.2, 0.1], 'olive', top=False)     # door jambs
     b.box([cg + 0.45, y0 + 1.05, 2.9], [0.9, 2.05, 0.05], 'olive')                              # door leaf, swung out against the glass
     b.box([0, y0 + Hc + 0.15, 0], [C + 0.9, 0.3, C + 0.9], 'olive', bottom=True)               # roof slab with overhang (underside seen from the cab)
-    b.face('Interior', [V(-cg, y0 + Hc - 0.001, cg), V(cg, y0 + Hc - 0.001, cg), V(cg, y0 + Hc - 0.001, -cg), V(-cg, y0 + Hc - 0.001, -cg)], None, [0, -1, 0])
+    b.face('CabCeil', [V(-cg, y0 + Hc - 0.001, cg), V(cg, y0 + Hc - 0.001, cg), V(cg, y0 + Hc - 0.001, -cg), V(-cg, y0 + Hc - 0.001, -cg)], None, [0, -1, 0])
+    # a real cab ceiling is dark (no reflections in the glass): charcoal acoustic tiles on a T-bar grid, two dead fluorescents
+    for k in range(-2, 3):
+        b.box([k * 1.28, y0 + Hc - 0.02, 0], [0.04, 0.03, C - 0.1], 'conc', mat='CabSill')
+        b.box([0, y0 + Hc - 0.02, k * 1.28], [C - 0.1, 0.03, 0.04], 'conc', mat='CabSill')
+    for zz in (-1.28, 1.28):
+        b.box([0, y0 + Hc - 0.06, zz], [1.24, 0.07, 0.3], 'conc', mat='CabSill')
+        b.box([0, y0 + Hc - 0.098, zz], [1.18, 0.006, 0.24], 'conc', mat='Paper')   # dead diffuser
     b.box([0, y0 + Hc + 0.42, 0], [C + 1.0, 0.24, C + 1.0], 'conc', mat='Snow')
     b.face('Floor', [V(-cg + 0.06, FT + 0.004, cg - 0.06), V(cg - 0.06, FT + 0.004, cg - 0.06), V(cg - 0.06, FT + 0.004, -cg + 0.06), V(-cg + 0.06, FT + 0.004, -cg + 0.06)], None, [0, 1, 0])
     # catwalk rails, open where the stair arrives (+x edge, z 2..3)

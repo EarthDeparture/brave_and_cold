@@ -618,6 +618,21 @@ static func shared_material(slot: String) -> Material:
 			m.albedo_color = Color(0.50, 0.49, 0.45) if slot == "Paper" else Color(0.46, 0.42, 0.33)
 			m.roughness = 0.95
 			m.metallic_specular = 0.1
+		"CabCeil":   # ATC cab ceiling: charcoal acoustic tile (cabs are dark overhead so the glass doesn't mirror the room)
+			m.albedo_texture = load("res://assets/clinic/clinic_plaster.png")
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3(1.4, 1.4, 1.4)
+			m.albedo_color = Color(0.27, 0.275, 0.28)
+			m.roughness = 0.97
+			m.metallic_specular = 0.08
+		"CabSill":   # cab sill panels / T-bar: dull painted steel, grey-green
+			m.albedo_texture = load("res://assets/clinic/clinic_plaster.png")
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.albedo_color = Color(0.36, 0.38, 0.36)
+			m.roughness = 0.8
+			m.metallic_specular = 0.3
 		"Interior":
 			m.albedo_texture = load("res://assets/clinic/clinic_plaster.png")
 			m.uv1_triplanar = true
