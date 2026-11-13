@@ -1472,9 +1472,12 @@ def truck(b, ox, paint='Olive', ambulance=False, tilt=0.0):
     for z in (-0.8, 0.8): b.face('Glass', [add(o, V(3.66, 1.35, z - 0.14)), add(o, V(3.66, 1.35, z + 0.14)), add(o, V(3.66, 1.6, z + 0.14)), add(o, V(3.66, 1.6, z - 0.14))], None, [1, 0, 0])
     b.drift(3.9, W / 2 + 0.05, h=0.45, out=1.1, seed=ox, step=1.2, c=(ox, 0.0))   # snow banked up the wheels
 def convoy():
+    """W19i: the trucks themselves are the vehicle kit's (tools/blender/gen_vehicles.py, placed by Outpost); this
+    keeps what lies round them - jerry cans, a dropped stretcher, crates."""
     b = Bld('convoy', board=False); b.ice = False
-    truck(b, -4.6)
-    truck(b, 6.0, 'Olive', ambulance=True, tilt=1.0)
+    for x, z in ((-1.2, 1.9), (-0.8, 2.1)): b.box([x, 0.24, z], [0.32, 0.48, 0.16], 'conc', mat='Olive')
+    b.box([2.0, 0.08, 2.2], [1.9, 0.12, 0.55], 'canvas', top_row='canvas')
+    b.crate(V(-9.6, 0, -1.6), (0.9, 0.6, 0.7)); b.crate(V(-9.3, 0.6, -1.5), (0.6, 0.4, 0.5))
     return b
 def grader():
     b = Bld('grader', board=False); b.ice = False

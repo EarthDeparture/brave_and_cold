@@ -84,16 +84,22 @@ static func _h(w: Node, q: Vector2) -> float:
 	var h: float = w.terrain.data.get_height(Vector3(q.x, 0, q.y))
 	return 0.0 if is_nan(h) else h
 
+## W19i: the wrecks come from the vehicle kit (baked paint / rust / grime, glass, snow), not the vertex-colour props.
+const KIT := {"wreck_pickup": "pickup", "wreck_sedan": "sedan"}
+
 func _place(w: Node, kind: String, pos: Vector3, yaw: float, extra := Basis(), pole_r := 0.0, box := Vector3.ZERO) -> void:
-	var scene := load(BANK + kind + ".glb") as PackedScene
-	if scene == null: return
+	var inst: Node3D = VehicleKit.instance(KIT[kind]) if KIT.has(kind) else null
+	if inst == null:
+		var scene := load(BANK + kind + ".glb") as PackedScene
+		if scene == null: return
+		inst = scene.instantiate()
+		for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
+			var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.95
+			mi.material_override = m
 	var root := Node3D.new(); root.name = kind
 	add_child(root)
 	root.global_transform = Transform3D(extra * Basis(Vector3.UP, yaw), pos)
-	var inst := scene.instantiate(); root.add_child(inst)
-	for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
-		var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.95
-		mi.material_override = m
+	root.add_child(inst)
 	if pole_r > 0.0 or box != Vector3.ZERO:
 		var body := StaticBody3D.new(); root.add_child(body)
 		var cs := CollisionShape3D.new(); body.add_child(cs)

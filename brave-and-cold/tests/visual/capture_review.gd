@@ -246,6 +246,23 @@ func run() -> void:
 				if not want(v[0]): continue
 				br.stove.fire.fuel_s = 3600.0 if v[5] else 0.0
 				setup_time(v[3], v[4]); view(br.to_global(v[1]), br.to_global(v[2]), 72.0); await frames(120); await shot(v[0])
+	if want("veh*"):   # W19i: the vehicle kit in place - town wrecks and the outpost convoy
+		var td: Node = w.get("town")
+		var shots_v: Array = []
+		if td != null:
+			for pr: Dictionary in td.props:
+				if String(pr.kind) in ["wreck_pickup", "wreck_sedan"] and shots_v.size() < 2:
+					var pp: Vector3 = pr.pos; var yw: float = pr.yaw
+					var side := Basis(Vector3.UP, yw) * Vector3(2.0, 0, 6.5) + Basis(Vector3.UP, yw) * Vector3(4.5, 0, 0)
+					shots_v.append(["veh_" + String(pr.kind), pp + side + Vector3(0, 1.7, 0), pp + Vector3(0, 0.9, 0), 13.5, Weather.S.CLOUDY])
+		if w.outpost != null:
+			var cm: Node3D = w.outpost.get_node_or_null("Model_convoy")
+			if cm != null:
+				shots_v.append(["veh_convoy", cm.to_global(Vector3(-1.0, 1.7, 9.0)), cm.to_global(Vector3(0.5, 1.2, 0.0)), 15.5, Weather.S.CLEAR])
+				shots_v.append(["veh_deuce_close", cm.to_global(Vector3(0.5, 1.6, 4.2)), cm.to_global(Vector3(-3.0, 1.3, 0.0)), 11.0, Weather.S.CLOUDY])
+		for v in shots_v:
+			if not want(v[0]): continue
+			setup_time(v[3], v[4]); view(v[1], v[2], 70.0); await frames(120); await shot(v[0])
 	if want("b2*") and w.outpost != null:   # W19h: barracks B
 		var b2: OutpostHQ = null
 		for bi: OutpostHQ in w.outpost.interiors:

@@ -2580,22 +2580,25 @@
   "sha256": "3320657ed09577b067e0ce4b3f6fb362847039214eb407cdef9dddfde74b9458"
  },
  "convoy": {
-  "props": [],
+  "props": [
+   [
+    -9.6,
+    -1.6,
+    0.45,
+    0.35,
+    0.6
+   ]
+  ],
   "solids": [],
-  "triangles": 1012,
+  "triangles": 70,
   "budget": 2400,
   "materials": [
-   "Dark",
-   "Glass",
    "Olive",
-   "Red",
-   "Rubber",
    "Snow",
-   "Trim",
-   "White"
+   "Trim"
   ],
-  "bytes": 72512,
-  "sha256": "f0b9af8aec4bd6cf8e852a53dee60a662335d91956eb574c0d8541fda708a05a"
+  "bytes": 7752,
+  "sha256": "549be40a6436830daf6ede2ac902af58a82b26c25082977c3c0ff9aca5a694ac"
  },
  "grader": {
   "props": [],
@@ -2632,6 +2635,6 @@
   "generator": "tools/outpost/gen_outpost_buildings.py",
   "blender": "5.2.2 LTS",
   "license": "original project-authored",
-  "generator_sha256": "e8c9b4d1417b4e5d6739e5e42a8423299516828afa9ca182b56cbd19f7dfb7a1"
+  "generator_sha256": "71ba4e07c612c6db7dbcc689a41fca84a24337e2194fd521f083ff5f8939a65a"
  }
 }

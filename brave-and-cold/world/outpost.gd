@@ -893,7 +893,13 @@ func build(terrain: Terrain3D, water: Image = null) -> void:
 			var dc := (d0 + d1) * 0.5
 			var sc := (s0 + s1) * 0.5
 			match id:   # vehicles: solid only where the bodies are (model z = -d)
-				"convoy":
+				"convoy":   # W19i: the trucks are the vehicle kit's, parked where the box trucks stood (cab toward +x)
+					var cm: Node3D = get_node_or_null("Model_convoy")
+					if cm != null:
+						for v: Array in [["deuce", Vector3(-4.6, 0, 0), 0.0], ["ambulance", Vector3(6.0, 0, 0.2), 0.06]]:
+							var vi := VehicleKit.instance(String(v[0]))
+							if vi != null:
+								cm.add_child(vi); vi.position = v[1]; vi.rotation.y = float(v[2])
 					_add_tiles(id, sc - 8.6, sc + 0.4, dc - 1.2, dc + 1.2, y, 2.6)
 					_add_tiles(id + "_amb", sc + 2.2, sc + 10.0, dc - 1.2, dc + 1.2, y, 3.0)
 				"grader":
