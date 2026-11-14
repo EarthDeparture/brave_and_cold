@@ -2,6 +2,7 @@ extends SceneTree
 ## W8c GPU cost per feature: fixed views x runtime toggles, GPU ms from the renderer's own timer (not frame
 ## time, which vsync / CPU hide). -> PERFGPU view variant gpu_ms cpu_ms draws prims
 var w: Node3D
+var _flat := StandardMaterial3D.new()
 func _initialize() -> void: call_deferred("run")
 
 func measure(vp: RID, n := 90) -> Array:
@@ -53,7 +54,8 @@ func run() -> void:
 		w.player.cam.position = Vector3.ZERO; w.player.cam.look_at(t); w.terrain.set_camera(w.player.cam)
 		var ssao0: bool = env.ssao_enabled   # what the shipped rig chose for this view (W19b: indoors only)
 		var aa_sweep := OS.get_cmdline_user_args().has("aa_sweep")
-		var variants := ["msaa4", "msaa2", "fxaa", "smaa", "taa", "taa_smaa", "fsr_native", "fsr"] if aa_sweep else ["base", "no_ssao", "sun_shadow_off"] if OS.get_cmdline_user_args().has("quick") else ["base", "msaa2", "msaa0", "no_ssao", "sun_shadow_off", "shadow_1024", "shadow_dist_150", "no_fog_vol"]
+		var split := OS.get_cmdline_user_args().has("split")   # W19k: where the frame goes
+		var variants := ["base", "no_moon_shadow", "no_local_shadows", "no_forest", "no_forest_shadow", "forest_flat", "forest_near_only", "res_067"] if split else ["msaa4", "msaa2", "fxaa", "smaa", "taa", "taa_smaa", "fsr_native", "fsr"] if aa_sweep else ["base", "no_ssao", "sun_shadow_off"] if OS.get_cmdline_user_args().has("quick") else ["base", "msaa2", "msaa0", "no_ssao", "sun_shadow_off", "shadow_1024", "shadow_dist_150", "no_fog_vol"]
 		for v: String in variants:
 			root.msaa_3d = Viewport.MSAA_4X; env.ssao_enabled = true; sun.shadow_enabled = true
 			RenderingServer.directional_shadow_atlas_set_size(2048, true); sun.directional_shadow_max_distance = 300.0
@@ -66,6 +68,25 @@ func run() -> void:
 				root.use_taa = v.begins_with("taa")
 				if v.begins_with("fsr"):
 					root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2; root.scaling_3d_scale = 1.0 if v == "fsr_native" else 0.67
+			var moon_l: DirectionalLight3D = w.sky_rig.get("moon")
+			if moon_l != null: moon_l.shadow_enabled = v != "no_moon_shadow"
+			for lt: Light3D in w.find_children("*", "Light3D", true, false):
+				if lt is DirectionalLight3D: continue
+				if not lt.has_meta("perf_sh"): lt.set_meta("perf_sh", lt.shadow_enabled)
+				lt.shadow_enabled = bool(lt.get_meta("perf_sh")) and v != "no_local_shadows"
+			var fs: Node3D = w.get("forest")
+			if fs != null:
+				fs.visible = v != "no_forest"
+				for gi: GeometryInstance3D in fs.find_children("*", "GeometryInstance3D", true, false):
+					if not gi.has_meta("perf_cs"): gi.set_meta("perf_cs", gi.cast_shadow)
+					gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if v == "no_forest_shadow" else int(gi.get_meta("perf_cs"))
+			if fs != null:   # forest_flat: one plain opaque material (no alpha test, no shader work) = the forest's geometry cost
+				for gi: GeometryInstance3D in fs.find_children("*", "GeometryInstance3D", true, false):
+					if not gi.has_meta("perf_mo"): gi.set_meta("perf_mo", gi.material_override)
+					gi.material_override = _flat if v == "forest_flat" else gi.get_meta("perf_mo")
+					if not gi.has_meta("perf_vis"): gi.set_meta("perf_vis", gi.visible)
+					gi.visible = bool(gi.get_meta("perf_vis")) and not (v == "forest_near_only" and gi.visibility_range_begin > 0.0)
+			root.scaling_3d_scale = 0.67 if v == "res_067" else root.scaling_3d_scale
 			match v:
 				"msaa2": root.msaa_3d = Viewport.MSAA_2X
 				"msaa0": root.msaa_3d = Viewport.MSAA_DISABLED
