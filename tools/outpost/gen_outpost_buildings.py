@@ -418,7 +418,7 @@ def build_mesh(b: Bld):
             for li, uv in zip(poly.loop_indices, fu): uvl.data[li].uv = (float(uv[0]), float(uv[1]))
         if mat not in bpy.data.materials:
             m = bpy.data.materials.new(mat); m.use_nodes = True
-            col = {'Trim': (.6, .6, .55), 'TrimIn': (.45, .45, .42), 'CanvasIn': (.5, .48, .4), 'Blood': (.2, .03, .02), 'CabGlass': (.3, .35, .4), 'Wood': (.45, .3, .17), 'Beam': (.45, .3, .17), 'Felt': (.12, .25, .15), 'Blue': (.17, .26, .42), 'BottleG': (.1, .18, .12), 'Rug': (.45, .12, .08), 'Lino': (.66, .62, .54), 'CabCeil': (.14, .145, .15), 'CabSill': (.36, .37, .36), 'Steel': (.5, .52, .52), 'Paper': (.5, .49, .45), 'PaperB': (.47, .43, .33), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
+            col = {'Trim': (.6, .6, .55), 'TrimIn': (.45, .45, .42), 'CanvasIn': (.5, .48, .4), 'Blood': (.2, .03, .02), 'CabGlass': (.3, .35, .4), 'Wood': (.45, .3, .17), 'Beam': (.45, .3, .17), 'ConcFloor': (.4, .4, .38), 'Oil': (.05, .05, .05), 'Felt': (.12, .25, .15), 'Blue': (.17, .26, .42), 'BottleG': (.1, .18, .12), 'Rug': (.45, .12, .08), 'Lino': (.66, .62, .54), 'CabCeil': (.14, .145, .15), 'CabSill': (.36, .37, .36), 'Steel': (.5, .52, .52), 'Paper': (.5, .49, .45), 'PaperB': (.47, .43, .33), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
                    'Beacon': (1, .1, .05), 'Interior': (.62, .64, .58), 'Floor': (.35, .27, .18), 'Map': (.8, .78, .7), 'Olive': (.25, .27, .2), 'Yellow': (.6, .45, .12), 'White': (.8, .8, .76), 'Red': (.5, .08, .06), 'Rubber': (.04, .04, .04)}[mat]
             m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*col, 1)
         me.materials.append(bpy.data.materials[mat])
@@ -790,19 +790,108 @@ def hq():
               'reads': [{'id': 'ops_log', 'name': 'Read the ops log', 'pos': [-1.1, FY + 1.0, -6.1]}, {'id': 'wall_map', 'name': 'Study the wall map', 'pos': [3.6, FY + 1.8, -6.6]}]}
     return b
 def garage():
-    b = Bld('garage'); L, D, E, Rr = 18.0, 14.0, 5.0, 1.3
-    b.gable(L, D, E, Rr, 'olive', 'galv', over=0.4)
-    b.decal(V(-4.3, 2.0, D / 2), F, 3.8, 4.0, 'rollup', 0.04)
-    b.decal(V(4.3, 2.65, D / 2), F, 3.8, 2.7, 'rollup', 0.04)   # jammed 1.3 m open: something crawled under
-    b.face('Dark', [V(2.4, 0, D / 2 + 0.02), V(6.2, 0, D / 2 + 0.02), V(6.2, 1.3, D / 2 + 0.02), V(2.4, 1.3, D / 2 + 0.02)], None, [0, 0, 1])
-    for x, z, t in ((-8.0, D / 2 + 1.0, False), (-7.3, D / 2 + 1.1, False), (-7.7, D / 2 + 1.8, False), (5.5, D / 2 + 3.6, True)): b.barrel(V(x, 0, z), t, 1.1)
-    b.crate(V(-1.0, 0.12, D / 2 + 4.2), (1.1, 0.6, 0.8))
-    for x in (-4.3, 4.3): b.box([x, 4.15, D / 2 + 0.12], [4.2, 0.3, 0.25], 'olive')   # door headers
-    b.decal(V(0, 4.5, D / 2), F, 3.0, 0.55, 'sign_motor')
-    b.decal(V(8.2, 1.0, D / 2), F, 1.0, 2.0, 'door')
-    for z in (-4, 0, 4): b.decal(V(L / 2, 3.2, z), RX, 1.0, 1.0, 'window'); b.decal(V(-L / 2, 3.2, -z), LX, 1.0, 1.0, 'vent')
-    b.box([0, 0.06, D / 2 + 2.5], [16, 0.12, 5.0], 'conc')   # apron slab
-    for x in (-8.5, 8.5): b.box([x, 0.5, D / 2 + 0.3], [0.25, 1.0, 0.25], 'olive')   # bollards
+    """W19j: enterable motor pool (18 x 14, 5 m eaves). Bay 1 holds the camp's olive pickup (vehicle kit, placed by
+    Outpost); bay 2 an engine on a stand under the chain hoist. Workbench and shadow board along the back wall,
+    parts shelving, drums, tyres, compressor. The east roll-up door jammed half open (a walk-in gap), a man door."""
+    b = Bld('garage'); L, D, E, Rr = 18.0, 14.0, 5.0, 1.3; hx, hz = L / 2, D / 2; FY = 0.12
+    b.gable(L, D, E, Rr, 'olive', 'galv', over=0.4, walls=False, clear=((4.3, hz, 4.0), (8.2, hz, 1.4)))
+    wins = []; walls = []
+    def side(axis, c, out, u0, u1, wl, holes):
+        hs = list(holes)
+        for u, n in wl:
+            cc = V(u, 3.2, c) if axis == 'x' else V(c, 3.2, u)
+            hs.append((u - 0.5, u + 0.5, 2.7, 3.7)); bo = b.board; b.board = False; b.window_dressing(cc, n, 1.0, 1.0); b.board = bo
+            yaw = {(0, 0, 1): 0, (0, 0, -1): 180, (1, 0, 0): 90, (-1, 0, 0): -90}[tuple(int(v) for v in n)]
+            wins.append([round(cc[0], 3), round(3.2 - FY, 3), round(cc[2], 3), yaw])
+        walls.extend(b.thick_wall(axis, c, out, u0, u1, 0.0, E, hs, 'olive', t=0.18, in_y=(FY, E - 0.05)))
+    side('x', hz, 1, -hx, hx, [], [(2.4, 6.2, 0.0, 2.15), (7.7, 8.7, 0.0, 2.1)])
+    side('x', -hz, -1, -hx, hx, [], [])
+    side('z', hx, 1, -hz, hz, [(z, RX) for z in (-4.0, 0.0, 4.0)], [])
+    side('z', -hx, -1, -hz, hz, [], [])
+    # outside: the shut west roll-up door, the jammed east one (curtain hanging to 2.15 m), signs, apron, barrels
+    b.decal(V(-4.3, 2.0, hz), F, 3.8, 4.0, 'rollup', 0.04)
+    b.decal(V(4.3, 3.15, hz), F, 3.8, 1.9, 'rollup', 0.04)
+    b.box([4.3, 2.12, hz + 0.05], [3.9, 0.08, 0.12], 'olive')                 # bottom bar of the jammed curtain
+    for x in (-4.3, 4.3): b.box([x, 4.15, hz + 0.12], [4.2, 0.3, 0.25], 'olive')
+    b.decal(V(0, 4.5, hz), F, 3.0, 0.55, 'sign_motor')
+    for x, z, t in ((-8.0, hz + 1.0, False), (-7.3, hz + 1.1, False), (-7.7, hz + 1.8, False), (5.5, hz + 3.6, True)): b.barrel(V(x, 0, z), t, 1.1)
+    b.crate(V(-1.0, 0.12, hz + 4.2), (1.1, 0.6, 0.8))
+    b.box([0, 0.06, hz + 2.5], [16, 0.12, 5.0], 'conc')
+    for x in (-8.5, 8.5): b.box([x, 0.5, hz + 0.3], [0.25, 1.0, 0.25], 'olive')
+    for z in (-4, 0, 4): b.decal(V(-hx, 3.2, -z), LX, 1.0, 1.0, 'vent')
+    # floor: oil-stained concrete, painted bay lines, a drain
+    b.face('ConcFloor', [V(-hx + 0.18, FY, hz - 0.18), V(hx - 0.18, FY, hz - 0.18), V(hx - 0.18, FY, -hz + 0.18), V(-hx + 0.18, FY, -hz + 0.18)], None, [0, 1, 0])
+    for (a_, b_) in ((2.4, 6.2), (7.7, 8.7)): b.face('ConcFloor', [V(a_, FY, hz), V(b_, FY, hz), V(b_, FY, hz - 0.18), V(a_, FY, hz - 0.18)], None, [0, 1, 0])
+    for x in (-8.2, -0.4, 0.4, 8.2):
+        if abs(x) < 1: b.box([x, FY + 0.003, 0.5], [0.1, 0.006, 11.5], 'conc', mat='Yellow')
+    import random as _r
+    rr = _r.Random(53)
+    for (x, z, r_) in ((-4.3, 1.2, 1.1), (-3.6, -1.5, 0.7), (4.6, 0.4, 1.3), (5.4, -2.6, 0.6), (-6.8, -5.4, 0.8)):   # oil stains
+        pts = [V(x + math.cos(a) * r_ * rr.uniform(0.6, 1.0), FY + 0.004, z + math.sin(a) * r_ * rr.uniform(0.6, 1.0) * 0.8) for a in [k * math.pi / 5 for k in range(10)]]
+        b.face('Oil', pts, None, [0, 1, 0])
+    b.box([0.0, FY + 0.004, -1.0], [0.6, 0.008, 0.6], 'conc', mat='Dark')   # drain grate
+    # the roof's underside and the gable ends seen from inside (the shell is single-sided), worn grey paint
+    for sz in (-1, 1):
+        q = [V(-hx, E, sz * hz), V(hx, E, sz * hz), V(hx, E + Rr, 0), V(-hx, E + Rr, 0)]
+        b.face('CabSill', [add(p_, [0, -0.02, 0]) for p_ in q], None, [0, -1, -sz * Rr / hz])
+    for sx in (-1, 1):
+        b.face('CabSill', [V(sx * (hx - 0.18), E - 0.05, -hz), V(sx * (hx - 0.18), E - 0.05, hz), V(sx * (hx - 0.18), E + Rr - 0.03, 0)], None, [-sx, 0, 0])
+    b.solids.append([-5.35, -2.2, 2.1, 5.6])   # the pickup in bay 1 (Outpost places the kit model)
+    # roof: steel trusses every 3 m, chain hoist over bay 2, hanging shop lamps
+    for x in (-6.0, -3.0, 0.0, 3.0, 6.0):
+        b.box([x, E - 0.12, 0], [0.12, 0.2, D - 0.4], 'conc', mat='Steel', top=False, bottom=True)
+        for s in (-1, 1): b.rbox(V(x, E + Rr * 0.5 - 0.1, s * hz * 0.5), [0.1, 0.12, hz * 1.02], 'Steel', 0.0, s * math.atan(Rr / hz))
+        b.box([x, E + Rr * 0.5 - 0.15, 0], [0.08, Rr - 0.1, 0.08], 'conc', mat='Steel')
+    b.box([4.3, E - 0.35, 0], [0.2, 0.25, D - 0.6], 'conc', mat='Yellow', top=False, bottom=True)   # hoist beam
+    b.box([4.3, E - 0.6, 0.4], [0.3, 0.3, 0.25], 'conc', mat='Yellow')
+    for k in range(8): b.box([4.3, E - 0.8 - k * 0.22, 0.4], [0.04, 0.2, 0.06 if k % 2 else 0.02], 'conc', mat='Dark')
+    b.box([4.3, E - 2.65, 0.4], [0.06, 0.18, 0.06], 'conc', mat='Dark')
+    for x in (-4.3, 4.3, 0.0):
+        for z in (-3.0, 3.0):
+            b.box([x, E - 1.4, z], [0.02, 2.6, 0.02], 'conc', mat='Dark', top=False)
+            b.box([x, E - 2.78, z], [0.36, 0.14, 0.36], 'conc', mat='Olive', bottom=False)   # enamel shade (dark: the grey cylinders read as boxes)
+            b.box([x, E - 2.86, z], [0.12, 0.03, 0.12], 'conc', mat='Paper')
+    # bay 2: engine on a stand under the hoist, tyres stacked, a creeper, a trolley jack
+    b.furn(V(4.3, FY, 0.4), [0.9, 0.5, 0.6], 'Dark', solid=True)
+    b.box([4.3, FY + 0.9, 0.4], [1.0, 0.75, 0.75], 'conc', mat='Olive')            # block
+    for x in (3.95, 4.3, 4.65): b.box([x, FY + 1.35, 0.4], [0.18, 0.18, 0.7], 'conc', mat='Steel')   # rocker covers
+    for k in range(5): b.cyl(V(7.6, FY + k * 0.26, -3.6), V(7.6, FY + k * 0.26 + 0.25, -3.6), 0.48, 14, 'conc', mat='Rubber')
+    b.solids.append([7.1, -4.1, 1.0, 1.0])
+    b.rbox(V(5.6, FY + 0.08, 2.4), [0.45, 0.06, 1.0], 'Red', 0.3)
+    b.rbox(V(2.8, FY + 0.15, 1.6), [0.35, 0.2, 0.9], 'Red', -0.4)
+    # back wall: workbench, vise, shadow board with tool outlines, parts shelving, compressor, drums
+    b.desk(V(-1.5, FY, -hz + 0.6), [6.0, 0.9, 0.85], 'Olive', top='Wood', panel=False)
+    b.box([-3.8, FY + 1.0, -hz + 0.45], [0.25, 0.18, 0.18], 'conc', mat='Steel')
+    b.box([-1.5, FY + 1.75, -hz + 0.2], [5.0, 1.2, 0.03], 'conc', mat='Wood')            # shadow board
+    for k in range(14):
+        x = -3.8 + k * 0.34; ln = rr.uniform(0.18, 0.42)
+        if rr.random() < 0.55:
+            b.face('Dark', [V(x - 0.04, FY + 1.6 - ln / 2, -hz + 0.218), V(x + 0.04, FY + 1.6 - ln / 2, -hz + 0.218), V(x + 0.04, FY + 1.6 + ln / 2, -hz + 0.218), V(x - 0.04, FY + 1.6 + ln / 2, -hz + 0.218)], None, F)   # outline, tool gone
+        else:
+            b.box([x, FY + 1.6, -hz + 0.25], [0.05, ln, 0.04], 'conc', mat=rr.choice(('Red', 'Steel', 'Yellow')))
+    b.scatter(rr, (-4.2, -hz + 0.35, 1.2, -hz + 0.9), FY + 0.9, 9, ('tin', 'rag', 'box', 'bottle', 'tin', 'paper'))
+    for x0 in (-8.2, -6.4):
+        for k in range(4): b.box([x0, FY + 0.3 + k * 0.55, -hz + 0.55], [1.6, 0.04, 0.6], 'conc', mat='Steel')
+        for xx in (x0 - 0.78, x0 + 0.78): b.box([xx, FY + 1.1, -hz + 0.55], [0.05, 2.2, 0.6], 'conc', mat='Steel', top=False)
+        for k in range(4): b.scatter(rr, (x0 - 0.7, -hz + 0.35, x0 + 0.7, -hz + 0.75), FY + 0.32 + k * 0.55, rr.randint(1, 3), ('box', 'tin', 'box'))
+        b.solids.append([round(x0 - 0.82, 3), round(-hz + 0.22, 3), 1.64, 0.68])
+    b.furn(V(3.4, FY, -hz + 0.6), [1.2, 0.8, 0.6], 'Red', solid=True)                  # compressor
+    b.cyl(V(3.4, FY + 0.95, -hz + 0.6), V(3.4, FY + 0.8, -hz + 0.6), 0.2, 10, 'conc', mat='Dark')
+    for (x, z, t) in ((7.6, -5.8, False), (8.3, -5.6, False), (7.9, -4.9, False), (6.6, -1.4, True)):
+        if t: b.cyl(V(x - 0.45, FY + 0.3, z), V(x + 0.45, FY + 0.3, z), 0.3, 10, 'conc', mat='Olive')
+        else: b.cyl(V(x, FY, z), V(x, FY + 0.9, z), 0.3, 10, 'conc', mat='Olive')
+    for x in (-8.4, -8.0): b.box([x, FY + 0.24, 3.2], [0.32, 0.48, 0.16], 'conc', mat='Olive')     # jerry cans
+    b.extinguisher(7.3, FY + 0.35, hz - 0.18, BK); b.extinguisher(-hx + 0.18, FY + 0.35, -2.0, RX)
+    b.scatter(rr, (-8.0, -3.0, 8.0, 5.5), FY, 10, ('rag', 'tin_down', 'paper', 'bottle'))
+    b.props = [p_ for p_ in b.props if abs(p_[0]) > hx or abs(p_[1]) > hz]
+    b.meta = {'floor_y': FY, 'ceiling_y': E, 'half': [hx, hz], 'walls': [[round(v, 3) for v in r] for r in walls], 'windows': wins,
+              'doors': {'bay': [4.3, hz, 3.8, 0, 'the jammed roll-up door', True], 'front': [8.2, hz, 1.0, 0, 'the side door']},
+              'rooms': {'shop': [-hx, -hz, L, D]}, 'doorways': {}, 'light_radius': 7.0, 'probe_top': E + Rr + 0.1,
+              'vehicle': {'kind': 'pickup_shop', 'pos': [-4.3, FY, 0.6], 'yaw': -90.0},
+              'loot': [{'id': 'garage_bench', 'name': 'Search the workbench', 'pos': [-1.5, FY + 1.0, -hz + 0.7]},
+                       {'id': 'garage_shelves', 'name': 'Search the parts shelves', 'pos': [-7.3, FY + 1.1, -hz + 0.8]},
+                       {'id': 'garage_truck', 'name': 'Search the pickup', 'pos': [-4.3, FY + 1.1, 1.8]}],
+              'reads': [{'id': 'garage_board', 'name': 'Read the job board', 'pos': [0.6, FY + 1.75, -hz + 0.3]}]}
     return b
 def gen():
     b = Bld('gen'); L, D, E, Rr = 8.0, 8.0, 2.9, 0.7
@@ -1480,43 +1569,26 @@ def convoy():
     b.crate(V(-9.6, 0, -1.6), (0.9, 0.6, 0.7)); b.crate(V(-9.3, 0.6, -1.5), (0.6, 0.4, 0.5))
     return b
 def grader():
+    """W19j: the grader itself is the vehicle kit's (Outpost places it, in its own drift); this keeps a few cones."""
     b = Bld('grader', board=False); b.ice = False
-    def bx(c, sz, m): b.box(c, sz, 'conc', mat=m)
-    bx([-2.6, 1.2, 0], [2.2, 1.4, 2.0], 'Yellow'); bx([-0.9, 2.0, 0], [1.4, 1.8, 1.8], 'Yellow')
-    b.face('Glass', [V(-0.19, 1.6, -0.8), V(-0.19, 1.6, 0.8), V(-0.19, 2.7, 0.8), V(-0.19, 2.7, -0.8)], None, [1, 0, 0])
-    bx([1.6, 1.25, 0], [4.4, 0.35, 0.5], 'Yellow'); bx([0.6, 0.45, 0], [0.5, 0.7, 3.6], 'Rubber'); bx([0.6, 0.62, 0], [0.12, 0.6, 3.7], 'Yellow')   # frame + moldboard
-    bx([-0.9, 2.98, 0], [1.5, 0.14, 1.9], 'Snow'); bx([-2.6, 1.98, 0], [2.0, 0.14, 1.8], 'Snow')
-    for x in (-3.2, -1.9, 3.5):
-        for z in (-1.05, 1.05): wheel(b, V(x, 0.62, z), 0.62, 0.45)
-    b.drift(4.2, 1.3, h=0.45, out=1.2, seed=4.0, step=1.2)
-    bx([3.9, 0.9, 0], [0.6, 0.5, 1.0], 'Yellow')
+    for x, z in ((6.5, 2.4), (7.4, 2.6)): b.cyl(V(x, 0, z), V(x, 0.7, z), 0.16, 8, 'conc', mat='Red')
     return b
 def wreck():
-    """Bush plane on its belly, nosed into the drift, left wing torn, prop bent; transformed as one."""
+    """W19j: the bush plane is the vehicle kit's C-GNWD (Outpost places it); this keeps the debris trail it
+    ploughed: torn panels, a seat, a suitcase, the cargo it carried."""
     b = Bld('wreck', board=False); b.ice = False
-    def bx(c, sz, m): b.box(c, sz, 'conc', mat=m)
-    bx([1.8, 1.0, 0], [3.0, 1.4, 1.3], 'Red'); bx([-1.2, 1.05, 0], [3.0, 1.2, 1.1], 'Red'); bx([-3.8, 1.15, 0], [2.4, 0.8, 0.7], 'Red')
-    for z, hw in ((-0.66, 0.66), (0.66, 0.66)): b.face('White', [V(-4.9, 0.95, z), V(3.3, 0.95, z), V(3.3, 1.1, z), V(-4.9, 1.1, z)], None, [0, 0, z])
-    bx([1.8, 1.72, 0], [2.8, 0.1, 1.2], 'Snow'); bx([-1.2, 1.7, 0], [2.6, 0.12, 0.9], 'Snow')
-    for z in (-0.66, 0.66): b.face('Glass', [V(1.2, 1.25, z), V(2.9, 1.25, z), V(2.9, 1.65, z), V(1.2, 1.65, z)], None, [0, 0, z])
-    bx([1.6, 1.78, 3.6], [1.8, 0.14, 7.2], 'White'); bx([1.6, 1.88, 3.6], [1.6, 0.08, 6.8], 'Snow')     # right wing
-    b.face('White', [V(0.7, 1.75, -0.7), V(2.5, 1.75, -0.7), V(2.3, 0.15, -4.6), V(0.9, 0.1, -4.4)], None, [0, 1, 0])   # left wing folded down
-    bx([-4.9, 1.9, 0], [0.9, 1.2, 0.1], 'White'); bx([-4.8, 1.3, 0], [0.9, 0.08, 3.0], 'Red')   # fin + tailplane
-    bx([3.4, 1.0, 0], [0.25, 0.5, 0.5], 'Rubber')
-    b.face('Rubber', [V(3.55, 1.0, -0.05), V(3.55, 1.0, 0.05), V(3.75, -0.2, 0.35), V(3.75, -0.25, 0.2)], None, [1, 0, 0])   # bent blades
-    b.face('Rubber', [V(3.55, 1.0, -0.05), V(3.55, 1.0, 0.05), V(3.6, 2.2, 0.15), V(3.6, 2.2, 0.0)], None, [1, 0, 0])
-    for z in (-1.2, 1.2): wheel(b, V(1.8, 0.1, z), 0.35, 0.2)
-    pitch, roll = math.radians(-9), math.radians(7)
-    for mat, g in b.geo.items():
-        for i, (x, y, z) in enumerate(g[0]):
-            y2 = y * math.cos(pitch) + x * math.sin(pitch); x2 = x * math.cos(pitch) - y * math.sin(pitch)
-            y3 = y2 * math.cos(roll) - z * math.sin(roll); z3 = z * math.cos(roll) + y2 * math.sin(roll)
-            g[0][i] = [x2, y3 - 0.35, z3]
-    b.drift(5.0, 1.0, h=0.5, out=1.6, seed=9.0)
+    import random as _r
+    rr = _r.Random(31)
+    for k in range(7):   # torn skin panels
+        x = rr.uniform(-9.0, -3.0); z = rr.uniform(-3.0, 3.0)
+        b.box([x, 0.04, z], [rr.uniform(0.4, 1.1), 0.03, rr.uniform(0.3, 0.7)], 'conc', mat='White' if k % 3 else 'Red')
+    b.box([-6.4, 0.3, 1.6], [0.55, 0.6, 0.5], 'conc', mat='Olive')     # a seat thrown out
+    b.box([-4.8, 0.18, -2.4], [0.7, 0.36, 0.45], 'conc', mat='Wood')   # suitcase
+    b.crate(V(-7.6, 0, -1.2), (0.8, 0.5, 0.6)); b.crate(V(-8.4, 0, 0.6), (0.6, 0.45, 0.5))
     return b
 
 if __name__ == '__main__':
-    for fn, budget in [(hangar, 4500), (atc, 6000), (hq, 6000), (garage, 1400), (gen, 900), (lambda: barracks_room('bar1'), 6000), (lambda: barracks_nco('bar2'), 6000),
+    for fn, budget in [(hangar, 4500), (atc, 6000), (hq, 6000), (garage, 6000), (gen, 900), (lambda: barracks_room('bar1'), 6000), (lambda: barracks_nco('bar2'), 6000),
                        (mess, 6000), (lambda: tent_room('med1', True), 5200), (lambda: tent_room('med2', False), 5200),
                        (lambda: shelter('med3', 8.0, 28.0, 3.2, 'x', sag=lambda z: 1.0 - 0.62 * math.exp(-((z + 6.0) / 4.5) ** 2)), 1100), (booth, 800), (fuel, 2400), (radar, 3200), (convoy, 2400), (grader, 1200), (wreck, 1200)]:
         export(fn(), budget)

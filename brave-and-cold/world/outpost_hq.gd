@@ -50,6 +50,10 @@ const LOOT := {
 	"mess_range": [["cooking_pot", 1]],
 	"mess_line": [["beans", 1], ["empty_bottle", 2], ["clean_water", 1]],
 	"mess_cots": [["bandage", 2], ["sweater", 1]],
+	# W19j motor pool
+	"garage_bench": [["hammer", 1], ["screwdriver", 1], ["duct_tape", 1], ["nails", 20]],
+	"garage_shelves": [["lamp_oil", 2], ["rag", 3], ["cell_batteries", 1]],
+	"garage_truck": [["flashlight", 1], ["flare", 1], ["work_gloves", 1]],
 	# W19h barracks B
 	"bar2_nco_desk": [["ammo_9mm", 6], ["matches", 1], ["flashlight", 1]],
 	"bar2_nco_locker": [["parka", 1], ["work_gloves", 1]],
@@ -115,6 +119,13 @@ func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
 	interior.fill_energy = 0.8
 	interior.build(openings, Vector3(0, fy + 1.3, 0), float(m.get("light_radius", 6.0)), stove.fire if stove != null else null, stove.position if stove != null else Vector3.INF, 2)
 	_build_sun_gaps(m, fy)
+	if m.has("vehicle"):   # W19j: a kit vehicle parked inside (the motor pool's pickup); its footprint is in 'solids'
+		var vd: Dictionary = m["vehicle"]
+		var vi := VehicleKit.instance(String(vd.kind))
+		if vi != null:
+			add_child(vi)
+			vi.position = Vector3(float(vd.pos[0]), float(vd.pos[1]), float(vd.pos[2]))
+			vi.rotation.y = deg_to_rad(float(vd.get("yaw", 0.0)))
 	if bool(m.get("canvas", false)):
 		_canvas_glow = OmniLight3D.new()
 		add_child(_canvas_glow)
@@ -519,6 +530,9 @@ func read(id: String) -> void:
 		return
 	if id == "triage_board":
 		world.reading.open("Field hospital • triage board", "GREEN — walking wounded, cold injuries → mess tent\nYELLOW — bites under 2 h → this tent, bay A\nRED — fever → decon line ONLY\nBLACK — tag, bag, burn pit behind the motor pool\n\nChalked over it, in a different hand: WE RAN OUT OF BLACK TAGS", world.player, world.hud)
+		return
+	if id == "garage_board":
+		world.reading.open("Camp Northwind • motor pool job board", "BAY 1 — 3/4 t pickup. Battery flat, plugs fouled. PARKED.\nBAY 2 — deuce engine out. Head gasket. Parts on the Tuesday flight (cancelled).\nDEUCE (hangar) — fuel pump done. Brakes NOT bled. Do not release.\nGRADER — left on the strip, hydraulics froze. Leave it.\n\nChalked under it: Ruiz — if you get the pickup going take the ridge road to the lookout. Don't stop for anyone on the road. ANYONE.", world.player, world.hud)
 		return
 	if id == "bar2_log":
 		world.reading.open("Sgt. Kowalchuk's notebook", "Thu — Ruiz back from the motor pool, says the deuce won't start. Fuel's gelled. The CO is gone with the Beaver and the medical officer's list.\nFri — Hale has the fever. Okafor says six to ten hours. We tied him to his bunk with webbing.\nFri night — he got loose. Put him out the rec room door with the pool cue and stacked the mattresses on it. Nobody sleeps on that end.\nSat — heard the tower stairs ringing all night. They climb, slow, but they climb. Don't go up there thinking it's safe.\nSun — going for the lookout on the ridge. Long-range set. If anyone reads this: the stove draws fine, the damper's fixed.", world.player, world.hud)

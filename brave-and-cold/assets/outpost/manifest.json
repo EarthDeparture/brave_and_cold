@@ -1109,17 +1109,215 @@
     0.6
    ]
   ],
-  "solids": [],
-  "triangles": 602,
-  "budget": 1400,
+  "solids": [
+   [
+    -5.35,
+    -2.2,
+    2.1,
+    5.6
+   ],
+   [
+    3.85,
+    0.1,
+    0.9,
+    0.6
+   ],
+   [
+    7.1,
+    -4.1,
+    1.0,
+    1.0
+   ],
+   [
+    -4.5,
+    -6.825,
+    6.0,
+    0.85
+   ],
+   [
+    -9.02,
+    -6.78,
+    1.64,
+    0.68
+   ],
+   [
+    -7.22,
+    -6.78,
+    1.64,
+    0.68
+   ],
+   [
+    2.8,
+    -6.7,
+    1.2,
+    0.6
+   ]
+  ],
+  "floor_y": 0.12,
+  "ceiling_y": 5.0,
+  "half": [
+   9.0,
+   7.0
+  ],
+  "walls": [
+   [
+    -9.0,
+    6.82,
+    11.4,
+    0.18
+   ],
+   [
+    6.2,
+    6.82,
+    1.5,
+    0.18
+   ],
+   [
+    8.7,
+    6.82,
+    0.3,
+    0.18
+   ],
+   [
+    -9.0,
+    -7.0,
+    18.0,
+    0.18
+   ],
+   [
+    8.82,
+    -7.0,
+    0.18,
+    14.0
+   ],
+   [
+    -9.0,
+    -7.0,
+    0.18,
+    14.0
+   ]
+  ],
+  "windows": [
+   [
+    9.0,
+    3.08,
+    -4.0,
+    90
+   ],
+   [
+    9.0,
+    3.08,
+    0.0,
+    90
+   ],
+   [
+    9.0,
+    3.08,
+    4.0,
+    90
+   ]
+  ],
+  "doors": {
+   "bay": [
+    4.3,
+    7.0,
+    3.8,
+    0,
+    "the jammed roll-up door",
+    true
+   ],
+   "front": [
+    8.2,
+    7.0,
+    1.0,
+    0,
+    "the side door"
+   ]
+  },
+  "rooms": {
+   "shop": [
+    -9.0,
+    -7.0,
+    18.0,
+    14.0
+   ]
+  },
+  "doorways": {},
+  "light_radius": 7.0,
+  "probe_top": 6.3999999999999995,
+  "vehicle": {
+   "kind": "pickup_shop",
+   "pos": [
+    -4.3,
+    0.12,
+    0.6
+   ],
+   "yaw": -90.0
+  },
+  "loot": [
+   {
+    "id": "garage_bench",
+    "name": "Search the workbench",
+    "pos": [
+     -1.5,
+     1.12,
+     -6.3
+    ]
+   },
+   {
+    "id": "garage_shelves",
+    "name": "Search the parts shelves",
+    "pos": [
+     -7.3,
+     1.2200000000000002,
+     -6.2
+    ]
+   },
+   {
+    "id": "garage_truck",
+    "name": "Search the pickup",
+    "pos": [
+     -4.3,
+     1.2200000000000002,
+     1.8
+    ]
+   }
+  ],
+  "reads": [
+   {
+    "id": "garage_board",
+    "name": "Read the job board",
+    "pos": [
+     0.6,
+     1.87,
+     -6.7
+    ]
+   }
+  ],
+  "triangles": 2898,
+  "budget": 6000,
   "materials": [
+   "Blue",
+   "BottleG",
+   "CabSill",
+   "ConcFloor",
    "Dark",
    "Ice",
+   "Interior",
+   "Oil",
+   "Olive",
+   "Paper",
+   "PaperB",
+   "Red",
+   "Rubber",
    "Snow",
-   "Trim"
+   "Steel",
+   "Trim",
+   "Wood",
+   "Yellow"
   ],
-  "bytes": 48048,
-  "sha256": "2c5e2d7ddaa7d9e7dae81a0e8b6cf5ce98084c3c83edc7c1b4f14a9f069e1fcc"
+  "bytes": 212044,
+  "sha256": "1d4362824d2ea275f6d03a0660e7bfa3a707e8e33a493fbe840450adc92512c5"
  },
  "gen": {
   "props": [],
@@ -2603,38 +2801,49 @@
  "grader": {
   "props": [],
   "solids": [],
-  "triangles": 490,
+  "triangles": 56,
   "budget": 1200,
   "materials": [
-   "Glass",
-   "Olive",
-   "Rubber",
-   "Snow",
-   "Yellow"
+   "Red"
   ],
-  "bytes": 36384,
-  "sha256": "aa0140decb945383876be4a1a91654887b867b10053cf852a46c3e6a0a9b38d6"
+  "bytes": 4588,
+  "sha256": "e9e675059a2565a13e59d3c03124ccf8fddc2ee4ee8af9cafebe76274403f438"
  },
  "wreck": {
-  "props": [],
+  "props": [
+   [
+    -7.6,
+    -1.2,
+    0.4,
+    0.3,
+    0.5
+   ],
+   [
+    -8.4,
+    0.6,
+    0.3,
+    0.25,
+    0.45
+   ]
+  ],
   "solids": [],
-  "triangles": 290,
+  "triangles": 130,
   "budget": 1200,
   "materials": [
-   "Glass",
    "Olive",
    "Red",
-   "Rubber",
    "Snow",
-   "White"
+   "Trim",
+   "White",
+   "Wood"
   ],
-  "bytes": 25372,
-  "sha256": "e7007a302f5e4f78af4851ece34d49242c95a5218bab1d828e9c1239d612866d"
+  "bytes": 14628,
+  "sha256": "e8a80c99904889731695bf3f82df816ade8fb775d2a89a3fa696dab9455ac01f"
  },
  "_provenance": {
   "generator": "tools/outpost/gen_outpost_buildings.py",
   "blender": "5.2.2 LTS",
   "license": "original project-authored",
-  "generator_sha256": "71ba4e07c612c6db7dbcc689a41fca84a24337e2194fd521f083ff5f8939a65a"
+  "generator_sha256": "c14dc1189d831d0597b0c8aa102c74411b05909563373835bb3c1a8215c8653a"
  }
 }

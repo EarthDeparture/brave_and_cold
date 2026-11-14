@@ -111,11 +111,17 @@ rug = rug * 0.82 + lum(rug)[..., None] * 0.18   # worn and faded: fresh it read 
 rug *= 1 - 0.15 * np.clip(nd.gaussian_filter(np.random.default_rng(9).normal(size=(RH, RW)), 12) * 8, 0, 1)[..., None]
 save(rug, 'rug_alb.png')
 
+# W19j motor-pool floor: power-floated concrete, tyre-darkened, painterly
+cf = paint(load('Concrete047A', 'Color'), 1024, med=5, keep=0.6, big=18)
+cg = lum(cf)[..., None]; cf = (cf * 0.4 + cg * 0.6) * 0.92
+save(cf, 'concfloor_alb.png'); save(nrm('Concrete047A', 1024, 1.2, 0.6), 'concfloor_nrm.png')
+
 (OUT / 'LICENSE_CC0.md').write_text("""# CC0 sources (ambientCG, https://ambientcg.com, CC0 1.0 Universal)
 Processed (painterly filter, recolour, resize) by tools/textures_src/make_cc0_textures.py.
 - plaster_* <- PaintedPlaster017
 - paint_worn_* <- PaintedMetal006
 - planks_*, wood_warm_alb <- WoodFloor043
 - rug_alb <- procedural (no source)
+- concfloor_* <- Concrete047A
 - lino_* <- procedural tiles, chip mottle from Concrete048
 """)

@@ -445,7 +445,7 @@ func _place_model(id: String, pos: Vector3, front: String) -> bool:
 
 
 ## Manifest buildings that are enterable (OutpostHQ); W19c adds the two field-hospital tents.
-const INTERIOR_IDS := ["hq", "hangar", "bar1", "bar2", "med1", "med2", "mess"]
+const INTERIOR_IDS := ["hq", "hangar", "bar1", "bar2", "med1", "med2", "mess", "garage"]
 
 
 func _build_tower(pos: Vector3, front: String) -> bool:
@@ -524,7 +524,8 @@ func garrison_spots() -> Dictionary:
 			"hangar": [Vector3(3.5, 0, -2.0), Vector3(-9.5, 0, 4.5)],
 			"bar1": [Vector3(-6.7, 0, -1.4), Vector3(4.8, 0, 0.6)],
 			"mess": [Vector3(-1.5, 0, -5.3), Vector3(-5.4, 0, 2.8)],
-			"bar2": [Vector3(-7.6, 0, -0.6), Vector3(7.4, 0, 0.4), Vector3(1.0, 0, 0.8)]}.get(bi.building_id, [])
+			"bar2": [Vector3(-7.6, 0, -0.6), Vector3(7.4, 0, 0.4), Vector3(1.0, 0, 0.8)],
+			"garage": [Vector3(3.2, 0, -2.4), Vector3(-6.2, 0, 4.2)]}.get(bi.building_id, [])
 		for q: Vector3 in pts:
 			sl.append(bi.to_global(Vector3(q.x, fy, q.z)))
 	for sd: Array in [[150.0, 88.0], [180.0, 112.0], [172.0, 126.0], [396.0, 36.0], [388.0, 52.0], [54.0, 30.0]]:   # med lines, convoy, wreck
@@ -708,6 +709,18 @@ static func shared_material(slot: String) -> Material:
 			m.emission_texture = load("res://assets/cc0/wood_warm_alb.png")
 			m.emission = Color(1.0, 0.85, 0.7)
 			m.emission_energy_multiplier = 0.0
+		"ConcFloor":   # W19j: the motor pool's power-floated concrete (CC0 Concrete047A, painterly)
+			m.albedo_texture = load("res://assets/cc0/concfloor_alb.png")
+			m.normal_enabled = true
+			m.normal_texture = load("res://assets/cc0/concfloor_nrm.png")
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3(0.25, 0.25, 0.25)
+			m.roughness = 0.85
+		"Oil":   # oil / coolant stains: dark, a little gloss
+			m.albedo_color = Color(0.035, 0.032, 0.03)
+			m.roughness = 0.3
+			m.metallic_specular = 0.6
 		"Felt":   # W19h: the rec room's ping-pong table top, worn dark green
 			m.albedo_texture = load("res://assets/cc0/plaster_alb.png")
 			m.uv1_triplanar = true
@@ -902,9 +915,15 @@ func build(terrain: Terrain3D, water: Image = null) -> void:
 								cm.add_child(vi); vi.position = v[1]; vi.rotation.y = float(v[2])
 					_add_tiles(id, sc - 8.6, sc + 0.4, dc - 1.2, dc + 1.2, y, 2.6)
 					_add_tiles(id + "_amb", sc + 2.2, sc + 10.0, dc - 1.2, dc + 1.2, y, 3.0)
-				"grader":
+				"grader":   # W19j: kit grader (front at +x)
+					var gm: Node3D = get_node_or_null("Model_grader")
+					var gv := VehicleKit.instance("grader")
+					if gm != null and gv != null: gm.add_child(gv)
 					_add_tiles(id, sc - 3.8, sc + 4.2, dc - 1.4, dc + 1.4, y, 2.8)
-				"wreck":
+				"wreck":   # W19j: kit bush plane C-GNWD (nose +x), down in the debris trail
+					var wm2: Node3D = get_node_or_null("Model_wreck")
+					var pv := VehicleKit.instance("bushplane")
+					if wm2 != null and pv != null: wm2.add_child(pv)
 					_add_tiles(id, sc - 5.0, sc + 3.6, dc - 0.8, dc + 0.8, y, 1.8)
 				_:
 					_add_tiles(id, s0, s1, d0, d1, y, h)

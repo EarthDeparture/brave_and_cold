@@ -260,9 +260,27 @@ func run() -> void:
 			if cm != null:
 				shots_v.append(["veh_convoy", cm.to_global(Vector3(-1.0, 1.7, 9.0)), cm.to_global(Vector3(0.5, 1.2, 0.0)), 15.5, Weather.S.CLEAR])
 				shots_v.append(["veh_deuce_close", cm.to_global(Vector3(0.5, 1.6, 4.2)), cm.to_global(Vector3(-3.0, 1.3, 0.0)), 11.0, Weather.S.CLOUDY])
+			var wm3: Node3D = w.outpost.get_node_or_null("Model_wreck")
+			if wm3 != null:
+				shots_v.append(["veh_plane", wm3.to_global(Vector3(7.0, 2.2, -7.5)), wm3.to_global(Vector3(0.0, 0.8, 0.0)), 14.5, Weather.S.CLOUDY])
+				shots_v.append(["veh_plane_side", wm3.to_global(Vector3(-3.0, 1.7, 6.5)), wm3.to_global(Vector3(-1.0, 0.9, 0.0)), 16.5, Weather.S.CLEAR])
+			var gm2: Node3D = w.outpost.get_node_or_null("Model_grader")
+			if gm2 != null:
+				shots_v.append(["veh_grader", gm2.to_global(Vector3(6.5, 1.8, 6.0)), gm2.to_global(Vector3(0.0, 1.2, 0.0)), 12.0, Weather.S.CLOUDY])
 		for v in shots_v:
 			if not want(v[0]): continue
 			setup_time(v[3], v[4]); view(v[1], v[2], 70.0); await frames(120); await shot(v[0])
+	if want("gar*") and w.outpost != null:   # W19j: motor pool
+		var gr: OutpostHQ = null
+		for bi: OutpostHQ in w.outpost.interiors:
+			if bi.building_id == "garage": gr = bi
+		if gr != null:
+			var gy := gr.floor_y - gr.global_position.y
+			for v in [["gar_in", Vector3(5.5, gy + Player.EYE, 5.6), Vector3(-4.0, gy + 1.0, -2.0), 11.0, Weather.S.CLEAR],
+					["gar_bench", Vector3(1.5, gy + Player.EYE, -2.5), Vector3(-2.0, gy + 1.1, -6.8), 14.0, Weather.S.CLOUDY],
+					["gar_out", Vector3(2.0, 1.7, 16.0), Vector3(0.0, 2.0, 0.0), 13.0, Weather.S.CLOUDY]]:
+				if not want(v[0]): continue
+				setup_time(v[3], v[4]); view(gr.to_global(v[1]), gr.to_global(v[2]), 72.0); await frames(120); await shot(v[0])
 	if want("b2*") and w.outpost != null:   # W19h: barracks B
 		var b2: OutpostHQ = null
 		for bi: OutpostHQ in w.outpost.interiors:

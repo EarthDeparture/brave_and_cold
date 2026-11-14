@@ -222,7 +222,8 @@ def build_and_bake(name, seed, rust_bias=0.0):
             ca = tmp.verts.layers.float_color.get("base")
             col = ob.data.color_attributes["base"].data[0].color
             if ca is None: ca = tmp.verts.layers.float_color.new("base")
-            for v in tmp.verts: v[ca] = col
+            if ca is None or not ob.get("percolor"):   # per-vertex schemes (lofts) keep theirs
+                for v in tmp.verts: v[ca] = col
             tmp.to_mesh(me); tmp.free()
             bm.from_mesh(me); bpy.data.meshes.remove(me)
         me = bpy.data.meshes.new(name + "_" + slot); bm.to_mesh(me); bm.free()
@@ -266,7 +267,7 @@ def build_and_bake(name, seed, rust_bias=0.0):
     print("VEHICLE", name, tris, "tris", {k: len(v.data.polygons) for k, v in finals.items()})
 
 # ------------------------------------------------------------------ vehicles
-def pickup(name="pickup", paint=(0.13, 0.2, 0.27), seed=5, flat=True, rust=0.0):
+def pickup(name="pickup", paint=(0.13, 0.2, 0.27), seed=5, flat=True, rust=0.0, snow=True):
     """Generic 1970s full-size pickup, fleetside bed. Front at +x."""
     PARTS.clear()
     R = 0.40; xf, xr = 1.72, -1.58; TY = 0.82
@@ -327,6 +328,8 @@ def pickup(name="pickup", paint=(0.13, 0.2, 0.27), seed=5, flat=True, rust=0.0):
     for s in (1, -1):
         for x in (xf, xr): wheel("w%d_%d" % (s, int(x * 10)), x, s * TY, R, 0.27, flat=flat and s < 0 and x < 0)
     # snow load: roof, hood, bed, cab sill drifts
+    if not snow:   # indoors (the motor pool): no loads, no drift
+        build_and_bake(name, seed, rust); return
     snow_slab("snow_roof", -0.06, 0.46, -0.78, 0.78, 1.79, 0.11, 0.9, seed)
     snow_slab("snow_hood", 1.2, 2.4, -0.6, 0.6, 1.04, 0.07, 0.9, seed + 1)
     snow_slab("snow_bed", -2.52, -0.34, -0.88, 0.88, 0.66, 0.36, 0.3, seed + 2)
@@ -447,6 +450,233 @@ def deuce(name="deuce", seed=21, ambulance=False, rust=0.05):
 
 VEHICLES = {"pickup": lambda: pickup(), "sedan": lambda: sedan(), "deuce": lambda: deuce(),
             "ambulance": lambda: deuce("ambulance", 23, True, 0.02)}
+
+# ------------------------------------------------------------------ W19j helpers: lofts, struts, transforms, painted schemes
+def loft(name, sections, rgbfn, segs=20, bev=0.0, slot="Body"):
+    """Fuselage-style loft: sections (x, half_width, z_bottom, z_top, squareness) -> rounded-rect rings
+    (superellipse), ends capped. rgbfn(co) -> (rgb, mask) paints the scheme per vertex (stripes, tail colour)."""
+    bm = bmesh.new(); rings = []
+    for (x, hw, zb, zt, sq) in sections:
+        cz, hz = (zb + zt) / 2, (zt - zb) / 2; ring = []
+        for k in range(segs):
+            a = 2 * math.pi * k / segs; c, s_ = math.cos(a), math.sin(a)
+            e = 2.0 / sq
+            yy = hw * math.copysign(abs(c) ** e, c); zz = hz * math.copysign(abs(s_) ** e, s_)
+            ring.append(bm.verts.new((x, yy, cz + zz)))
+        rings.append(ring)
+    for i in range(len(rings) - 1):
+        for k in range(segs):
+            a, b2 = rings[i], rings[i + 1]
+            bm.faces.new((a[k], a[(k + 1) % segs], b2[(k + 1) % segs], b2[k]))
+    bm.faces.new(rings[0][::-1]); bm.faces.new(rings[-1])
+    bm.normal_update()
+    ob = _obj(name, bm)
+    for p in ob.data.polygons: p.use_smooth = True
+    if bev > 0: bevel(ob, bev, 2)
+    ca = ob.data.color_attributes.new("base", "FLOAT_COLOR", "POINT")
+    for v, d in zip(ob.data.vertices, ca.data):
+        rgb, m = rgbfn(v.co); d.color = (rgb[0], rgb[1], rgb[2], m)
+    ob["slot"] = slot; ob["percolor"] = True
+    PARTS.append(ob)
+    return ob
+
+def strut(name, p0, p1, r, rgb, mask, segs=8):
+    p0, p1 = Vector(p0), Vector(p1); d = p1 - p0
+    ob = cyl(name, (0, 0, 0), r, d.length, "z", rgb, mask, segs)
+    q = Vector((0, 0, 1)).rotation_difference(d.normalized())
+    ob.matrix_world = Matrix.Translation((p0 + p1) / 2) @ q.to_matrix().to_4x4()
+    return ob
+
+def turn(obs, pivot, axis, ang):
+    """Rotate parts about a pivot (bent / broken pieces)."""
+    bpy.context.view_layer.update()
+    M = Matrix.Translation(Vector(pivot)) @ Matrix.Rotation(ang, 4, axis) @ Matrix.Translation(-Vector(pivot))
+    for o in obs: o.matrix_world = M @ o.matrix_world
+
+def text_part(name, txt, loc, rot, size, rgb, mask, depth=0.004):
+    """Painted lettering (registration) as a thin mesh just proud of a panel."""
+    cu = bpy.data.curves.new(name, "FONT"); cu.body = txt; cu.size = size; cu.extrude = depth; cu.align_x = "CENTER"
+    ob = bpy.data.objects.new(name, cu); bpy.context.collection.objects.link(ob)
+    ob.location = loc; ob.rotation_euler = rot
+    bpy.context.view_layer.update()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    m2 = bpy.data.objects.new(name + "_m", me); bpy.context.collection.objects.link(m2); m2.matrix_world = ob.matrix_world.copy()
+    bpy.data.objects.remove(ob, do_unlink=True)
+    return tag(m2, rgb, mask)
+
+def _sec_at(sections, x):
+    """Interpolated loft section at x."""
+    for a, b in zip(sections, sections[1:]):
+        if a[0] <= x <= b[0]:
+            t = (x - a[0]) / (b[0] - a[0]); return tuple(a[i] + (b[i] - a[i]) * t for i in range(5))
+    return sections[0] if x < sections[0][0] else sections[-1]
+
+def _side_y(sec, z):
+    x, hw, zb, zt, sq = sec; cz, hz = (zb + zt) / 2, (zt - zb) / 2
+    u = min(1.0, abs(z - cz) / hz)
+    return hw * max(0.0, 1.0 - u ** sq) ** (1.0 / sq)
+
+def band(name, sections, x0, x1, z0, z1, side, rgb, mask, n=24, proud=0.006):
+    """A painted band hugging a loft's side (cheat line): exact edges, not vertex-colour blur."""
+    bm = bmesh.new(); rows = []
+    for i in range(n + 1):
+        x = x0 + (x1 - x0) * i / n; sec = _sec_at(sections, x)
+        rows.append([bm.verts.new((x, side * (_side_y(sec, z) + proud), z)) for z in (z0, (z0 + z1) / 2, z1)])
+    for i in range(n):
+        for j in range(2):
+            q = (rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1])
+            bm.faces.new(q if side < 0 else q[::-1])
+    ob = _obj(name, bm)
+    for p in ob.data.polygons: p.use_smooth = True
+    return tag(ob, rgb, mask)
+
+def bushplane(name="bushplane", seed=31, rust=0.0):
+    """Generic single-engine high-wing bush plane (no type's likeness), C-GNWD of the traffic log: down on its belly,
+    nose crumpled into the drift, gear torn off one side, left wing broken outboard of the strut and folded up,
+    prop blades bent back, cabin door hanging open. White with a faded red cheat line, red tail and wing tips."""
+    PARTS.clear()
+    white = (0.42, 0.42, 0.40); red = (0.30, 0.03, 0.025); dark = (0.02, 0.02, 0.022); alu = (0.22, 0.22, 0.22)
+    def scheme(co):
+        x, y, z = co
+        if x < -3.22: return red, 1.0                                  # red tail cone (sharp: rings at -3.25 / -3.2)
+        if x > 2.27: return (0.30, 0.30, 0.29), 1.0                    # bare-ish cowling
+        return white, 1.0
+    secs = [(-5.3, 0.06, 0.62, 0.9, 2.0), (-4.6, 0.18, 0.5, 1.0, 2.2), (-3.25, 0.355, 0.325, 1.115, 2.4), (-3.2, 0.36, 0.32, 1.12, 2.4),
+            (-1.6, 0.58, 0.14, 1.36, 2.8), (-0.1, 0.68, 0.04, 1.56, 3.2), (1.5, 0.68, 0.04, 1.52, 3.2),
+            (2.25, 0.64, 0.1, 1.24, 3.0), (2.3, 0.637, 0.106, 1.233, 2.95), (2.8, 0.6, 0.18, 1.14, 2.4), (3.5, 0.56, 0.26, 1.06, 2.1), (3.85, 0.42, 0.36, 0.96, 2.0)]
+    fus = loft("fuselage", secs, scheme, 32, 0.0)
+    for s in (1, -1): band("cheat%d" % s, secs, -3.1, 3.3, 0.6, 0.76, s, red, 1.0)
+    # crumple the nose: the cowling shoved back and down, panels buckled
+    rng = random.Random(seed)
+    for v in fus.data.vertices:
+        if v.co.x > 2.9:
+            k = (v.co.x - 2.9) / 0.95
+            v.co.x -= 0.25 * k; v.co.z -= 0.12 * k + rng.uniform(0, 0.05) * k; v.co.y += rng.uniform(-0.05, 0.05) * k
+    # cabin glazing: windshield on the slope, two side windows a side (left front one gone), skylight
+    n = Vector((0.55, 0, 0.84)).normalized() * 0.01
+    quad("windshield", [tuple(Vector(p) + n) for p in ((2.2, -0.58, 1.27), (2.2, 0.58, 1.27), (1.55, 0.62, 1.5), (1.55, -0.62, 1.5))], (0.10, 0.13, 0.15), 0.0)
+    for s in (1, -1):
+        y = s * 0.695
+        for (x0, x1) in ((0.95, 1.5), (0.1, 0.8)):
+            if s > 0 and x0 > 0.9: continue   # door window smashed
+            quad("win%d_%d" % (s, int(x0 * 10)), [(x1, y, 0.86), (x0, y, 0.86), (x0, y, 1.32), (x1, y, 1.32)][::(1 if s > 0 else -1)], (0.10, 0.13, 0.15), 0.0)
+    # cabin door (left), hinged at its front edge, hanging open
+    door = box("door", 0.9, 1.55, 0.0, 0.04, 0.32, 1.38, white, 1.0, 0.02, 2)
+    door.location = (0, 0.70, 0)
+    turn([door], (1.55, 0.72, 0.8), "Z", math.radians(62))
+    # wings: high, on the cabin roof; struts to the lower fuselage
+    span = 7.4; chord = 1.75; wz = 1.58
+    def wing(name_, y0, y1, tip_red=False):
+        ob = box(name_, -0.05, chord - 0.05, min(y0, y1), max(y0, y1), wz, wz + 0.17, white, 1.0, 0.06, 3)
+        return ob
+    rw_in = wing("wing_r", -0.6, -span, False)
+    box("wingtip_r", -0.05, chord - 0.05, -span - 0.05, -span + 0.55, wz - 0.005, wz + 0.175, red, 1.0, 0.06, 3)
+    lw_in = wing("wing_l_in", 0.6, 3.2, False)
+    lw_out = wing("wing_l_out", 3.25, span, False)
+    lt = box("wingtip_l", -0.05, chord - 0.05, span - 0.55, span + 0.05, wz - 0.005, wz + 0.175, red, 1.0, 0.06, 3)
+    box("wingroot", -0.05, chord - 0.05, -0.62, 0.62, wz - 0.02, wz + 0.15, white, 1.0, 0.04, 2)
+    turn([lw_out, lt], (0.85, 3.22, wz + 0.17), "X", math.radians(-18))   # snapped outboard of the strut, folded up
+    for s in (1, -1):
+        strut("strut_f%d" % s, (0.3, s * 0.6, 0.3), (0.25, s * 3.0, wz), 0.045, alu, 0.5)
+        strut("strut_r%d" % s, (0.9, s * 0.6, 0.3), (1.25, s * 3.0, wz), 0.04, alu, 0.5)
+    # tail: fin + rudder, tailplane, tailwheel
+    hull("fin", [(-5.35, -0.04, 0.85), (-5.35, 0.04, 0.85), (-4.2, -0.04, 0.95), (-4.2, 0.04, 0.95),
+                 (-5.45, -0.035, 2.25), (-5.45, 0.035, 2.25), (-4.95, -0.035, 2.25), (-4.95, 0.035, 2.25)], red, 1.0, 0.02, 2)
+    box("tailplane", -5.3, -4.4, -1.85, 1.85, 0.86, 0.93, red, 1.0, 0.03, 2)
+    strut("tailwheel_leg", (-4.9, 0, 0.55), (-5.1, 0, 0.18), 0.03, alu, 0.5)
+    cyl("tailwheel", (-5.12, 0, 0.13), 0.12, 0.07, "y", (0.035, 0.035, 0.04), 0.0, 16)
+    # engine: spinner, three blades bent back (one buried), exhaust stack
+    cyl("spinner", (3.82, 0, 0.62), 0.16, 0.22, "x", alu, 0.5, 16, r2=0.04)
+    for k, (ang, bend) in enumerate(((math.radians(90), 0.7), (math.radians(210), 0.35), (math.radians(330), 0.95))):
+        bl = box("blade%d" % k, 3.88, 3.94, -0.07, 0.07, 0.62, 1.62, (0.04, 0.04, 0.04), 0.0, 0.01, 2)
+        turn([bl], (3.9, 0, 0.62), "X", ang - math.pi / 2)
+        turn([bl], (3.9, 0, 0.62), Vector((0, -math.sin(ang), math.cos(ang))).cross(Vector((1, 0, 0))).normalized(), -bend * 0.6)
+    cyl("exhaust", (2.9, -0.6, 0.45), 0.05, 0.4, "x", (0.12, 0.06, 0.03), 0.5, 8)
+    # main gear: right leg + wheel still on, left one torn off and lying beside
+    strut("gear_r", (1.6, -0.5, 0.15), (1.75, -1.25, -0.25), 0.05, alu, 0.5)
+    cyl("wheel_r", (1.75, -1.32, -0.12), 0.34, 0.2, "y", (0.035, 0.035, 0.04), 0.0, 20, 0.04)
+    wl = cyl("wheel_l", (2.9, 2.2, 0.12), 0.34, 0.2, "z", (0.035, 0.035, 0.04), 0.0, 20, 0.04)
+    strut("gear_l", (2.4, 1.9, 0.08), (3.1, 2.3, 0.1), 0.05, alu, 0.5)
+    # registration on both sides of the aft fuselage, wrapped onto the hull (flat text cut into the curve)
+    for s in (1, -1):
+        t = text_part("reg%d" % s, "C-GNWD", (-2.35, s * 0.6, 0.88), (math.radians(90), 0, 0 if s < 0 else math.pi), 0.34, (0.03, 0.03, 0.03), 0.95, 0.0)
+        t.data.transform(t.matrix_world); t.matrix_world = Matrix.Identity(4)
+        for v in t.data.vertices:
+            v.co.y = s * (_side_y(_sec_at(secs, v.co.x), v.co.z) + 0.007)
+    # the whole aircraft: nose down, rolled onto the broken wing's side, sunk
+    bpy.context.view_layer.update()
+    allp = [p for p in PARTS]
+    for o in allp:
+        o.matrix_world = Matrix.Translation((0, 0, 0.04)) @ Matrix.Rotation(math.radians(-7), 4, "Y") @ Matrix.Rotation(math.radians(5), 4, "X") @ o.matrix_world
+    # snow: wings, fuselage top, tailplane, a pile shoved up at the nose, the drift
+    snow_slab("snow_wing_r", 0.0, 1.62, -span + 0.2, -0.7, wz + 0.11, 0.13, 0.9, seed)
+    snow_slab("snow_wing_l", 0.0, 1.62, 0.7, 3.1, wz + 0.2, 0.12, 0.9, seed + 1)
+    snow_slab("snow_tail", -5.2, -4.5, -1.7, 1.7, 0.86, 0.08, 0.9, seed + 2)
+    snow_slab("snow_cabin", -1.5, -0.2, -0.4, 0.4, 1.38, 0.1, 0.9, seed + 3)
+    drift("drift", 11.0, 6.0, 0.32, seed, -0.4)   # 0.55 buried it to the windows
+    drift("nose_pile", 2.4, 2.6, 0.6, seed + 7, 3.6)
+    build_and_bake(name, seed, rust)
+
+def grader(name="grader", seed=41, rust=0.15):
+    """Generic road grader (no make's likeness): rear engine and tandem drive, cab over the tandem, long arched
+    frame to a single front axle, the moldboard on its circle under the frame, cast at an angle and frozen in."""
+    PARTS.clear()
+    yel = (0.42, 0.26, 0.02); dark = (0.02, 0.02, 0.022); steel = (0.12, 0.12, 0.12)
+    box("engine", -4.2, -2.3, -1.0, 1.0, 0.9, 2.0, yel, 1.0, 0.06, 3)
+    for k in range(6): box("louvre%d" % k, -4.0 + k * 0.28, -3.9 + k * 0.28, -1.005, 1.005, 1.25, 1.75, dark, 0.0)
+    box("rad", -4.32, -4.18, -0.9, 0.9, 0.95, 1.9, dark, 0.0, 0.02)
+    cyl("stack", (-3.0, 0.6, 2.35), 0.07, 0.7, "z", (0.05, 0.04, 0.03), 0.5, 10)
+    box("cab_base", -2.4, -0.9, -1.05, 1.05, 1.15, 1.75, yel, 1.0, 0.05, 2)
+    hull("cab", [(-2.35, -1.0, 1.75), (-2.35, 1.0, 1.75), (-0.95, -1.0, 1.75), (-0.95, 1.0, 1.75),
+                 (-2.3, -0.95, 3.0), (-2.3, 0.95, 3.0), (-1.05, -0.95, 3.0), (-1.05, 0.95, 3.0)], yel, 1.0, 0.04, 2)
+    box("cab_roof", -2.5, -0.85, -1.12, 1.12, 3.0, 3.1, yel, 1.0, 0.04, 2)
+    for s in (1, -1):   # glass all round between the pillars
+        quad("cw%d" % s, [(-1.1, s * 1.005, 1.85), (-2.25, s * 1.005, 1.85), (-2.22, s * 0.955, 2.9), (-1.12, s * 0.955, 2.9)][::(1 if s > 0 else -1)], (0.10, 0.13, 0.15), 0.0)
+    quad("cwf", [(-0.94, -0.95, 1.85), (-0.94, 0.95, 1.85), (-1.04, 0.9, 2.9), (-1.04, -0.9, 2.9)][::-1], (0.10, 0.13, 0.15), 0.0)
+    # arched main frame to the front axle
+    hull("frame", [(-1.0, -0.28, 1.25), (-1.0, 0.28, 1.25), (-1.0, -0.28, 1.7), (-1.0, 0.28, 1.7),
+                   (2.6, -0.22, 1.35), (2.6, 0.22, 1.35), (2.6, -0.22, 1.72), (2.6, 0.22, 1.72)], yel, 1.0, 0.04, 2)
+    hull("frame_nose", [(2.6, -0.22, 1.35), (2.6, 0.22, 1.35), (2.6, -0.22, 1.72), (2.6, 0.22, 1.72),
+                        (3.9, -0.2, 0.75), (3.9, 0.2, 0.75), (3.9, -0.2, 1.05), (3.9, 0.2, 1.05)], yel, 1.0, 0.04, 2)
+    box("front_axle", 3.75, 4.05, -1.0, 1.0, 0.5, 0.72, yel, 1.0, 0.03)
+    box("counterweight", 4.0, 4.4, -0.7, 0.7, 0.55, 1.0, yel, 1.0, 0.04)
+    # circle, drawbar and the moldboard, angled
+    for k in range(16):   # the circle: a toothed ring, not a disc
+        a = 2 * math.pi * k / 16
+        seg = box("circle%d" % k, -0.17, 0.17, -0.06, 0.06, 0.91, 0.99, steel, 0.5)
+        seg.matrix_world = Matrix.Translation((0.9 + math.cos(a) * 0.82, math.sin(a) * 0.82, 0)) @ Matrix.Rotation(a + math.pi / 2, 4, "Z")
+    strut("drawbar_l", (3.8, 0.15, 0.85), (1.3, 0.75, 0.95), 0.06, yel, 1.0)
+    strut("drawbar_r", (3.8, -0.15, 0.85), (1.3, -0.75, 0.95), 0.06, yel, 1.0)
+    bmm = bmesh.new(); prof = [(0.66 - 0.32 * math.cos(t), 0.12 + 0.62 * (1 - math.sin(t)) * 0 + 0.62 * t / (math.pi / 2)) for t in [math.pi / 2 * i / 8 for i in range(9)]]
+    # curved moldboard: a quarter arc (concave forward) extruded across the width, 3 cm plate
+    rowsA = [[bmm.verts.new((x, y, z)) for (x, z) in prof] for y in (-1.9, 1.9)]
+    rowsB = [[bmm.verts.new((x + 0.03, y, z)) for (x, z) in prof] for y in (-1.9, 1.9)]
+    for R_ in (rowsA, rowsB):
+        for i in range(8): bmm.faces.new((R_[0][i], R_[0][i + 1], R_[1][i + 1], R_[1][i]))
+    for i in range(8):
+        for j in (0, 1): bmm.faces.new((rowsA[j][i], rowsA[j][i + 1], rowsB[j][i + 1], rowsB[j][i]))
+    bmesh.ops.recalc_face_normals(bmm, faces=bmm.faces)
+    mb = tag(_obj("moldboard", bmm), yel, 1.0)
+    edge = box("cutting_edge", 0.58, 0.7, -1.95, 1.95, 0.06, 0.14, steel, 0.5, 0.01)
+    turn([mb, edge], (0.66, 0, 0.45), "Z", math.radians(28))
+    for s in (1, -1):
+        strut("lift%d" % s, (0.9, s * 0.5, 1.7), (0.8, s * 0.95, 0.85), 0.05, steel, 0.5)
+        box("lamp%d" % s, -0.95, -0.85, s * 0.85 - 0.08, s * 0.85 + 0.08, 3.0, 3.12, dark, 0.0)
+    box("ripper", -4.45, -4.25, -0.8, 0.8, 0.55, 0.9, yel, 1.0, 0.03)
+    for y in (-0.5, 0.0, 0.5): box("tooth%d" % int(y * 10), -4.45, -4.35, y - 0.05, y + 0.05, 0.1, 0.6, steel, 0.5)
+    for s in (1, -1):
+        wheel("wf%d" % s, 3.9, s * 1.05, 0.6, 0.4, rim_rgb=yel)
+        for i, x in enumerate((-1.9, -3.25)): wheel("wr%d_%d" % (s, i), x, s * 1.1, 0.65, 0.45, flat=(s > 0 and i == 1), rim_rgb=yel)
+        box("tandem%d" % s, -3.5, -1.65, s * 0.86 - 0.1, s * 0.86 + 0.1, 0.45, 0.85, yel, 1.0, 0.04)
+    snow_slab("snow_roof", -2.45, -0.9, -1.07, 1.07, 3.1, 0.14, 0.9, seed)
+    snow_slab("snow_engine", -4.15, -2.35, -0.95, 0.95, 2.0, 0.12, 0.9, seed + 1)
+    snow_slab("snow_frame", -0.9, 2.5, -0.27, 0.27, 1.72, 0.08, 1.0, seed + 2)
+    drift("drift", 10.0, 4.4, 0.32, seed, -0.2)   # shallow: the moldboard must still read
+    build_and_bake(name, seed, rust)
+
+VEHICLES["bushplane"] = lambda: bushplane()
+VEHICLES["grader"] = lambda: grader()
+VEHICLES["pickup_shop"] = lambda: pickup("pickup_shop", (0.1, 0.11, 0.065), 7, False, 0.0, False)
 
 if __name__ == "__main__":
     for nm, fn in VEHICLES.items():

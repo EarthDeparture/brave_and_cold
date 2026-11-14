@@ -271,6 +271,21 @@ func run() -> void:
 			var nb := b2.resolve(bp.x + st3.x, bp.z + st3.y, 0.35)
 			bp = Vector3(nb.x, bp.y, nb.y)
 		check(b2.room_of(bp) == "nco", "the bunk bay leads into the NCO room through its doorway (%s)" % b2.room_of(bp))
+	# ---- W19j motor pool: walk in under the jammed roll-up door, the pickup in bay 1 is solid, searches + job board
+	var gr: OutpostHQ = null
+	for bi: OutpostHQ in o.interiors:
+		if bi.building_id == "garage": gr = bi
+	check(gr != null, "the motor pool is enterable")
+	if gr != null:
+		var gq := Vector2(gr.to_global(Vector3(4.3, 0, gr.hz + 1.5)).x, gr.to_global(Vector3(4.3, 0, gr.hz + 1.5)).z)
+		var gg := gr.to_global(Vector3(3.2, 0, 3.0))   # in past the engine stand
+		for k in 140:
+			gq += (Vector2(gg.x, gg.z) - gq).limit_length(0.12)
+			gq = gr.resolve(gq.x, gq.y, 0.35)
+		check(gr.contains_xz(gq.x, gq.y) and gr.to_local(Vector3(gq.x, 0, gq.y)).z < gr.hz - 1.5, "under the jammed roll-up door into the shop")
+		var tq := gr.resolve(gr.to_global(Vector3(-4.3, 0, 0.6)).x, gr.to_global(Vector3(-4.3, 0, 0.6)).z, 0.35)
+		check(Vector2(gr.to_local(Vector3(tq.x, 0, tq.y)).x, gr.to_local(Vector3(tq.x, 0, tq.y)).z).distance_to(Vector2(-4.3, 0.6)) > 0.5, "the pickup in bay 1 is solid")
+		check(gr.find_children("*", "MeshInstance3D", true, false).size() > 1 and gr.stock.size() == 3, "the kit pickup is parked inside; bench, shelves, truck to search")
 	# ---- W19e mess hall: front doors into the dining hall, kitchen through its doorway, a world stove, searches
 	var msh: OutpostHQ = null
 	for bi: OutpostHQ in o.interiors:

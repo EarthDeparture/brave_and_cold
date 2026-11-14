@@ -4,4 +4,5 @@ Processed (painterly filter, recolour, resize) by tools/textures_src/make_cc0_te
 - paint_worn_* <- PaintedMetal006
 - planks_*, wood_warm_alb <- WoodFloor043
 - rug_alb <- procedural (no source)
+- concfloor_* <- Concrete047A
 - lino_* <- procedural tiles, chip mottle from Concrete048
