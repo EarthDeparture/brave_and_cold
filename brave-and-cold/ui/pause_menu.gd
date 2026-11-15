@@ -49,7 +49,7 @@ func _init() -> void:
 
 func _column(c: Control) -> Control:
 	c.anchor_left = 0.0; c.anchor_top = 0.16; c.anchor_right = 0.0; c.anchor_bottom = 0.16
-	c.offset_left = 120.0
+	c.offset_left = 72.0   # W19l: same column as the title screen and the Options pages (6.25 % of the 1152 canvas)
 	c.grow_horizontal = Control.GROW_DIRECTION_END; c.grow_vertical = Control.GROW_DIRECTION_END
 	add_child(c)
 	return c
