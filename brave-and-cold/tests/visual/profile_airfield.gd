@@ -45,7 +45,7 @@ func run() -> void:
 			top.sort(); top.reverse()
 			var draws := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 			if pass_i == 1:
-				print("PROFAIR %s frame=%.2f process=%.2f render_cpu=%.2f gpu=%.2f draws=%d zombies=%d top=%s" % [vn, fr, pr / n, c / n, g / n, draws, w.zombies.size(), str(top.slice(0, 8))])
+				print("PROFAIR %s frame=%.2f process=%.2f render_cpu=%.2f gpu=%.2f draws=%d zombies=%d top=%s" % [vn, fr, pr / n, c / n, g / n, draws, w.zombies.size(), str(top.slice(0, 40))])
 	# CPU attribution facing away (GPU light): stop one subsystem's processing at a time
 	if OS.get_cmdline_user_args().has("cpu"):
 		var dir2: Vector3 = (ex - d * 100.0 - ex).normalized()

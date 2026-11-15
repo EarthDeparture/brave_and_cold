@@ -824,6 +824,11 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if (out_path == "" and walk_secs == 0.0) else Input.MOUSE_MODE_VISIBLE
 	# Gear must be ready for Tab before the first gameplay process frame.
 	_ensure_gear()
+	# PF7: wall occluders for the box buildings (windows and door cut out); `occl=0` for A/B
+	if not OS.get_cmdline_user_args().has("occl=0"):
+		var blds: Array = []; blds.append_array(cabins); blds.append_array(stores); blds.append_array(huts)
+		for bld in blds:
+			BuildingOccluder.make(bld, bld.HX, bld.HZ, bld.FLOOR_LOCAL_Y, bld.DOOR_HALF)
 	print("LOAD_STAGE 1.00 ready %d ms" % (Time.get_ticks_msec() - _load_t0))
 	built = true
 	if _load_3d_off or _load_dim: await _load_warm()
@@ -948,18 +953,26 @@ func _process(delta: float) -> void:
 		var call_at: float=opening.next_dispatch_wake(clock.total_game_s,clock.total_game_s+delta*clock.time_scale)
 		if is_finite(call_at): clock_delta=(call_at-clock.total_game_s)/clock.time_scale
 	var gs := clock.advance(clock_delta)
+	if prof_on: _pm('s_clock')
 	for cabin:Cabin in cabins:cabin.advance(gs)
+	if prof_on: _pm('s_cabins')
 	for sb: Node in _stove_buildings(): (sb.get("stove") as Stove).advance(gs)
+	if prof_on: _pm('s_stoves')
 	_advance_rooms(gs)
+	if prof_on: _pm('s_rooms')
 	if hud != null:
 		var here := room_at(player.position)
 		hud.indoor_c = here.room_c if here != null else NAN
 	for carcass:Node3D in get_tree().get_nodes_in_group("carcasses"):
 		Carcass.advance_food(carcass,gs)
 		Carcass.update_stage(carcass)   # A6: meat left shows on the body
+	if prof_on: _pm('s_carc')
 	if opening != null: opening.advance(gs)
+	if prof_on: _pm('s_opening')
 	if first_week!=null:first_week.update(gs)
+	if prof_on: _pm('s_firstweek')
 	if collapse!=null:collapse.update(gs)
+	if prof_on: _pm('s_collapse')
 	if town_life!=null:town_life.update(gs)
 	if prof_on: _pm('story_route')
 	if inv != null:
@@ -2170,6 +2183,7 @@ func _rank_cands(cands: Array) -> Array:
 	return keep
 
 
+const PROMPT_NEAR := 30.0   # PF6: owners (cabins) further than this cannot offer an action (reach <= 2.6 m)
 func _update_prompt() -> void:
 	if _sl_on:
 		hud.actions = []
@@ -2201,7 +2215,9 @@ func _update_prompt() -> void:
 					inv.add('knife', 1)
 					inv.add('tackle', 1)
 					_say('Found: 2 matches, beans, flare, knife, fishing tackle')})
+	if prof_on: _pm('p_huts')   # PF6 prompt attribution
 	_fish_cands(cands)
+	if prof_on: _pm('p_fish')   # PF6 prompt attribution
 	for stx in stores:
 		var sto: Store = stx
 		var sdd: float = sto.to_global(Vector3(0.0, 1.0, Store.HZ)).distance_to(player.position)
@@ -2213,6 +2229,7 @@ func _update_prompt() -> void:
 				if _aim_ok(sto.loot_world_pos(li), 1.7, 0.6):
 					var lidx: int = li
 					cands.append({"m": _lm, 'd': lpd, 'text': String(Store.LOOT_NAMES[li]), 'hold': 2.5, 'act': func() -> void: _loot_store(sto, lidx)})
+	if prof_on: _pm('p_stores')   # PF6 prompt attribution
 	for ob in outbuildings:
 		if ob.wood_left > 0:
 			var obb: Outbuilding = ob
@@ -2223,6 +2240,7 @@ func _update_prompt() -> void:
 						obb.wood_left -= 1
 						inv.add('wood')
 						_say('+1 firewood')})
+	if prof_on: _pm('p_outb')   # PF6 prompt attribution
 	if fire_lookout != null:
 		var dp:=fire_lookout.door_world_pos()
 		if _aim_ok(dp,2.2,1.1):
@@ -2230,7 +2248,11 @@ func _update_prompt() -> void:
 			if fire_lookout.door_boards>0:text="Door barricaded (%d/3)" % fire_lookout.door_boards
 			cands.append({"m":_lm,"d":dp.distance_to(player.position),"text":text,"act":_toggle_lookout_door})
 		if fire_lookout.contains_room(player.position):_door_cands(cands,fire_lookout,fwd)
+	if prof_on: _pm('p_lookout')   # PF6 prompt attribution
 	for cb in cabins:
+		# PF6: every interaction point of a cabin sits within ~5 m of its origin; reach is <= 2.6 m. Skip far cabins
+		# before building their action lists (closures, fire / furniture / sleep items: 0.34 ms a frame for all).
+		if (cb as Node3D).global_position.distance_squared_to(player.position) > PROMPT_NEAR * PROMPT_NEAR: continue
 		var items: Array[Dictionary] = [
 			{"pos": cb.door_world_pos(), "r": 2.0, "tol": 1.1, "text": "Door is broken" if cb.door_broken else ("Close door" if cb.door_open else "Open door"), "act": cb.toggle_door},
 			{"pos": cb.woodpile_world_pos(), "r": 1.9, "text": "Take firewood (%d left)" % cb.wood_pile, "act": func() -> void:
@@ -2280,52 +2302,67 @@ func _update_prompt() -> void:
 			it["d"] = d + float(it.get("dbias", 0.0))
 			it["m"] = _lm
 			cands.append(it)
+	if prof_on: _pm('p_cabins')   # PF6 prompt attribution
 	if opening != null:
 		for it: Dictionary in opening.actions():
 			var point: Vector3 = it.pos
 			if _aim_ok(point,float(it.get("r",2.1)),float(it.get("tol",.8))):
 				it["m"] = _lm; it["d"] = point.distance_to(player.position)+float(it.get("dbias",0)); cands.append(it)
+	if prof_on: _pm('p_opening')   # PF6 prompt attribution
 	if outpost != null and outpost.tower != null and outpost.tower.global_position.distance_to(player.position) < 25.0:
 		for it: Dictionary in outpost.tower.actions():
 			var pt4: Vector3 = it.pos
 			if _aim_ok(pt4, float(it.get("r", 2.1)), float(it.get("tol", .8))): it["m"] = _lm; it["d"] = pt4.distance_to(player.position) + float(it.get("dbias", 0)); cands.append(it)
+	if prof_on: _pm('p_tower')   # PF6 prompt attribution
 	for bi: OutpostHQ in (outpost.interiors if outpost != null else []):
 		if bi.global_position.distance_to(player.position) > 25.0: continue
 		for it:Dictionary in bi.actions():
 			var pt3:Vector3=it.pos
 			if _aim_ok(pt3,float(it.get("r",2.1)),float(it.get("tol",.8))):it["m"]=_lm;it["d"]=pt3.distance_to(player.position)+float(it.get("dbias",0));cands.append(it)
+	if prof_on: _pm('p_interiors')   # PF6 prompt attribution
 	if collapse!=null:
 		for it:Dictionary in collapse.actions():
 			var pt:Vector3=it.pos
 			if _aim_ok(pt,float(it.get("r",2.1)),float(it.get("tol",.8))):it["m"]=_lm;it["d"]=pt.distance_to(player.position)+float(it.get("dbias",0));cands.append(it)
+	if prof_on: _pm('p_collapse')   # PF6 prompt attribution
 	if town_life!=null:
 		for it:Dictionary in town_life.actions():
 			var pt:Vector3=it.pos
 			if _aim_ok(pt,float(it.get("r",2.1)),float(it.get("tol",.8))) and HitZones.building_block(_building_list(),player.position,(pt-player.position).normalized(),player.position.distance_to(pt))>=player.position.distance_to(pt)-.15:
 				it["m"]=_lm;it["d"]=pt.distance_to(player.position);cands.append(it)
+	if prof_on: _pm('p_townlife')   # PF6 prompt attribution
 	var wb := _workbench_point()
 	if wb != Vector3.INF and _aim_ok(wb, 2.2, .9):
 		cands.append({"pos": wb, "r": 2.2, "m": _lm, "d": wb.distance_to(player.position), "text": "Gunsmith at the workbench",
 					  "act": func() -> void: open_gunsmith(inv.firearm_id(), true)})
+	if prof_on: _pm('p_wb')   # PF6 prompt attribution
 	_chest_cands(cands)
+	if prof_on: _pm('p_chest')   # PF6 prompt attribution
 	if town != null: town.cands(self, cands)   # P6 wreck gloveboxes / beds / trunks
+	if prof_on: _pm('p_town')   # PF6 prompt attribution
 	_forage_cands(cands)
+	if prof_on: _pm('p_forage')   # PF6 prompt attribution
 	_snare_cands(cands)
+	if prof_on: _pm('p_snare')   # PF6 prompt attribution
 	for g: Greenhouse in greenhouses:
 		if g.global_position.distance_to(player.position) > 7.0:
 			continue
 		for it: Dictionary in g.actions(inv, _say):
 			if _aim_ok(it.pos, float(it.r), float(it.tol)):
 				it["m"] = _lm; it["d"] = (it.pos as Vector3).distance_to(player.position); cands.append(it)
+	if prof_on: _pm('p_green')   # PF6 prompt attribution
 	_opening_cands(cands, fwd)
+	if prof_on: _pm('p_opening2')   # PF6 prompt attribution
 	for sb: Node in _stove_buildings():
 		var st: Stove = sb.get("stove")
+		if st.top_world().distance_squared_to(player.position) > 36.0: continue   # PF6: reach 2.3 m
 		for it: Dictionary in fire_actions(st.fire, st.top_world(), Callable(), 2.3, 0.9):  # low stove top sits ~1.1 m under the eye
 			if not _aim_ok(it.pos, float(it.r), float(it.tol)):
 				continue
 			it["m"] = _lm
 			it["d"] = st.top_world().distance_to(player.position) + float(it.get("dbias", 0.0))
 			cands.append(it)
+	if prof_on: _pm('p_stoves')   # PF6 prompt attribution
 	for cf in campfires:
 		var cfire: Campfire = cf
 		for it: Dictionary in fire_actions(cfire.fire, cfire.global_position + Vector3(0.0, 0.2, 0.0), Callable(), 2.6, 0.9):
@@ -2334,6 +2371,7 @@ func _update_prompt() -> void:
 			it["m"] = _lm
 			it["d"] = cfire.global_position.distance_to(player.position) + float(it.get("dbias", 0.0))
 			cands.append(it)
+	if prof_on: _pm('p_fires')   # PF6 prompt attribution
 	for cn in get_tree().get_nodes_in_group("carcasses"):
 		var cnode := cn as Node3D
 		if cnode == null or cnode.is_queued_for_deletion():
@@ -2344,6 +2382,7 @@ func _update_prompt() -> void:
 		for candidate:Dictionary in _carcass_actions(cnode):
 			candidate.m=_lm;candidate.d=cdist+float(candidate.get("dbias",0));cands.append(candidate)
 
+	if prof_on: _pm('p_carc')   # PF6 prompt attribution
 	for bn in get_tree().get_nodes_in_group("bodies"):
 		var bz := bn as Node3D
 		if bz == null or bz.is_queued_for_deletion() or bz.get_meta("searched", false):
@@ -2351,6 +2390,7 @@ func _update_prompt() -> void:
 		var bd := bz.global_position.distance_to(player.position)
 		if _aim_ok(bz.global_position + Vector3(0.0, 0.3, 0.0), 2.4, 1.0):
 			cands.append({"m": _lm, "d": bd, "text": "Search body", "hold": 3.0, "kcal": 5.0, "act": func() -> void: _search_body(bz)})
+	if prof_on: _pm('p_bodies')   # PF6 prompt attribution
 	for pk in get_tree().get_nodes_in_group("pickups"):
 		var ip := pk as ItemPickup
 		if ip == null:
@@ -2360,6 +2400,7 @@ func _update_prompt() -> void:
 			var pick: ItemPickup = ip
 			var pmiss := _aim_miss(pc)
 			cands.append({"m": _lm, "d": 0.5 + (pmiss if pmiss < 50.0 else 0.0) * 1.5 + (pc - player.position).length() * 0.1, "text": "Take %s%s" % [inv.name_of(ip.id), " x%d" % ip.n if ip.n > 1 else ""], "act": func() -> void: take_pickup(pick)})
+	if prof_on: _pm('p_pickups')   # PF6 prompt attribution
 	if plants != null:
 		var pl: Dictionary = plants.nearest(player.position, fwd, 1.8, _plant_aimed)
 		if not pl.is_empty():
@@ -2375,6 +2416,7 @@ func _update_prompt() -> void:
 				if plants.pick(pkey, clock.total_game_s):
 					audio.play_at("rustle", player.position, -4.0, randf_range(0.85, 1.2), 4.0, 40.0)
 					_give_or_drop(iid, pn, player.position + fwd * 0.8)})
+	if prof_on: _pm('p_plants')   # PF6 prompt attribution
 	var axe_up := inv.count('axe') > 0 and not rifle_up
 	if forest != null and axe_up:
 		var tr: Dictionary = forest.nearest_tree(player.position, fwd, 2.0, true, _tree_aimed)
@@ -2387,6 +2429,7 @@ func _update_prompt() -> void:
 				"work": "chop",
 				"again": func() -> bool: return not forest.felled.has(tk) and inv.count('axe') > 0 and not rifle_up,
 				"act": func() -> void: _chop_hit(tr)})
+	if prof_on: _pm('p_trees')   # PF6 prompt attribution
 	for lg in get_tree().get_nodes_in_group("logs"):
 		var wl := lg as WoodLog
 		if wl == null or wl.is_queued_for_deletion():
@@ -2397,6 +2440,7 @@ func _update_prompt() -> void:
 				cands.append({"m": _lm, "d": ld + 0.2, "text": "Split log (+%d firewood, %d sticks)" % [wl.firewood, wl.sticks], "hold": 5.0, "kcal": 25.0, "noise": 20.0, "work": "split", "work_pos": wl.interaction_point(player.position, _view_dir(), 2.6), "act": func() -> void: _split_log(wl)})
 			else:
 				cands.append({"m": _lm, "d": ld + 0.2, "text": "Log (needs a hatchet equipped)", "act": func() -> void: _say('Need a hatchet to split this')})
+	if prof_on: _pm('p_logs')   # PF6 prompt attribution
 	cands = _rank_cands(cands)
 	if cands.size() > 40:
 		cands.resize(40)
@@ -2417,6 +2461,7 @@ func _update_prompt() -> void:
 	_cur = best
 	_cands_cache = cands
 	hud.prompt = String(best.get("text", ""))
+	if prof_on: _pm('p_rank_hud')   # PF6 prompt attribution
 	var info := "Wood %d  Matches %d" % [inv.count("wood"), inv.count("matches")]
 	if inv.jacket() != "":
 		info += "  [%s]" % inv.name_of(inv.jacket())
