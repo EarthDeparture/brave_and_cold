@@ -74,23 +74,43 @@ func run() -> void:
 		var st: Store = w.stores[0]
 		var se: Vector3 = st.to_global(Vector3(0.0, 0.0, Store.HZ - 1.0)); se.y = st.global_position.y + Store.FLOOR_LOCAL_Y + 1.7
 		views["store"] = [se, st.to_global(Vector3(0.0, 1.2, -Store.HZ))]
-	w.clock.hour = 12.0; w.weather.lock_state(Weather.S.CLEAR); w.weather.advance(240, 0); w.sky_rig.apply_hour(12.0)
+	# W19n: Troy's airfield views - beside the hangar toward the lookout hill (31 fps in game) and away from it (60+)
+	if w.outpost != null and w.fire_lookout != null:
+		var hg: Node3D = null
+		for bi in w.outpost.interiors:
+			if String(bi.building_id) == "hangar": hg = bi
+		if hg != null:
+			var lk: Vector3 = w.fire_lookout.global_position
+			var d := Vector3(lk.x - hg.global_position.x, 0, lk.z - hg.global_position.z).normalized()
+			var ex: Vector3 = hg.global_position + d * 26.0 + d.cross(Vector3.UP) * 10.0
+			ex.y = w.player.ground_at(ex.x, ex.z) + 1.7
+			views["air_hill"] = [ex, lk + Vector3(0, 10, 0)]
+			views["air_away"] = [ex, ex - d * 100.0 + Vector3(0, -2, 0)]
+	for a2: String in OS.get_cmdline_user_args():
+		if a2.begins_with("views="):
+			var keep := a2.substr(6).split(",")
+			for k: String in views.keys():
+				if not keep.has(k): views.erase(k)
+	w.clock.hour = 12.0; w.weather.lock_state(Weather.S.SNOW if OS.get_cmdline_user_args().has("snow") else Weather.S.CLEAR); w.weather.advance(240, 0); w.sky_rig.apply_hour(12.0)
 	for vn: String in views:
 		var e: Vector3 = views[vn][0]; var t: Vector3 = views[vn][1]
 		var night: bool = vn.ends_with("night")
 		w.clock.hour = 23.0 if night else 12.0; w.sky_rig.apply_hour(w.clock.hour)
 		if night: e.y = w.player.ground_at(e.x, e.z) + 1.7 if vn == "hamlet_night" else e.y
 		w.player.frozen = true; w.player.sim_on = false; w.player.position = e; w.player._ready_ground = true
-		w.player.cam.position = Vector3.ZERO; w.player.cam.look_at(t); w.terrain.set_camera(w.player.cam)
+		w.player.cam.position = Vector3.ZERO; w.player.cam.look_at(t); w.player.yaw = w.player.cam.rotation.y; w.player.pitch = w.player.cam.rotation.x   # W19n: the player re-applies yaw / pitch every frame (the old views looked wherever yaw was)
+		w.terrain.set_camera(w.player.cam)
 		var ssao0: bool = env.ssao_enabled   # what the shipped rig chose for this view (W19b: indoors only)
 		var aa_sweep := OS.get_cmdline_user_args().has("aa_sweep")
 		var split := OS.get_cmdline_user_args().has("split")   # W19k: where the frame goes
 		var kinds := OS.get_cmdline_user_args().has("kinds")   # W19l PF1: cost per forest material kind
 		var variants0 := ["base", "no_crown", "no_snow", "no_bark", "crown_min", "crown_noa2c", "crown_tri", "snow_min"] if kinds else []
+		if OS.get_cmdline_user_args().has("ab"): variants0 = ["base", "base2", "base3"]
+		if OS.get_cmdline_user_args().has("air"): variants0 = ["base", "no_forest", "forest_near_only", "no_backdrop", "no_snowfall", "sun_shadow_off", "no_outpost", "no_understory", "res_067"]
 		if OS.get_cmdline_user_args().has("pfcheck"): variants0 = ["base", "crown_tri", "no_crown"]
-		if OS.get_cmdline_user_args().has("pfshot"): variants0 = ["base", "crown_tri"]
+		if OS.get_cmdline_user_args().has("pfshot") and not OS.get_cmdline_user_args().has("air"): variants0 = ["base", "crown_tri"]
 		if OS.get_cmdline_user_args().has("crown_steps"): variants0 = ["base", "crown_tri", "crown_min", "c1_lodalpha", "c2_fades", "c3_a2c", "c4_full_tri"]
-		var variants := variants0 if kinds else ["base", "no_moon_shadow", "no_local_shadows", "no_forest", "no_forest_shadow", "forest_flat", "forest_near_only", "res_067"] if split else ["msaa4", "msaa2", "fxaa", "smaa", "taa", "taa_smaa", "fsr_native", "fsr"] if aa_sweep else ["base", "no_ssao", "sun_shadow_off"] if OS.get_cmdline_user_args().has("quick") else ["base", "msaa2", "msaa0", "no_ssao", "sun_shadow_off", "shadow_1024", "shadow_dist_150", "no_fog_vol"]
+		var variants := variants0 if (kinds or OS.get_cmdline_user_args().has("air") or OS.get_cmdline_user_args().has("ab")) else ["base", "no_moon_shadow", "no_local_shadows", "no_forest", "no_forest_shadow", "forest_flat", "forest_near_only", "res_067"] if split else ["msaa4", "msaa2", "fxaa", "smaa", "taa", "taa_smaa", "fsr_native", "fsr"] if aa_sweep else ["base", "no_ssao", "sun_shadow_off"] if OS.get_cmdline_user_args().has("quick") else ["base", "msaa2", "msaa0", "no_ssao", "sun_shadow_off", "shadow_1024", "shadow_dist_150", "no_fog_vol"]
 		for v: String in variants:
 			root.msaa_3d = Viewport.MSAA_4X; env.ssao_enabled = true; sun.shadow_enabled = true
 			RenderingServer.directional_shadow_atlas_set_size(2048, true); sun.directional_shadow_max_distance = 300.0
@@ -125,6 +145,11 @@ func run() -> void:
 					gi.visible = bool(gi.get_meta("perf_vis")) and not (v == "forest_near_only" and gi.visibility_range_begin > 0.0)
 			root.scaling_3d_scale = 0.67 if v == "res_067" else root.scaling_3d_scale
 			if fs != null and kinds: _kind_variant(fs, v)
+			for pair2: Array in [["backdrop", "no_backdrop"], ["snowfall", "no_snowfall"], ["outpost", "no_outpost"], ["understory", "no_understory"]]:
+				var n2: Variant = w.get(pair2[0])
+				if n2 is Node3D:
+					if not (n2 as Node3D).has_meta("perf_v"): (n2 as Node3D).set_meta("perf_v", (n2 as Node3D).visible)
+					(n2 as Node3D).visible = bool((n2 as Node3D).get_meta("perf_v")) and v != pair2[1]
 			match v:
 				"msaa2": root.msaa_3d = Viewport.MSAA_2X
 				"msaa0": root.msaa_3d = Viewport.MSAA_DISABLED

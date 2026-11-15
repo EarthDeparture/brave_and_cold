@@ -34,6 +34,11 @@ var _obst: Dictionary = {}    # F1 understory solids (rocks, deadfall, stumps): 
 var _near_insts: Array[GeometryInstance3D] = []  # lod0 per chunk/variant
 var _far_insts: Array[GeometryInstance3D] = []   # lod1 card crowns
 var _shadow_proxies: Array[GeometryInstance3D] = []
+var _big: Dictionary = {}   # PF2: Vector3i(big cell x, z, variant) -> MultiMesh of the far cards past BIG_BEGIN
+const BIG_BEGIN := 420.0
+const BIG_FADE := 25.0
+const BIG_KEEP := 0.6     # far density LOD past BIG_BEGIN (trees there are < 20 px wide)
+const BIG_WIDEN := 1.22   # kept trees widen so the stand keeps its coverage
 var view_scale := 1.0
 var _mms: Dictionary = {}  # Vector3i(chunk x, chunk z, variant) -> [MultiMesh lod0, lod1]
 var _meshes: Array[Mesh] = []
@@ -130,6 +135,12 @@ func fell(x: float, z: float) -> Dictionary:
 			if absf(xf.origin.x - x) < 0.05 and absf(xf.origin.z - z) < 0.05 and xf.basis.get_scale().y > 0.01:
 				for mm: MultiMesh in pair:
 					mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), xf.origin))
+				var bmm: MultiMesh = _big.get(Vector3i(kx >> 2, kz >> 2, vi))
+				if bmm != null:
+					for j in range(bmm.instance_count):
+						var bx := bmm.get_instance_transform(j)
+						if absf(bx.origin.x - xf.origin.x) < 0.05 and absf(bx.origin.z - xf.origin.z) < 0.05:
+							bmm.set_instance_transform(j, Transform3D(Basis().scaled(Vector3.ZERO), bx.origin)); break
 				felled[tree_key(x, z)] = true
 				return {"x": x, "z": z, "r": r, "h": tree_height_from_r(r), "vi": vi, "origin": xf.origin, "basis": xf.basis}
 	felled[tree_key(x, z)] = true
@@ -328,8 +339,7 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 		_aa_on = -1
 		if not OS.get_cmdline_user_args().has("forest_uber=1"):
 			for vi in meshes.size():
-				meshes[vi] = _split_kinds(meshes[vi])
-				far_meshes[vi] = _split_kinds(far_meshes[vi])
+				meshes[vi] = _split_kinds(meshes[vi])   # near crowns only: the far cards stay one surface (PF2)
 	else:
 		var surface := StandardMaterial3D.new()
 		surface.vertex_color_use_as_albedo = true
@@ -498,7 +508,13 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 	if not baked.is_empty():
 		_fill_baked(buckets, variant_count)
 	_meshes = meshes
-	_near_insts.clear(); _far_insts.clear(); _shadow_proxies.clear()
+	_near_insts.clear(); _far_insts.clear(); _shadow_proxies.clear(); _big.clear()
+	# PF2 (W19n): the far cards were one draw per 64 m chunk per variant out to 1.8 km - ~6700 draws from the lookout
+	# deck, 14-17 ms of render-thread CPU (31 fps at the airfield facing the hill). Past BIG_BEGIN they draw from
+	# 4 x 4-chunk cells instead (one draw per 256 m cell per variant); the 64 m far tier ends where every big cell
+	# has taken over (no gap: a band where a few trees draw twice).
+	var big_on := not OS.get_cmdline_user_args().has("forest_big=0")
+	var big_xf := {}
 	var built_chunks := 0
 	for key in buckets:
 		built_chunks += 1
@@ -533,6 +549,18 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 					inst.visibility_range_begin_margin = LOD_FADE
 					inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 					inst.visibility_range_end = _vis_end()
+					if big_on:
+						# end this chunk exactly where its big cell has faded in: |cam-chunk| > B + |chunk-cell| implies
+						# |cam-cell| > B (no gap), and the double-drawn band stays narrow
+						var cc := mm.get_aabb().get_center()
+						var bc := Vector3(((key.x >> 2) * 4 + 2) * _chunk_m - _half, cc.y, ((key.y >> 2) * 4 + 2) * _chunk_m - _half)
+						inst.visibility_range_end = BIG_BEGIN + BIG_FADE + cc.distance_to(bc) + 24.0
+						inst.visibility_range_end_margin = BIG_FADE
+						var bk := Vector3i(key.x >> 2, key.y >> 2, vi)
+						if not big_xf.has(bk): big_xf[bk] = []
+						for tx: Transform3D in xf:   # far density LOD: ~60 % of the trees, the kept ones a little wider
+							if _hash01(int(tx.origin.x * 10.0) + 77011, int(tx.origin.z * 10.0) + 991) < BIG_KEEP:
+								(big_xf[bk] as Array).append(Transform3D(tx.basis.scaled_local(Vector3(BIG_WIDEN, 1.0, BIG_WIDEN)), tx.origin))
 				inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lod == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(inst)
 				pair.append(mm)
@@ -547,6 +575,23 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 				_shadow_proxies.append(proxy)
 				add_child(proxy)
 			_mms[Vector3i(key.x, key.y, vi)] = pair
+	for bk: Vector3i in big_xf:
+		var arr: Array = big_xf[bk]
+		var bmm := MultiMesh.new()
+		bmm.transform_format = MultiMesh.TRANSFORM_3D
+		bmm.mesh = far_meshes[bk.z]
+		bmm.instance_count = arr.size()
+		for i in range(arr.size()): bmm.set_instance_transform(i, arr[i])
+		var bi := MultiMeshInstance3D.new()
+		bi.multimesh = bmm
+		bi.material_override = null if _is_split(bmm.mesh) else mat
+		bi.visibility_range_begin = BIG_BEGIN
+		bi.visibility_range_begin_margin = BIG_FADE
+		bi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		bi.visibility_range_end = _vis_end()
+		bi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(bi)
+		_big[bk] = bmm
 	print("FOREST_EXCL ", excluded, " outpost_cleared ", outpost_cleared)
 	print("FOREST_TREES ", tree_count, " chunks ", buckets.size(), " clearing_skipped ", clearing_skipped, " grove_added ", grove_added, " steep_added ", steep_added)
 	if variant_count > BASE_VARIANT_COUNT:
