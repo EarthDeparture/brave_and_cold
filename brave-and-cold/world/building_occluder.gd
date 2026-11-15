@@ -58,3 +58,37 @@ static func _wall(verts: PackedVector3Array, idx: PackedInt32Array, wall: String
 					"pz": verts.append(Vector3(u, v, hz))
 					_: verts.append(Vector3(u, v, -hz))
 			idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+
+
+## PF7b (W19q): an outpost building from its manifest: every wall collider rect (outer walls and partitions, door
+## gaps already open) becomes a quad on its centre line, floor .. floor + TOP, with every unboarded window cut out
+## at WIN_HOLE (the largest real hole is 1.0 m; barracks 0.9) plus MARGIN. Gable buildings only (hq, barracks, mess,
+## motor pool): a curved hangar / tent shell is not a vertical plane at its footprint.
+const WIN_HOLE := 1.1
+static func make_outpost(owner: Node3D, m: Dictionary) -> OccluderInstance3D:
+	var fy := float(m.get("floor_y", 0.3))
+	var wins: Array = []
+	for wv: Array in m.get("windows", []):
+		wins.append(Vector3(float(wv[0]), float(wv[1]) + fy, float(wv[2])))
+	var verts := PackedVector3Array(); var idx := PackedInt32Array()
+	for r: Array in m.get("walls", []):
+		var rc := Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+		var along_x := rc.size.x >= rc.size.y
+		var length := rc.size.x if along_x else rc.size.y
+		if length < 0.3: continue
+		var c := rc.get_center()
+		var hs: Array = []
+		for wp: Vector3 in wins:   # a window on this wall (within its rect, grown 0.3 m)
+			if rc.grow(0.3).has_point(Vector2(wp.x, wp.z)):
+				var u: float = wp.x if along_x else wp.z
+				hs.append(Rect2(u - WIN_HOLE * 0.5 - MARGIN, wp.y - WIN_HOLE * 0.5 - MARGIN, WIN_HOLE + 2.0 * MARGIN, WIN_HOLE + 2.0 * MARGIN))
+		var u0: float = rc.position.x if along_x else rc.position.y
+		var r2 := Rect2(u0, fy, length, TOP)
+		# reuse _wall with a pseudo wall: "pz" puts u on x at z = hz, "px" puts u on z at x = hx
+		if along_x: _wall(verts, idx, "pz", 0.0, c.y, r2, hs)
+		else: _wall(verts, idx, "px", c.x, 0.0, r2, hs)
+	if idx.is_empty(): return null
+	var occ := ArrayOccluder3D.new(); occ.set_arrays(verts, idx)
+	var oi := OccluderInstance3D.new(); oi.name = "WallOccluder"; oi.occluder = occ
+	owner.add_child(oi)
+	return oi

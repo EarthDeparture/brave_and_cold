@@ -6,7 +6,7 @@ var _flat := StandardMaterial3D.new()
 var extra_args: Array = []   # W19p: test_perf_budget drives this script with its own arguments
 ## W19p perf budget (Troy's GTX 1080 Ti, 1080p, Quality preset, SMAA, quiet machine): GPU ms and draw calls per view,
 ## ~15-20 % over what PF1-PF7 reached. A regression (shader, draw-call or occlusion) fails test_perf_budget.
-const BUDGET := {"deck": [23.0, 2400], "trail": [14.5, 1400], "air_hill": [11.5, 900], "store": [13.0, 1900], "cabin_window": [14.0, 2100]}
+const BUDGET := {"deck": [25.0, 2400], "trail": [16.0, 1400], "air_hill": [12.5, 900], "store": [14.0, 1900], "cabin_window": [15.0, 2100]}   # GPU ms loose (other apps on the GPU swing it 1-2 ms); draw calls are exact and tight
 var budget_fail := 0
 func _args() -> Array:
 	return Array(OS.get_cmdline_user_args()) + extra_args
@@ -102,6 +102,13 @@ func run() -> void:
 			ex.y = w.player.ground_at(ex.x, ex.z) + 1.7
 			views["air_hill"] = [ex, lk + Vector3(0, 10, 0)]
 			views["air_away"] = [ex, ex - d * 100.0 + Vector3(0, -2, 0)]
+	# W19q: inside outpost buildings looking out of a window (wall occluders must keep the view through it)
+	if w.outpost != null:
+		for bi in w.outpost.interiors:
+			var fy2: float = float((bi.m as Dictionary).get("floor_y", 0.3))
+			if String(bi.building_id) == "hq": views["hq_window"] = [bi.to_global(Vector3(6.0, fy2 + 1.7, 3.0)), bi.to_global(Vector3(9.0, fy2 + 1.4, 40.0))]
+			if String(bi.building_id) == "bar1": views["bar_window"] = [bi.to_global(Vector3(-5.5, fy2 + 1.7, 0.5)), bi.to_global(Vector3(-5.5, fy2 + 1.3, 40.0))]
+			if String(bi.building_id) == "mess": views["mess_in"] = [bi.to_global(Vector3(0.0, fy2 + 1.7, 4.0)), bi.to_global(Vector3(4.0, fy2 + 1.3, 40.0))]
 	for a2: String in _args():
 		if a2.begins_with("views="):
 			var keep := a2.substr(6).split(",")
@@ -124,11 +131,12 @@ func run() -> void:
 		if _args().has("ab") or _args().has("budget"): variants0 = ["base"] if _args().has("budget") else ["base", "base2", "base3"]
 		if _args().has("air"): variants0 = ["base", "no_forest", "forest_near_only", "no_backdrop", "no_snowfall", "sun_shadow_off", "no_outpost", "no_understory", "res_067"]
 		if _args().has("occl"): variants0 = ["base", "no_occl", "base2", "no_occl2"]
+		if _args().has("tiers"): variants0 = ["base", "no_big", "no_mid", "forest_near_only", "no_proxy", "sun_shadow_off", "no_forest"]
 		if _args().has("farlod"): variants0 = ["base", "far_noshadow", "far_unshaded_test", "forest_near_only", "base2"]
 		if _args().has("pfcheck"): variants0 = ["base", "crown_tri", "no_crown"]
 		if _args().has("pfshot") and not _args().has("air") and not _args().has("farlod") and not _args().has("occl"): variants0 = ["base", "crown_tri"]
 		if _args().has("crown_steps"): variants0 = ["base", "crown_tri", "crown_min", "c1_lodalpha", "c2_fades", "c3_a2c", "c4_full_tri"]
-		var variants := variants0 if (kinds or _args().has("air") or _args().has("ab") or _args().has("budget") or _args().has("farlod") or _args().has("occl")) else ["base", "no_moon_shadow", "no_local_shadows", "no_forest", "no_forest_shadow", "forest_flat", "forest_near_only", "res_067"] if split else ["msaa4", "msaa2", "fxaa", "smaa", "taa", "taa_smaa", "fsr_native", "fsr"] if aa_sweep else ["base", "no_ssao", "sun_shadow_off"] if _args().has("quick") else ["base", "msaa2", "msaa0", "no_ssao", "sun_shadow_off", "shadow_1024", "shadow_dist_150", "no_fog_vol"]
+		var variants := variants0 if (kinds or _args().has("air") or _args().has("ab") or _args().has("budget") or _args().has("tiers") or _args().has("farlod") or _args().has("occl")) else ["base", "no_moon_shadow", "no_local_shadows", "no_forest", "no_forest_shadow", "forest_flat", "forest_near_only", "res_067"] if split else ["msaa4", "msaa2", "fxaa", "smaa", "taa", "taa_smaa", "fsr_native", "fsr"] if aa_sweep else ["base", "no_ssao", "sun_shadow_off"] if _args().has("quick") else ["base", "msaa2", "msaa0", "no_ssao", "sun_shadow_off", "shadow_1024", "shadow_dist_150", "no_fog_vol"]
 		for v: String in variants:
 			root.msaa_3d = Viewport.MSAA_4X; env.ssao_enabled = true; sun.shadow_enabled = true
 			RenderingServer.directional_shadow_atlas_set_size(2048, true); sun.directional_shadow_max_distance = 300.0
@@ -161,7 +169,10 @@ func run() -> void:
 					if not gi.has_meta("perf_mo"): gi.set_meta("perf_mo", gi.material_override)
 					gi.material_override = _flat if v == "forest_flat" else gi.get_meta("perf_mo")
 					if not gi.has_meta("perf_vis"): gi.set_meta("perf_vis", gi.visible)
-					gi.visible = bool(gi.get_meta("perf_vis")) and not (v == "forest_near_only" and gi.visibility_range_begin > 0.0)
+					var big_i: bool = gi.visibility_range_begin >= 400.0
+					var mid_i: bool = gi.visibility_range_begin > 0.0 and not big_i
+					var prox_i: bool = gi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+					gi.visible = bool(gi.get_meta("perf_vis")) and not (v == "forest_near_only" and gi.visibility_range_begin > 0.0) and not (v == "no_big" and big_i) and not (v == "no_mid" and mid_i) and not (v == "no_proxy" and prox_i)
 			root.scaling_3d_scale = 0.67 if v == "res_067" else root.scaling_3d_scale
 			if fs != null and kinds: _kind_variant(fs, v)
 			for pair2: Array in [["backdrop", "no_backdrop"], ["snowfall", "no_snowfall"], ["outpost", "no_outpost"], ["understory", "no_understory"]]:

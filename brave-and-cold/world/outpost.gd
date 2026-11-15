@@ -479,6 +479,8 @@ func _build_hq(pos: Vector3, front: String, id := "hq") -> bool:
 	bi.building_id = id
 	add_child(bi)
 	bi.setup(e, mdl, pos, front_yaw(front))
+	if id in ["hq", "bar1", "bar2", "mess", "garage"] and not OS.get_cmdline_user_args().has("occl=0"):
+		BuildingOccluder.make_outpost(bi, e)   # PF7b: walls hide the camp / forest behind them
 	_prop_colliders(id, pos, front_yaw(front))   # the crates outside
 	interiors.append(bi)
 	if id == "hq": hq = bi
