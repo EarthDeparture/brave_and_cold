@@ -8,6 +8,7 @@ signal resumed
 signal save_requested
 
 var _save_btn: Button
+var _opt_btn: Button   # focus returns here from Options
 var _box: VBoxContainer
 var _options: OptionsPanel
 var _dim: ColorRect
@@ -33,13 +34,17 @@ func _init() -> void:
 		var b := MenuStyle.item(spec[0], spec[1], 24)
 		if spec[0] == "Save Game":
 			_save_btn = b
+		if spec[0] == "Options":
+			_opt_btn = b
 		_box.add_child(b)
-	_options = _column(OptionsPanel.new())
+	_options = OptionsPanel.new()   # full-rect, pages in the same left column
+	_options.back_label = "PAUSED"
 	_options.visible = false
+	add_child(_options)
 	_options.closed.connect(func() -> void:
 		_options.visible = false
 		_box.visible = true
-		_box.get_child(3).grab_focus())
+		_opt_btn.grab_focus())
 
 
 func _column(c: Control) -> Control:
@@ -51,7 +56,7 @@ func _column(c: Control) -> Control:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if visible and e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE and not _options.visible:
+	if visible and not _options.visible and (MenuPage.is_back(e) or e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE):
 		resume()
 		get_viewport().set_input_as_handled()
 

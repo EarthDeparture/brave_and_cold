@@ -38,6 +38,9 @@ var view_scale := 1.0
 var _mms: Dictionary = {}  # Vector3i(chunk x, chunk z, variant) -> [MultiMesh lod0, lod1]
 var _meshes: Array[Mesh] = []
 var _mat: Material
+const UBER_SHADER := "res://world/shaders/boreal_detail.gdshader"
+const KIND_SHADERS := {"bark": "res://world/shaders/boreal_bark.gdshader", "crown": "res://world/shaders/boreal_crown.gdshader", "snow": "res://world/shaders/boreal_snow.gdshader", "twig": "res://world/shaders/boreal_twig.gdshader"}
+var _kind_mats := {}   # PF1: "bark" / "crown" / "snow" -> ShaderMaterial (wind follows the uber's)
 var _half := 0
 var felled: Dictionary = {}  # "ix,iz" -> true (trees cut down by the player)
 var chop_hp: Dictionary = {}  # tree key -> remaining hits
@@ -311,6 +314,22 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 			surface.set_shader_parameter("diversity_bark", preload("res://assets/environment_detail/forest_quality/winter_bark.png"))
 			surface.set_shader_parameter("diversity_bark_normal", preload("res://assets/environment_detail/forest_quality/winter_bark_normal.png"))
 		mat = surface
+		# PF1 (W19l): the forest draws per-kind materials (perf_gpu split: the uber alpha-tested A2C material was
+		# ~17 of the 25 ms trail frame - a plain opaque swap did 24.8 -> 7.4 ms). Bark goes opaque (early-z),
+		# crowns and snow keep A2C. The uber stays for overrides (falling trees, saplings, backdrop).
+		_kind_mats.clear()
+		for k: String in KIND_SHADERS:
+			var km := ShaderMaterial.new()
+			km.shader = load(KIND_SHADERS[k])
+			for u: Dictionary in km.shader.get_shader_uniform_list():
+				var v: Variant = surface.get_shader_parameter(u["name"])
+				if v != null: km.set_shader_parameter(u["name"], v)
+			_kind_mats[k] = km
+		_aa_on = -1
+		if not OS.get_cmdline_user_args().has("forest_uber=1"):
+			for vi in meshes.size():
+				meshes[vi] = _split_kinds(meshes[vi])
+				far_meshes[vi] = _split_kinds(far_meshes[vi])
 	else:
 		var surface := StandardMaterial3D.new()
 		surface.vertex_color_use_as_albedo = true
@@ -500,7 +519,7 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 					mm.set_instance_transform(i, xf[i])
 				var inst := MultiMeshInstance3D.new()
 				inst.multimesh = mm
-				inst.material_override = mat
+				inst.material_override = null if _is_split(mm.mesh) else mat
 				if lod == 0:
 					_near_insts.append(inst)
 					# W3: dithered cross-fade over 15 m (a hard switch popped whole 64 m chunks at once, and both
@@ -522,7 +541,7 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 				(get_child(get_child_count() - 2) as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				var proxy := MultiMeshInstance3D.new()
 				proxy.multimesh = pair[1]
-				proxy.material_override = mat
+				proxy.material_override = null if _is_split(pair[1].mesh) else mat
 				proxy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 				proxy.visibility_range_end = near_end + 20.0
 				_shadow_proxies.append(proxy)
@@ -599,6 +618,63 @@ func _load_mesh(path: String) -> Mesh:
 	return found
 
 
+## PF1: one surface per kind, each with its own material: bark (COLOR.a < .22, incl. birch bark), birch twigs
+## (.22 - .30), crown cards (.30 - .8), snow clumps (>= .8). Vertex data is shared; only the index lists split.
+func _split_kinds(m: Mesh) -> Mesh:
+	if m == null or m.get_surface_count() != 1 or _kind_mats.is_empty(): return m
+	var a := m.surface_get_arrays(0)
+	var cols: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	if cols.is_empty() or idx.is_empty(): return m
+	var parts := _split_idx(idx, cols)
+	# keep the importer's auto LODs (a split without them drew 15x the triangles: 1.4 M -> 21 M on the trail)
+	var lod_parts := []   # [edge_length, {kind -> indices}]
+	var sd := RenderingServer.mesh_get_surface(m.get_rid(), 0)
+	var wide: bool = int(sd.get("vertex_count", 0)) > 65535
+	for lod: Dictionary in sd.get("lods", []):
+		var ba: PackedByteArray = lod.get("index_data", PackedByteArray())
+		var li := PackedInt32Array()
+		if wide: li = ba.to_int32_array()
+		else:
+			li.resize(ba.size() / 2)
+			for i in li.size(): li[i] = ba.decode_u16(i * 2)
+		lod_parts.append([float(lod.get("edge_length", 0.0)), _split_idx(li, cols)])
+	var out := ArrayMesh.new()
+	for key: String in ["bark", "crown", "twig", "snow"]:
+		var sub: PackedInt32Array = parts[key]
+		if sub.is_empty(): continue
+		var b := a.duplicate()
+		b[Mesh.ARRAY_INDEX] = sub
+		var lods := {}
+		var last := sub.size()
+		for lp: Array in lod_parts:   # the renderer wants each LOD strictly smaller than the one before
+			var lsub: PackedInt32Array = (lp[1] as Dictionary)[key]
+			if not lsub.is_empty() and lsub.size() < last:
+				lods[float(lp[0])] = lsub; last = lsub.size()
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b, [], lods)
+		out.surface_set_material(out.get_surface_count() - 1, _kind_mats[key])
+		out.surface_set_name(out.get_surface_count() - 1, key)
+	out.custom_aabb = m.get_aabb()
+	out.resource_name = m.resource_name
+	out.set_meta("pf1_split", true)
+	return out
+
+
+static func _split_idx(idx: PackedInt32Array, cols: PackedColorArray) -> Dictionary:
+	var bark := PackedInt32Array(); var crown := PackedInt32Array(); var snow := PackedInt32Array(); var twig := PackedInt32Array()
+	for t in range(0, idx.size() - 2, 3):
+		var k := cols[idx[t]].a
+		if k < 0.22: bark.append(idx[t]); bark.append(idx[t + 1]); bark.append(idx[t + 2])
+		elif k >= 0.8: snow.append(idx[t]); snow.append(idx[t + 1]); snow.append(idx[t + 2])
+		elif k < 0.30: twig.append(idx[t]); twig.append(idx[t + 1]); twig.append(idx[t + 2])
+		else: crown.append(idx[t]); crown.append(idx[t + 1]); crown.append(idx[t + 2])
+	return {"bark": bark, "crown": crown, "snow": snow, "twig": twig}
+
+
+static func _is_split(m: Mesh) -> bool:
+	return m != null and m.has_meta("pf1_split")
+
+
 func _near_water(w: Image, px: int, py: int) -> bool:
 	for d in [Vector2i(0, 0), Vector2i(4, 0), Vector2i(-4, 0), Vector2i(0, 4), Vector2i(0, -4)]:
 		var x := clampi(px + d.x, 0, w.get_width() - 1)
@@ -609,13 +685,30 @@ func _near_water(w: Image, px: int, py: int) -> bool:
 
 func update_detail_appearance() -> void:
 	if detail_enabled and _mat is ShaderMaterial and weather != null:
-		var surface := _mat as ShaderMaterial
-		surface.set_shader_parameter("wind_direction",weather.wind_dir)
-		surface.set_shader_parameter("wind_speed",weather.wind)
-		surface.set_shader_parameter("wind_phase",weather._t)
+		for surface: ShaderMaterial in [_mat as ShaderMaterial] + _kind_mats.values():
+			surface.set_shader_parameter("wind_direction",weather.wind_dir)
+			surface.set_shader_parameter("wind_speed",weather.wind)
+			surface.set_shader_parameter("wind_phase",weather._t)
 
 func _process(_delta: float) -> void:
 	update_detail_appearance()
+	sync_aa()
+
+## PF1: A2C (alpha_to_coverage + ALPHA_ANTIALIASING_EDGE) only means something with MSAA; without it the edge mode
+## cost ~5 ms on the trail for nothing (perf_gpu crown_steps). Crowns, twigs, snow and the uber follow the
+## viewport's MSAA (Options can change it live; a swap compiles once).
+var _aa_on := -1
+func sync_aa() -> void:
+	if not detail_enabled or _kind_mats.is_empty() or not is_inside_tree(): return
+	var on := get_viewport().msaa_3d != Viewport.MSAA_DISABLED or OS.get_cmdline_user_args().has("force_a2c=1")   # A/B
+	if int(on) == _aa_on: return
+	_aa_on = int(on)
+	for k: String in _kind_mats:
+		if k != "bark": (_kind_mats[k] as ShaderMaterial).shader = load(aa_shader(KIND_SHADERS[k], on))
+	if _mat is ShaderMaterial: (_mat as ShaderMaterial).shader = load(aa_shader(UBER_SHADER, on))
+
+static func aa_shader(path: String, msaa: bool) -> String:
+	return path if msaa else path.replace(".gdshader", "_noaa.gdshader")
 
 ## Scope LOD: visibility ranges are camera distance, blind to FOV. Through glass the
 ## far card crowns are magnified to near-view size, so push the full-crown tier out

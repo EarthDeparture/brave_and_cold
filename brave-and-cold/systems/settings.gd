@@ -98,12 +98,11 @@ static func apply_graphics(vp: Viewport) -> void:
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if graphics != "performance" else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	if vp != null:
 		match graphics:
-			"quality":
-				vp.msaa_3d = Viewport.MSAA_4X
-				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-			"balanced":
-				vp.msaa_3d = Viewport.MSAA_2X
-				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+			"quality", "balanced":
+				# W19l: SMAA (Troy's in-motion A/B: looks right, no TAA smear) - 3-5 ms cheaper than MSAA 4x on the
+				# forest. MSAA 4x / 2x, TAA and FSR 2 stay in the Anti-aliasing picker.
+				vp.msaa_3d = Viewport.MSAA_DISABLED
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
 			_:
 				vp.msaa_3d = Viewport.MSAA_DISABLED
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
@@ -166,6 +165,6 @@ static func recommended_graphics(adapter: String) -> String:
 ## What each preset gives up (Options shows it under the picker).
 static func graphics_note(preset: String) -> String:
 	match preset:
-		"performance": return "Turns off indoor ambient occlusion; FXAA instead of MSAA; low-soft 2048 sun shadows."
-		"quality": return "Everything on: MSAA 4x, indoor ambient occlusion, soft high sun shadows."
-	return "Recommended: indoor ambient occlusion, soft sun shadows, MSAA 2x."
+		"performance": return "Turns off indoor ambient occlusion and indoor haze; FXAA instead of SMAA; low-soft sun shadows."
+		"quality": return "Everything on: SMAA, indoor ambient occlusion and haze, soft high sun shadows."
+	return "Recommended: SMAA, indoor ambient occlusion and haze, soft sun shadows."

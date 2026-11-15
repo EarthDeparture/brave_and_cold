@@ -59,8 +59,14 @@ func setup(sun_light: DirectionalLight3D, environment: Environment, sky_material
 	moon.name = "WinterMoon"
 	moon.light_color = Color(0.53,0.66,0.90)
 	moon.shadow_enabled = true
-	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	moon.directional_shadow_max_distance = 180.0
+	# PF3 (W19l): the moon's shadow re-rendered the forest into 4 cascades out to 180 m (~4 ms a night frame).
+	# Moonlight is dim and blurred (shadow_blur 2): 2 cascades to 110 m keep the tree shadows on near snow.
+	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	moon.directional_shadow_max_distance = 110.0
+	moon.directional_shadow_split_1 = 0.25
+	moon.directional_shadow_blend_splits = true
+	for a: String in OS.get_cmdline_user_args():   # A/B: the old 4 x 180 m moon
+		if a == "moon4": moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; moon.directional_shadow_max_distance = 180.0
 	moon.shadow_bias = 0.04
 	moon.shadow_normal_bias = 0.65
 	moon.shadow_blur = 2.0

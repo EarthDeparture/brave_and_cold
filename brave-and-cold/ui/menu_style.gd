@@ -120,7 +120,7 @@ static func item(s: String, act: Callable, size: int = 26) -> Button:
 	b.mouse_entered.connect(func() -> void: b.grab_focus())
 	b.focus_entered.connect(on.bind(true)); b.focus_exited.connect(on.bind(false))
 	b.focus_entered.connect(func() -> void: sound(b, "hover"))
-	var back := b.text in ["BACK", "RESUME"]
+	var back := b.text in ["BACK", "RESUME"] or b.text.begins_with("‹")
 	b.pressed.connect(func() -> void: sound(b, "back" if back else "click"))
 	b.pressed.connect(act)
 	return b

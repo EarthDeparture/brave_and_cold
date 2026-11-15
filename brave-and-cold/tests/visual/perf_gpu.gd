@@ -13,6 +13,36 @@ func measure(vp: RID, n := 90) -> Array:
 		g += RenderingServer.viewport_get_measured_render_time_gpu(vp); c += RenderingServer.viewport_get_measured_render_time_cpu(vp)
 	return [g / n, c / n]
 
+var _kind_orig := {}
+func _sh(code: String) -> Shader:
+	var x := Shader.new(); x.code = code; return x
+func _kind_variant(fs: Node, v: String) -> void:
+	var km: Dictionary = fs.get("_kind_mats")
+	if km.is_empty(): return
+	for k: String in km:
+		if not _kind_orig.has(k): _kind_orig[k] = (km[k] as ShaderMaterial).shader
+		(km[k] as ShaderMaterial).shader = _kind_orig[k]
+	var gone := _sh("shader_type spatial;\nvoid vertex(){VERTEX=vec3(0.0);}\n")
+	var amin := _sh("shader_type spatial;\nrender_mode cull_disabled;\nuniform sampler2D bough_albedo : source_color, filter_linear_mipmap;\nvoid fragment(){vec4 c=texture(bough_albedo,UV);ALBEDO=c.rgb;ALPHA=c.a;ALPHA_SCISSOR_THRESHOLD=.35;}\n")
+	var smin := _sh("shader_type spatial;\nrender_mode cull_disabled;\nvoid fragment(){ALBEDO=COLOR.rgb;}\n")
+	match v:
+		"no_crown": km["crown"].shader = gone
+		"no_snow": km["snow"].shader = gone
+		"no_bark": km["bark"].shader = gone
+		"crown_min": km["crown"].shader = amin
+		"snow_min": km["snow"].shader = smin
+		"crown_tri": km["crown"].shader = load("res://world/shaders/boreal_crown_tri.gdshader")
+		"c1_lodalpha", "c2_fades", "c3_a2c", "c4_full_tri":
+			var st := int(v.substr(1, 1))
+			var code := "shader_type spatial;\nrender_mode cull_disabled%s;\nuniform sampler2D bough_albedo : source_color, filter_linear_mipmap;\nvoid fragment(){vec4 c=texture(bough_albedo,UV);ALBEDO=c.rgb;\n" % (", alpha_to_coverage" if st >= 3 else "")
+			code += "float lod=textureQueryLod(bough_albedo,UV).x;ALPHA=c.a*(1.0+max(lod,0.0)*.28);\n"
+			if st >= 2: code += "float e=abs(dot(normalize(NORMAL),normalize(VIEW)));ALPHA*=mix(smoothstep(.10,.32,e),1.0,smoothstep(12.0,30.0,-VERTEX.z));ALPHA*=smoothstep(.45,1.5,-VERTEX.z);\n"
+			if st >= 3: code += "ALPHA_ANTIALIASING_EDGE=.30;ALPHA_TEXTURE_COORDINATE=UV;\n"
+			if st >= 4: code += "float fk=smoothstep(220.0,900.0,-VERTEX.z)*.75;ALBEDO=mix(ALBEDO,ALBEDO*vec3(.40,.46,.45)+vec3(.025,.035,.04),fk);ROUGHNESS=.93;SPECULAR=.13;if(!FRONT_FACING){NORMAL=-NORMAL;}\n"
+			code += "ALPHA_SCISSOR_THRESHOLD=.35;}\n"
+			km["crown"].shader = _sh(code)
+		"crown_noa2c": km["crown"].shader = _sh((_kind_orig["crown"] as Shader).code.replace("alpha_to_coverage", "depth_draw_opaque"))
+
 func run() -> void:
 	root.size = Vector2i(1920, 1080); SaveGame.pending = {}
 	Settings.load_all()
@@ -55,12 +85,19 @@ func run() -> void:
 		var ssao0: bool = env.ssao_enabled   # what the shipped rig chose for this view (W19b: indoors only)
 		var aa_sweep := OS.get_cmdline_user_args().has("aa_sweep")
 		var split := OS.get_cmdline_user_args().has("split")   # W19k: where the frame goes
-		var variants := ["base", "no_moon_shadow", "no_local_shadows", "no_forest", "no_forest_shadow", "forest_flat", "forest_near_only", "res_067"] if split else ["msaa4", "msaa2", "fxaa", "smaa", "taa", "taa_smaa", "fsr_native", "fsr"] if aa_sweep else ["base", "no_ssao", "sun_shadow_off"] if OS.get_cmdline_user_args().has("quick") else ["base", "msaa2", "msaa0", "no_ssao", "sun_shadow_off", "shadow_1024", "shadow_dist_150", "no_fog_vol"]
+		var kinds := OS.get_cmdline_user_args().has("kinds")   # W19l PF1: cost per forest material kind
+		var variants0 := ["base", "no_crown", "no_snow", "no_bark", "crown_min", "crown_noa2c", "crown_tri", "snow_min"] if kinds else []
+		if OS.get_cmdline_user_args().has("pfcheck"): variants0 = ["base", "crown_tri", "no_crown"]
+		if OS.get_cmdline_user_args().has("pfshot"): variants0 = ["base", "crown_tri"]
+		if OS.get_cmdline_user_args().has("crown_steps"): variants0 = ["base", "crown_tri", "crown_min", "c1_lodalpha", "c2_fades", "c3_a2c", "c4_full_tri"]
+		var variants := variants0 if kinds else ["base", "no_moon_shadow", "no_local_shadows", "no_forest", "no_forest_shadow", "forest_flat", "forest_near_only", "res_067"] if split else ["msaa4", "msaa2", "fxaa", "smaa", "taa", "taa_smaa", "fsr_native", "fsr"] if aa_sweep else ["base", "no_ssao", "sun_shadow_off"] if OS.get_cmdline_user_args().has("quick") else ["base", "msaa2", "msaa0", "no_ssao", "sun_shadow_off", "shadow_1024", "shadow_dist_150", "no_fog_vol"]
 		for v: String in variants:
 			root.msaa_3d = Viewport.MSAA_4X; env.ssao_enabled = true; sun.shadow_enabled = true
 			RenderingServer.directional_shadow_atlas_set_size(2048, true); sun.directional_shadow_max_distance = 300.0
 			root.use_taa = false; root.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 			root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; root.scaling_3d_scale = 1.0
+			if OS.get_cmdline_user_args().has("base_aa=smaa"):   # W19l: the shipped Quality default
+				root.msaa_3d = Viewport.MSAA_DISABLED; root.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
 			if aa_sweep:   # W19f: AA modes at the shipped SSAO state
 				env.ssao_enabled = ssao0
 				root.msaa_3d = {"msaa4": Viewport.MSAA_4X, "msaa2": Viewport.MSAA_2X}.get(v, Viewport.MSAA_DISABLED)
@@ -87,6 +124,7 @@ func run() -> void:
 					if not gi.has_meta("perf_vis"): gi.set_meta("perf_vis", gi.visible)
 					gi.visible = bool(gi.get_meta("perf_vis")) and not (v == "forest_near_only" and gi.visibility_range_begin > 0.0)
 			root.scaling_3d_scale = 0.67 if v == "res_067" else root.scaling_3d_scale
+			if fs != null and kinds: _kind_variant(fs, v)
 			match v:
 				"msaa2": root.msaa_3d = Viewport.MSAA_2X
 				"msaa0": root.msaa_3d = Viewport.MSAA_DISABLED
@@ -96,6 +134,12 @@ func run() -> void:
 				"shadow_dist_150": sun.directional_shadow_max_distance = 150.0
 				"no_fog_vol": env.volumetric_fog_enabled = false
 			var r: Array = await measure(vp)
+			if OS.get_cmdline_user_args().has("pfshot"):   # W19l: A/B stills of the measured frames
+				var tag := ""
+				for a1: String in OS.get_cmdline_user_args():
+					if a1.begins_with("tag="): tag = a1.substr(4)
+				DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://shots/review/pf1"))
+				root.get_texture().get_image().save_png("res://shots/review/pf1/%s_%s%s.png" % [vn, v, tag])
 			print("PERFGPU %s %s gpu_ms=%.2f cpu_ms=%.2f draws=%d prims=%d" % [vn, v, r[0], r[1],
 				int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))])
 	quit()

@@ -53,6 +53,11 @@ const SHOULDER_R_ADS := Vector3(0.13, -0.20, 0.10)   # aimed: butt in the should
 var _base := Transform3D.IDENTITY
 var _su_r: MeshInstance3D         # upper-arm sleeves (elbow -> shoulder)
 var _su_l: MeshInstance3D
+const TUCK_FAR := 0.80             # W19l: wall this close starts the tuck (eye -> hit, metres)
+const TUCK_FULL := 0.45            # fully tucked (the player's collision radius is 0.35)
+var _tuck_pivot := Vector3(0.10, -0.23, -0.36)    # trigger hand in base space, refreshed while untucked
+const TUCK_PITCH := 24.0   # muzzle down: lowered, still in view (38 dropped the pistol off the frame)
+const TUCK_YAW := 10.0
 const AIM_POS := Vector3(0.0, -0.098, -0.16)   # rear sight 0.35 m ahead of the eye, sight line on the view axis
 const BOLT_ORIGIN := Vector3(0.0, 0.046, 0.06)
 
@@ -288,6 +293,14 @@ func _swing_curve(t: float) -> Vector2:
 	return Vector2(lerpf(-17.0, 0.0, k3), lerpf(-10.0, 0.0, k3))
 
 
+## W19l: walls, buildings, trunks and props tuck the weapon; bodies that move (infected, animals, the player) do not.
+static func _tucks_for(c: Variant) -> bool:
+	if not (c is Object) or not is_instance_valid(c): return false
+	if c is CharacterBody3D or c is RigidBody3D or c is PhysicalBone3D: return false
+	if c is Node and ((c as Node).is_in_group("zombies") or (c as Node).is_in_group("animals")): return false
+	return c is StaticBody3D or c is CSGShape3D or c is GridMap
+
+
 static func _about(pivot: Vector3, b: Basis) -> Transform3D:
 	return Transform3D(b, pivot) * Transform3D(Basis.IDENTITY, -pivot)
 
@@ -374,17 +387,20 @@ func _process(delta: float) -> void:
 	_sway = _sway.lerp(want, clampf(delta * 9.0, 0.0, 1.0))
 	off += Vector3(_sway.x, _sway.y, 0.0)
 	_sprint_k = move_toward(_sprint_k, 1.0 if player.sprinting else 0.0, delta * 4.0)
-	# wall clip pullback: short ray along the view, ignore ground-ish normals
+	# W19l wall tuck: a wall within arm's length lowers and tucks the weapon about the shoulder (TLD / most FPS).
+	# The old pullback slid the whole viewmodel up to 0.55 m back toward the eye: the pistol (0.40 m out) swelled
+	# 2.7x, went behind the near plane and popped back as the ray hit and missed - and an infected in your face
+	# shoved the gun into your eye. Only static geometry counts now; _push is the 0..1 tuck.
 	var want_push := 0.0
 	if freeze_t < 0.0:
 		var from := global_position
-		var to := from - global_basis.z * 1.1
+		var to := from - global_basis.z * TUCK_FAR
 		var q := PhysicsRayQueryParameters3D.create(from, to)
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
-		if not hit.is_empty() and absf((hit["normal"] as Vector3).y) < 0.6:
-			want_push = clampf(1.1 - from.distance_to(hit["position"] as Vector3), 0.0, 0.55)
-	_push = lerpf(_push, want_push, clampf(delta * 14.0, 0.0, 1.0))
-	off += Vector3(0.0, -0.06 * _push, _push)
+		if not hit.is_empty() and absf((hit["normal"] as Vector3).y) < 0.6 and _tucks_for(hit.get("collider")):
+			want_push = clampf((TUCK_FAR - from.distance_to(hit["position"] as Vector3)) / (TUCK_FAR - TUCK_FULL), 0.0, 1.0)
+	_push = lerpf(_push, want_push, clampf(delta * 10.0, 0.0, 1.0))
+	if _push < 0.001: _push = 0.0
 	_flash.light_energy = 0.0
 	if _fire_t >= 0.0 and _fire_t < 0.09 and _kick > 0.5:
 		_flash.light_energy = 7.0 * flash_mult * (1.0 - _fire_t / 0.09)
@@ -392,6 +408,10 @@ func _process(delta: float) -> void:
 	off.y -= (1.0 - e) * 0.5
 	off += Vector3(0.025, -0.045, 0.0) * _sprint_k
 	var base := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-12.0) * _sprint_k) * Basis(Vector3.UP, deg_to_rad(_sway.x * 60.0)), off)
+	if _push > 0.0:
+		var tk := _sstep(_push)
+		# about the trigger hand (last frame, base space): the muzzle drops, the hands do not come at the eye
+		base = base * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.025, 0.015) * tk) * _about(_tuck_pivot, Basis(Vector3.RIGHT, deg_to_rad(-TUCK_PITCH) * tk) * Basis(Vector3.UP, deg_to_rad(TUCK_YAW) * tk))
 	_base = base; _ak = 0.0
 	if _work_tail >= 0:
 		_work_tail -= delta
@@ -438,6 +458,7 @@ func _process(delta: float) -> void:
 		_pose_watch(_watch_k)
 	_su_r.visible = _sl_r.visible and _right.visible
 	_su_l.visible = _sl_l.visible and _left.visible
+	if _push == 0.0 and _right.visible: _tuck_pivot = (base.affine_inverse() * _right.position)
 
 ## Left hand holding the flashlight low and forward, beam toward the view centre; the fist's
 ## knuckle line is tilted down from the beam (wrist bent), forearm runs down and back to the elbow.

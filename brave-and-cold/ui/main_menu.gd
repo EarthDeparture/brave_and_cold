@@ -63,8 +63,8 @@ func _ready() -> void:
 	_build_main()
 	_build_controls()
 	_build_confirm()
-	_options = OptionsPanel.new()
-	_column(_options)
+	_options = OptionsPanel.new()   # full-rect: lays its pages out in the same left column
+	_options.back_label = "MAIN MENU"
 	_options.visible = false
 	_options.closed.connect(_show_main)
 	add_child(_options)
@@ -92,7 +92,9 @@ func _ready() -> void:
 			elif page == "loading":
 				_main.visible = false; _loading.visible = true
 				_load_stage.text = "GROWING THE TIMBER"; _load_fill.size.x = LOAD_BAR_W * 0.42
-			elif page == "options": _show_options()
+			elif page.begins_with("options"):   # options / options_video / options_controls ...
+				_show_options()
+				if page.contains("_"): _options.open_page(page.get_slice("_", 1))
 			if "menulive" in OS.get_cmdline_user_args():
 				await _go_live_now()
 				await get_tree().create_timer(LIVE_FADE_S + 1.0).timeout
@@ -305,44 +307,30 @@ func _save_note() -> String:
 		parts.append("saved %s %d, %02d:%02d" % [months[int(d.month) - 1], int(d.day), int(d.hour), int(d.minute)])
 	return "   ·   ".join(parts)
 
-func _page(title: String) -> VBoxContainer:
-	var box := VBoxContainer.new()
-	_column(box)
-	box.add_theme_constant_override("separation", 8)
-	box.add_child(_text(title, _title_font(), 44, Color(0.92, 0.91, 0.87)))
-	var rule := ColorRect.new(); rule.color = Color(OCHRE, 0.75); rule.custom_minimum_size = Vector2(300, 2)
-	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; box.add_child(rule)
-	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 18); box.add_child(gap)
-	box.visible = false
+## W19l: a MenuPage ("‹ MAIN MENU" arrow, scrolling body) in the left column.
+func _page(title: String) -> MenuPage:
+	var box := MenuPage.new(title, "MAIN MENU")
+	box.place(get_viewport_rect().size.x * 0.0625)
+	box.back_requested.connect(func() -> void: _show_main())
 	add_child(box)
 	return box
 
-const BINDS := [
-	["W A S D", "Move"], ["Shift", "Sprint"], ["Space", "Jump"], ["C", "Crouch: quieter, harder to see"],
-	["E (hold)", "Interact, search, stoke, cook"], ["Mouse wheel", "Choose between actions"],
-	["Left mouse / F", "Attack, fire"], ["Right mouse", "Aim / scope"], ["X", "Raise or lower the weapon"], ["1 / 2 / 3", "Long gun / sidearm / hatchet"], ["R", "Reload"],
-	["V", "Light a road flare"], ["B", "Build a campfire"], ["Tab", "Gear: clothing, food, crafting"], ["Esc", "Pause"],
-]
+const BINDS := OptionsPanel.BINDS
 
 func _build_controls() -> void:
 	var box := _page("CONTROLS")
-	var grid := GridContainer.new(); grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 34); grid.add_theme_constant_override("v_separation", 2)  # Barlow lines are taller
-	for row: Array in BINDS:
-		grid.add_child(_text(String(row[0]).to_upper(), _menu_font(), 18, BRIGHT))
-		grid.add_child(_text(String(row[1]), _font(["Bahnschrift", "Segoe UI", "Arial"], 300, 1), 18, TEXT))
-	box.add_child(grid)
-	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 22); box.add_child(gap)
-	box.add_child(_item("Back", _show_main))
+	box.add(OptionsPanel.binds_grid())
+	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 22); box.add(gap)
+	box.add(_item("Back", _show_main))
 	_controls = box
 
 func _build_confirm() -> void:
 	var box := _page("NEW GAME")
-	box.add_child(_text("Starting over replaces your saved game.", _menu_font(), 20, TEXT))
-	box.add_child(_text(_save_note() if SaveGame.exists() else "", _menu_font(), 15, MUTED))
-	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 22); box.add_child(gap)
-	box.add_child(_item("Start over", _new_game_now))
-	box.add_child(_item("Back", _show_main))
+	box.add(_text("Starting over replaces your saved game.", _menu_font(), 20, TEXT))
+	box.add(_text(_save_note() if SaveGame.exists() else "", _menu_font(), 15, MUTED))
+	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 22); box.add(gap)
+	box.add(_item("Start over", _new_game_now))
+	box.add(_item("Back", _show_main))
 	_confirm = box
 
 func _build_loading() -> void:
@@ -366,10 +354,11 @@ func _build_loading() -> void:
 	_loading = box
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("ui_cancel") and not _starting and (_controls.visible or _confirm.visible):
+	if MenuPage.is_back(e) and not _starting and (_controls.visible or _confirm.visible):
 		MenuStyle.sound(self, "back"); _show_main(); get_viewport().set_input_as_handled()
 
 func _focus_first(page: Control) -> void:
+	if page is MenuPage: (page as MenuPage).focus_first(); return
 	for c in page.get_children():
 		if c is Button: (c as Button).grab_focus(); return
 
@@ -380,8 +369,13 @@ func _show_controls() -> void:
 	_main.visible = false; _controls.visible = true; _focus_first(_controls)
 
 func _show_main() -> void:
+	var from := "options" if _options.visible else ("controls" if _controls.visible else ("confirm" if _confirm.visible else ""))
 	_options.visible = false; _controls.visible = false; _confirm.visible = false
 	_main.visible = true
+	# back on the item that opened the page (real menus), else the first
+	var want: String = {"options": "OPTIONS", "controls": "CONTROLS", "confirm": "NEW GAME"}.get(from, "")
+	for b in _items:
+		if b.text == want: b.grab_focus(); return
 	if not _items.is_empty(): _items[0].grab_focus()
 
 # --- flow -------------------------------------------------------------------

@@ -98,7 +98,8 @@ func run() -> void:
 		var pair: Array = record.pair
 		for lod in 2:
 			var imported: Mesh = (pair[lod] as MultiMesh).mesh
-			check(imported.get_surface_count() == 1 and imported.get_faces().size() / 3 <= (1400 if lod else 6000), "imported LOD fits single-surface geometry budget (F3: 6000 near / 1400 far)")
+			# PF1: one surface per material kind (bark / crown / twig / snow), same triangle budget
+			check(imported.get_surface_count() <= 4 and imported.get_faces().size() / 3 <= (1400 if lod else 6000), "imported LOD fits the geometry budget, split by kind (F3: 6000 near / 1400 far; %d surfaces)" % imported.get_surface_count())
 			var arrays := imported.surface_get_arrays(0)
 			check((arrays[Mesh.ARRAY_TANGENT] as PackedFloat32Array).size() == (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4, "imported bark normal map has valid tangent storage")
 	# New-map generation must also replay existing old presentation cuts.

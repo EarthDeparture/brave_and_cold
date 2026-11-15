@@ -31,9 +31,10 @@ func run() -> void:
 	check(m.BINDS.size() >= 12, "controls list the real bindings (%d)" % m.BINDS.size())
 	await process_frame; await process_frame
 	var vis := Rect2(Vector2.ZERO, Vector2(1152, 648))
-	var back_b: Button = null
-	for b in m._controls.find_children("*", "Button", true, false): back_b = b
-	check(back_b != null and vis.encloses(back_b.get_global_rect()), "Controls Back fits on screen (%s in %s)" % [str(back_b.get_global_rect() if back_b else null), str(vis)])
+	# W19l: the back arrow is always on screen; the bottom Back scrolls into view with the list
+	var back_b: Button = (m._controls as MenuPage).back_arrow
+	check(back_b != null and vis.encloses(back_b.get_global_rect()), "Controls back arrow on screen (%s in %s)" % [str(back_b.get_global_rect() if back_b else null), str(vis)])
+	check(vis.encloses((m._controls as MenuPage).scroll.get_global_rect()), "Controls list scrolls inside the window")
 	check(MenuStyle.bundled(), "bundled OFL fonts present")
 	var logo := m._main.find_child("Logo", true, false) as TextureRect
 	check(logo != null and logo.texture != null and logo.get_global_rect().size.x > 400.0, "painted logo replaces the typeset title")
@@ -57,8 +58,40 @@ func run() -> void:
 	check(m._main.visible and not m._controls.visible, "and returns")
 	m._show_options()
 	check(m._options.visible and not m._main.visible, "Options page opens")
+	# W19l real-menu navigation: every page has a back arrow on screen, scrolls, Esc goes up one level
+	await process_frame; await process_frame
+	var op: OptionsPanel = m._options
+	check(op.current() == op.root_page and op.root_page.back_arrow.text == "‹  MAIN MENU", "OPTIONS has a '‹ MAIN MENU' arrow (%s)" % op.root_page.back_arrow.text)
+	for key: String in ["video", "audio", "controls", "gameplay"]:
+		op.open_page(key)
+		await process_frame; await process_frame
+		var pg: MenuPage = op.current()
+		var ar := pg.back_arrow.get_global_rect()
+		check(pg == op.pages[key] and pg.visible and not op.root_page.visible and pg.back_arrow.text == "‹  OPTIONS" and vis.encloses(ar), "%s page: '‹ OPTIONS' arrow on screen %s" % [key, str(ar)])
+		check(vis.encloses(pg.scroll.get_global_rect()), "%s page body fits the 1152x648 window (scrolls inside) %s" % [key, str(pg.scroll.get_global_rect())])
+		var ev := InputEventAction.new(); ev.action = "ui_cancel"; ev.pressed = true
+		op._unhandled_input(ev)
+		check(op.current() == op.root_page and op.root_page.visible and not pg.visible and op.visible, "%s: Esc goes back to OPTIONS, not out of it" % key)
+	op.open_page("controls"); await process_frame; await process_frame
+	var cs: ScrollContainer = op.current().scroll
+	check(cs.get_v_scroll_bar().max_value > cs.size.y + 1.0, "Controls page is taller than the window and scrolls (%.0f > %.0f)" % [cs.get_v_scroll_bar().max_value, cs.size.y])
+	var sl_ok := true
+	for s2 in op.find_children("*", "HSlider", true, false): sl_ok = sl_ok and not (s2 as HSlider).scrollable
+	check(sl_ok, "the wheel scrolls pages, never nudges a slider")
+	op.current().back_arrow.pressed.emit()
+	check(op.current() == op.root_page, "the arrow goes back one page")
+	var mb := InputEventMouseButton.new(); mb.button_index = MOUSE_BUTTON_XBUTTON1; mb.pressed = true
+	op._unhandled_input(mb)
+	check(m._main.visible and not m._options.visible, "mouse back button from OPTIONS returns to the title")
+	var fo := root.gui_get_focus_owner()
+	check(fo is Button and (fo as Button).text == "OPTIONS", "focus lands back on OPTIONS (%s)" % str(fo))
+	m._show_options()
 	m._options._back()
 	check(m._main.visible and not m._options.visible, "Options Back returns")
+	m._show_controls(); await process_frame
+	check((m._controls as MenuPage).back_arrow.text == "‹  MAIN MENU" and vis.encloses((m._controls as MenuPage).back_arrow.get_global_rect()), "Controls page has a '‹ MAIN MENU' arrow")
+	(m._controls as MenuPage).back_arrow.pressed.emit()
+	check(m._main.visible and not m._controls.visible, "and it returns")
 	if SaveGame.exists():
 		m._new_game()
 		check(m._confirm.visible and not m._starting, "New Game with a save asks first, starts nothing")
