@@ -17,7 +17,7 @@ Remove-Item $sum -ea 0
 $Rendered = @('test_tree_diversity')
 $FastSet = @('test_arms_h1','test_viewmodel','test_viewmodel_p1','test_color_grade','test_atmosphere','test_weather_wx1',
   'test_save_isolation','test_smoke_newgame','test_forest_f1','test_menu_diorama','test_menu_music','test_main_menu',
-  'test_environment_detail','test_hands_lights_w8','test_weapon_kit_v3','test_viewmodel_wall')
+  'test_environment_detail','test_hands_lights_w8','test_weapon_kit_v3','test_viewmodel_wall','test_hand_drift')
 $tests = Get-ChildItem (Join-Path $P 'tests') -Filter 'test_*.gd' | Sort-Object Name
 $bad = 0; $ran = 0
 foreach ($t in $tests) {

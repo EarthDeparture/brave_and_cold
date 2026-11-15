@@ -13,6 +13,7 @@ var grips: Dictionary = {}
 var mirrored := false
 var detail_enabled := false
 var rest_positions: Array[Vector3] = []
+var rest_scales: Array[Vector3] = []   # W19m: pose() restores these every frame
 const SKIN_WARM := Color(0.80, 0.66, 0.57)
 const SKIN_COLD := Color(0.90, 0.50, 0.46)   # cold hands: red knuckles and fingers (blood held back, then flushing)
 const SKIN_NUMB := Color(0.70, 0.66, 0.72)   # near frostbite: waxy, blue-grey
@@ -30,6 +31,7 @@ func _ready() -> void:
 	var arm := asset.find_child("LeftHandRig" if mirrored else "HandRig",true,false)
 	skeleton = arm.find_children("*","Skeleton3D",true,false)[0] as Skeleton3D
 	for bone in skeleton.get_bone_count(): rest_positions.append(skeleton.get_bone_pose_position(bone))
+	for bone in skeleton.get_bone_count(): rest_scales.append(skeleton.get_bone_pose_scale(bone))
 	bare = asset.find_child("BareHandLeft" if mirrored else "BareHand",true,false)
 	glove = asset.find_child("LeatherGloveLeft" if mirrored else "LeatherGlove",true,false)
 	nails = asset.find_child("NailsLeft" if mirrored else "NailsRight",true,false)
@@ -120,6 +122,9 @@ func pose(grip: String, second := "", blend := 0.0, release := 0.0) -> void:
 	var mix := clampf(blend,0,1); var relaxed := clampf(release,0,1)
 	for i in skeleton.get_bone_count():
 		skeleton.set_bone_pose_position(i,rest_positions[i])
+		# W19m: scale too. The IK below writes whole global poses; any scale error stayed in the pose and compounded
+		# every frame (index_02 reached x4800 after 100 s): Troy's brown bar growing across the pistol / hatchet.
+		skeleton.set_bone_pose_scale(i,rest_scales[i])
 		var rotation := (first[i] as Quaternion).slerp(other[i],mix)
 		skeleton.set_bone_pose_rotation(i,rotation.slerp(open[i],relaxed))
 	for mesh in [bare, glove, mitten, trigger_mitt]:
@@ -203,12 +208,21 @@ func aim_digit(digit: String, target_world: Vector3, bend_world: Vector3, weight
 	var along := (l1 * l1 - l2 * l2 + distance * distance) / (2.0 * distance)
 	var elbow := base.origin + axis * along + guide * sqrt(maxf(0.0, l1 * l1 - along * along))
 	var target := base.origin + axis * distance
-	var turn := Quaternion((mid.origin - base.origin).normalized(), (elbow - base.origin).normalized())
+	var turn := _arc((mid.origin - base.origin), (elbow - base.origin))
 	skeleton.set_bone_global_pose(a, Transform3D(Basis(turn) * base.basis, base.origin))
 	mid = skeleton.get_bone_global_pose(b)
 	tip = skeleton.get_bone_global_pose(c)
-	turn = Quaternion((tip.origin - mid.origin).normalized(), (target - mid.origin).normalized())
+	turn = _arc((tip.origin - mid.origin), (target - mid.origin))
 	skeleton.set_bone_global_pose(b, Transform3D(Basis(turn) * mid.basis, mid.origin))
+
+## W19m: shortest-arc rotation that is always a unit quaternion (identity for degenerate input). The bare
+## Quaternion(u, v) is not normalised for near-opposite / zero vectors, and Basis(q) then scales.
+static func _arc(u: Vector3, v: Vector3) -> Quaternion:
+	if u.length_squared() < 1e-12 or v.length_squared() < 1e-12: return Quaternion.IDENTITY
+	var un := u.normalized(); var vn := v.normalized()
+	if un.dot(vn) < -0.9999: return Quaternion(un.cross(Vector3.UP if absf(un.y) < 0.9 else Vector3.RIGHT).normalized(), PI)
+	var q := Quaternion(un, vn)
+	return q.normalized() if q.is_finite() else Quaternion.IDENTITY
 
 ## Direction (global) the forearm would point if the wrist were straight for the current hand-bone pose: the hand
 ## bone's frame with its rest offset to the forearm removed, -Y (bones run elbow -> wrist). The arm solve keeps the
@@ -236,6 +250,6 @@ func align_forearm(elbow_local: Vector3) -> void:
 	var rest_g := skeleton.get_bone_global_rest(forearm).basis.orthonormalized()
 	var cur_g := skeleton.get_bone_global_pose(forearm).basis.orthonormalized()
 	var cur := ((cur_g * rest_g.inverse()) * Vector3.BACK).normalized()
-	var turn := Transform3D(Basis(Quaternion(cur,elbow_local.normalized())),Vector3.ZERO)
+	var turn := Transform3D(Basis(_arc(cur,elbow_local)),Vector3.ZERO)
 	skeleton.set_bone_global_pose(forearm,turn*skeleton.get_bone_global_pose(forearm))
 	skeleton.set_bone_global_pose(wrist,hand_global)

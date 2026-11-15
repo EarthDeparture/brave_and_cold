@@ -15,6 +15,9 @@ func run() -> void:
 		w.inv.add(id); w.inv.use(id); w.rifle_up = true
 		for i in 70: await process_frame
 		root.get_texture().get_image().save_png("res://shots/review/tuck_%s_free.png" % id)
+		w.viewmodel.visible = false; for i in 3: await process_frame
+		root.get_texture().get_image().save_png("res://shots/review/tuck_%s_novm.png" % id)
+		w.viewmodel.visible = true; for i in 3: await process_frame
 		var wall := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(4, 4, 0.2); cs.shape = bx; wall.add_child(cs)
 		var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = bx.size; mi.mesh = bm
 		var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.45, 0.42, 0.38); mi.material_override = mat; wall.add_child(mi)
