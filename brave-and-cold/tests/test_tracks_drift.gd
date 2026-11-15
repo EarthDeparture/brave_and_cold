@@ -120,7 +120,7 @@ func run() -> void:
 		wolf._bleed_t = 50.0
 		wolf._blood_d += 0.3
 		if wolf._blood_d > 3.5: wolf._blood_d = 3.6
-		wolf._process(0.05)
+		wolf._sim(0.05)   # PF5: the AI step itself (_process may skip frames by distance)
 	at.materialize()
 	check(at.visible_counts().y > b0, "and leaves drops behind it")
 	w.wolves.erase(wolf); wolf.queue_free()

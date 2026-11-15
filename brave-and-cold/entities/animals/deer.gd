@@ -263,7 +263,38 @@ func _sees_player() -> bool:
 	return true
 
 
+## PF5 (W19o) simulation LOD: an animal past 150 m from the player thinks and animates every 4th frame (every
+## 12th past 400 m) with the summed delta, its AnimationPlayer stepped by hand. 11 animals 1-1.4 km away cost 3.5 ms
+## a frame at full rate (profile_airfield animals); inside 150 m nothing changes.
+const SIM_NEAR := 150.0
+const SIM_FAR := 400.0
+var _sim_acc := 0.0
+var _sim_n := -1
+var _anim_manual := false
+var sim_ticks := 0   # tests: AI steps taken
 func _process(delta: float) -> void:
+	if _sim_n < 0: _sim_n = int(get_instance_id() % 12)   # stagger the ticks across frames
+	var every := 1
+	if player != null and state != State.DEAD:
+		var dd := global_position.distance_squared_to(player.global_position)
+		if player.cam != null:   # through a scope a far animal is near on screen: judge by apparent distance
+			var z := clampf(player.cam.fov / 70.0, 0.05, 1.0); dd *= z * z
+		every = 1 if dd < SIM_NEAR * SIM_NEAR else (4 if dd < SIM_FAR * SIM_FAR else 12)
+	var manual := every > 1 and anim != null
+	if manual != _anim_manual and anim != null:
+		_anim_manual = manual
+		anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if manual else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+	_sim_acc += delta
+	_sim_n += 1
+	if _sim_n < every: return
+	var dt := _sim_acc
+	_sim_acc = 0.0; _sim_n = 0
+	_sim(dt)
+	sim_ticks += 1
+	if _anim_manual and anim != null and is_instance_valid(anim): anim.advance(dt)
+
+
+func _sim(delta: float) -> void:
 	if terrain == null or terrain.data == null or player == null:
 		return
 	if state == State.DEAD:

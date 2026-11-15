@@ -50,9 +50,20 @@ func run() -> void:
 	if OS.get_cmdline_user_args().has("cpu"):
 		var dir2: Vector3 = (ex - d * 100.0 - ex).normalized()
 		w.player.yaw = atan2(-dir2.x, -dir2.z); w.player.pitch = 0.0
-		for v: String in ["base", "no_zombies", "no_animals", "no_snowfall", "no_world_process", "no_viewmodel", "no_hud", "base"]:
+		var dl: Array = []
+		for key: String in ["wolves", "bears", "deer"]:
+			for an in w.get(key): dl.append("%s:%d" % [key[0], int((an as Node3D).global_position.distance_to(w.player.global_position))])
+		print("PROFDIST ", dl)
+		var vlist := ["base", "no_zombies", "no_animals", "no_snowfall", "no_world_process", "no_viewmodel", "no_hud", "base"]
+		if OS.get_cmdline_user_args().has("animals"): vlist = ["base", "no_animals", "animals_anim_off", "no_wolves", "no_bears", "no_deer", "base", "no_animals"]
+		for v: String in vlist:
 			var off: Array = []
-			var groups := {"no_zombies": ["zombies"], "no_animals": ["wolves", "bears", "deer"], "no_snowfall": ["snowfall"], "no_viewmodel": ["viewmodel"], "no_hud": ["hud"]}
+			var groups := {"no_zombies": ["zombies"], "no_animals": ["wolves", "bears", "deer"], "no_snowfall": ["snowfall"], "no_viewmodel": ["viewmodel"], "no_hud": ["hud"], "no_wolves": ["wolves"], "no_bears": ["bears"], "no_deer": ["deer"]}
+			if v == "animals_anim_off":
+				for key: String in ["wolves", "bears", "deer"]:
+					for an in w.get(key):
+						for ap in (an as Node).find_children("*", "AnimationPlayer", true, false):
+							off.append([ap, (ap as Node).process_mode]); (ap as Node).process_mode = Node.PROCESS_MODE_DISABLED
 			for key: String in groups.get(v, []):
 				var val: Variant = w.get(key)
 				var nodes: Array = val if val is Array else [val]

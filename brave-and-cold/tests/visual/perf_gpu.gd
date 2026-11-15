@@ -25,6 +25,13 @@ func _kind_variant(fs: Node, v: String) -> void:
 	var gone := _sh("shader_type spatial;\nvoid vertex(){VERTEX=vec3(0.0);}\n")
 	var amin := _sh("shader_type spatial;\nrender_mode cull_disabled;\nuniform sampler2D bough_albedo : source_color, filter_linear_mipmap;\nvoid fragment(){vec4 c=texture(bough_albedo,UV);ALBEDO=c.rgb;ALPHA=c.a;ALPHA_SCISSOR_THRESHOLD=.35;}\n")
 	var smin := _sh("shader_type spatial;\nrender_mode cull_disabled;\nvoid fragment(){ALBEDO=COLOR.rgb;}\n")
+	var um: ShaderMaterial = fs.get("_mat")
+	if not _kind_orig.has("_uber"): _kind_orig["_uber"] = um.shader
+	um.shader = _kind_orig["_uber"]
+	if v == "far_noshadow" or v == "far_unshaded_test":
+		var code: String = (_kind_orig["_uber"] as Shader).code
+		code = code.replace("render_mode cull_disabled;", "render_mode cull_disabled, %s;" % ("shadows_disabled" if v == "far_noshadow" else "unshaded"))
+		um.shader = _sh(code)
 	match v:
 		"no_crown": km["crown"].shader = gone
 		"no_snow": km["snow"].shader = gone
@@ -107,15 +114,18 @@ func run() -> void:
 		var variants0 := ["base", "no_crown", "no_snow", "no_bark", "crown_min", "crown_noa2c", "crown_tri", "snow_min"] if kinds else []
 		if OS.get_cmdline_user_args().has("ab"): variants0 = ["base", "base2", "base3"]
 		if OS.get_cmdline_user_args().has("air"): variants0 = ["base", "no_forest", "forest_near_only", "no_backdrop", "no_snowfall", "sun_shadow_off", "no_outpost", "no_understory", "res_067"]
+		if OS.get_cmdline_user_args().has("occl"): variants0 = ["base", "no_occl", "base2", "no_occl2"]
+		if OS.get_cmdline_user_args().has("farlod"): variants0 = ["base", "far_noshadow", "far_unshaded_test", "forest_near_only", "base2"]
 		if OS.get_cmdline_user_args().has("pfcheck"): variants0 = ["base", "crown_tri", "no_crown"]
-		if OS.get_cmdline_user_args().has("pfshot") and not OS.get_cmdline_user_args().has("air"): variants0 = ["base", "crown_tri"]
+		if OS.get_cmdline_user_args().has("pfshot") and not OS.get_cmdline_user_args().has("air") and not OS.get_cmdline_user_args().has("farlod") and not OS.get_cmdline_user_args().has("occl"): variants0 = ["base", "crown_tri"]
 		if OS.get_cmdline_user_args().has("crown_steps"): variants0 = ["base", "crown_tri", "crown_min", "c1_lodalpha", "c2_fades", "c3_a2c", "c4_full_tri"]
-		var variants := variants0 if (kinds or OS.get_cmdline_user_args().has("air") or OS.get_cmdline_user_args().has("ab")) else ["base", "no_moon_shadow", "no_local_shadows", "no_forest", "no_forest_shadow", "forest_flat", "forest_near_only", "res_067"] if split else ["msaa4", "msaa2", "fxaa", "smaa", "taa", "taa_smaa", "fsr_native", "fsr"] if aa_sweep else ["base", "no_ssao", "sun_shadow_off"] if OS.get_cmdline_user_args().has("quick") else ["base", "msaa2", "msaa0", "no_ssao", "sun_shadow_off", "shadow_1024", "shadow_dist_150", "no_fog_vol"]
+		var variants := variants0 if (kinds or OS.get_cmdline_user_args().has("air") or OS.get_cmdline_user_args().has("ab") or OS.get_cmdline_user_args().has("farlod") or OS.get_cmdline_user_args().has("occl")) else ["base", "no_moon_shadow", "no_local_shadows", "no_forest", "no_forest_shadow", "forest_flat", "forest_near_only", "res_067"] if split else ["msaa4", "msaa2", "fxaa", "smaa", "taa", "taa_smaa", "fsr_native", "fsr"] if aa_sweep else ["base", "no_ssao", "sun_shadow_off"] if OS.get_cmdline_user_args().has("quick") else ["base", "msaa2", "msaa0", "no_ssao", "sun_shadow_off", "shadow_1024", "shadow_dist_150", "no_fog_vol"]
 		for v: String in variants:
 			root.msaa_3d = Viewport.MSAA_4X; env.ssao_enabled = true; sun.shadow_enabled = true
 			RenderingServer.directional_shadow_atlas_set_size(2048, true); sun.directional_shadow_max_distance = 300.0
 			root.use_taa = false; root.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 			root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; root.scaling_3d_scale = 1.0
+			root.use_occlusion_culling = not v.begins_with("no_occl")   # W19o PF4
 			if OS.get_cmdline_user_args().has("base_aa=smaa"):   # W19l: the shipped Quality default
 				root.msaa_3d = Viewport.MSAA_DISABLED; root.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
 			if aa_sweep:   # W19f: AA modes at the shipped SSAO state

@@ -338,6 +338,10 @@ func _ready() -> void:
 		forest.progress = _sub_progress(0.17, 0.41, "Growing the timber")
 		await forest.build(terrain)
 		forest.progress = Callable()
+		# PF4: terrain occluder (after the outpost grading); `occl=0` for A/B
+		if opts.get("occl", "1") == "1" and not OS.get_cmdline_user_args().has("occl=0"):
+			var to := TerrainOccluder.build(terrain, 2048.0)
+			if to != null: add_child(to)
 		if environment_detail_enabled and opts.get("understory", "1") == "1":
 			understory = ForestUnderstory.new()
 			await _ls("understoryForestUnderstor")
