@@ -28,7 +28,7 @@ def fill(rgb, a):
     return np.where(known[..., None], rgb, est)
 
 for name in ('albedo', 'normal'):
-    im = np.asarray(Image.open(D / f'impostor_{name}_raw.png').convert('RGBA')).astype(np.float32)
+    im = np.asarray(Image.open(D / 'raw' / f'impostor_{name}_raw.png').convert('RGBA')).astype(np.float32)
     rgb, a = im[..., :3], im[..., 3]
     out = fill(rgb, a)
     res = np.dstack([np.clip(out, 0, 255), a]).astype(np.uint8)

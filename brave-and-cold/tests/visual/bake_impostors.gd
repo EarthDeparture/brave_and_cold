@@ -15,7 +15,7 @@ func _mesh(path: String) -> Mesh:
 	var m: Mesh = (n.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 	n.free(); return m
 func run() -> void:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT + "raw"))
 	var sv := SubViewport.new(); sv.size = Vector2i(FW, FH); sv.transparent_bg = true; sv.own_world_3d = true
 	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS; sv.msaa_3d = Viewport.MSAA_DISABLED
 	root.add_child(sv)
@@ -59,8 +59,8 @@ func run() -> void:
 				var img := sv.get_texture().get_image(); img.convert(Image.FORMAT_RGBA8)
 				(albedo if pass_i == 0 else normal).blit_rect(img, Rect2i(0, 0, FW, FH), Vector2i(d * FW, vi * FH))
 		print("BAKED ", VARIANTS[vi], " h=", hh)
-	albedo.save_png(ProjectSettings.globalize_path(OUT + "impostor_albedo_raw.png"))
-	normal.save_png(ProjectSettings.globalize_path(OUT + "impostor_normal_raw.png"))
+	albedo.save_png(ProjectSettings.globalize_path(OUT + "raw/impostor_albedo_raw.png"))
+	normal.save_png(ProjectSettings.globalize_path(OUT + "raw/impostor_normal_raw.png"))
 	var f := FileAccess.open(OUT + "impostors.json", FileAccess.WRITE); f.store_string(JSON.stringify(meta, "  ")); f.close()
 	print("IMPOSTOR_BAKE done")
 	quit(0)
