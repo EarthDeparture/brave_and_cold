@@ -36,6 +36,14 @@ var _far_insts: Array[GeometryInstance3D] = []   # lod1 card crowns
 var _shadow_proxies: Array[GeometryInstance3D] = []
 var _big: Dictionary = {}   # PF2: Vector3i(big cell x, z, variant) -> MultiMesh of the far cards past BIG_BEGIN
 const BIG_BEGIN := 420.0
+const IMP_ALBEDO := "res://assets/environment_detail/impostors/impostor_albedo.png"
+const IMP_NORMAL := "res://assets/environment_detail/impostors/impostor_normal.png"
+const IMP_META := "res://assets/environment_detail/impostors/impostors.json"
+var imp_begin := 180.0      # W19r: trees are still 40-60 px tall at 180 m: the cards keep them to here
+var _imp: Dictionary = {}   # Vector2i chunk -> impostor MultiMesh (all variants)
+var _imp_insts: Array[GeometryInstance3D] = []
+var _imp_mat: ShaderMaterial
+var _imp_mesh: QuadMesh
 const BIG_FADE := 25.0
 const BIG_KEEP := 0.6     # far density LOD past BIG_BEGIN (trees there are < 20 px wide)
 const BIG_WIDEN := 1.22   # kept trees widen so the stand keeps its coverage
@@ -135,6 +143,12 @@ func fell(x: float, z: float) -> Dictionary:
 			if absf(xf.origin.x - x) < 0.05 and absf(xf.origin.z - z) < 0.05 and xf.basis.get_scale().y > 0.01:
 				for mm: MultiMesh in pair:
 					mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), xf.origin))
+				var imm: MultiMesh = _imp.get(Vector2i(kx, kz))
+				if imm != null:
+					for j in range(imm.instance_count):
+						var ix := imm.get_instance_transform(j)
+						if absf(ix.origin.x - xf.origin.x) < 0.05 and absf(ix.origin.z - xf.origin.z) < 0.05:
+							imm.set_instance_transform(j, Transform3D(Basis().scaled(Vector3.ZERO), ix.origin)); break
 				var bmm: MultiMesh = _big.get(Vector3i(kx >> 2, kz >> 2, vi))
 				if bmm != null:
 					for j in range(bmm.instance_count):
@@ -515,12 +529,22 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 	# has taken over (no gap: a band where a few trees draw twice).
 	var big_on := not OS.get_cmdline_user_args().has("forest_big=0")
 	var big_xf := {}
+	# W19r impostor tier: past IMP_BEGIN every tree is one baked camera-facing quad (all variants of a 64 m chunk in
+	# one draw) - replaces the far cards beyond IMP_BEGIN and the 256 m big cells. `imp=0` for A/B.
+	_imp.clear(); _imp_insts.clear()
+	var imp_on := detail_enabled and crown_quality_enabled and variant_count == VARIANTS.size() and ResourceLoader.exists(IMP_ALBEDO) and not OS.get_cmdline_user_args().has("imp=0")
+	if imp_on:
+		big_on = false
+		_imp_mat = _impostor_material()
 	var built_chunks := 0
 	for key in buckets:
 		built_chunks += 1
 		if progress.is_valid() and built_chunks % 4 == 0:
 			await progress.call(0.85 + 0.15 * float(built_chunks) / float(buckets.size()))
 		var per_variant: Array = buckets[key]
+		# one box for every LOD of this chunk (near / far cards / impostor): the visibility-range hand-overs then
+		# measure the same distance, so no tree is ever between two tiers
+		var cbox := _chunk_box(per_variant, variant_count) if imp_on else AABB()
 		for vi in range(variant_count):
 			var xf: Array = per_variant[vi]
 			if xf.is_empty():
@@ -533,6 +557,7 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 				mm.instance_count = xf.size()
 				for i in range(xf.size()):
 					mm.set_instance_transform(i, xf[i])
+				if imp_on: mm.custom_aabb = cbox
 				var inst := MultiMeshInstance3D.new()
 				inst.multimesh = mm
 				inst.material_override = null if _is_split(mm.mesh) else mat
@@ -549,6 +574,9 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 					inst.visibility_range_begin_margin = LOD_FADE
 					inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 					inst.visibility_range_end = _vis_end()
+					if imp_on:
+						inst.visibility_range_end = imp_begin
+						inst.visibility_range_end_margin = LOD_FADE
 					if big_on:
 						# end this chunk exactly where its big cell has faded in: |cam-chunk| > B + |chunk-cell| implies
 						# |cam-cell| > B (no gap), and the double-drawn band stays narrow
@@ -575,6 +603,32 @@ func build(t: Terrain3D, seed_value: int = 1337) -> void:
 				_shadow_proxies.append(proxy)
 				add_child(proxy)
 			_mms[Vector3i(key.x, key.y, vi)] = pair
+		if imp_on:
+			var ixf: Array = []; var ivi: Array = []
+			for vi in range(variant_count):
+				for tq: Transform3D in per_variant[vi]:
+					ixf.append(tq); ivi.append(vi)
+			if not ixf.is_empty():
+				var imm := MultiMesh.new()
+				imm.transform_format = MultiMesh.TRANSFORM_3D
+				imm.use_custom_data = true
+				imm.mesh = _imp_quad()
+				imm.instance_count = ixf.size()
+				for i in range(ixf.size()):
+					imm.set_instance_transform(i, ixf[i])
+					imm.set_instance_custom_data(i, Color(float(ivi[i]), 0, 0, 0))
+				imm.custom_aabb = cbox
+				var ii := MultiMeshInstance3D.new()
+				ii.multimesh = imm
+				ii.material_override = _imp_mat
+				ii.visibility_range_begin = imp_begin + LOD_FADE
+				ii.visibility_range_begin_margin = LOD_FADE
+				ii.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				ii.visibility_range_end = _vis_end()
+				ii.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				add_child(ii)
+				_imp[Vector2i(key.x, key.y)] = imm
+				_imp_insts.append(ii)
 	for bk: Vector3i in big_xf:
 		var arr: Array = big_xf[bk]
 		var bmm := MultiMesh.new()
@@ -661,6 +715,41 @@ func _load_mesh(path: String) -> Mesh:
 		break
 	n.queue_free()
 	return found
+
+
+func _impostor_material() -> ShaderMaterial:
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("imp_begin="): imp_begin = float(a.substr(10))
+	var m := ShaderMaterial.new()
+	m.shader = load("res://world/shaders/boreal_impostor.gdshader")
+	m.set_shader_parameter("imp_albedo", load(IMP_ALBEDO))
+	m.set_shader_parameter("imp_normal", load(IMP_NORMAL))
+	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(IMP_META))
+	var fh := PackedFloat32Array(); var fb := PackedFloat32Array()
+	for f: Dictionary in meta["frames"]:
+		fh.append(float(f["h"])); fb.append(float(f["bot"]))
+	m.set_shader_parameter("frame_h", fh)
+	m.set_shader_parameter("frame_bot", fb)
+	m.set_shader_parameter("aspect", float(meta["fw"]) / float(meta["fh"]))
+	return m
+
+
+func _imp_quad() -> QuadMesh:
+	if _imp_mesh == null:
+		_imp_mesh = QuadMesh.new(); _imp_mesh.size = Vector2.ONE
+	return _imp_mesh
+
+
+## Every tree of a chunk, crowns included (a 1 m tree mesh scaled by its height, crown radius ~0.35 of it).
+func _chunk_box(per_variant: Array, variant_count: int) -> AABB:
+	var lo := Vector3(INF, INF, INF); var hi := Vector3(-INF, -INF, -INF)
+	for vi in range(variant_count):
+		for t: Transform3D in per_variant[vi]:
+			var h := t.basis.get_scale().y
+			var r := h * 0.4 + 1.0
+			lo = lo.min(t.origin - Vector3(r, 2.0, r)); hi = hi.max(t.origin + Vector3(r, h * 1.12, r))
+	if lo.x == INF: return AABB()
+	return AABB(lo, hi - lo)
 
 
 ## PF1: one surface per kind, each with its own material: bark (COLOR.a < .22, incl. birch bark), birch twigs
@@ -762,7 +851,10 @@ func set_view_scale(s: float) -> void:
 	if absf(s - view_scale) < 0.01: return
 	view_scale = s
 	for inst in _near_insts: inst.visibility_range_end = near_end * s
-	for inst in _far_insts: inst.visibility_range_begin = near_end * s + LOD_FADE
+	for inst in _far_insts:
+		inst.visibility_range_begin = near_end * s + LOD_FADE
+		if not _imp_insts.is_empty(): inst.visibility_range_end = imp_begin * s
+	for inst in _imp_insts: inst.visibility_range_begin = imp_begin * s + LOD_FADE
 	for inst in _shadow_proxies: inst.visibility_range_end = near_end * s + 20.0
 
 
