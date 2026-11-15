@@ -44,7 +44,7 @@ func _ready() -> void:
 	_pm.turbulence_influence_min = 0.03
 	_pm.turbulence_influence_max = 0.09
 	_pm.scale_min = 0.28   # mostly small flakes with a few big ones: uniform 10 cm discs read as bokeh, not snow
-	_pm.scale_max = 1.25
+	_pm.scale_max = 0.95   # W19r: 1.25 made the near ones blobs
 	_pm.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT   # dies on a roof, on the ceiling it is under, anywhere under cover
 	process_material = _pm
 	_hf = GPUParticlesCollisionHeightField3D.new()
@@ -75,8 +75,10 @@ func _ready() -> void:
 	gt.height = 32
 	m.albedo_texture = gt
 	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-	m.distance_fade_min_distance = 0.5
-	m.distance_fade_max_distance = 2.5
+	# W19r: from 0.5 m a 12 cm flake filled 130 px - Troy's big soft white blobs drifting across the hangar wall.
+	# Flakes now only appear past 1.4 m (full by 3.5 m): near snow reads as fine flakes, as in TLD.
+	m.distance_fade_min_distance = 1.4
+	m.distance_fade_max_distance = 3.5
 	q.material = m
 	draw_pass_1 = q
 	emitting = false
