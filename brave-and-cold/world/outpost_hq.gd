@@ -23,6 +23,7 @@ var stock: Dictionary = {}   # loot id -> StorageChest
 var world: Node3D
 var interior: InteriorLighting
 var read_log_done := false
+var boarding: BoardingDrill
 
 const LOOT := {
 	"radio_desk": [["cell_batteries", 2], ["flashlight", 1]],
@@ -56,7 +57,7 @@ const LOOT := {
 	"garage_truck": [["flashlight", 1], ["flare", 1], ["work_gloves", 1]],
 	# W19h barracks B
 	"bar2_nco_desk": [["ammo_9mm", 6], ["matches", 1], ["flashlight", 1]],
-	"bar2_nco_locker": [["parka", 1], ["work_gloves", 1]],
+	"bar2_nco_locker": [["parka", 1], ["work_gloves", 1], ["north_ridge_357", 1], ["ammo_357", 12]],
 	"bar2_lockers": [["toque", 1], ["bandage", 2], ["rag", 2]],
 	"bar2_footlockers": [["jerky", 2], ["cordage", 2], ["matches", 1]],
 	"bar2_rec": [["cell_batteries", 2], ["beans", 1], ["empty_bottle", 2]],
@@ -119,6 +120,11 @@ func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
 	interior.fill_energy = 0.8
 	interior.build(openings, Vector3(0, fy + 1.3, 0), float(m.get("light_radius", 6.0)), stove.fire if stove != null else null, stove.position if stove != null else Vector3.INF, 2)
 	_build_sun_gaps(m, fy)
+	if m.has("boarding"):
+		boarding = BoardingDrill.new()
+		boarding.name = "BoardingDrill"
+		add_child(boarding)
+		boarding.setup(m["boarding"])
 	if m.has("vehicle"):   # W19j: a kit vehicle parked inside (the motor pool's pickup); its footprint is in 'solids'
 		var vd: Dictionary = m["vehicle"]
 		var vi := VehicleKit.instance(String(vd.kind))
@@ -290,6 +296,10 @@ func ray_t(eye: Vector3, dir: Vector3, max_t: float) -> float:
 		t0 = maxf(t0, minf(ta, tb)); t1 = minf(t1, maxf(ta, tb))
 	if t0 > t1:
 		return INF
+	var boarding_hit := INF
+	if boarding != null:
+		boarding_hit = boarding.wall_hit(o, o + v * max_t)
+		t1 = minf(t1, boarding_hit)
 	var rects := _walls.duplicate()
 	for dn: String in doors:
 		if not doors[dn].open: rects.append(doors[dn].rect)
@@ -309,7 +319,7 @@ func ray_t(eye: Vector3, dir: Vector3, max_t: float) -> float:
 					if not through: return t
 					break
 		t += 0.07
-	return INF
+	return boarding_hit
 
 
 # ------------------------------------------------------------------ routing (zombies, any walker)
@@ -407,6 +417,8 @@ func resolve(x: float, z: float, r: float) -> Vector2:
 		return Vector2(x, z)
 	var moved := false
 	var rects := _walls.duplicate()
+	if boarding != null:
+		rects.append_array(boarding.walk_blocks)
 	for dn: String in doors:
 		if not doors[dn].open: rects.append(doors[dn].rect)
 	for w: Rect2 in rects:
@@ -435,6 +447,10 @@ func resolve(x: float, z: float, r: float) -> Vector2:
 func floor_at(x: float, z: float, terrain_h: float) -> float:
 	var l := to_local_xz(x, z)
 	if absf(l.x) < hx and absf(l.y) < hz:
+		if boarding != null:
+			var deck := boarding.deck_height(l)
+			if not is_nan(deck):
+				return global_position.y + deck
 		return floor_y
 	for dn: String in doors:
 		var d: Dictionary = doors[dn]
@@ -452,7 +468,10 @@ func floor_at(x: float, z: float, terrain_h: float) -> float:
 func ceiling_at_world(eye: Vector3) -> float:
 	var p := to_local(eye)
 	if absf(p.x) > hx or absf(p.z) > hz: return INF
-	return global_position.y + float(m.get("ceiling_y", 3.1))
+	var ceiling := float(m.get("ceiling_y", 3.1))
+	if boarding != null:
+		ceiling = minf(ceiling, boarding.ceiling_at(p))
+	return global_position.y + ceiling
 
 
 # ------------------------------------------------------------------ loot / actions / save
@@ -519,12 +538,19 @@ func actions() -> Array:
 			out.append(op._action(to_global(Vector3(float(e.pos[0]), float(e.pos[1]), float(e.pos[2]))), String(e.name) + ("" if not c.is_empty() else " (empty)"), func() -> void: world.gear.open_chest(c), 0, 0.02))
 	for e: Dictionary in m.get("reads", []):
 		out.append(op._action(to_global(Vector3(float(e.pos[0]), float(e.pos[1]), float(e.pos[2]))), String(e.name), read.bind(String(e.id)), 0, 0.01))
+	if boarding != null:
+		out.append_array(boarding.actions(op))
 	return out
 
 
 func read(id: String) -> void:
 	var title := "Camp Northwind • operations log" if id == "ops_log" else "Camp Northwind • wall map"
 	var txt := ""
+	if id == "boarding_brief":
+		world.reading.open("Camp Northwind • boarding drill",
+			"Start the timer at the top of the yellow ramp. Clear six hinged targets, then take the bridge's west hatch and stop the clock in the return aisle. The timer resets the targets at the start of every run. Use your own ammunition.\n\n01  Upper-deck entry\n02  Forward hatch\n03  Mess passage\n04  Berths\n05  Machinery space\n06  Bridge\n\nHandwritten beneath the roster: Night detail cancelled. Lend the work lamps to the ward. Keep one set here until the last crew leaves.",
+			world.player, world.hud)
+		return
 	if id == "ward_chart":
 		world.reading.open("Field hospital • ward chart", "BED 1  Pte. Mills — bite, L forearm. Fever 39.8. Restrained 0300.\nBED 2  Civ. (female, ~40) — bite, shoulder. Moved to decon.\nBED 3  — empty —\nBED 4  Cpl. Danny Ruiz — exposure only. Fit to return.\nBED 5  Civ. (child) — no bite found. Evacuated with the CO?\nBED 6  Pte. Hale — blank.\n\nOKAFOR: Fever then 6–10 h of nothing, then they get up. Do NOT let them sleep unrestrained. Keep the antibiotics for wounds — they do nothing for this.", world.player, world.hud)
 		return

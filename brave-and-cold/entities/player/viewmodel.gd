@@ -94,6 +94,10 @@ var _rifle: WeaponPresentation
 var _bolt: Node3D
 var weapon_id := "timber_bolt_carbine"
 var pistol_empty := false
+var revolver_state := RevolverCylinder.normalize({})
+var revolver_reload_t := -1.0
+var revolver_reload_rounds := 0
+var revolver_load_index := -1
 var scoped_view := false
 var light_on := false   # weapon light switched on (GameWorld: L key, battery)
 var torch_on := false   # handheld flashlight in the left hand (GameWorld: L with the rifle lowered)
@@ -719,8 +723,9 @@ func _pose_axe(base: Transform3D) -> void:
 
 
 func equip_weapon(id: String) -> void:
-	assert(id in WeaponPresentation.IDS or id == RifleDB.PISTOL)
+	assert(id in WeaponPresentation.IDS or RifleDB.SIDEARMS.has(id))
 	cancel_weapon_clip(); weapon_id = id
+	revolver_reload_t = -1.0
 	_fire_t = -1.0
 	if _rifle != null:
 		_rifle.set_weapon(id)
@@ -773,6 +778,9 @@ func _pose_rifle(base: Transform3D) -> void:
 			equip_weapon(weapon_id)
 	if _rifle.pistol_motion != null:
 		_pose_pistol(base)
+		return
+	if _rifle.revolver_motion != null:
+		_pose_revolver(base)
 		return
 	var ak := player.aim_k
 	var kick := 0.0
@@ -956,6 +964,70 @@ func _pose_pistol(base: Transform3D) -> void:
 		_right.aim_digit("index", _rifle.global_transform * index_rest.lerp(index_press, press), _rifle.global_basis * Vector3(0.9, 0.4, 0.0))
 		if thumb_release > 0.0:
 			_left.aim_digit("thumb", _rifle.global_transform * Vector3(-0.021 - shell, 0.031, -0.012), _rifle.global_basis * Vector3(-0.9, 0.5, 0.0), thumb_release)
+	_flash.position = _rifle.socket_transform("Muzzle").origin
+
+
+func _pose_revolver(base: Transform3D) -> void:
+	var t := revolver_reload_t
+	var close := RevolverMotion.load_end(revolver_reload_rounds)
+	var handoff := RevolverMotion.ease_between(t, .015, .36) * (1.0 - RevolverMotion.ease_between(t, close + .27, close + RevolverMotion.CLOSE_S))
+	var aim := player.aim_k * (1.0 - handoff)
+	var hip := Vector3(.107, -.196, -.422)
+	var sight := Vector3(0.0, -_rifle.aim_height(), -.49)
+	var pull := _fire_t if t < 0.0 and _fire_t >= 0.0 and _fire_t < RevolverMotion.FIRE_S else -1.0
+	var kick := 0.0
+	if pull >= 0.0:
+		kick = RevolverMotion.ease_between(pull, 0.0, .035) * (1.0 - RevolverMotion.ease_between(pull, .04, RevolverMotion.FIRE_S))
+		kick *= 1.0 if _kick > .45 else .16
+	var cradle := Vector3(-.075, .075, -.008) * handoff
+	var origin := hip.lerp(sight, aim) + cradle + Vector3(0.0, .008, .028) * kick
+	var angles := Vector3(-8.0 * (1.0 - aim) + 17.0 * handoff + 14.5 * kick,
+		7.0 * (1.0 - aim) + 13.0 * handoff, 27.0 * handoff + 4.0 * kick) * PI / 180.0
+	var weapon := base * Transform3D(Basis.from_euler(angles), origin)
+	_rifle.transform = weapon
+	_ak = aim
+	var motion := _rifle.revolver_motion
+	motion.sample(revolver_state, t, revolver_reload_rounds, revolver_load_index, pull)
+
+	var padding := .003 if glove_item in GLOVES else 0.0
+	var grip := _rifle.resting_socket_transform("Grip")
+	var right_basis := Basis(Vector3.DOWN, Vector3.RIGHT, Vector3.BACK)
+	var right_palm := Vector3(.022 + padding, .004, .008)
+	_right.transform = grip * Transform3D(right_basis, right_palm - right_basis * PALM)
+	var press := 1.0 - RevolverMotion.ease_between(pull, .028, .15) if pull >= 0.0 else 0.0
+	_right.pose("Trigger", "PistolFire", press)
+	var left_basis := Basis(Vector3.UP, Vector3.LEFT, Vector3.BACK)
+	var support_basis := Basis.from_euler(Vector3(.13, -.26, -.16)) * left_basis
+	var support_position := Vector3(-.025 - padding, -.022, -.022)
+	var support := grip * Transform3D(support_basis, support_position - support_basis * PALM)
+	var locate := global_transform.affine_inverse() * motion.extractor.global_transform
+	var reload_basis := weapon.basis * Basis.from_euler(Vector3(-.42, -.88, .3)) * left_basis
+	var reload_palm := locate.origin + weapon.basis * Vector3(-.027 - padding, -.024, .016)
+	if motion.feed_weight > 0.0:
+		var cartridge := global_transform.affine_inverse() * motion.round_in_hand.global_position
+		reload_palm = reload_palm.lerp(cartridge + weapon.basis * Vector3(-.018 - padding, -.038, .035), motion.feed_weight)
+	var reload_pose := Transform3D(reload_basis, reload_palm - reload_basis * PALM)
+	_left.transform = support.interpolate_with(reload_pose, handoff)
+	_left.pose("ForeGrip", "Magazine", handoff, .07 * sin(PI * handoff))
+	_aim_sleeve(_sl_r, _right.transform, Vector3.ZERO, Vector3.ZERO, null, 6.0)
+	_aim_sleeve(_sl_l, _left.transform, Vector3.ZERO, Vector3.ZERO, null, 7.0 * (1.0 - handoff))
+	if glove_item != "wolf_mitts":
+		var trigger := _rifle.sockets["Trigger"] as Node3D
+		var safe := trigger.global_position + _rifle.global_basis * Vector3(.016 + padding, .012, -.009)
+		_right.aim_digit("index", safe.lerp(trigger.global_position, press), _rifle.global_basis * Vector3(.9, .25, 0.0))
+		if motion.round_in_hand.visible:
+			var brass := motion.round_in_hand.global_transform
+			_left.aim_digit("thumb", brass * Vector3(-.005, .003, -.014), _rifle.global_basis * Vector3(-1, .3, 0))
+			_left.aim_digit("index", brass * Vector3(.005, 0.0, -.015), _rifle.global_basis * Vector3(-.9, .5, 0))
+		if motion.feed_weight > 0.0:
+			# Tuck the fingers that do not pinch the cartridge alongside the palm.
+			var weapon_axes := _rifle.global_basis
+			var brass_center := motion.round_in_hand.global_position
+			var blend := motion.feed_weight * handoff
+			var bend := weapon_axes * Vector3(-1, -.35, .1)
+			_left.aim_digit("middle", brass_center + weapon_axes * Vector3(.008, -.036, -.014), bend, blend)
+			_left.aim_digit("ring", brass_center + weapon_axes * Vector3(.014, -.050, .003), bend, blend)
+			_left.aim_digit("little", brass_center + weapon_axes * Vector3(.016, -.058, .014), bend, blend)
 	_flash.position = _rifle.socket_transform("Muzzle").origin
 
 

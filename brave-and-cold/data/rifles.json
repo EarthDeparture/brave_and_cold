@@ -8,7 +8,7 @@
     "initial_rounds": 0,
     "reload": "magazine",
     "damage": 54,
-    "cycle_s": 0.1926,
+    "cycle_s": 0.18,
     "spread": 2.8,
     "recoil": 0.72,
     "noise": 0.68,
@@ -33,6 +33,26 @@
       "reticle": "none",
       "label": "raised iron sights"
     },
+    "v3": true
+  },
+  "north_ridge_357": {
+    "name": "North Ridge .357 Revolver",
+    "action": "revolver",
+    "ammo": "ammo_357",
+    "mag": 6,
+    "initial_rounds": 0,
+    "reload": "cylinder",
+    "damage": 84,
+    "cycle_s": 0.34,
+    "spread": 3.0,
+    "recoil": 1.28,
+    "noise": 0.95,
+    "weight": 1.09,
+    "muzzle_speed": 390.0,
+    "zero_range": 25.0,
+    "supersonic": true,
+    "report": "revolver_357",
+    "irons": {"type": "iron", "mag": [1.0], "reticle": "none", "label": "notch and ramp"},
     "v3": true
   },
   "timber_bolt_carbine": {

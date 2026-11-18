@@ -15,6 +15,11 @@ var _block: Array = []         # {r: Rect2, y0, y1}
 var _cab := Rect2()
 var _ft := 9.2
 var _cab_top := 11.7
+var door_open := true
+var door_hp := 120.0
+var door_broken := false
+var _door_pivot: Node3D
+var _door_tween: Tween
 
 
 func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
@@ -35,6 +40,57 @@ func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
 	_cab = Rect2(float(c[0]), float(c[1]), float(c[2]), float(c[3]))
 	_ft = float(m.get("floor_top", 9.2))
 	_cab_top = float(m.get("cab_ceiling", _ft + 2.5))
+	_build_cab_door()
+
+
+func _build_cab_door() -> void:
+	_door_pivot = Node3D.new()
+	_door_pivot.position = Vector3(3.2, _ft, 1.5)
+	add_child(_door_pivot)
+	var leaf := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.07, 2.12, 0.96)
+	leaf.mesh = mesh
+	leaf.position = Vector3(0, 1.06, 0.48)
+	leaf.material_override = Outpost.shared_material("Olive")
+	_door_pivot.add_child(leaf)
+	var handle := MeshInstance3D.new()
+	var handle_mesh := BoxMesh.new()
+	handle_mesh.size = Vector3(0.14, 0.045, 0.13)
+	handle.mesh = handle_mesh
+	handle.position = Vector3(0, 1.0, 0.84)
+	handle.material_override = Outpost.shared_material("Steel")
+	_door_pivot.add_child(handle)
+	_pose_door()
+
+
+func _pose_door(animate := false) -> void:
+	var target := -PI * 0.5 if door_open else 0.0
+	if _door_tween != null and _door_tween.is_running(): _door_tween.kill()
+	if animate:
+		_door_tween = create_tween()
+		_door_tween.tween_property(_door_pivot, "rotation:y", target, 0.45).set_trans(Tween.TRANS_SINE)
+	else:
+		_door_pivot.rotation.y = target
+
+
+func toggle_door() -> void:
+	if door_broken: return
+	door_open = not door_open
+	_pose_door(true)
+
+
+func door_world_pos() -> Vector3:
+	return to_global(Vector3(3.2, _ft + 1.15, 2.0))
+
+
+func bash_door(damage: float) -> void:
+	if door_open or door_broken: return
+	door_hp = maxf(0.0, door_hp - damage)
+	if door_hp <= 0.0:
+		door_broken = true
+		door_open = true
+		_pose_door(true)
 
 
 ## Height of one surface at local xz (NAN off it). Flights are stepped like real treads (feet, footsteps); the
@@ -89,7 +145,11 @@ func resolve_at(candidate: Vector3, previous: Vector3, radius: float) -> Vector2
 	if Vector2(p.x, p.z).length() > 14.0: return Vector2(candidate.x, candidate.z)
 	var q := Vector2(p.x, p.z)
 	var moved := false
-	for b: Dictionary in _block:
+	var active_blockers := _block
+	if not door_open:
+		active_blockers = _block.duplicate()
+		active_blockers.append({"r": Rect2(3.14, 1.5, 0.12, 1.0), "y0": _ft - 0.3, "y1": _cab_top})
+	for b: Dictionary in active_blockers:
 		if old.y < float(b.y0) - 0.2 or old.y > float(b.y1): continue
 		var r: Rect2 = b.r
 		var cx := clampf(q.x, r.position.x, r.end.x)
@@ -196,6 +256,11 @@ func foot_up(foot: Vector3) -> bool:
 # ------------------------------------------------------------------ loot / actions / save (OutpostHQ pattern)
 func build_stock(w: Node3D, saved: Dictionary = {}) -> void:
 	world = w
+	door_open = bool(saved.get("door_open", true))
+	door_hp = clampf(float(saved.get("door_hp", 120.0)), 0.0, 120.0)
+	door_broken = bool(saved.get("door_broken", false))
+	if door_broken: door_open = true
+	_pose_door()
 	var sv: Dictionary = saved.get("stock", {})
 	for e: Dictionary in m.get("loot", []):
 		var c := StorageChest.new()
@@ -218,6 +283,8 @@ func actions() -> Array:
 	if world == null or world.opening == null: return []
 	var op: LookoutOpening = world.opening
 	var out: Array = []
+	if not door_broken:
+		out.append(op._action(to_global(Vector3(3.2, _ft + 1.0, 2.0)), "Close the tower door" if door_open else "Open the tower door", toggle_door, 0, 0.02))
 	for e: Dictionary in m.get("loot", []):
 		var c: StorageChest = stock.get(e.id)
 		if c != null:
@@ -235,4 +302,4 @@ func read(id: String) -> void:
 func state_dict() -> Dictionary:
 	var sd := {}
 	for k: String in stock: sd[k] = (stock[k] as StorageChest).to_dict()
-	return {"stock": sd}
+	return {"stock": sd, "door_open": door_open, "door_hp": door_hp, "door_broken": door_broken}

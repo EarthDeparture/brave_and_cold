@@ -17,6 +17,7 @@ var fit_sig := ""
 var model: Node3D
 var animation_player: AnimationPlayer
 var pistol_motion: ServicePistolMotion
+var revolver_motion: RevolverMotion
 var pistol_empty := false
 var pistol_suppressed := false
 var rest: Dictionary = {}
@@ -48,7 +49,7 @@ var fit_override: Dictionary = {}   # a specific rifle's fit (ground pickup, gun
 func _fit() -> Dictionary:
 	return fit_override if not fit_override.is_empty() else RifleDB.fitted(weapon_id)
 func set_weapon(id: String, fit: Dictionary = {}) -> void:
-	assert(id in IDS or id == RifleDB.PISTOL, "Unknown weapon art: " + id)
+	assert(id in IDS or RifleDB.SIDEARMS.has(id), "Unknown weapon art: " + id)
 	var sig := (RifleDB.fit_sig(id) if fit.is_empty() else "%s|%s" % [id, str(fit)]) if RifleDB.is_v3(id) else id
 	fit_override = fit
 	if weapon_id == id and fit_sig == sig: return
@@ -59,15 +60,21 @@ func set_weapon(id: String, fit: Dictionary = {}) -> void:
 	if model != null: remove_child(model); model.free()
 	weapon_id = id; fit_sig = sig
 	pistol_motion = null
+	revolver_motion = null
+	_meshes_shown = true
 	animation_player = null
 	_sections.clear()
 	optic_node = null; light_node = null; mount_node = null; muzzle_node = null; lamp = null; dot_mats.clear(); _eye_y = NAN; _iron_y = NAN; lens = null
 	var path := ("res://assets/weapons/v3/rifles/%s.glb" if RifleDB.is_v3(id) else "res://assets/weapons/north_ridge/%s.glb") % id
 	if id == RifleDB.PISTOL: path = "res://assets/weapons/v3/pistol/service_9.glb"
+	if id == RifleDB.REVOLVER: path = "res://assets/weapons/v3/revolver/north_ridge_357.glb"
 	model = (load(path) as PackedScene).instantiate()
 	add_child(model)
 	if id == RifleDB.PISTOL:
 		_build_pistol()
+		return
+	if id == RifleDB.REVOLVER:
+		_build_revolver()
 		return
 	animation_player = model.find_child("AnimationPlayer", true, false)
 	assert(animation_player != null)
@@ -112,6 +119,19 @@ func _sync_pistol_muzzle() -> void:
 	protector.visible = not pistol_suppressed
 	var muzzle_name := "Socket_Muzzle_FX_Suppressed" if pistol_suppressed else "Socket_Muzzle_FX_Open"
 	sockets["Muzzle"] = model.find_child(muzzle_name, true, false)
+
+
+func _build_revolver() -> void:
+	rest.clear()
+	sockets.clear()
+	revolver_motion = RevolverMotion.new(model)
+	for id in ["Aim", "Muzzle", "Grip", "Trigger"]:
+		sockets[id] = model.find_child("Socket_" + id, true, false)
+	_iron_y = _local_chain(sockets["Aim"]).origin.y
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	remember(model)
+	revolver_motion.sample(RevolverCylinder.normalize({}), -1.0, 0, -1, -1.0)
 
 
 ## v3: shaders on every surface, then the fitted optic and light at their sockets.
@@ -292,6 +312,11 @@ func remember(node: Node) -> void:
 	if node is Node3D: rest[node] = node.transform
 	for child in node.get_children(): remember(child)
 func sample(clip: String, time: float) -> void:
+	if revolver_motion != null:
+		revolver_motion.sample(RevolverCylinder.normalize({}), -1.0, 0, -1, time if clip == "fire" else -1.0)
+		current_clip = clip
+		current_time = time
+		return
 	if pistol_motion != null:
 		pistol_motion.sample(clip, time, pistol_empty)
 		current_clip = clip
@@ -312,6 +337,7 @@ func resting_socket_transform(name: String) -> Transform3D:
 	return get_parent().global_transform.affine_inverse() * socket.get_parent().global_transform * (rest[socket] as Transform3D)
 func clip_length(clip: String) -> float:
 	if pistol_motion != null: return ServicePistolMotion.duration(clip)
+	if revolver_motion != null: return RevolverMotion.FIRE_S if clip == "fire" else 0.0
 	return animation_player.get_animation(clip).length if animation_player.has_animation(clip) else 0.0
 func is_pistol_grip() -> bool:
 	return weapon_id in ["north_service_rifle","expedition_rifle"] or (weapon_id == "compact_patrol_rifle" and not RifleDB.is_v3(weapon_id))

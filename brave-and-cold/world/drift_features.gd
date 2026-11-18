@@ -32,8 +32,14 @@ func setup(w: Node, d: GroundDrift) -> void:
 	drift = d
 	_rng.seed = 5151
 	top_level = true
-	for i in 4: _plumes.append(_emitter(160, 4.2, 2.5, 8.0, 0.42, Vector3(8.0, 1.2, 8.0)))
-	for i in 3: _roofs.append(_emitter(100, 2.6, 1.0, 3.6, 0.6, Vector3(3.4, 0.2, 0.5)))
+	# W19s: blown snow is a fine streaming veil, not balls: 1-3.6 m round smoke puffs off a roof read as bokeh
+	# bubbles drifting across the wall (Troy's hangar shot). Roofs now stream many small wind-streaked wisps;
+	# ridge plumes keep their size (30-150 m off) with the wisp texture. `wisp=0` = the old puffs (A/B).
+	var wisp := not OS.get_cmdline_user_args().has("wisp=0")
+	for i in 4: _plumes.append(_emitter(160, 4.2, 2.5, 8.0, 0.42, Vector3(8.0, 1.2, 8.0), wisp))
+	for i in 3:
+		if wisp: _roofs.append(_emitter(260, 2.4, 0.35, 1.2, 0.45, Vector3(3.4, 0.15, 0.4), true))
+		else: _roofs.append(_emitter(100, 2.6, 1.0, 3.6, 0.6, Vector3(3.4, 0.2, 0.5)))
 	for i in 3:
 		var b := _emitter(90, 2.8, 0.9, 2.8, 0.85, Vector3(1.4, 0.8, 1.4))
 		b.one_shot = true
@@ -48,7 +54,7 @@ func setup(w: Node, d: GroundDrift) -> void:
 	add_child(_hiss)
 
 
-func _emitter(n: int, life: float, s0: float, s1: float, alpha: float, box: Vector3) -> GPUParticles3D:
+func _emitter(n: int, life: float, s0: float, s1: float, alpha: float, box: Vector3, wisp := false) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.amount = n
 	p.lifetime = life
@@ -64,7 +70,7 @@ func _emitter(n: int, life: float, s0: float, s1: float, alpha: float, box: Vect
 	pm.damping_min = 0.4; pm.damping_max = 0.9
 	pm.scale_min = s0; pm.scale_max = s0 * 1.4
 	pm.scale_curve = CabinFire._curve([[0.0, 0.25], [0.35, 0.7], [1.0, 1.0]])
-	pm.angle_min = -180.0; pm.angle_max = 180.0
+	pm.angle_min = -10.0 if wisp else -180.0; pm.angle_max = 10.0 if wisp else 180.0   # wisps lie along the wind
 	pm.color_ramp = CabinFire._ramp([[0.0, Color(1, 1, 1, 0.0)], [0.08, Color(0.97, 0.98, 1.0, alpha)], [0.4, Color(0.95, 0.97, 1.0, alpha * 0.5)], [1.0, Color(0.95, 0.97, 1.0, 0.0)]])
 	p.process_material = pm
 	p.set_meta("s1", s1)
@@ -76,15 +82,33 @@ func _emitter(n: int, life: float, s0: float, s1: float, alpha: float, box: Vect
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.billboard_keep_scale = true
 	m.vertex_color_use_as_albedo = true
-	m.albedo_texture = CabinFire._puff_tex()
+	m.albedo_texture = _wisp_tex() if wisp else CabinFire._puff_tex()
 	m.proximity_fade_enabled = true
 	m.proximity_fade_distance = 1.2
 	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	_mats.append(m)
 	var q := QuadMesh.new(); q.material = m
+	if wisp: q.size = Vector2(2.4, 0.7)   # a streak, not a ball
 	p.draw_pass_1 = q
 	add_child(p)
 	return p
+
+
+## W19s: a streak of blown snow: a wide soft ellipse broken into long horizontal wisps (noise stretched ~8:1).
+static var _wisp: ImageTexture
+static func _wisp_tex() -> ImageTexture:
+	if _wisp == null:
+		var img := Image.create(128, 64, false, Image.FORMAT_RGBA8)
+		var n := FastNoiseLite.new(); n.frequency = 1.0; n.fractal_octaves = 3; n.seed = 77
+		for y in 64:
+			for x in 128:
+				var u := (x - 63.5) / 63.5; var v := (y - 31.5) / 31.5
+				var shape := smoothstep(1.0, 0.1, sqrt(u * u * 0.85 + v * v * 1.4))
+				var streak := n.get_noise_2d(x * 0.025, y * 0.22) * 0.5 + 0.5
+				img.set_pixel(x, y, Color(1, 1, 1, shape * clampf(0.15 + pow(streak, 1.2) * 1.9, 0.0, 1.0)))
+		img.generate_mipmaps()
+		_wisp = ImageTexture.create_from_image(img)
+	return _wisp
 
 
 func _h(x: float, z: float) -> float:

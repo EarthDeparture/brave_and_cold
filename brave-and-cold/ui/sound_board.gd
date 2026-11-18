@@ -18,6 +18,7 @@ var direction := "front"
 var last_player: Node = null          # tests
 var _list: VBoxContainer
 var _dir_btns: Dictionary = {}
+var _embedded := false
 
 
 static func list_clips() -> Array[String]:
@@ -34,8 +35,9 @@ static func list_clips() -> Array[String]:
 	return out
 
 
-func setup(w: Node) -> void:
+func setup(w: Node, embedded := false) -> void:
 	world = w
+	_embedded = embedded
 	clips = list_clips()
 	_load_review()
 	_build()
@@ -43,8 +45,14 @@ func setup(w: Node) -> void:
 
 func _build() -> void:
 	var pnl := UiKit.panel(8.0)
-	pnl.custom_minimum_size = Vector2(560, 0)
-	add_child(pnl)
+	if _embedded:
+		pnl.add_theme_stylebox_override("panel", AdminUI.surface(AdminUI.PANEL, AdminUI.EDGE))
+		add_child(pnl)
+		pnl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		custom_minimum_size.y = 350
+	else:
+		pnl.custom_minimum_size = Vector2(560, 0)
+		add_child(pnl)
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 4)
 	pnl.add_child(outer)
@@ -64,8 +72,8 @@ func _build() -> void:
 	_btn(srow, "Ravens take off", func() -> void: scene("ravens"))
 	_btn(srow, "Aurora static on/off", func() -> void: scene("static"))
 	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(540, 520)
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.custom_minimum_size = Vector2(0, 254) if _embedded else Vector2(540, 520)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if _embedded else ScrollContainer.SCROLL_MODE_DISABLED
 	outer.add_child(sc)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 2)

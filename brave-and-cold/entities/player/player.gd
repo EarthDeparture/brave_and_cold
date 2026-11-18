@@ -76,6 +76,7 @@ var _since_noise := 0.0
 var _last_pos := Vector3.ZERO
 var _ready_ground := false
 var frozen := false  # set by GameWorld for screenshots
+var admin_cursor := false
 signal stepped(tier: int, radius: float)
 var health := 100.0
 var dead := false
@@ -288,7 +289,8 @@ func _process(delta: float) -> void:
 	if struggling:
 		_struggle_update(delta)
 	if noclip and not dead:
-		_fly(delta)
+		if not admin_cursor:
+			_fly(delta)
 		return
 	if frozen or struggling or ui_open or sleeping:
 		return
@@ -335,7 +337,9 @@ func _move(delta: float) -> void:
 	if Input.is_key_pressed(KEY_A): dir -= right
 	if sim_on:
 		dir = sim_dir
-	crouching = Input.is_key_pressed(KEY_C)
+	if admin_cursor:
+		dir = Vector3.ZERO
+	crouching = not admin_cursor and Input.is_key_pressed(KEY_C)
 	var wish := dir.length() > 0.01
 	var want_sprint := (Input.is_key_pressed(KEY_SHIFT) or (sim_on and sim_sprint)) and not crouching and not exhausted and stamina > 0.0 and aim_k < 0.3
 	var base := CROUCH if crouching else (SPRINT if (want_sprint and wish) else WALK)

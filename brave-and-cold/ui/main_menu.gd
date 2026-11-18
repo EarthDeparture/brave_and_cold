@@ -396,6 +396,7 @@ func _continue() -> void:
 
 func _start() -> void:
 	if _starting: return
+	SaveGame.admin_checkpoint = {}
 	_starting = true
 	MenuStyle.sound(self, "start")
 	if _music != null: _music.leave()   # 1.6 s fade-out, carried over the scene change (finishes before the world build)

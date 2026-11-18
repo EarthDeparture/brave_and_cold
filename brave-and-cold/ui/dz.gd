@@ -162,6 +162,21 @@ static func part_icon(id: String) -> Texture2D:
 	return _part_icons[id]
 
 
+static var _gear_icons: Dictionary = {}
+
+static func gear_icon(canvas: CanvasItem, id: String, rect: Rect2) -> void:
+	if not _gear_icons.has(id):
+		var path := "res://assets/ui/gear/%s.png" % id
+		_gear_icons[id] = load(path) if ResourceLoader.exists(path) else null
+	var texture := _gear_icons[id] as Texture2D
+	if texture == null:
+		item_icon(canvas, id, rect)
+		return
+	var size := texture.get_size()
+	size *= minf(rect.size.x / size.x, rect.size.y / size.y)
+	canvas.draw_texture_rect(texture, Rect2(rect.get_center() - size * 0.5, size), false)
+
+
 static func item_icon(ci: CanvasItem, id: String, r: Rect2, dim: float = 1.0) -> void:
 	var ptex := part_icon(id) if (Inventory.kind_of(id) == "attachment" or id == "flashlight") else null
 	if ptex != null:
@@ -221,7 +236,7 @@ static func item_icon(ci: CanvasItem, id: String, r: Rect2, dim: float = 1.0) ->
 			ci.draw_line(c + Vector2(-u * 0.95, u * 0.35), c + Vector2(u * 0.95, -u * 0.35), Color(0.22, 0.22, 0.23), 3.0)
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 0.98, u * 0.15), c + Vector2(-u * 0.25, -u * 0.05), c + Vector2(-u * 0.2, u * 0.3), c + Vector2(-u * 0.85, u * 0.6)]), col)
 			ci.draw_line(c + Vector2(-u * 0.1, u * 0.0), c + Vector2(u * 0.05, u * 0.35), dark, 2.0)
-		"ammo", "ammo_9mm":
+		"ammo", "ammo_9mm", "ammo_357":
 			for k in 3:
 				var x := (k - 1) * u * 0.42
 				_quad(ci, c + Vector2(x, u * 0.2), u * 0.3, u * 0.7, 0.0, col)

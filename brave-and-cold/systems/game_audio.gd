@@ -154,7 +154,7 @@ func _surface_step(material:String)->AudioStream:
 const WEAP_DIR := "res://assets/audio/weapons/"
 const SHOT_BASE_DB := -2.0
 const REPORT_DB := {   # blast gain by class (rms-matched: see tools/audio/gunshot_report.txt)
-	"rimfire": -4.0, "pistol": -3.0, "intermediate": 0.0, "medium": 0.0, "magnum_brake": -0.7,
+	"rimfire": -4.0, "pistol": -3.0, "revolver_357": -0.8, "intermediate": 0.0, "medium": 0.0, "magnum_brake": -0.7,
 	"sup_rimfire": -27.0, "sup_centre": -20.5,
 }
 const CRACK_DB := -10.0                 # supersonic crack over a moderated blast
@@ -254,7 +254,8 @@ func gunshot(rid := "") -> void:
 
 
 ## Action foley from the viewmodel's cycle (bolt_up/back/fwd/down, lever_open/close).
-const MECH_TRIM := {"dry_click": 8.0, "gate_close": 4.0, "mag_release": -2.0, "bolt_release": 2.0}
+const MECH_TRIM := {"dry_click": 8.0, "gate_close": 4.0, "mag_release": -2.0, "bolt_release": 2.0,
+	"cylinder_open": 4.0, "cylinder_extract": 5.0, "cylinder_seat": 4.0, "cylinder_close": 7.0}
 var last_mech := ""
 ## Per rifle class: a .22's parts are small and light (higher, quieter), a magnum's heavy (lower, louder).
 const MECH_CLASS := {"rimfire": [1.16, -3.0], "intermediate": [1.0, 0.0], "medium": [0.97, 0.0], "magnum_brake": [0.9, 1.5]}

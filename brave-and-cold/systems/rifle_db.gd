@@ -6,6 +6,8 @@ const PATH := "res://data/rifles.json"
 const DEFAULT := "timber_bolt_carbine"
 const PISTOL := "service_9"
 const PISTOL_MODERATOR := "service_9_suppressor"
+const REVOLVER := "north_ridge_357"
+const SIDEARMS := [PISTOL, REVOLVER]
 static var _data: Dictionary = {}
 
 
@@ -21,7 +23,7 @@ static func _load() -> void:
 
 static func ids() -> Array:
 	_load()
-	return _data.keys().filter(func(id: String) -> bool: return id != PISTOL)
+	return _data.keys().filter(func(id: String) -> bool: return not SIDEARMS.has(id))
 
 
 static func spec(id: String) -> Dictionary:
@@ -82,6 +84,10 @@ static func is_v3(id: String) -> bool:
 	return bool(spec(id).get("v3", false))
 
 
+static func accepts_attachments(id: String) -> bool:
+	return id != REVOLVER and is_v3(id)
+
+
 const SLOTS := ["mount", "optic", "light", "muzzle"]   # fit order: an adapter mount carries the optic
 
 
@@ -95,7 +101,7 @@ static func factory(id: String) -> Dictionary:
 
 ## Current fit of a rifle id (shared by every rifle of that id; per-instance items are later work).
 static func fitted(id: String) -> Dictionary:
-	if not is_v3(id): return {}
+	if not accepts_attachments(id): return {}
 	if inv != null and (inv.get("fitted") as Dictionary).has(id): return (inv.get("fitted") as Dictionary)[id]
 	return factory(id)
 
@@ -115,7 +121,7 @@ static func mount_for(id: String, slot: String, f: Dictionary = {}) -> String:
 static func fits(id: String, aid: String, f: Dictionary = {}) -> bool:
 	if id == PISTOL and aid != PISTOL_MODERATOR: return false
 	var a := attachment(aid)
-	if a.is_empty() or not is_v3(id): return false
+	if a.is_empty() or not accepts_attachments(id): return false
 	var need = a.get("mount", "")
 	var have := mount_for(id, String(a.get("kind", "")), f)
 	if need is String:
@@ -124,10 +130,11 @@ static func fits(id: String, aid: String, f: Dictionary = {}) -> bool:
 
 
 ## Why `aid` can't go on `id` (for the gunsmith screen), or "".
-static func fit_reason(id: String, aid: String) -> String:
-	if fits(id, aid): return ""
+static func fit_reason(id: String, aid: String, fit: Dictionary = {}) -> String:
+	if id == REVOLVER: return "This revolver takes no attachments"
+	if fits(id, aid, fit): return ""
 	var a := attachment(aid)
-	var have := mount_for(id, String(a.get("kind", "")))
+	var have := mount_for(id, String(a.get("kind", "")), fit)
 	match String(a.get("kind", "")):
 		"optic": return "No scope mount on this rifle" if have == "none" else "Needs %s, this rifle has %s" % [_mount_words(a.get("mount", "")), _mount_words(have)]
 		"muzzle": return "Incompatible muzzle mount" if have != "none" else "The barrel isn't threaded"

@@ -64,7 +64,7 @@ func run() -> void:
 	sb2.set_note("howl_far_0", "")
 	var dm = w.get("dev")
 	if dm != null:
-		check(dm.get("sound_board") != null, "the dev menu carries the sound board")
+		check(dm.get("sound_board") != null or ("sound_board" in dm and dm.has_method("_toggle_sound")), "the dev menu carries the sound board (built when first opened)")
 	w.queue_free(); await process_frame; await process_frame
 	print("SOUND_BOARD_TEST checks=", checks, " failures=", failures); quit(1 if failures else 0)
 

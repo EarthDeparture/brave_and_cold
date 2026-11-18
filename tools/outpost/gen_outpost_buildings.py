@@ -11,6 +11,9 @@ Every mesh is built straight from vertex lists (no booleans / bevel stacks). Exp
 Run: blender -b -P tools/outpost/gen_outpost_buildings.py"""
 import bpy, math, json, hashlib
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from hangar_course import add_boarding_course
 R = Path(__file__).resolve().parents[2]
 RT = R / 'brave-and-cold/assets/outpost'; SRC = R / 'tools/blender/generated/outpost'
 RT.mkdir(parents=True, exist_ok=True); SRC.mkdir(parents=True, exist_ok=True)
@@ -419,7 +422,7 @@ def build_mesh(b: Bld):
         if mat not in bpy.data.materials:
             m = bpy.data.materials.new(mat); m.use_nodes = True
             col = {'Trim': (.6, .6, .55), 'TrimIn': (.45, .45, .42), 'CanvasIn': (.5, .48, .4), 'Blood': (.2, .03, .02), 'CabGlass': (.3, .35, .4), 'Wood': (.45, .3, .17), 'Beam': (.45, .3, .17), 'ConcFloor': (.4, .4, .38), 'Oil': (.05, .05, .05), 'Felt': (.12, .25, .15), 'Blue': (.17, .26, .42), 'BottleG': (.1, .18, .12), 'Rug': (.45, .12, .08), 'Lino': (.66, .62, .54), 'CabCeil': (.14, .145, .15), 'CabSill': (.36, .37, .36), 'Steel': (.5, .52, .52), 'Paper': (.5, .49, .45), 'PaperB': (.47, .43, .33), 'Snow': (.9, .93, .97), 'Glass': (.1, .13, .15), 'Radome': (.85, .86, .84), 'Dark': (.03, .03, .03), 'Ice': (.8, .9, .95),
-                   'Beacon': (1, .1, .05), 'Interior': (.62, .64, .58), 'Floor': (.35, .27, .18), 'Map': (.8, .78, .7), 'Olive': (.25, .27, .2), 'Yellow': (.6, .45, .12), 'White': (.8, .8, .76), 'Red': (.5, .08, .06), 'Rubber': (.04, .04, .04)}[mat]
+                   'Beacon': (1, .1, .05), 'Interior': (.62, .64, .58), 'Floor': (.35, .27, .18), 'Map': (.8, .78, .7), 'Olive': (.25, .27, .2), 'Yellow': (.6, .45, .12), 'White': (.8, .8, .76), 'Red': (.5, .08, .06), 'Rubber': (.04, .04, .04), 'AtcPrint': (.55, .54, .47), 'HangarPrint': (.64, .59, .46), 'HangarDeck': (.29, .31, .30)}[mat]
             m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*col, 1)
         me.materials.append(bpy.data.materials[mat])
         for p in me.polygons: p.use_smooth = mat in ('Snow', 'Radome')
@@ -505,7 +508,7 @@ def hangar():
     for p_, s_ in (((8.5, FY, 6.5), (1.2, 0.8, 1.0)), ((8.6, FY + 0.8, 6.5), (1.0, 0.7, 0.8)), ((10.2, FY, 6.8), (1.1, 1.0, 1.0))):
         b.crate(V(*p_), s_, snow=False)
     b.solids += [[7.9, 6.0, 1.2, 1.0], [9.65, 6.3, 1.1, 1.0], [8.2, -9.6, 3.4, 1.6]]
-    b.pallet(V(5.0, FY, 8.5)); b.pallet(V(6.3, FY, 8.5))
+    b.pallet(V(9.8, FY, 9.5)); b.pallet(V(11.1, FY, 9.5))
     # lamps on the arch (dead), snow blown in at the gap and under the torn sheet
     for z in (-9.0, 0.0, 9.0):
         for x in (-5.0, 5.0): b.box([x, top(x) - 0.4, z], [0.5, 0.25, 0.5], 'conc', mat='Radome', bottom=True)
@@ -525,7 +528,158 @@ def hangar():
                        {'id': 'drums', 'name': 'Check the drums', 'pos': [10.0, FY + 1.0, -8.2]},
                        {'id': 'crates', 'name': 'Search the crates', 'pos': [9.0, FY + 1.2, 6.0]}],
               'reads': [{'id': 'work_order', 'name': 'Read the work order', 'pos': [-10.6, FY + 1.0, 5.7]}]}
+    add_boarding_course(b, FY)
     return b
+def atc_housing(b, center, size, material, bevel, pitch=0.0):
+    """A chamfered equipment shell with an inset upper edge and softer corners."""
+    x, y, z = center
+    w, h, d = (v / 2 for v in size)
+    e = bevel
+    sine, cosine = math.sin(pitch), math.cos(pitch)
+    def ring(level, inset):
+        a, c = w - inset, d - inset
+        return [V(x + dx, y + level * cosine - dz * sine, z + level * sine + dz * cosine) for dx, dz in
+                ((-a + e, -c), (a - e, -c), (a, -c + e), (a, c - e),
+                 (a - e, c), (-a + e, c), (-a, c - e), (-a, -c + e))]
+    rings = (ring(-h, 0), ring(h - e, 0), ring(h, e * 0.65))
+    for lower, upper in zip(rings, rings[1:]):
+        for j in range(8):
+            k = (j + 1) % 8
+            b.face(material, [lower[j], lower[k], upper[k], upper[j]], None,
+                   sub(mul(add(upper[j], upper[k]), 0.5), center))
+    b.face(material, rings[-1], None, [0, cosine, sine])
+    b.face(material, rings[0], None, [0, -cosine, -sine])
+
+
+def atc_phone(b, origin, *, wall=False):
+    """Direct-line set with a handset in its cradle, hookswitch and wound cord."""
+    phone = Bld('phone')
+    body = 'Olive' if wall else 'PaperB'
+    handset = 'CabSill' if wall else 'Dark'
+    atc_housing(phone, V(0, 0.038, 0), (0.164, 0.076, 0.257), body, 0.012)
+    atc_housing(phone, V(-0.038, 0.087, 0), (0.041, 0.039, 0.208), handset, 0.009)
+    for z in (-0.09, 0.09):
+        atc_housing(phone, V(-0.038, 0.064, z), (0.074, 0.035, 0.064), 'Dark', 0.007)
+        atc_housing(phone, V(-0.038, 0.099, z), (0.068, 0.053, 0.067), handset, 0.012)
+    phone.box([0.038, 0.077, 0.012], [0.067, 0.006, 0.147], 'conc', mat='Dark')
+    for row in range(4):
+        for column in range(3):
+            phone.box([0.02 + column * 0.018, 0.083, -0.036 + row * 0.027],
+                      [0.013, 0.009, 0.015], 'conc', mat='Paper')
+    # Continuous low-sided tube. The coil follows a U so both plugs return to the set.
+    turns, steps = 12, 96
+    coil = []
+    for i in range(steps + 1):
+        t = i / steps
+        a = 2 * math.pi * turns * t
+        coil.append(V(-0.038 + 0.092 * t, 0.035 + 0.012 * math.sin(a),
+                      0.119 + (0.19 if wall else 0.105) * math.sin(math.pi * t) + 0.01 * math.cos(a)))
+    rings = []
+    for i, pos in enumerate(coil):
+        tangent = norm(sub(coil[min(i + 1, steps)], coil[max(i - 1, 0)]))
+        right = norm(cross(tangent, [1, 0, 0]))
+        up = cross(right, tangent)
+        rings.append([add(pos, add(mul(right, 0.0028 * math.cos(j * math.tau / 4)),
+                                  mul(up, 0.0028 * math.sin(j * math.tau / 4)))) for j in range(4)])
+    for i in range(steps):
+        for j in range(4):
+            k = (j + 1) % 4
+            quad = [rings[i][j], rings[i][k], rings[i + 1][k], rings[i + 1][j]]
+            phone.face('Rubber', quad, None, sub(mul(add(quad[0], quad[1]), 0.5), coil[i]))
+    for material, (verts, faces, uvs) in phone.geo.items():
+        points = [add(origin, V(-x, -z, -y) if wall else V(x, y, z)) for x, y, z in verts]
+        for face, uv in zip(faces, uvs):
+            p = [points[index] for index in face]
+            b.face(material, p, uv, cross(sub(p[1], p[0]), sub(p[-1], p[0])))
+
+
+def atc_print(b, points, tile, normal):
+    """Map a panel or document into one quadrant of the printed atlas."""
+    u, v = (tile % 2) * 0.5, (1 - tile // 2) * 0.5
+    lo, hi = 0.004, 0.496
+    b.face('AtcPrint', points, [(u + lo, v + lo), (u + hi, v + lo),
+                               (u + hi, v + hi), (u + lo, v + hi)], normal)
+
+
+def atc_cab_furniture(b, y, blockers):
+    # Window-facing duty positions share a return desk for plotting and paperwork.
+    for x in (-2.41, -0.55, 1.57):
+        b.box([x, y + 0.38, -2.63], [0.13, 0.76, 0.76], 'conc', mat='CabSill')
+        b.box([x, y + 0.035, -2.62], [0.18, 0.07, 0.79], 'conc', mat='Dark')
+    b.box([-0.42, y + 0.76, -2.62], [4.13, 0.09, 0.91], 'conc', mat='CabSill')
+    b.box([-0.42, y + 0.77, -2.16], [4.13, 0.055, 0.035], 'conc', mat='Rubber')
+    b.box([-0.42, y + 0.57, -2.99], [3.98, 0.24, 0.15], 'conc', mat='Dark')
+    for tile, x in enumerate((-1.66, 0.53)):
+        # Keybanks incline toward the operator and sit below the main sightline.
+        center = V(x, y + 0.91, -2.81)
+        pitch = 0.52
+        atc_housing(b, center, [1.37, 0.20, 0.41], 'CabSill', 0.025, pitch)
+        def panel(dx, dz, height=0.102):
+            return add(center, V(dx, height * math.cos(pitch) - dz * math.sin(pitch),
+                                 height * math.sin(pitch) + dz * math.cos(pitch)))
+        atc_print(b, [panel(-0.58, 0.16), panel(0.25, 0.16), panel(0.25, -0.16),
+                      panel(-0.58, -0.16)], tile, [0, 1, 0.5])
+        for j, dx in enumerate((0.35, 0.47, 0.59)):
+            p = panel(dx, -0.035)
+            b.cyl(p, panel(dx, -0.035, 0.132), 0.031, 8, 'conc', mat='Dark')
+            b.cyl(panel(dx, -0.125), panel(dx, -0.125, 0.113), 0.009, 6,
+                  'conc', mat='Red' if j == 0 else 'Steel')
+        mic_base = V(x + 0.59, y + 0.806, -2.40)
+        mic_bend = V(x + 0.57, y + 1.04, -2.45)
+        mic_tip = V(x + 0.50, y + 1.15, -2.35)
+        b.cyl(mic_base, add(mic_base, V(0, 0.018, 0)), 0.047, 8, 'conc', mat='Dark')
+        b.cyl(mic_base, mic_bend, 0.012, 6, 'conc', mat='Rubber')
+        b.cyl(mic_bend, mic_tip, 0.012, 6, 'conc', mat='Rubber')
+        b.cyl(mic_tip, add(mic_tip, V(-0.034, 0.015, 0.049)), 0.029, 10, 'conc', mat='Dark')
+        seat_x = x + 0.06
+        atc_housing(b, V(seat_x, y + 0.48, -1.47), (0.48, 0.075, 0.44), 'Rubber', 0.025)
+        b.rbox([seat_x, y + 0.745, -1.23], [0.42, 0.45, 0.065], 'Rubber', pitch=-0.1)
+        b.cyl(V(seat_x, y + 0.42, -1.48), V(seat_x, y + 0.77, -1.215), 0.019, 8, 'conc', mat='Steel')
+        b.cyl(V(seat_x, y + 0.10, -1.47), V(seat_x, y + 0.445, -1.47), 0.034, 10, 'conc', mat='Steel')
+        for j in range(5):
+            a = j * math.tau / 5
+            foot = V(seat_x + 0.23 * math.cos(a), y + 0.06, -1.47 + 0.23 * math.sin(a))
+            b.cyl(V(seat_x, y + 0.12, -1.47), foot, 0.017, 6, 'conc', mat='Steel')
+            b.box([foot[0], y + 0.036, foot[2]], [0.043, 0.066, 0.035], 'conc', mat='Rubber')
+    atc_phone(b, V(-0.57, y + 0.806, -2.65))
+    b.box([-2.925, y + 0.77, -0.01], [0.43, 0.085, 3.22], 'conc', mat='CabSill')
+    for z in (-1.50, 1.49):
+        b.box([-2.925, y + 0.37, z], [0.39, 0.74, 0.095], 'conc', mat='CabSill')
+    b.box([-2.706, y + 0.77, -0.01], [0.025, 0.07, 3.22], 'conc', mat='Rubber')
+    b.box([-2.97, y + 0.82, 1.12], [0.32, 0.025, 0.37], 'conc', mat='PaperB')
+    atc_print(b, [V(-2.825, y + 0.836, 1.29), V(-2.825, y + 0.836, 0.95),
+                  V(-3.11, y + 0.836, 0.95), V(-3.11, y + 0.836, 1.29)], 2, [0, 1, 0])
+    atc_print(b, [V(-2.82, y + 0.815, -0.47), V(-2.82, y + 0.815, -1.12),
+                  V(-3.11, y + 0.815, -1.12), V(-3.11, y + 0.815, -0.47)], 3, [0, 1, 0])
+    # Emergency hotline on the solid wall below the glazing by the entrance.
+    b.box([2.75, y + 0.635, 3.105], [0.26, 0.34, 0.053], 'conc', mat='Wood')
+    atc_phone(b, V(2.75, y + 0.65, 3.079), wall=True)
+    for x in (1.37, 1.49):
+        b.cyl(V(x, y + 0.859, -2.73), V(x, y + 0.859, -2.56), 0.037, 10, 'conc', mat='Rubber')
+        b.cyl(V(x, y + 0.859, -2.77), V(x, y + 0.859, -2.715), 0.045, 10, 'conc', mat='Dark')
+        b.cyl(V(x, y + 0.859, -2.771), V(x, y + 0.859, -2.765), 0.03, 10, 'conc', mat='Glass')
+    b.box([1.43, y + 0.856, -2.62], [0.09, 0.038, 0.075], 'conc', mat='Dark')
+    # Supplemental equipment sits on the wall or on a bracket, below eye level.
+    b.cyl(V(-1.6, y + 0.55, 3.138), V(-1.6, y + 0.55, 3.078), 0.155, 16, 'conc', mat='Steel')
+    b.cyl(V(-1.6, y + 0.55, 3.078), V(-1.6, y + 0.55, 3.072), 0.129, 16, 'conc', mat='Paper')
+    b.rbox([-1.58, y + 0.573, 3.065], [0.012, 0.084, 0.007], 'Dark', roll=-0.57)
+    b.box([-0.96, y + 0.56, 3.08], [0.23, 0.07, 0.14], 'conc', mat='Steel')
+    b.cyl(V(-0.96, y + 0.77, 2.91), V(-0.96, y + 0.77, 3.06), 0.086, 12, 'conc', mat='Dark')
+    b.cyl(V(-0.96, y + 0.77, 2.89), V(-0.96, y + 0.77, 2.913), 0.102, 12, 'conc', mat='Steel')
+    b.cyl(V(-0.96, y + 0.77, 2.889), V(-0.96, y + 0.77, 2.895), 0.077, 12, 'conc', mat='Glass')
+    b.rbox([-0.96, y + 0.665, 3.02], [0.052, 0.19, 0.06], 'Rubber', pitch=-0.26)
+    # Pre-existing locker retains its interaction and stock ID.
+    b.furn(V(2.4, y, -2.72), [0.6, 1.5, 0.52], 'Olive', solid=False)
+    for dx in (-0.145, 0.145):
+        b.box([2.4 + dx, y + 0.78, -2.451], [0.275, 1.42, 0.023], 'conc', mat='CabSill')
+        b.box([2.4 + dx + 0.065, y + 0.92, -2.43], [0.021, 0.105, 0.021], 'conc', mat='Steel')
+        for n in range(4):
+            b.box([2.4 + dx, y + 1.31 + n * 0.025, -2.437], [0.135, 0.008, 0.005], 'conc', mat='Dark')
+    for rect, h in (([-2.485, -3.075, 4.13, 0.93], 1.12),
+                    ([-3.14, -1.62, 0.42, 3.22], 0.82), ([2.1, -2.98, 0.6, 0.56], 1.5)):
+        blockers.append({'rect': rect, 'y0': y, 'y1': y + h})
+
+
 def atc():
     """W19d: enterable control tower. A steel switchback stair on the +x face (4 flights, 30 deg) climbs to the
     catwalk at 9.2 m; the cab door is on the +x face beside the stair head. The cab is glazed all round (CabGlass:
@@ -540,7 +694,10 @@ def atc():
     b.box([0, -0.2, 0], [S + 0.2, 0.6, S + 0.2], 'conc', top=False)
     b.drift(S / 2 + 0.1, S / 2 + 0.1, h=0.6, out=1.5, seed=7.0, clear=((S / 2 + 1.5, 0.0, 2.2),))
     b.box([0, Hb + 0.1, 0], [2 * CW, 0.2, 2 * CW], 'conc', bottom=True)    # cab floor slab + catwalk
-    b.box([0, y0 + 0.45, 0], [C, 0.9, C], 'olive', top=False)              # cab sill
+    # Keep the exterior sill clear of the same doorway as the inner face and glass.
+    b.box([0, y0 + 0.45, 0], [C, 0.9, C], 'olive', top=False, sides=(True, True, False, True))
+    for za, zb in ((-cg, 1.5), (2.5, cg)):
+        b.box([cg - 0.03, y0 + 0.45, (za + zb) / 2], [0.06, 0.9, zb - za], 'olive', top=False, sides=(False, False, True, False))
     # sill seen from inside, with the door cut on +x (z 1.5..2.5)
     for n, a0, a1 in ((BK, V(-cg + 0.06, 0, -cg + 0.06), V(cg - 0.06, 0, -cg + 0.06)), (F, V(cg - 0.06, 0, cg - 0.06), V(-cg + 0.06, 0, cg - 0.06)),
                       (LX, V(-cg + 0.06, 0, cg - 0.06), V(-cg + 0.06, 0, -cg + 0.06))):
@@ -548,7 +705,8 @@ def atc():
         b.face('CabSill', [add(a0, [0, FT, 0]), add(a1, [0, FT, 0]), add(a1, [0, FT + 0.9, 0]), add(a0, [0, FT + 0.9, 0])], None, inn)
     for za, zb in ((-cg + 0.06, 1.5), (2.5, cg - 0.06)):
         b.face('CabSill', [V(cg - 0.06, FT, za), V(cg - 0.06, FT, zb), V(cg - 0.06, FT + 0.9, zb), V(cg - 0.06, FT + 0.9, za)], None, LX)
-    b.box([cg - 0.03, y0 + 0.92, 0], [0.12, 0.04, C], 'conc', mat='Floor')   # sill board
+    for za, zb in ((-cg, 1.5), (2.5, cg)):
+        b.box([cg - 0.03, y0 + 0.92, (za + zb) / 2], [0.12, 0.04, zb - za], 'conc', mat='Floor')
     for n, p in [(F, lambda t: V(t, 0, cg)), (BK, lambda t: V(-t, 0, -cg)), (RX, lambda t: V(cg, 0, -t)), (LX, lambda t: V(-cg, 0, t))]:
         a0 = p(-cg); a1 = p(cg)
         if n == RX:   # leave the door bay open (z 1.5..2.5 on +x)
@@ -561,7 +719,8 @@ def atc():
             t = -cg + C * k / 4; m = p(t); b.box(add(m, [0, y0 + 0.9 + (Hc - 0.9) / 2, 0]), [0.12, Hc - 0.9, 0.12], 'olive', top=False)
     b.box([cg, y0 + 1.05, 2.0], [0.1, 2.1, 1.0], 'olive', top=False) if False else None
     for zz in (1.45, 2.55): b.box([cg, y0 + 1.1, zz], [0.12, 2.2, 0.1], 'olive', top=False)     # door jambs
-    b.box([cg + 0.45, y0 + 1.05, 2.9], [0.9, 2.05, 0.05], 'olive')                              # door leaf, swung out against the glass
+    b.box([cg, y0 + 2.2, 2.0], [0.14, 0.1, 1.2], 'olive')  # door head
+    b.box([cg, y0 + 0.015, 2.0], [0.2, 0.03, 1.0], 'galv')  # low metal threshold
     b.box([0, y0 + Hc + 0.15, 0], [C + 0.9, 0.3, C + 0.9], 'olive', bottom=True)               # roof slab with overhang (underside seen from the cab)
     b.face('CabCeil', [V(-cg, y0 + Hc - 0.001, cg), V(cg, y0 + Hc - 0.001, cg), V(cg, y0 + Hc - 0.001, -cg), V(-cg, y0 + Hc - 0.001, -cg)], None, [0, -1, 0])
     # a real cab ceiling is dark (no reflections in the glass): charcoal acoustic tiles on a T-bar grid, two dead fluorescents
@@ -578,10 +737,19 @@ def atc():
     for s_ in (-1, 1):
         b.box([0, RH, s_ * rr], [2 * CW, 0.06, 0.06], 'olive', top=False)
     b.box([-rr, RH, 0], [0.06, 0.06, 2 * CW], 'olive', top=False)
-    b.box([rr, RH, -0.65], [0.06, 0.06, CW + 2.0 - 0.7], 'olive', top=False)
+    b.box([rr, RH, -1.15], [0.06, 0.06, 6.2], 'olive', top=False)
     b.box([rr, RH, 3.65], [0.06, 0.06, 1.3], 'olive', top=False)
-    for t in (-1, 0, 1):
-        for s_ in (-1, 1): b.box([t * rr, FT + 0.52, s_ * rr], [0.06, 1.05, 0.06], 'olive', top=False); b.box([s_ * rr, FT + 0.52, t * rr], [0.06, 1.05, 0.06], 'olive', top=False)
+    # Intermediate rails and regularly spaced uprights make the guard continuous.
+    for s_ in (-1, 1):
+        b.box([0, FT + 0.53, s_ * rr], [2 * CW, 0.045, 0.045], 'olive')
+    b.box([-rr, FT + 0.53, 0], [0.045, 0.045, 2 * CW], 'olive')
+    for zc, length in ((-1.15, 6.2), (3.65, 1.3)):
+        b.box([rr, FT + 0.53, zc], [0.045, 0.045, length], 'olive')
+    for t in (-rr, -2.84, -1.42, 0, 1.42, 2.84, rr):
+        for s_ in (-1, 1):
+            b.box([t, FT + 0.52, s_ * rr], [0.06, 1.05, 0.06], 'olive')
+            if s_ < 0 or t <= 1.42 or t >= 3.0:
+                b.box([s_ * rr, FT + 0.52, t], [0.06, 1.05, 0.06], 'olive')
     b.box([1.5, y0 + Hc + 2.3, 1.5], [0.12, 4.0, 0.12], 'galv', top=False)   # antenna mast
     b.box([-2.0, y0 + Hc + 0.9, -1.5], [0.08, 1.2, 0.08], 'galv', top=False)
     # ---- steel switchback stair on the +x face: lanes x 4.5..5.5 (A) and 5.6..6.6 (B), flights z -2..2
@@ -594,12 +762,20 @@ def atc():
             tt = (k + 0.5) / NS; zc = (Z1 - (Z1 - Z0) * tt) if down else (Z0 + (Z1 - Z0) * tt)
             h = ya + rise * (k + 1) / NS
             b.box([(lane[0] + lane[1]) / 2, h - 0.03, zc], [lane[1] - lane[0], 0.05, (Z1 - Z0) / NS + 0.02], 'galv', top_row='galv')   # grating tread
+            edge_z = zc + (Z1 - Z0) / NS * (0.43 if down else -0.43)
+            b.box([(lane[0] + lane[1]) / 2, h + 0.003, edge_z], [lane[1] - lane[0] - 0.05, 0.012, 0.035], 'conc', mat='Steel')
         for xs_ in lane:   # stringers
             za, zb = (Z1, Z0) if down else (Z0, Z1)
             b.cyl(V(xs_, ya - 0.05, za), V(xs_, yb - 0.05, zb), 0.05, 4, 'olive')
         xo = lane[1] if lane == LB else lane[0]
         za, zb = (Z1, Z0) if down else (Z0, Z1)
-        b.cyl(V(xo, ya + 0.95, za), V(xo, yb + 0.95, zb), 0.025, 4, 'olive')   # handrail
+        for rail_h in (0.52, 1.05):
+            b.cyl(V(xo, ya + rail_h, za), V(xo, yb + rail_h, zb), 0.026, 8, 'galv')
+        for k in range(5):
+            t = k / 4
+            z = za + (zb - za) * t
+            y = ya + (yb - ya) * t
+            b.cyl(V(xo, y - 0.06, z), V(xo, y + 1.05, z), 0.027, 8, 'galv')
         surfaces.append({'rect': [lane[0], Z0, lane[1] - lane[0], Z1 - Z0], 'y0': round(ya, 3), 'y1': round(yb, 3), 'axis': 'z', 'dir': -1 if down else 1, 'steps': NS})
         blockers.append({'rect': [xo - 0.05, Z0, 0.1, Z1 - Z0], 'y0': round(ya, 3), 'y1': round(yb + 1.0, 3)})
     blockers.append({'rect': [5.5, Z0, 0.1, Z1 - Z0], 'y0': 0.0, 'y1': round(FT + 1.0, 3)})   # between the lanes
@@ -611,6 +787,12 @@ def atc():
         ze = zl[0] if L_ % 2 == 1 else zl[1]
         b.box([(x0_ + LB[1]) / 2, yl + 0.95, ze], [LB[1] - x0_, 0.05, 0.05], 'olive', top=False)
         b.box([LB[1], yl + 0.95, (zl[0] + zl[1]) / 2], [0.05, 0.05, 1.0], 'olive', top=False)
+        b.box([(x0_ + LB[1]) / 2, yl + 0.49, ze], [LB[1] - x0_, 0.045, 0.045], 'galv')
+        b.box([LB[1], yl + 0.49, (zl[0] + zl[1]) / 2], [0.045, 0.045, 1.0], 'galv')
+        for xx in (x0_, (x0_ + LB[1]) / 2, LB[1]):
+            b.cyl(V(xx, yl, ze), V(xx, yl + 0.95, ze), 0.027, 8, 'galv')
+        b.box([(x0_ + LB[1]) / 2, yl - 0.12, ze], [LB[1] - x0_, 0.16, 0.12], 'olive')
+        b.box([LB[1], yl - 0.12, (zl[0] + zl[1]) / 2], [0.12, 0.16, 1.0], 'olive')
         blockers.append({'rect': [x0_, ze - 0.05, LB[1] - x0_, 0.1], 'y0': round(yl - 0.3, 3), 'y1': round(yl + 1.0, 3)})
         blockers.append({'rect': [LB[1] - 0.05, zl[0], 0.1, 1.0], 'y0': round(yl - 0.3, 3), 'y1': round(yl + 1.0, 3)})
         if L_ < NF: blockers.append({'rect': [LA[0] - 0.05, zl[0], 0.1, 1.0], 'y0': round(yl - 0.3, 3), 'y1': round(yl + 1.0, 3)})
@@ -626,18 +808,7 @@ def atc():
                  {'rect': [-cg - 0.06, -cg - 0.06, C + 0.12, 0.12], 'y0': FT - 0.3, 'y1': FT + Hc}, {'rect': [-cg - 0.06, cg - 0.06, C + 0.12, 0.12], 'y0': FT - 0.3, 'y1': FT + Hc},
                  {'rect': [-cg - 0.06, -cg, 0.12, C], 'y0': FT - 0.3, 'y1': FT + Hc},
                  {'rect': [cg - 0.06, -cg, 0.12, 1.5 + cg], 'y0': FT - 0.3, 'y1': FT + Hc}, {'rect': [cg - 0.06, 2.5, 0.12, cg - 2.5], 'y0': FT - 0.3, 'y1': FT + Hc}]
-    # ---- cab dressing: L-shaped console under the -z and -x windows, radios, binoculars, wind dial, log, locker
-    b.desk(V(-0.4, FT, -cg + 0.5), [4.6, 0.82, 0.75], 'Olive', top='Floor', panel=True)
-    b.desk(V(-cg + 0.5, FT, 0.6), [0.75, 0.82, 3.2], 'Olive', top='Floor', panel=False)
-    for x, sz in ((-2.0, (0.7, 0.4, 0.45)), (-1.1, (0.8, 0.5, 0.45)), (0.2, (0.6, 0.3, 0.4))):
-        b.box([x, FT + 0.82 + sz[1] / 2, -cg + 0.42], list(sz), 'conc', mat='Olive')
-        b.face('Dark', [V(x - sz[0] * 0.42, FT + 0.86, -cg + 0.42 + sz[2] / 2 + 0.003), V(x + sz[0] * 0.42, FT + 0.86, -cg + 0.42 + sz[2] / 2 + 0.003), V(x + sz[0] * 0.42, FT + 0.8 + sz[1] * 0.9, -cg + 0.42 + sz[2] / 2 + 0.003), V(x - sz[0] * 0.42, FT + 0.8 + sz[1] * 0.9, -cg + 0.42 + sz[2] / 2 + 0.003)], None, F)
-    for dz in (-0.06, 0.06): b.cyl(V(1.2, FT + 0.88, -cg + 0.6 + dz), V(1.38, FT + 0.88, -cg + 0.6 + dz), 0.045, 6, 'conc', mat='Dark')   # binoculars
-    b.box([-cg + 0.5, FT + 0.835, 1.2], [0.3, 0.025, 0.4], 'conc', mat='Paper')                                                  # the traffic log
-    b.cyl(V(-1.6, FT + 0.55, cg - 0.07), V(-1.6, FT + 0.55, cg - 0.13), 0.17, 12, 'conc', mat='Radome')                           # wind dial on the sill (a disc above it floated in the glass)
-    b.box([-1.6, FT + 0.55, cg - 0.135], [0.02, 0.15, 0.005], 'conc', mat='Dark')                                                   # its needle
-    b.furn(V(2.4, FT, -cg + 0.45), [0.6, 1.5, 0.5], 'Olive')                                                                     # locker
-    b.chair(V(-0.8, FT, -cg + 1.2), 0.3); b.chair(V(-cg + 1.3, FT, 1.0), 1.4, fallen=True)
+    atc_cab_furniture(b, FT, blockers)
     import random as _r
     rr_ = _r.Random(23)
     for k in range(7):
@@ -651,9 +822,9 @@ def atc():
         for n, c in [(F, V(0, y, S / 2)), (LX, V(-S / 2, y, 0)), (BK, V(0, y, -S / 2))]: b.decal(c, n, 1.0, 1.0, 'window')
     b.meta = {'tower': True, 'floor_top': round(FT, 3), 'cab': [-cg, -cg, C, C], 'cab_ceiling': round(FT + Hc, 3), 'base': [-S / 2 - 0.1, -S / 2 - 0.1, S + 0.2, S + 0.2],
               'surfaces': surfaces, 'blockers': blockers,
-              'loot': [{'id': 'atc_console', 'name': 'Search the console', 'pos': [-1.1, FT + 1.0, -cg + 0.6]},
-                       {'id': 'atc_locker', 'name': 'Open the locker', 'pos': [2.4, FT + 1.2, -cg + 0.7]}],
-              'reads': [{'id': 'traffic_log', 'name': 'Read the traffic log', 'pos': [-cg + 0.5, FT + 0.9, 1.2]}]}
+              'loot': [{'id': 'atc_console', 'name': 'Search the console', 'pos': [-1.66, FT + 0.9, -2.20]},
+                       {'id': 'atc_locker', 'name': 'Open the locker', 'pos': [2.4, FT + 1.0, -2.40]}],
+              'reads': [{'id': 'traffic_log', 'name': 'Read the traffic log', 'pos': [-2.84, FT + 0.86, 1.12]}]}
     return b
 def hq():
     """Enterable HQ / ops building. Floor 0.35 m up on its foundation, ceiling 3.1 m.
@@ -1465,16 +1636,56 @@ def fuel():
     b = Bld('fuel')   # local frame: x along s (22 m), z along d (24 m) about the fuel pad centre
     for i in range(3):
         x = -6.0 + 6.0 * i
-        b.cyl(V(x, 2.0, -7.0), V(x, 2.0, 7.0), 1.6, 14, 'olive')
-        for z in (-5.0, 0.0, 5.0): b.box([x, 0.25, z], [3.0, 0.5, 0.5], 'conc')
-        b.cyl(V(x, 3.6, 3.5), V(x, 3.95, 3.5), 0.35, 8, 'galv')   # manway
-        b.box([x, 1.0, 7.3], [0.9, 1.2, 0.3], 'galv')   # end valve box
-    b.box([0, 3.75, -4.0], [13.0, 0.08, 0.9], 'galv'); b.box([0, 4.25, -4.42], [13.0, 0.05, 0.05], 'galv')   # catwalk
-    for x in (-6.6, 0, 6.6): b.box([x, 2.0, -4.0], [0.08, 4.0, 0.08], 'galv', top=False)
-    for (cx, cz, sx, sz) in [(0, -11.5, 22.0, 0.8), (0, 11.5, 22.0, 0.8), (-10.6, 0, 0.8, 22.2), (10.6, 0, 0.8, 22.2)]:
-        if cz == 11.5: b.box([-6.0, 0.45, cz], [10.0, 0.9, sz], 'conc'); b.box([7.0, 0.45, cz], [8.0, 0.9, sz], 'conc')   # berm wall with a hose gap
-        else: b.box([cx, 0.45, cz], [sx, 0.9, sz], 'conc')
-    b.box([4.0, 1.1, 10.6], [1.4, 2.2, 1.0], 'olive')   # dispenser
+        # Painted cylindrical shell, end rims, weld bands and bolted inspection hatch.
+        b.cyl(V(x, 2.0, -6.85), V(x, 2.0, 6.85), 1.6, 32, 'olive', mat='Olive')
+        for xa, ya, xb, yb in ((-0.45, 3.54, 0.0, 3.61), (0.0, 3.61, 0.45, 3.54)):
+            b.face('Snow', [V(x + xa, ya, -6.5), V(x + xb, yb, -6.5), V(x + xb, yb, 6.5), V(x + xa, ya, 6.5)], None, [0, 1, 0])
+        for z in (-6.88, 6.88):
+            b.cyl(V(x, 2.0, z - 0.045), V(x, 2.0, z + 0.045), 1.61, 32, 'galv', mat='Steel')
+        for z in (-3.5, 0.0, 3.5):
+            b.cyl(V(x, 2.0, z - 0.025), V(x, 2.0, z + 0.025), 1.605, 32, 'olive', mat='Olive')
+        for z in (-5.0, 5.0):
+            b.box([x, 0.19, z], [3.25, 0.38, 0.85], 'conc')
+            b.box([x, 0.43, z], [2.55, 0.15, 0.55], 'galv', mat='Steel')
+        b.cyl(V(x, 3.55, 3.5), V(x, 3.88, 3.5), 0.31, 16, 'galv', mat='Steel')
+        b.cyl(V(x, 3.88, 3.5), V(x, 3.94, 3.5), 0.4, 16, 'galv', mat='Steel')
+        b.cyl(V(x, 2.0, 6.92), V(x, 2.0, 7.12), 0.28, 12, 'galv', mat='Steel')
+        b.cyl(V(x, 2.0, 7.12), V(x, 1.10, 7.12), 0.10, 10, 'galv', mat='Steel')
+        b.cyl(V(x - 0.2, 1.32, 7.12), V(x + 0.2, 1.32, 7.12), 0.035, 8, 'conc', mat='Red')
+    # A guarded service bridge linking the top hatches.
+    b.box([0, 3.75, -4.0], [13.0, 0.12, 0.9], 'galv')
+    for z in (-4.42, -3.58):
+        for h in (4.25, 4.8): b.box([0, h, z], [13.0, 0.05, 0.05], 'galv')
+        for x in (-6.45, -4.3, -2.15, 0, 2.15, 4.3, 6.45):
+            b.box([x, 4.27, z], [0.05, 1.05, 0.05], 'galv')
+    for x in (-6.45, 0, 6.45): b.box([x, 1.85, -4.0], [0.12, 3.7, 0.12], 'galv')
+    b.box([7.15, 3.75, -4.0], [1.3, 0.12, 0.9], 'galv')
+    for z in (-4.4, -3.6):
+        b.cyl(V(7.8, 0.1, z), V(7.8, 4.75, z), 0.035, 8, 'galv', mat='Steel')
+    for k in range(12):
+        y = 0.30 + k * 0.30
+        b.cyl(V(7.8, y, -4.4), V(7.8, y, -3.6), 0.022, 8, 'galv', mat='Steel')
+    # Individual concrete containment blocks, with an access opening at the front.
+    for z in (-11.5, 11.5):
+        for x in range(-10, 11, 2):
+            if z > 0 and x == 0: continue
+            b.box([x, 0.45, z], [1.97, 0.9, 0.8], 'conc')
+    for x in (-10.6, 10.6):
+        for z in range(-10, 11, 2):
+            b.box([x, 0.45, z], [0.8, 0.9, 1.97], 'conc')
+    # Pump cabinet, recessed face and protective bollards.
+    b.box([4.0, 1.1, 10.6], [1.2, 2.2, 0.8], 'conc', mat='Olive')
+    b.box([4.0, 1.52, 11.015], [0.78, 0.65, 0.025], 'conc', mat='Dark')
+    b.box([4.0, 0.76, 11.03], [0.72, 0.45, 0.03], 'galv', mat='Steel')
+    for x in (3.0, 5.0):
+        b.cyl(V(x, 0, 11.0), V(x, 1.05, 11.0), 0.10, 10, 'conc', mat='Yellow')
+    b.props.extend([
+        [-5.5, -11.5, 5.5, 0.4, 0.9], [5.5, -11.5, 5.5, 0.4, 0.9],
+        [-6.0, 11.5, 5.0, 0.4, 0.9], [6.0, 11.5, 5.0, 0.4, 0.9],
+        [-10.6, -5.5, 0.4, 5.5, 0.9], [-10.6, 5.5, 0.4, 5.5, 0.9],
+        [10.6, -5.5, 0.4, 5.5, 0.9], [10.6, 5.5, 0.4, 5.5, 0.9],
+        [4.0, 10.6, 0.6, 0.4, 2.2],
+    ])
     return b
 def radar():
     b = Bld('radar'); T, top = 14.0, 4.4
@@ -1588,9 +1799,9 @@ def wreck():
     return b
 
 if __name__ == '__main__':
-    for fn, budget in [(hangar, 4500), (atc, 6000), (hq, 6000), (garage, 6000), (gen, 900), (lambda: barracks_room('bar1'), 6000), (lambda: barracks_nco('bar2'), 6000),
+    for fn, budget in [(hangar, 7800), (atc, 8200), (hq, 6000), (garage, 6000), (gen, 900), (lambda: barracks_room('bar1'), 6000), (lambda: barracks_nco('bar2'), 6000),
                        (mess, 6000), (lambda: tent_room('med1', True), 5200), (lambda: tent_room('med2', False), 5200),
-                       (lambda: shelter('med3', 8.0, 28.0, 3.2, 'x', sag=lambda z: 1.0 - 0.62 * math.exp(-((z + 6.0) / 4.5) ** 2)), 1100), (booth, 800), (fuel, 2400), (radar, 3200), (convoy, 2400), (grader, 1200), (wreck, 1200)]:
+                       (lambda: shelter('med3', 8.0, 28.0, 3.2, 'x', sag=lambda z: 1.0 - 0.62 * math.exp(-((z + 6.0) / 4.5) ** 2)), 1100), (booth, 800), (fuel, 6000), (radar, 3200), (convoy, 2400), (grader, 1200), (wreck, 1200)]:
         export(fn(), budget)
     receipt['_provenance'] = {'generator': 'tools/outpost/gen_outpost_buildings.py', 'blender': bpy.app.version_string, 'license': 'original project-authored',
                               'generator_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}

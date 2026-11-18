@@ -65,7 +65,8 @@ func open() -> void:
 	visible = true
 	MenuStyle.quiet_until_ms = Time.get_ticks_msec() + 150  # opening focus grab is not a hover
 	if _save_btn != null:
-		_save_btn.text = "SAVE GAME"
+		_save_btn.disabled = not SaveGame.admin_checkpoint.is_empty()
+		_save_btn.text = "SAVE DISABLED • TEST SESSION" if _save_btn.disabled else "SAVE GAME"
 	_box.visible = true
 	_options.visible = false
 	get_tree().paused = true

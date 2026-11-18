@@ -30,6 +30,7 @@ var blocks: Array = []   # OutpostBlock tiles
 var fence_tiles := 0
 var prop_tiles := 0
 var hq: OutpostHQ   # O4b: the enterable HQ (its own collider, not tiles)
+var hangar: OutpostHQ
 var tower: OutpostTower   # W19d: the enterable control tower (stair, catwalk, cab)
 var interiors: Array[OutpostHQ] = []   # every enterable building (HQ, hangar)
 var beacon: MeshInstance3D
@@ -484,6 +485,7 @@ func _build_hq(pos: Vector3, front: String, id := "hq") -> bool:
 	_prop_colliders(id, pos, front_yaw(front))   # the crates outside
 	interiors.append(bi)
 	if id == "hq": hq = bi
+	if id == "hangar": hangar = bi
 	return true
 
 
@@ -666,6 +668,21 @@ static func shared_material(slot: String) -> Material:
 		"Map":
 			m.albedo_texture = load(MODEL_DIR + "hq_map.png")
 			m.roughness = 0.95
+		"AtcPrint":
+			m.albedo_texture = load(MODEL_DIR + "atc_print.png")
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			m.roughness = 0.87
+		"HangarPrint":
+			m.albedo_texture = load(MODEL_DIR + "hangar_print.png")
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			m.roughness = 0.91
+		"HangarDeck":
+			m.albedo_texture = load(MODEL_DIR + "hangar_deck_alb.png")
+			m.normal_enabled = true
+			m.normal_texture = load(MODEL_DIR + "hangar_deck_nrm.png")
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			m.metallic = 0.32
+			m.roughness = 0.79
 		"Ice":
 			m.albedo_color = Color(0.56, 0.64, 0.70)
 			m.roughness = 0.05

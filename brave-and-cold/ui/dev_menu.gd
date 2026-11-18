@@ -1,8 +1,13 @@
 class_name DevMenu
 extends CanvasLayer
-## Developer menu (backtick key, enabled in Options) (left side). World keeps running while it is open.
-## Tab (while open) toggles mouse-look so you can fly around with the menu still on screen; F8 closes it.
-## Sections: weather, time of day, player cheats (god / noclip / stay warm...), teleports, creatures, items, render toggles, readout.
+## Developer workbench. The world stays live unless the corresponding override is enabled.
+
+const SCENARIOS := {
+	"Lookout battery recovery": "Arrive at the relay with a service kit. The replacement is installed, mains are down, and backup is at 0%. Use Verify backup transfer and watch the reserve recover in daylight.",
+	"Northwind boarding drill": "Go to the ramp with a Service 9 and ammunition. Targets are reset and the timer is ready to start.",
+	"Service 9 reload • bare muzzle": "Equip the Service 9 with an empty magazine, spare rounds and a bare muzzle. Close Admin and press R.",
+	"Service 9 reload • suppressed": "Equip the Service 9 with an empty magazine, spare rounds and its suppressor fitted. Close Admin and press R.",
+}
 
 var world: Node
 var player: Player
@@ -27,8 +32,35 @@ var _speed_lbl: Label
 var _dragging := false
 var _info_t := 0.0
 var _look := false
-var _wx_btns: Array[Button] = []
-var _item_opt: OptionButton
+var _header: Label
+var _footer: Label
+var _status: Label
+var _mouse_hint: PanelContainer
+var _world_columns: BoxContainer
+var _top_bar: BoxContainer
+var _weather_choice: OptionButton
+var _story_choice: OptionButton
+var _story_go: Button
+var _story_options: Array
+var _return_button: Button
+var _begin_button: Button
+var _restore_button: Button
+var _end_button: Button
+var _session_help: Label
+var _probe: Label
+var _render_mode: OptionButton
+var _aim_slider: HSlider
+var _sound_host: Control
+var _cleanup_dialog: ConfirmationDialog
+var _tabs := {}
+var _pages := {}
+var _checks := {}
+var _render_defaults := {}
+var _last_position := {}
+var _history: Array[String] = []
+var _clock_speed := 48.0
+var _frozen_actors := {}
+var _actor_scan_t := 0.0
 var spawner: ItemSpawner
 var zone_dbg: ZoneDebug
 
@@ -46,10 +78,15 @@ func setup(w: Node) -> void:
 	player = world.get("player")
 	clock = world.get("clock")
 	weather = world.get("weather")
+	_clock_speed = clock.time_scale
+	_render_defaults = {"shadows": world.sun.shadow_enabled, "fog": world.env.fog_enabled,
+		"hud": world.hud.visible, "trees": world.forest.visible}
 	_build()
 	var ua := OS.get_cmdline_user_args()
 	if "devtest=1" in ua or "devmenu=1" in ua:
 		Settings.dev_menu = true
+	if not SaveGame.admin_checkpoint.is_empty():
+		_record("Test checkpoint restored")
 	if "devtest=1" in ua:
 		_selftest()
 	if "choptest=1" in ua:
@@ -253,340 +290,689 @@ func _selftest() -> void:
 func open() -> void:
 	visible = true
 	_look = false
+	player.admin_cursor = true
+	_panel.show()
+	_mouse_hint.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_refresh_info()
 
 
 func close() -> void:
+	_release_focus()
 	visible = false
 	_look = false
+	player.admin_cursor = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _unhandled_input(e: InputEvent) -> void:
+func _release_focus() -> void:
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus != null and _panel.is_ancestor_of(focus):
+		focus.release_focus()
+
+
+func _input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo):
 		return
-	if e.keycode == KEY_QUOTELEFT:
-		if not Settings.dev_menu:
-			return
+	if e.keycode == KEY_QUOTELEFT and Settings.dev_menu:
 		var pm = world.get("pause_menu")
-		if pm != null and pm.visible:
+		if (pm != null and pm.visible) or player.ui_open:
 			return
-		if visible:
+		if visible: close()
+		else: open()
+		get_viewport().set_input_as_handled()
+	elif visible and e.keycode in [KEY_ESCAPE, KEY_F8, KEY_TAB]:
+		if e.keycode != KEY_TAB:
 			close()
 		else:
-			open()
-		get_viewport().set_input_as_handled()
-	elif e.keycode == KEY_TAB and visible:
-		_look = not _look
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if _look else Input.MOUSE_MODE_VISIBLE
+			_release_focus()
+			_look = not _look
+			player.admin_cursor = not _look
+			_panel.visible = not _look
+			_mouse_hint.visible = _look
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if _look else Input.MOUSE_MODE_VISIBLE
 		get_viewport().set_input_as_handled()
 
 
-# ---------------------------------------------------------------- build
 func _build() -> void:
-	_panel = UiKit.panel(10.0)
-	_panel.position = Vector2(10, 10)
-	_panel.custom_minimum_size = Vector2(372, 0)
+	_panel = PanelContainer.new()
+	_panel.theme = AdminUI.theme()
+	_panel.add_theme_stylebox_override("panel", AdminUI.surface(Color(0.055, 0.075, 0.086, 0.98), AdminUI.EDGE, 14))
 	add_child(_panel)
 	var outer := VBoxContainer.new()
-	outer.add_theme_constant_override("separation", 4)
+	outer.add_theme_constant_override("separation", 10)
 	_panel.add_child(outer)
-	outer.add_child(UiKit.label("DEV MENU   ` close   Tab mouse-look", 14, DZ.ACCENT))
+	_top_bar = BoxContainer.new()
+	_top_bar.add_theme_constant_override("separation", 12)
+	outer.add_child(_top_bar)
+	AdminUI.label(_top_bar, "ADMIN", 32)
+	var tabs := AdminUI.flow(_top_bar)
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var group := ButtonGroup.new()
+	for title in ["WORLD", "PLAYER", "ACTORS", "ITEMS", "DIAGNOSTICS"]:
+		var page := VBoxContainer.new()
+		page.add_theme_constant_override("separation", 10)
+		page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_pages[title] = page
+		var name_key := String(title)
+		var button := AdminUI.button(tabs, name_key, _show_tab.bind(name_key))
+		button.toggle_mode = true
+		button.button_group = group
+		button.set_pressed_no_signal(title == "WORLD")
+		_tabs[title] = button
+	_header = AdminUI.label(_top_bar, "", 20)
+	_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.custom_minimum_size = Vector2(350, 560)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.follow_focus = true
 	outer.add_child(_scroll)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 3)
-	box.custom_minimum_size = Vector2(340, 0)
-	_scroll.add_child(box)
-	get_viewport().size_changed.connect(_fit)
-	_fit()
-
-	_head(box, "READOUT")
-	_info = UiKit.label("", 13, DZ.TEXT)
-	box.add_child(_info)
-
-	_head(box, "WEATHER")
-	_wx_lbl = UiKit.label("", 13, DZ.DIM)
-	box.add_child(_wx_lbl)
-	var wrow := _flow(box)
-	for i in range(Weather.NAMES.size()):
-		var idx := i
-		var b := _btn(wrow, Weather.NAMES[i], func() -> void: _set_weather(idx))
-		_wx_btns.append(b)
-	var wrow2 := _flow(box)
-	_btn(wrow2, "Auto weather", func() -> void: weather.locked = false)
-	_check(wrow2, "Instant", instant_weather, func(v: bool) -> void: instant_weather = v)
-
-	_head(box, "TIME OF DAY")
-	_hour_lbl = UiKit.label("", 13, DZ.TEXT)
-	box.add_child(_hour_lbl)
-	_hour_slider = HSlider.new()
-	_hour_slider.min_value = 0.0
-	_hour_slider.max_value = 24.0
-	_hour_slider.step = 0.05
-	_hour_slider.focus_mode = Control.FOCUS_NONE
-	_hour_slider.custom_minimum_size = Vector2(320, 22)
-	_hour_slider.drag_started.connect(func() -> void: _dragging = true)
-	_hour_slider.drag_ended.connect(func(_c: bool) -> void: _dragging = false)
-	_hour_slider.value_changed.connect(func(v: float) -> void:
-		if _dragging:
-			_set_hour(v))
-	box.add_child(_hour_slider)
-	var trow := _flow(box)
-	for pr in [["Dawn", 6.0], ["Noon", 12.0], ["Dusk", 17.0], ["Night", 22.0], ["Midnight", 0.0]]:
-		var hv: float = pr[1]
-		_btn(trow, pr[0], func() -> void: _set_hour(hv))
-	var frow := _flow(box)
-	_check(frow, "Freeze time", false, func(v: bool) -> void:
-		freeze_time = v
-		_frozen_hour = clock.hour)
-	_speed_lbl = UiKit.label("", 13, DZ.DIM)
-	box.add_child(_speed_lbl)
-	var srow := _flow(box)
-	for sp in [["Real 1x", 1.0], ["Default", 48.0], ["x200", 200.0], ["x1000", 1000.0]]:
-		var sv: float = sp[1]
-		_btn(srow, sp[0], func() -> void: _set_speed(sv))
-
-	_head(box, "STORY (forward only, real systems)")
-	var strow := _flow(box)
-	for beat in _story_beats():
-		var bd: int = beat[1]; var bh: float = beat[2]
-		_btn(strow, beat[0], func() -> void: _story_jump(bd, bh))
-
-	_head(box, "PLAYER")
-	var prow := _flow(box)
-	_check(prow, "God mode", false, func(v: bool) -> void: player.god = v)
-	_check(prow, "No clip (fly)", false, func(v: bool) -> void: _set_noclip(v))
-	var prow2 := _flow(box)
-	_check(prow2, "Inf. stamina", false, func(v: bool) -> void: infinite_stamina = v)
-	_check(prow2, "Stay warm", false, func(v: bool) -> void: stay_warm = v)
-	_check(prow2, "Stay fed", false, func(v: bool) -> void: stay_fed = v)
-	var fly := HBoxContainer.new()
-	fly.add_child(UiKit.label("Fly speed", 13, DZ.DIM))
-	var fs := HSlider.new()
-	fs.min_value = 2.0
-	fs.max_value = 80.0
-	fs.step = 1.0
-	fs.value = player.noclip_speed
-	fs.focus_mode = Control.FOCUS_NONE
-	fs.custom_minimum_size = Vector2(200, 20)
-	fs.value_changed.connect(func(v: float) -> void: player.noclip_speed = v)
-	fly.add_child(fs)
-	box.add_child(fly)
-	box.add_child(UiKit.label("Fly: WASD + Space up, C/Ctrl down, Shift x4", 12, DZ.DIM))
-	var prow3 := _flow(box)
-	_btn(prow3, "Heal", func() -> void: _heal())
-	_btn(prow3, "Revive", func() -> void: _revive())
-	_btn(prow3, "Warm up", func() -> void: _warm())
-	_btn(prow3, "Eat/drink", func() -> void: _feed())
-
-	_head(box, "TELEPORT")
-	var trow2 := _flow(box)
-	_btn(trow2, "Cabin", func() -> void: _tp_cabin())
-	var huts: Array = world.get("huts")
-	for i in range(huts.size()):
-		var hi := i
-		_btn(trow2, "Hut %d" % (i + 1), func() -> void: _tp_hut(hi))
-	var trow3 := _flow(box)
-	_btn(trow3, "Road W", func() -> void: _tp_road(0.02))
-	_btn(trow3, "Road mid", func() -> void: _tp_road(0.5))
-	_btn(trow3, "Road E", func() -> void: _tp_road(0.97))
-	_btn(trow3, "Bridge", func() -> void: _tp_bridge())
-	_btn(trow3, "Drop to ground", func() -> void: _drop())
-
-	_head(box, "CREATURES")
-	var crow := _flow(box)
-	_check(crow, "Freeze AI", false, func(v: bool) -> void: _freeze_creatures(v))
-	_btn(crow, "Kill all hostile", func() -> void: _kill_hostile())
-	var crow2 := _flow(box)
-	_btn(crow2, "+Zombie", func() -> void: _spawn("zombie", 1))
-	_btn(crow2, "+Horde 6", func() -> void: _spawn("zombie", 6))
-	_btn(crow2, "+Wolf", func() -> void: _spawn("wolf", 1))
-	_btn(crow2, "+Bear", func() -> void: _spawn("bear", 1))
-
-	_head(box, "ITEMS")
-	box.add_child(UiKit.label("Full item list: spawner panel on the right", 12, DZ.DIM))
-	_check(box, "Show item spawner", true, func(v: bool) -> void: spawner.visible = v)
-	var irow := _flow(box)
-	_btn(irow, "Survival kit", func() -> void: _kit())
-	_btn(irow, "+10 wood", func() -> void: _give("wood", 10))
-	_btn(irow, "+30 ammo", func() -> void: _give("ammo", 30))
-	_btn(irow, "Service 9 test kit", func() -> void:
-		_give(RifleDB.PISTOL, 1)
-		_give("ammo_9mm", 30)
-		_give(RifleDB.PISTOL_MODERATOR, 1)
-		var iv: Inventory = world.get("inv")
-		if iv != null: iv.use(RifleDB.PISTOL))
-	_btn(irow, "+Matches", func() -> void: _give("matches", 6))
-	var irow2 := _flow(box)
-	_item_opt = OptionButton.new()
-	_item_opt.focus_mode = Control.FOCUS_NONE
-	_item_opt.add_theme_font_override("font", DZ.font())
-	_item_opt.add_theme_font_size_override("font_size", 13)
-	var ids: Array = Inventory.ITEMS.keys()
-	ids.sort()
-	for id in ids:
-		_item_opt.add_item(String(id))
-	irow2.add_child(_item_opt)
-	_btn(irow2, "Give +1", func() -> void: _give(_item_opt.get_item_text(_item_opt.selected), 1))
-	_btn(irow2, "+5", func() -> void: _give(_item_opt.get_item_text(_item_opt.selected), 5))
-	_btn(irow2, "Dull axe", func() -> void:
-		var iv: Inventory = world.get("inv")
-		if iv != null:
-			iv.wear("axe", 0.25))
-
-	_head(box, "AUDIO")
-	var arow := _flow(box)
-	_check(arow, "Show sound board", false, func(v: bool) -> void: sound_board.visible = v)
-
-	_head(box, "RENDER / DEBUG")
-	var rrow := _flow(box)
-	_check(rrow, "Show hit zones", false, func(v: bool) -> void: zone_dbg.visible = v)
-	_check(rrow, "Hide HUD", false, func(v: bool) -> void: world.get("hud").visible = not v)
-	_check(rrow, "Hide trees", false, func(v: bool) -> void: world.get("forest").visible = not v)
-	_check(rrow, "Shadows", true, func(v: bool) -> void: world.get("sun").shadow_enabled = v)
-	_check(rrow, "Fog", true, func(v: bool) -> void: world.get("env").fog_enabled = v)
-	_check(rrow, "Wireframe", false, func(v: bool) -> void:
-		get_viewport().debug_draw = Viewport.DEBUG_DRAW_WIREFRAME if v else Viewport.DEBUG_DRAW_DISABLED)
-	_check(rrow, "Unshaded", false, func(v: bool) -> void:
-		get_viewport().debug_draw = Viewport.DEBUG_DRAW_UNSHADED if v else Viewport.DEBUG_DRAW_DISABLED)
-	var drow := _flow(box)
-	_btn(drow, "Screenshot", func() -> void: _shot())
-	_btn(drow, "Copy coords", func() -> void: _copy_coords())
-	var tol := HBoxContainer.new()
-	tol.add_child(UiKit.label("Aim tolerance x", 13, DZ.DIM))
-	var ts := HSlider.new()
-	ts.min_value = 0.4
-	ts.max_value = 2.5
-	ts.step = 0.05
-	ts.value = 1.0
-	ts.focus_mode = Control.FOCUS_NONE
-	ts.custom_minimum_size = Vector2(170, 20)
-	var tl := UiKit.label("1.00", 13, DZ.TEXT)
-	ts.value_changed.connect(func(v: float) -> void:
-		world.set("aim_tol_scale", v)
-		tl.text = "%.2f" % v)
-	tol.add_child(ts)
-	tol.add_child(tl)
-	box.add_child(tol)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(body)
+	for page: Control in _pages.values():
+		body.add_child(page)
+	_build_world(_pages["WORLD"])
+	_build_player(_pages["PLAYER"])
+	_build_actors(_pages["ACTORS"])
 	spawner = ItemSpawner.new()
-	add_child(spawner)
-	spawner.setup(world, player)
-	sound_board = SoundBoard.new()
-	add_child(sound_board)
-	sound_board.position = Vector2(392, 10)
-	sound_board.setup(world)
-	sound_board.visible = false
+	_pages["ITEMS"].add_child(spawner)
+	spawner.setup(world, player, _kit, _pistol_kit, _revolver_kit)
+	spawner.spawned.connect(_record)
+	_build_diagnostics(_pages["DIAGNOSTICS"])
+	_status = AdminUI.label(outer, "Last action • —", 16)
+	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var bottom := HBoxContainer.new()
+	outer.add_child(bottom)
+	_footer = AdminUI.label(bottom, "", 16, AdminUI.DIM)
+	_footer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_footer.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	AdminUI.label(bottom, "` / Esc Close   •   Tab Mouse-look", 16, AdminUI.DIM)
+	_mouse_hint = PanelContainer.new()
+	_mouse_hint.theme = _panel.theme
+	_mouse_hint.add_theme_stylebox_override("panel", AdminUI.surface(AdminUI.PANEL, AdminUI.EDGE, 8))
+	_mouse_hint.position = Vector2(12, 12)
+	add_child(_mouse_hint)
+	AdminUI.label(_mouse_hint, "ADMIN MOUSE-LOOK  •  Tab controls  •  ` close", 16)
+	_mouse_hint.hide()
 	zone_dbg = ZoneDebug.new()
 	zone_dbg.player = player
 	zone_dbg.visible = false
 	world.add_child(zone_dbg)
+	get_viewport().size_changed.connect(_fit)
+	_fit()
+	_show_tab("WORLD")
+
+
+func _column(parent: Node) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 10)
+	parent.add_child(column)
+	return column
+
+
+func _build_world(page: Control) -> void:
+	_world_columns = BoxContainer.new()
+	_world_columns.add_theme_constant_override("separation", 12)
+	page.add_child(_world_columns)
+	var left := _column(_world_columns)
+	var right := _column(_world_columns)
+	var time := AdminUI.panel(left, "TIME & WEATHER")
+	AdminUI.note(time, "Time of day adjusts the clock face and lighting. Story advancement runs on the right.")
+	_hour_lbl = AdminUI.label(time, "")
+	_hour_slider = HSlider.new()
+	_hour_slider.max_value = 23.99
+	_hour_slider.step = 0.01
+	_hour_slider.custom_minimum_size.y = 26
+	_hour_slider.drag_started.connect(func() -> void: _dragging = true)
+	_hour_slider.drag_ended.connect(func(changed: bool) -> void:
+		_dragging = false
+		if changed: _record("Time of day • " + clock.time_string()))
+	_hour_slider.value_changed.connect(_set_hour)
+	time.add_child(_hour_slider)
+	var presets := AdminUI.flow(time)
+	for pair in [["Dawn", 6.0], ["Noon", 12.0], ["Dusk", 17.0], ["Night", 22.0], ["Midnight", 0.0]]:
+		var h := float(pair[1])
+		AdminUI.button(presets, pair[0], func() -> void:
+			_set_hour(h)
+			_record("Time of day • " + clock.time_string()))
+	_check(time, "Freeze clock and story", "clock", _toggle_clock)
+	_speed_lbl = AdminUI.note(time, "")
+	var speeds := AdminUI.flow(time)
+	for pair in [["1×", 1.0], ["Default", clock.base_time_scale], ["48×", 48.0], ["200×", 200.0], ["1000×", 1000.0]]:
+		AdminUI.button(speeds, pair[0], _set_speed.bind(float(pair[1])))
+	_wx_lbl = AdminUI.label(time, "")
+	_weather_choice = OptionButton.new()
+	for title in Weather.NAMES: _weather_choice.add_item(title)
+	time.add_child(_weather_choice)
+	_weather_choice.item_selected.connect(func(index: int) -> void:
+		_set_weather(index)
+		_record("Weather locked • " + String(Weather.NAMES[index])))
+	var mode := AdminUI.flow(time)
+	AdminUI.button(mode, "Automatic weather", func() -> void:
+		weather.locked = false
+		_record("Automatic weather"))
+	var instant := CheckButton.new()
+	instant.text = "Instant transition"
+	instant.button_pressed = instant_weather
+	mode.add_child(instant)
+	instant.toggled.connect(func(on: bool) -> void: instant_weather = on)
+	var story := AdminUI.panel(right, "STORY EVENTS")
+	AdminUI.note(story, "Forward only. Start one minute before the selected event so it can run live.")
+	_story_choice = OptionButton.new()
+	_story_options = _story_beats()
+	_story_choice.add_item("Choose an event")
+	for beat: Array in _story_options: _story_choice.add_item(beat[0])
+	story.add_child(_story_choice)
+	_story_go = AdminUI.button(story, "Advance to event", func() -> void:
+		var beat: Array = _story_options[_story_choice.selected - 1]
+		_story_jump(int(beat[1]), float(beat[2])), true)
+	_story_choice.item_selected.connect(func(_i: int) -> void: _refresh_story())
+	var travel := AdminUI.panel(right, "TELEPORT")
+	var key_places := AdminUI.flow(travel)
+	AdminUI.button(key_places, "Fire Lookout", _place_named.bind("Fire Lookout"))
+	AdminUI.button(key_places, "Camp Northwind", _place_named.bind("Camp Northwind"))
+	AdminUI.button(key_places, "North Ridge", _place_named.bind("North Ridge"))
+	var detailed := AdminUI.flow(travel)
+	var places := OptionButton.new()
+	for title in ["Cabin", "Road west", "Road middle", "Road east", "Bridge"]: places.add_item(title)
+	for i in (world.get("huts") as Array).size(): places.add_item("Hut %d" % (i + 1))
+	detailed.add_child(places)
+	AdminUI.button(detailed, "Teleport", func() -> void:
+		_remember_position()
+		match places.selected:
+			0: _tp_cabin()
+			1: _tp_road(.02)
+			2: _tp_road(.5)
+			3: _tp_road(.97)
+			4: _tp_bridge()
+			_: _tp_hut(places.selected - 5)
+		_record("Teleport • " + places.get_item_text(places.selected)))
+	var return_row := AdminUI.flow(travel)
+	_return_button = AdminUI.button(return_row, "Return to last position", _return_position)
+	AdminUI.button(return_row, "Drop to ground", func() -> void:
+		_drop()
+		_record("Dropped to ground"))
+
+
+func _build_player(page: Control) -> void:
+	var overrides := AdminUI.panel(page, "PLAYER OVERRIDES")
+	var row := AdminUI.flow(overrides)
+	_check(row, "God mode", "god", func(on: bool) -> void: player.god = on)
+	_check(row, "Noclip", "noclip", _set_noclip)
+	_check(row, "Infinite stamina", "stamina", func(on: bool) -> void: infinite_stamina = on)
+	_check(row, "Stay warm", "warm", func(on: bool) -> void: stay_warm = on)
+	_check(row, "Stay fed", "fed", func(on: bool) -> void: stay_fed = on)
+	_slider(overrides, "Fly speed (m/s)", 2, 80, 1, player.noclip_speed, func(v: float) -> void: player.noclip_speed = v)
+	AdminUI.note(overrides, "WASD fly • Space up • C or Ctrl down • Shift ×4")
+	var actions := AdminUI.panel(page, "CONDITION")
+	var buttons := AdminUI.flow(actions)
+	AdminUI.button(buttons, "Heal", _logged.bind("Heal", _heal))
+	AdminUI.button(buttons, "Revive", _logged.bind("Revive", _revive))
+	AdminUI.button(buttons, "Warm up", _logged.bind("Warm up", _warm))
+	AdminUI.button(buttons, "Eat and drink", _logged.bind("Eat and drink", _feed))
+	AdminUI.button(buttons, "Dull axe by 25%", _logged.bind("Dull axe", func() -> void:
+		var inv: Inventory = world.get("inv")
+		if inv != null: inv.wear("axe", .25)))
+
+
+func _build_actors(page: Control) -> void:
+	var box := AdminUI.panel(page, "CREATURES")
+	var toggles := AdminUI.flow(box)
+	_check(toggles, "Freeze AI", "actors", _freeze_creatures)
+	var row := AdminUI.flow(box)
+	for pair in [["Spawn infected", "zombie", 1], ["Spawn horde ×6", "zombie", 6],
+			["Spawn wolf", "wolf", 1], ["Spawn bear", "bear", 1]]:
+		AdminUI.button(row, pair[0], _spawn_logged.bind(String(pair[1]), int(pair[2])))
+	var cleanup := AdminUI.panel(page, "HOSTILE CLEANUP")
+	AdminUI.note(cleanup, "Affects active, living hostiles. Use a test session to restore killed actors.")
+	AdminUI.button(cleanup, "Kill all active hostiles…", _confirm_cleanup)
+	_cleanup_dialog = ConfirmationDialog.new()
+	_cleanup_dialog.title = "Kill active hostiles"
+	_cleanup_dialog.confirmed.connect(_kill_hostile)
+	add_child(_cleanup_dialog)
+
+
+func _build_diagnostics(page: Control) -> void:
+	var session := AdminUI.panel(page, "TEST SESSION")
+	_session_help = AdminUI.note(session, "")
+	var controls := AdminUI.flow(session)
+	_begin_button = AdminUI.button(controls, "Start test session", _begin_session, true)
+	_restore_button = AdminUI.button(controls, "Restore checkpoint", _restore_session.bind(false))
+	_end_button = AdminUI.button(controls, "Restore and end test", _restore_session.bind(true))
+	AdminUI.button(controls, "Reset temporary overrides", _reset_overrides)
+	var setups := AdminUI.panel(page, "REPRODUCIBLE SETUPS")
+	var scenarios := OptionButton.new()
+	for scenario: String in SCENARIOS: scenarios.add_item(scenario)
+	setups.add_child(scenarios)
+	var details := AdminUI.note(setups, SCENARIOS.values()[0])
+	scenarios.item_selected.connect(func(i: int) -> void: details.text = SCENARIOS.values()[i])
+	AdminUI.button(setups, "Prepare selected setup", func() -> void:
+		_prepare_setup(String(SCENARIOS.keys()[scenarios.selected])), true)
+	var inspect := AdminUI.panel(page, "READOUT & INSPECTION")
+	_info = AdminUI.note(inspect, "")
+	var tools := AdminUI.flow(inspect)
+	AdminUI.button(tools, "Inspect crosshair", _inspect)
+	AdminUI.button(tools, "Copy repro report", _copy_report)
+	AdminUI.button(tools, "Copy coordinates", _copy_coords)
+	AdminUI.button(tools, "Screenshot", _shot)
+	_probe = AdminUI.note(inspect, "")
+	var render := AdminUI.panel(page, "RENDER & INPUT")
+	var switches := AdminUI.flow(render)
+	_check(switches, "Hit zones", "hit", func(on: bool) -> void: zone_dbg.visible = on)
+	_check(switches, "Hide HUD", "hud", func(on: bool) -> void: world.hud.visible = not on)
+	_check(switches, "Hide trees", "trees", func(on: bool) -> void: world.forest.visible = not on)
+	_check(switches, "Shadows", "shadows", func(on: bool) -> void: world.sun.shadow_enabled = on, world.sun.shadow_enabled)
+	_check(switches, "Fog", "fog", func(on: bool) -> void: world.env.fog_enabled = on, world.env.fog_enabled)
+	var draw := OptionButton.new()
+	for value in ["Normal render", "Wireframe", "Unshaded"]: draw.add_item(value)
+	draw.item_selected.connect(func(i: int) -> void:
+		get_viewport().debug_draw = [Viewport.DEBUG_DRAW_DISABLED, Viewport.DEBUG_DRAW_WIREFRAME, Viewport.DEBUG_DRAW_UNSHADED][i]
+		_record(draw.get_item_text(i)))
+	_render_mode = draw
+	render.add_child(draw)
+	_aim_slider = _slider(render, "Aim tolerance ×", .4, 2.5, .05, 1.0,
+		func(v: float) -> void: world.set("aim_tol_scale", v))
+	var sound := AdminUI.panel(page, "AUDIO")
+	_sound_host = _column(sound)
+	AdminUI.button(sound, "Open sound board", _toggle_sound)
+
+
+func _slider(parent: Node, title: String, lo: float, hi: float, step: float, value: float, change: Callable) -> HSlider:
+	var label := AdminUI.note(parent, "%s %.2f" % [title, value])
+	var control := HSlider.new()
+	control.min_value = lo
+	control.max_value = hi
+	control.step = step
+	control.value = value
+	control.custom_minimum_size.y = 26
+	parent.add_child(control)
+	control.value_changed.connect(func(v: float) -> void:
+		change.call(v)
+		label.text = "%s %.2f" % [title, v])
+	return control
+
+
+func _check(parent: Node, title: String, id: String, change: Callable, checked := false) -> void:
+	var control := CheckButton.new()
+	control.text = title
+	control.button_pressed = checked
+	control.custom_minimum_size.y = 36
+	_checks[id] = control
+	control.toggled.connect(func(on: bool) -> void:
+		change.call(on)
+		_record(title + (" • On" if on else " • Off")))
+	parent.add_child(control)
+
+
+func _show_tab(title: String) -> void:
+	_release_focus()
+	for key: String in _pages:
+		(_pages[key] as Control).visible = key == title
+		(_tabs[key] as Button).set_pressed_no_signal(key == title)
+	_scroll.scroll_vertical = 0
+	_refresh_info()
 
 
 func _fit() -> void:
-	if _scroll == null:
-		return
-	var h := get_viewport().get_visible_rect().size.y - 90.0
-	_scroll.custom_minimum_size = Vector2(350, clampf(h, 200.0, 900.0))
+	var viewport_size := get_viewport().get_visible_rect().size
+	var window_width := get_window().size.x
+	var compact := window_width < 920
+	var inset := 12.0 if compact else 22.0
+	_top_bar.vertical = window_width < 700
+	_world_columns.vertical = compact
+	spawner.fit(viewport_size.x - inset * 2.0, compact)
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_panel.offset_left = inset
+	_panel.offset_top = inset
+	_panel.offset_right = -inset
+	_panel.offset_bottom = -inset
 
 
-func _head(parent: Node, text: String) -> void:
-	var l := UiKit.label(text, 14, DZ.ACCENT)
-	parent.add_child(l)
-	var r := ColorRect.new()
-	r.color = DZ.EDGE
-	r.custom_minimum_size = Vector2(0, 1)
-	parent.add_child(r)
-
-
-func _flow(parent: Node) -> HFlowContainer:
-	var f := HFlowContainer.new()
-	f.add_theme_constant_override("h_separation", 4)
-	f.add_theme_constant_override("v_separation", 4)
-	parent.add_child(f)
-	return f
-
-
-func _btn(parent: Node, text: String, cb: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_override("font", DZ.font())
-	b.add_theme_font_size_override("font_size", 13)
-	b.add_theme_color_override("font_color", DZ.TEXT)
-	b.add_theme_color_override("font_hover_color", DZ.ACCENT)
-	b.custom_minimum_size = Vector2(0, 26)
-	b.pressed.connect(cb)
-	parent.add_child(b)
-	return b
-
-
-func _check(parent: Node, text: String, on: bool, cb: Callable) -> CheckBox:
-	var c := CheckBox.new()
-	c.text = text
-	c.button_pressed = on
-	c.focus_mode = Control.FOCUS_NONE
-	c.add_theme_font_override("font", DZ.font())
-	c.add_theme_font_size_override("font_size", 13)
-	c.add_theme_color_override("font_color", DZ.TEXT)
-	c.toggled.connect(cb)
-	parent.add_child(c)
-	return c
-
-
-# ---------------------------------------------------------------- per frame
 func _process(delta: float) -> void:
 	if player == null:
 		return
-	# persistent cheats run even with the menu closed
-	if freeze_time:
-		clock.hour = _frozen_hour
+	if freeze_time: clock.hour = _frozen_hour
 	if infinite_stamina:
 		player.stamina = 100.0
 		player.exhausted = false
-	if stay_warm:
-		var body: BodyTemperature = world.get("body")
-		body.core = BodyTemperature.NORMAL
-		body.wetness = 0.0
-	if stay_fed:
-		var needs: Needs = world.get("needs")
-		needs.calories = Needs.MAX_CAL
-		needs.water = 100.0
-	if player.god and not player.dead:
-		player.health = 100.0
-	if visible and not Settings.dev_menu:
-		close()
-	if not visible:
+	if stay_warm: _warm()
+	if stay_fed: _feed()
+	if player.god and not player.dead: player.health = 100.0
+	if freeze_creatures:
+		_actor_scan_t -= delta
+		if _actor_scan_t <= 0.0:
+			_actor_scan_t = .20
+			_freeze_creatures(true)
+	if visible and not Settings.dev_menu: close()
+	if not visible or _look:
 		return
-	if not _dragging:
-		_hour_slider.set_value_no_signal(clock.hour)
-	_hour_lbl.text = "%s%s" % [clock.time_string(), "   FROZEN" if freeze_time else ""]
-	_speed_lbl.text = "Time scale: %.0fx" % clock.time_scale
 	_info_t -= delta
 	if _info_t <= 0.0:
-		_info_t = 0.2
+		_info_t = .2
 		_refresh_info()
 
 
 func _refresh_info() -> void:
+	if _header == null or _footer == null:
+		return
+	_header.text = "%s  •  %.0f °C" % [clock.time_string(), clock.ambient_c()]
+	if not _dragging: _hour_slider.set_value_no_signal(clock.hour)
+	_hour_lbl.text = "%s%s" % [clock.time_string(), "  •  Frozen" if freeze_time else ""]
+	_speed_lbl.text = "Clock speed  •  %.0f×" % clock.time_scale
+	_wx_lbl.text = "Weather  •  %s (%s)" % [weather.state_name(), "locked" if weather.locked else "automatic"]
+	if _weather_choice.selected != weather.state: _weather_choice.select(weather.state)
+	_refresh_story()
 	var body: BodyTemperature = world.get("body")
 	var needs: Needs = world.get("needs")
+	var inv: Inventory = world.get("inv")
+	_info.text = ("%d FPS  •  %s\nAir %.1f °C  •  Feels %.1f °C  •  Core %.1f °C  •  Wind %.1f m/s  •  Precipitation %.2f\n" +
+		"Health %.0f  •  Stamina %.0f  •  Water %.0f%%  •  Food %.0f kcal\nPack %.1f / %.0f kg  •  Axe %d%%  •  Active hostiles %d") % [
+		Engine.get_frames_per_second(), _coords(), clock.ambient_c(), body.feels_like, body.core, weather.wind, weather.precip,
+		player.health, player.stamina, needs.water, needs.calories, inv.total_weight() if inv != null else 0.0,
+		Inventory.WEIGHT_HARD, int(inv.condition("axe") * 100.0) if inv != null else 0, _live_hostiles().size()]
+	var active := not SaveGame.admin_checkpoint.is_empty()
+	_session_help.text = "Autosave and manual save suspended. Restore from the in-memory checkpoint." if active else "Create an in-memory checkpoint and suspend saves until the checkpoint is restored."
+	_begin_button.disabled = active
+	_restore_button.disabled = not active
+	_end_button.disabled = not active
+	_return_button.disabled = _last_position.is_empty()
+	var flags := _override_labels()
+	var sim := "GAME CLOCK FROZEN" if freeze_time else "SIMULATION LIVE"
+	_footer.text = "%s  •  %s%s" % [sim, "TEST SESSION / SAVES OFF" if active else "NORMAL SAVE",
+		"  •  " + ", ".join(flags) if not flags.is_empty() else ""]
+	_footer.tooltip_text = _footer.text
+
+
+func is_mouse_look() -> bool:
+	return _look
+
+
+func _record(message: String) -> void:
+	_status.text = "Last action  •  " + message
+	_status.tooltip_text = message
+	_history.append("%s — %s" % [clock.time_string(), message])
+	if _history.size() > 12: _history.pop_front()
+
+
+func _logged(message: String, action: Callable) -> void:
+	action.call()
+	_record(message)
+
+
+func _toggle_clock(on: bool) -> void:
+	if on == freeze_time:
+		return
+	if on:
+		_clock_speed = clock.time_scale
+		_frozen_hour = clock.hour
+	freeze_time = on
+	clock.time_scale = 0.0 if on else _clock_speed
+
+
+func _refresh_story() -> void:
+	var state: LookoutAssignment = world.get("opening_state")
+	var allowed := state != null and state.enabled
+	var upcoming := false
+	for i in _story_options.size():
+		var beat: Array = _story_options[i]
+		var available := allowed and state.calendar_s(beat[1], float(beat[2]) - 1.0 / 60.0) > clock.total_game_s + .5
+		_story_choice.set_item_disabled(i + 1, not available)
+		upcoming = upcoming or available
+	_story_choice.disabled = not upcoming
+	_story_go.disabled = _story_choice.selected <= 0 or _story_choice.is_item_disabled(_story_choice.selected)
+
+
+func _remember_position() -> void:
+	_last_position = {"position": player.position, "yaw": player.yaw, "pitch": player.pitch}
+
+
+func _return_position() -> void:
+	if _last_position.is_empty():
+		return
+	var last := _last_position
+	_remember_position()
+	player.position = last.position
+	player.yaw = last.yaw
+	player.pitch = last.pitch
+	player._ready_ground = true
+	player.reset_jump()
+	_record("Returned to last position")
+
+
+func _place_named(place: String) -> void:
+	var target: Node3D
+	var offset := Vector3(0, 0, 6)
+	match place:
+		"Fire Lookout":
+			if world.opening != null: target = world.opening.relay
+			offset = Vector3(0, 0, 2.5)
+		"Camp Northwind":
+			if world.outpost != null: target = world.outpost.hangar
+			offset = Vector3(1, 0, 18)
+		"North Ridge":
+			if not world.stores.is_empty(): target = world.stores[0]
+	if not is_instance_valid(target):
+		_record(place + " is unavailable in this world")
+		return
+	_remember_position()
+	var p := target.to_global(offset)
+	_tp(p.x, p.z, target.global_position)
+	_record("Teleport • " + place)
+
+
+func _coords() -> String:
 	var p := player.position
-	var hostile := get_tree().get_nodes_in_group("hostile").size()
-	var s := "FPS %d   pos %.0f, %.0f, %.0f\n" % [Engine.get_frames_per_second(), p.x, p.y, p.z]
-	s += "Air %.1f C  feels %.1f C  core %.1f C\n" % [clock.ambient_c(), body.feels_like, body.core]
-	s += "Weather %s  wind %.1f m/s  precip %.2f\n" % [weather.state_name(), weather.wind, weather.precip]
-	s += "Health %.0f  Cal %d  Water %d%%  Stamina %d\n" % [player.health, int(needs.calories), int(needs.water), int(player.stamina)]
-	var iv: Inventory = world.get("inv")
-	if iv != null:
-		s += "Weight %.1f / %d kg (max %d)  axe cond %d%%\n" % [iv.total_weight(), int(Inventory.WEIGHT_SOFT), int(Inventory.WEIGHT_HARD), int(iv.condition("axe") * 100.0)]
-	s += "Hostile alive %d   god %s  noclip %s" % [hostile, "ON" if player.god else "off", "ON" if player.noclip else "off"]
-	_info.text = s
-	_wx_lbl.text = "%s%s" % [weather.state_name(), "  (locked)" if weather.locked else "  (auto)"]
-	for i in range(_wx_btns.size()):
-		_wx_btns[i].add_theme_color_override("font_color", DZ.ACCENT if i == weather.state else DZ.TEXT)
+	return "Position (%.2f, %.2f, %.2f)  •  Yaw %.1f°  •  Pitch %.1f°" % [
+		p.x, p.y, p.z, rad_to_deg(player.yaw), rad_to_deg(player.pitch)]
+
+
+func _override_labels() -> PackedStringArray:
+	var result := PackedStringArray()
+	var states := {"Clock freeze": freeze_time, "God": player.god, "Noclip": player.noclip, "AI freeze": freeze_creatures,
+		"Infinite stamina": infinite_stamina, "Stay warm": stay_warm, "Stay fed": stay_fed, "Locked weather": weather.locked,
+		"Hidden trees": not world.forest.visible, "Hidden HUD": not world.hud.visible, "Hit zones": zone_dbg.visible,
+		"Shadows changed": world.sun.shadow_enabled != bool(_render_defaults.shadows),
+		"Fog changed": world.env.fog_enabled != bool(_render_defaults.fog)}
+	for label: String in states:
+		if states[label]: result.append(label)
+	if not freeze_time and not is_equal_approx(clock.time_scale, clock.base_time_scale):
+		result.append("Clock %.0f×" % clock.time_scale)
+	if get_viewport().debug_draw != Viewport.DEBUG_DRAW_DISABLED:
+		result.append(_render_mode.get_item_text(_render_mode.selected))
+	if not is_equal_approx(float(world.aim_tol_scale), 1.0): result.append("Aim tolerance %.2f×" % world.aim_tol_scale)
+	return result
+
+
+func _reset_overrides() -> void:
+	_toggle_clock(false)
+	clock.time_scale = clock.base_time_scale
+	_clock_speed = clock.base_time_scale
+	weather.locked = false
+	player.god = false
+	if player.noclip: _set_noclip(false)
+	infinite_stamina = false
+	stay_warm = false
+	stay_fed = false
+	_freeze_creatures(false)
+	zone_dbg.hide()
+	world.hud.visible = _render_defaults.hud
+	world.forest.visible = _render_defaults.trees
+	world.sun.shadow_enabled = _render_defaults.shadows
+	world.env.fog_enabled = _render_defaults.fog
+	get_viewport().debug_draw = Viewport.DEBUG_DRAW_DISABLED
+	_render_mode.select(0)
+	_aim_slider.value = 1.0
+	for id: String in _checks:
+		var enabled := bool(_render_defaults[id]) if id in ["shadows", "fog"] else false
+		(_checks[id] as CheckButton).set_pressed_no_signal(enabled)
+	_record("Temporary overrides reset")
+	_refresh_info()
+
+
+func _live_hostiles() -> Array[Node3D]:
+	var living: Array[Node3D] = []
+	for node in get_tree().get_nodes_in_group("hostile"):
+		if is_instance_valid(node) and node.has_method("hit") and not bool(node.call("is_dead")):
+			living.append(node as Node3D)
+	return living
+
+
+func _confirm_cleanup() -> void:
+	var count := _live_hostiles().size()
+	if count == 0:
+		_record("No active hostiles to remove")
+		return
+	_cleanup_dialog.dialog_text = "Kill %d active hostiles? This affects the live world." % count
+	_cleanup_dialog.popup_centered()
+
+
+func _spawn_logged(species: String, count: int) -> void:
+	_spawn(species, count)
+	if freeze_creatures: _freeze_creatures(true)
+
+
+func _inspect() -> void:
+	_probe.text = AdminProbe.inspect(world)
+	_record("Inspected crosshair")
+
+
+func _copy_report() -> void:
+	var version := String(ProjectSettings.get_setting("application/config/version", ""))
+	var engine := Engine.get_version_info()
+	var name_text := String(ProjectSettings.get_setting("application/config/name", "Brave and Cold"))
+	var flags := _override_labels()
+	var assignment: LookoutAssignment = world.get("opening_state")
+	var location := _coords()
+	var scene := world.scene_file_path if not world.scene_file_path.is_empty() else "GameWorld"
+	var session := "normal save" if SaveGame.admin_checkpoint.is_empty() else "test session"
+	var lines := PackedStringArray([name_text + (" • " + version if not version.is_empty() else " • unversioned build"),
+		"Godot %s • %s • %s" % [engine.get("string", ""), scene, session], location,
+		"%s • %.2f elapsed game hours • %s • %.1f °C" % [clock.time_string(), clock.total_game_s / 3600.0, weather.state_name(), clock.ambient_c()],
+		"Weather lock %s • Overcast %.2f • Precipitation %.2f" % [weather.locked, weather.overcast, weather.precip],
+		"Overrides: " + (", ".join(flags) if not flags.is_empty() else "none")])
+	if assignment != null and assignment.enabled:
+		lines.append("Lookout seed %d • Relay stage %d • Battery %.2f Wh" % [
+			assignment.seed_value, assignment.repair_stage, assignment.battery_wh])
+	if not _probe.text.is_empty(): lines.append("Last inspection:\n" + _probe.text)
+	lines.append("Recent admin actions:")
+	lines.append_array(_history)
+	DisplayServer.clipboard_set("\n".join(lines))
+	_record("Copied repro report")
+
+
+func _toggle_sound() -> void:
+	if sound_board == null:
+		sound_board = SoundBoard.new()
+		_sound_host.add_child(sound_board)
+		sound_board.setup(world, true)
+		sound_board.visibility_changed.connect(func() -> void:
+			if not sound_board.visible: _release_focus())
+		sound_board.show()
+	else:
+		sound_board.visible = not sound_board.visible
+
+
+func _begin_session() -> bool:
+	if not SaveGame.admin_checkpoint.is_empty():
+		return true
+	if world.inv == null or player.dead or player.airborne or player.noclip or not player._ready_ground or world._sl_on or not world._act.is_empty():
+		_record("Stand on a walkable surface and finish the current action before starting a test.")
+		return false
+	var snapshot: Dictionary = world._save_data()
+	snapshot["admin_ground_y"] = player.position.y - player.eye_h
+	SaveGame.admin_checkpoint = snapshot.duplicate(true)
+	_record("Test checkpoint created • Saves suspended")
+	_refresh_info()
+	return true
+
+
+func _restore_session(end_session: bool) -> void:
+	if SaveGame.admin_checkpoint.is_empty():
+		return
+	SaveGame.pending = SaveGame.admin_checkpoint.duplicate(true)
+	var result := get_tree().reload_current_scene()
+	if result != OK:
+		SaveGame.pending = {}
+		_record("Cannot reload the current scene • Checkpoint retained")
+		return
+	if end_session:
+		SaveGame.admin_checkpoint = {}
+
+
+func _prepare_setup(scenario: String) -> void:
+	var is_lookout := scenario == "Lookout battery recovery"
+	var is_hangar := scenario == "Northwind boarding drill"
+	if (is_lookout and world.opening == null) or (is_hangar and (world.outpost == null or world.outpost.hangar == null or world.outpost.hangar.boarding == null)):
+		_record("That setup is unavailable in this world")
+		return
+	if not _begin_session():
+		return
+	_reset_overrides()
+	var inv: Inventory = world.inv
+	if is_lookout:
+		var state: LookoutAssignment = world.opening_state
+		state.repair_stage = 2
+		state.parts_claimed = true
+		state.battery_wh = 0.0
+		state.recovery_lock = true
+		state.backup_on = true
+		state.grid_fail_s = minf(state.grid_fail_s, state.last_s)
+		state.solar.enabled = true
+		state.solar.fuse_ok = true
+		state.solar.cable_ok = true
+		state.solar.controller_ok = true
+		state.solar.clear_snow()
+		state.align_calendar(clock.day, 12.0, clock.total_game_s)
+		inv.add("service_kit", maxi(0, 1 - inv.count("service_kit")))
+		_set_hour(12.0)
+		weather.lock_state(Weather.S.CLEAR)
+		world.opening.update_presentation()
+		_place_named("Fire Lookout")
+	elif is_hangar:
+		var hangar: OutpostHQ = world.outpost.hangar
+		hangar.boarding.reset()
+		_ensure_pistol_ammo()
+		_remember_position()
+		var start := hangar.to_global(Vector3(4.1, 0, 11.1))
+		_tp(start.x, start.z, hangar.to_global(Vector3(4.1, 0, 5.0)))
+	else:
+		_ensure_pistol_ammo()
+		var mods := RifleDB.factory(RifleDB.PISTOL).duplicate(true)
+		if scenario.ends_with("suppressed"): mods["muzzle"] = RifleDB.PISTOL_MODERATOR
+		else: mods.erase("muzzle")
+		inv._apply_state(RifleDB.PISTOL, {"fit": mods, "loaded": 0})
+		world.set("_reload_t", 0.0)
+		world.viewmodel.equip_weapon(RifleDB.PISTOL)
+	_record("Prepared " + scenario)
+	world.call("_say", "Admin setup • " + scenario)
+
+
+func _ensure_pistol_ammo() -> void:
+	var inv: Inventory = world.inv
+	inv.add(RifleDB.PISTOL, maxi(0, 1 - inv.count(RifleDB.PISTOL)))
+	inv.add("ammo_9mm", maxi(0, 30 - inv.count("ammo_9mm")))
+	inv.use(RifleDB.PISTOL)
+	world.rifle_up = true
+
+
+func _pistol_kit() -> void:
+	var inv: Inventory = world.inv
+	_ensure_pistol_ammo()
+	if inv.count(RifleDB.PISTOL_MODERATOR) == 0:
+		inv.add(RifleDB.PISTOL_MODERATOR)
+	_record("Service 9 test kit ready")
+
+
+func _revolver_kit() -> void:
+	var inv: Inventory = world.inv
+	inv.add(RifleDB.REVOLVER, maxi(0, 1 - inv.count(RifleDB.REVOLVER)))
+	inv.add("ammo_357", maxi(0, 36 - inv.count("ammo_357")))
+	inv.use(RifleDB.REVOLVER)
+	world.rifle_up = true
+	_record(".357 test kit ready")
 
 
 # ---------------------------------------------------------------- actions
@@ -627,11 +1013,14 @@ func _story_jump(day: int, hour: float) -> void:
 		world.call("_say", "Story jump: only forward, and only in the lookout opening")
 	else:
 		_frozen_hour = clock.hour
+		_record("Advanced story • " + clock.time_string())
 		world.call("_say", "Story jump • " + clock.time_string())
 
 
 func _set_speed(s: float) -> void:
-	clock.time_scale = s
+	_clock_speed = s
+	if not freeze_time: clock.time_scale = s
+	_record("Clock speed • %.0f×" % s)
 
 
 func _set_noclip(v: bool) -> void:
@@ -733,22 +1122,35 @@ func _drop() -> void:
 
 func _freeze_creatures(v: bool) -> void:
 	freeze_creatures = v
+	if not v:
+		for id: int in _frozen_actors:
+			var actor := instance_from_id(id) as Node
+			if is_instance_valid(actor): actor.process_mode = _frozen_actors[id]
+		_frozen_actors.clear()
+		return
+	for id: int in _frozen_actors.keys():
+		if not is_instance_id_valid(id): _frozen_actors.erase(id)
 	for key in ["zombies", "wolves", "bears", "deer"]:
 		var arr: Array = world.get(key)
-		for c in arr:
-			if is_instance_valid(c):
-				(c as Node).process_mode = Node.PROCESS_MODE_DISABLED if v else Node.PROCESS_MODE_INHERIT
+		for actor: Node in arr:
+			if not is_instance_valid(actor) or actor.is_queued_for_deletion():
+				continue
+			var id := actor.get_instance_id()
+			if not _frozen_actors.has(id): _frozen_actors[id] = actor.process_mode
+			actor.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 func _kill_hostile() -> void:
-	for h in get_tree().get_nodes_in_group("hostile"):
-		if is_instance_valid(h) and h.has_method("hit"):
-			h.call("hit", 9999.0, player.position)
+	var affected := _live_hostiles()
+	for h in affected:
+		h.call("hit", 9999.0, player.position)
+	_record("Killed %d active hostiles" % affected.size())
 
 
 func _spawn(kind: String, n: int) -> void:
 	var fwd := Vector3(-sin(player.yaw), 0.0, -cos(player.yaw))
 	var terrain: Terrain3D = world.get("terrain")
+	var spawned := 0
 	for k in range(n):
 		var side := Vector3(fwd.z, 0.0, -fwd.x) * (float(k) - float(n) * 0.5) * 2.0
 		var p := player.position + fwd * 14.0 + side
@@ -764,14 +1166,8 @@ func _spawn(kind: String, n: int) -> void:
 				world.call("_add_wolf", p, idx, false)
 			"bear":
 				world.call("_add_wolf", p, idx, true)
-
-
-func _give(id: String, n: int) -> void:
-	world.call("_ensure_gear")
-	var inv: Inventory = world.get("inv")
-	if inv != null:
-		inv.add(id, n)
-		world.call("_say", "+%d %s" % [n, id])
+		spawned += 1
+	_record("Spawned %d × %s" % [spawned, kind])
 
 
 func _kit() -> void:
@@ -782,25 +1178,27 @@ func _kit() -> void:
 	for pr in [["rifle", 1], ["ammo", 40], ["axe", 1], ["knife", 1], ["cordage", 6], ["deer_hide", 2], ["bow_drill", 1], ["tinder", 3], ["kindling", 4], ["parka", 1], ["sweater", 1], ["matches", 8], ["wood", 10], ["beans", 4], ["flare", 3]]:
 		inv.add(pr[0], pr[1])
 	world.call("_say", "Dev kit added")
+	_record("Survival kit added")
 
 
 func _shot() -> void:
+	if DisplayServer.get_name() == "headless":
+		_record("Screenshot unavailable in headless mode")
+		return
 	_panel.visible = false
-	spawner.visible = false
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var img := get_viewport().get_texture().get_image()
 	var path := "user://devshot_%d.png" % Time.get_ticks_msec()
-	img.save_png(path)
-	print("DEV_SHOT ", ProjectSettings.globalize_path(path))
-	_panel.visible = true
-	spawner.visible = true
-	world.call("_say", "Saved " + path.get_file())
+	var result := img.save_png(path) if img != null and not img.is_empty() else ERR_UNAVAILABLE
+	_panel.visible = visible and not _look
+	_record("Saved " + path.get_file() if result == OK else "Screenshot unavailable")
 
 
 func _copy_coords() -> void:
 	var p := player.position
 	DisplayServer.clipboard_set("pos=%.1f,%.1f yaw=%.1f pitch=%.1f hour=%.2f" % [p.x, p.z, rad_to_deg(player.yaw), rad_to_deg(player.pitch), clock.hour])
+	_record("Copied coordinates")
 
 
 func _choptest() -> void:
@@ -3677,10 +4075,11 @@ func _spawntest() -> void:
 	print("SPAWNTEST give x5 sweater -> ", inv.count("sweater"), " ok=", ok)
 	fails += 0 if ok else 1
 	var pk0 := get_tree().get_nodes_in_group("pickups").size()
+	var clothing_before := inv.count("parka")
 	sp.at_feet = true
 	sp.give("parka", 1)
-	ok = get_tree().get_nodes_in_group("pickups").size() == pk0 + 1 and inv.count("parka") == 0
-	print("SPAWNTEST drop at feet ok=", ok)
+	ok = get_tree().get_nodes_in_group("pickups").size() == pk0 + 1 and inv.count("parka") == clothing_before
+	print("SPAWNTEST drop at feet ok=", ok, " result=", sp.last_msg)
 	fails += 0 if ok else 1
 	sp.at_feet = false
 	sp.give("not_an_item", 3)

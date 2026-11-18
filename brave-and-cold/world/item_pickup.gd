@@ -59,6 +59,8 @@ func _build_visual() -> void:
 			var wp := WeaponPresentation.new(); add_child(wp)
 			var st: Dictionary = states[0] if not states.is_empty() and states[0] is Dictionary else {}
 			wp.set_weapon(id, st.get("fit", RifleDB.factory(id)))   # its own fit, not the player's
+			if id == RifleDB.REVOLVER:
+				wp.revolver_motion.sample(RevolverCylinder.normalize(st.get("cylinder", {}), int(st.get("loaded", 0))), -1.0, 0, -1, -1.0)
 			gun = wp
 		else:
 			gun = (load("res://assets/weapons/north_ridge/" + id + ".glb") as PackedScene).instantiate(); add_child(gun)

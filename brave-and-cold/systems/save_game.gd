@@ -6,6 +6,7 @@ const PATH := "user://save.json"
 const TEST_PATH := "user://test_save.json"
 const VERSION := 1
 static var pending: Dictionary = {}
+static var admin_checkpoint: Dictionary = {}
 
 
 ## Automated runs (reg "autostart" tests, --script test suites) must never touch the player's save: they autosave
@@ -26,6 +27,8 @@ static func exists() -> bool:
 
 
 static func write(data: Dictionary) -> bool:
+	if not admin_checkpoint.is_empty():
+		return false
 	data["v"] = VERSION
 	var dst := path()
 	var tmp := dst + ".tmp"

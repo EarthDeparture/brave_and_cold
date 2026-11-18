@@ -239,6 +239,25 @@ func run() -> void:
 		var gside: Vector2 = hwalk.call(hg.to_global(Vector3(10.0, 0, 0.0)), hg.to_global(Vector3(18.0, 0, 0.0)))
 		check(hg.contains_xz(gside.x, gside.y), "the arch's foot holds you in")
 		check(hg.stock.size() == 4 and hg.actions().size() >= 5, "hangar searches + the work order")
+		check(hg.boarding != null and hg.actions().size() >= 7, "hangar has a briefing and a working drill timer")
+		if hg.boarding != null:
+			var route := [Vector2(4.1, 11.2), Vector2(4.1, 1.44), Vector2(7.05, 1.44), Vector2(7.05, .45),
+				Vector2(3.45, -.08), Vector2(3.45, -4.28), Vector2(5.06, -5.1), Vector2(6.94, -6.79),
+				Vector2(6.94, -9.52), Vector2(5.2, -11.87), Vector2(.87, -11.87), Vector2(.87, 7.68)]
+			var clear := true
+			for i in range(1, route.size()):
+				var a: Vector2 = route[i - 1]
+				var b: Vector2 = route[i]
+				var goal := hg.to_global(Vector3(b.x, 0.0, b.y))
+				var got: Vector2 = hwalk.call(hg.to_global(Vector3(a.x, 0.0, a.y)), goal)
+				clear = clear and got.distance_to(Vector2(goal.x, goal.z)) < 0.06
+			check(clear, "the course clears a 0.7 m player through every hatch and the return aisle")
+			var deck := hg.to_global(Vector3(4.1, 0, 6.4))
+			check(absf(hg.floor_at(deck.x, deck.z, NAN) - hg.floor_y - 1.2) < 0.001, "the elevated starting deck is walkable")
+			var outside := hg.to_global(Vector3(.8, 1.15, -10.02))
+			var target := hg.to_global(Vector3(7.29, 1.05, -10.02))
+			check(hg.ray_t(outside, (target - outside).normalized(), outside.distance_to(target)) < 1.3,
+				"the mock hull stops bullets fired from the return aisle")
 	# ---- barracks A: enterable, its stove is a real fire the world tends
 	var br: OutpostHQ = null
 	for bi: OutpostHQ in o.interiors:
@@ -379,6 +398,16 @@ func run() -> void:
 	var tow: OutpostTower = o.tower
 	check(tow != null, "the control tower is a walkable structure")
 	if tow != null:
+		var door_y := float(tow.m.floor_top)
+		var outside_door := tow.to_global(Vector3(3.6, door_y, 2.0))
+		var door_candidate := tow.to_global(Vector3(3.22, door_y, 2.0))
+		tow.toggle_door()
+		var closed_pos := tow.resolve_at(door_candidate, outside_door, 0.3)
+		check(tow.to_local(Vector3(closed_pos.x, door_candidate.y, closed_pos.y)).x > 3.3, "closed tower door blocks the player")
+		check(not bool(tow.state_dict().door_open), "tower door state is saved")
+		tow.toggle_door()
+		var open_pos := tow.resolve_at(door_candidate, outside_door, 0.3)
+		check(Vector2(open_pos.x, open_pos.y).distance_to(Vector2(door_candidate.x, door_candidate.z)) < 0.01, "open tower door admits the player")
 		var route_tw: Array[Vector2] = [Vector2(5.0, 2.6), Vector2(5.0, -2.5), Vector2(6.1, -2.5), Vector2(6.1, 2.5), Vector2(5.0, 2.5), Vector2(5.0, -2.5),
 			Vector2(6.1, -2.5), Vector2(6.1, 2.5), Vector2(3.8, 2.5), Vector2(2.9, 2.0), Vector2(0.0, 0.0)]
 		var lf_tw := Vector3(5.0, 0.0, 3.4)

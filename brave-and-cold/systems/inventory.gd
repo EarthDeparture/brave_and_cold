@@ -59,6 +59,8 @@ const ITEMS := {
 	"service_9": {"name": "North Ridge Service 9", "kind": "weapon", "stack": 1, "weight": 0.8, "desc": "A 9 mm sidearm with raised iron sights and a threaded muzzle. Ten-round magazine."},
 	"ammo_9mm": {"name": "9 mm Pistol Rounds", "kind": "ammo", "stack": 25, "weight": 0.012, "desc": "Subsonic 9 mm cartridges for the Service 9."},
 	"service_9_suppressor": {"name": "Service 9 Suppressor", "kind": "attachment", "stack": 1, "weight": 0.24, "desc": "Fits the North Ridge Service 9. Reduces the firing report."},
+	"north_ridge_357": {"name": "North Ridge .357 Revolver", "kind": "weapon", "stack": 1, "weight": 1.09, "desc": "Brushed stainless steel and a textured rubber grip. Six-shot swing-out cylinder, fixed fittings, and a heavy report."},
+	"ammo_357": {"name": ".357 Magnum Rounds", "kind": "ammo", "stack": 18, "weight": 0.018, "desc": "Rimmed magnum cartridges for the North Ridge revolver."},
 	"ammo": {"name": "Rifle Rounds", "kind": "ammo", "stack": 10, "desc": "Soft-point hunting rounds."},
 	"beans": {"name": "Canned Beans", "kind": "food", "stack": 4, "kcal": 650.0, "desc": "Tinned beans. Safe to eat cold."},
 	"venison_raw": {"shelf_h": 30.0, "name": "Raw Venison", "kind": "food", "stack": 4, "kcal": 900.0, "raw": true, "cooked": "venison_cooked", "desc": "Uncooked portion. Cook before eating; cooking removes water without adding calories."},
@@ -133,7 +135,7 @@ const ITEMS := {
 }
 ## God mode (set by GameWorld every frame from Player.god): ammo, flares and matches are never used up, nothing wears.
 static var infinite := false
-const INFINITE_IDS := ["ammo", "ammo_9mm", "flare", "matches"]
+const INFINITE_IDS := ["ammo", "ammo_9mm", "ammo_357", "flare", "matches"]
 const KIND_ORDER := ["weapon", "attachment", "tool", "ammo", "clothing", "food", "fuel", "misc"]
 const CAPACITY := 24          # backpack cells
 const EQUIP_ITEMS := ["rifle", "axe"]   # live in equipment slots, not backpack cells
@@ -161,6 +163,8 @@ var cond: Dictionary = {}       # id -> 0..1 condition for tools/weapons (missin
 var age: Dictionary = {}           # perishable id -> average age of the stack, game seconds
 var extra: Dictionary = {}          # slot (head/top/jacket/legs/hands/feet) -> id
 var active_rifle := ""              # rifle in the equipment slot (others ride in the pack)
+var holstered_sidearm := ""
+var revolver_cylinder := RevolverCylinder.normalize({})
 var loaded: Dictionary = {}         # rifle id -> rounds in its magazine / tube (taken from "ammo")
 var fitted: Dictionary = {}         # v3 rifle id -> {optic, light, light_h}; missing = factory fit (RifleDB.fitted)
 var light_on := false               # weapon light switched on (only shines while that rifle is raised)
@@ -286,10 +290,11 @@ func stacks_for(cnt: Dictionary, worn: Array) -> Array:
 	var out: Array = []
 	var eq := _equipped_rifle(cnt)
 	var lg := _long_gun(cnt)   # W18: the slung long gun and the holstered sidearm both live in equipment slots
+	var handgun := _sidearm(cnt)
 	for id in cnt.keys():
 		if EQUIP_ITEMS.has(id):
 			continue
-		var n: int = int(cnt[id]) - (1 if worn.has(id) or id == eq or id == lg or id == RifleDB.PISTOL else 0)
+		var n: int = int(cnt[id]) - (1 if worn.has(id) or id == eq or id == lg or id == handgun else 0)
 		var sm := stack_max(id)
 		while n > 0:
 			out.append({"id": id, "n": mini(n, sm)})
@@ -317,7 +322,7 @@ func can_add(id: String, n: int = 1) -> bool:
 	if id == "rifle": return true   # legacy query: the equipment slot always takes a rifle
 	if EQUIP_ITEMS.has(id) or (is_firearm(id) and firearm_id() == ""):
 		return true
-	if id == RifleDB.PISTOL and count(RifleDB.PISTOL) == 0:
+	if RifleDB.SIDEARMS.has(id) and sidearm_id() == "" and n == 1:
 		return true   # the holster is free
 	if total_weight() + weight_of(id) * float(n) > WEIGHT_HARD:
 		return false
@@ -339,7 +344,7 @@ static func is_rifle(id: String) -> bool:
 
 
 static func is_firearm(id: String) -> bool:
-	return id == RifleDB.PISTOL or is_rifle(id)
+	return RifleDB.SIDEARMS.has(id) or is_rifle(id)
 
 
 ## The legacy "rifle" alias always resolves a long gun.
@@ -357,7 +362,15 @@ func firearm_id() -> String:
 ## W18: a holster. The sidearm rides on the belt, not in the pack: one pistol never takes a backpack cell, and you
 ## can always pick one up (like the long gun's sling). active_rifle says which of the two is in your hands.
 func sidearm_id() -> String:
-	return RifleDB.PISTOL if count(RifleDB.PISTOL) > 0 else ""
+	return _sidearm(counts)
+
+
+func _sidearm(cnt: Dictionary) -> String:
+	if RifleDB.SIDEARMS.has(holstered_sidearm) and int(cnt.get(holstered_sidearm, 0)) > 0:
+		return holstered_sidearm
+	for id: String in RifleDB.SIDEARMS:
+		if int(cnt.get(id, 0)) > 0: return id
+	return ""
 
 
 func long_gun_id() -> String:
@@ -375,22 +388,47 @@ func _equipped_rifle(cnt: Dictionary) -> String:
 	if active_rifle != "" and int(cnt.get(active_rifle, 0)) > 0: return active_rifle
 	for r: String in RIFLE_IDS:
 		if int(cnt.get(r, 0)) > 0: return r
-	if int(cnt.get(RifleDB.PISTOL, 0)) > 0: return RifleDB.PISTOL
-	return ""
+	return _sidearm(cnt)
 
 
 ## Rounds ready in the equipped rifle (never more than the loose "ammo" actually carried).
 ## Fit or remove a v3 rifle attachment (slot "mount" | "optic" | "light" | "muzzle"). The old one goes
 ## to the pack; the new one must be carried and must fit. Removing an adapter mount also takes
 ## off the optic riding on it. Returns "" or the reason it can't be done.
-func fit_attachment(rid: String, slot: String, aid: String, bench := false) -> String:
-	if count(rid) < 1: return "You don\'t have that firearm"
-	if not RifleDB.is_v3(rid): return "This firearm takes no attachments"
-	var f: Dictionary = (fitted.get(rid, RifleDB.factory(rid)) as Dictionary).duplicate()
+func attachment_change_reason(rid: String, slot: String, aid: String, bench: bool, copy_index := 0) -> String:
+	if count(rid) < 1 or copy_index < 0 or copy_index > spare_count(rid): return "You don't have that firearm"
+	if not RifleDB.accepts_attachments(rid): return "This firearm takes no attachments"
+	if not RifleDB.SLOTS.has(slot): return "Wrong slot"
+	var f: Dictionary = state_of(rid, copy_index).fit
+	var old := String(f.get(slot, ""))
+	if old == aid: return "Nothing to change"
 	if aid != "":
 		if count(aid) < 1: return "You don't have it"
 		if String(RifleDB.attachment(aid).get("kind", "")) != slot: return "Wrong slot"
-		if not RifleDB.fits(rid, aid, f): return RifleDB.fit_reason(rid, aid)
+		if not RifleDB.fits(rid, aid, f): return RifleDB.fit_reason(rid, aid, f)
+	if not bench:
+		for tool: String in RifleDB.attachment(aid if aid != "" else old).get("tools", []):
+			if count(tool) < 1: return "Needs a %s, or a workbench" % name_of(tool).to_lower()
+	var projected := counts.duplicate()
+	if aid != "": projected[aid] = count(aid) - 1
+	if old != "": projected[old] = count(old) + 1
+	f[slot] = aid
+	var optic_id := String(f.get("optic", ""))
+	if slot == "mount" and optic_id != "" and not RifleDB.fits(rid, optic_id, f):
+		projected[optic_id] = int(projected.get(optic_id, 0)) + 1
+	var worn := worn_list()
+	var occupied := stacks_for(projected, worn).size()
+	if occupied > CAPACITY and occupied > stacks_for(counts, worn).size():
+		return "No backpack space for the removed parts"
+	return ""
+
+
+func fit_attachment(rid: String, slot: String, aid: String, bench := false, copy_index := 0) -> String:
+	# Low-level fits also serve save/setup callers. The world checks tools at the start and end of work.
+	var why := attachment_change_reason(rid, slot, aid, true, copy_index)
+	if why != "": return "" if why == "Nothing to change" else why
+	var state := state_of(rid, copy_index)
+	var f: Dictionary = state.fit
 	var old := String(f.get(slot, ""))
 	if old == aid: return ""
 	if aid != "": remove(aid)
@@ -406,16 +444,24 @@ func fit_attachment(rid: String, slot: String, aid: String, bench := false) -> S
 			add(o); f["optic"] = ""
 	if slot in ["optic", "mount"]:
 		# A sight moved in the field loses its zero (re-zero at a bench); bench work keeps it.
-		zero[rid] = [0.0, 0.0] if bench or String(f.get("optic", "")) == "" else _field_zero()
-	fitted[rid] = f
+		state.zero = [0.0, 0.0] if bench or String(f.get("optic", "")) == "" else _field_zero()
+	if copy_index == 0: _apply_state(rid, state)
+	else: (spares[rid] as Array)[copy_index - 1] = state
 	return ""
 
 
 ## The top rifle of an id as a portable state.
-func state_of(rid: String) -> Dictionary:
-	return _norm_state(rid, {"fit": fitted.get(rid, {}), "zero": zero.get(rid, [0.0, 0.0]), "loaded": loaded.get(rid, RifleDB.initial_rounds(rid))})
+func state_of(rid: String, copy_index := 0) -> Dictionary:
+	if copy_index > 0 and copy_index <= spare_count(rid):
+		return _norm_state(rid, (spares[rid] as Array)[copy_index - 1])
+	var top := {"fit": fitted.get(rid, {}), "zero": zero.get(rid, [0.0, 0.0]), "loaded": loaded.get(rid, RifleDB.initial_rounds(rid))}
+	if rid == RifleDB.REVOLVER: top.cylinder = revolver_cylinder
+	return _norm_state(rid, top)
 
 func _norm_state(rid: String, st: Dictionary) -> Dictionary:
+	if rid == RifleDB.REVOLVER:
+		var cylinder := RevolverCylinder.normalize(st.get("cylinder", {}), int(st.get("loaded", 0)))
+		return {"fit": {}, "zero": [0.0, 0.0], "loaded": cylinder.chambers.count(RevolverCylinder.LIVE), "cylinder": cylinder}
 	var f: Dictionary = (st.get("fit", {}) as Dictionary).duplicate() if st.get("fit", {}) is Dictionary else {}
 	if RifleDB.is_v3(rid) and f.is_empty(): f = RifleDB.factory(rid)
 	var z: Array = st.get("zero", [0.0, 0.0]) if st.get("zero") is Array else [0.0, 0.0]
@@ -423,7 +469,8 @@ func _norm_state(rid: String, st: Dictionary) -> Dictionary:
 
 func _apply_state(rid: String, st: Dictionary) -> void:
 	var s := _norm_state(rid, st)
-	if RifleDB.is_v3(rid): fitted[rid] = s.fit
+	if rid == RifleDB.REVOLVER: revolver_cylinder = s.cylinder
+	if RifleDB.accepts_attachments(rid): fitted[rid] = s.fit
 	zero[rid] = s.zero; loaded[rid] = s.loaded
 
 ## How many rifles of this id are carried beyond the one on top.
@@ -457,11 +504,15 @@ func rifle_loaded() -> int:
 
 func firearm_loaded() -> int:
 	var id := firearm_id()
+	if id == RifleDB.REVOLVER:
+		return mini(revolver_cylinder.chambers.count(RevolverCylinder.LIVE), count(RifleDB.ammo_id(id)))
 	return mini(int(loaded.get(id, 0)), count(RifleDB.ammo_id(id))) if id != "" else 0
 
 
 func set_firearm_loaded(n: int) -> void:
 	var id := firearm_id()
+	if id == RifleDB.REVOLVER:
+		revolver_cylinder = RevolverCylinder.normalize({}, n)
 	if id != "": loaded[id] = clampi(n, 0, RifleDB.mag(id))
 
 
@@ -528,6 +579,8 @@ func remove(id: String, n: int = 1) -> bool:
 		if is_firearm(id):
 			loaded.erase(id)
 			if active_rifle == id: active_rifle = ""
+			if holstered_sidearm == id: holstered_sidearm = ""
+			if id == RifleDB.REVOLVER: revolver_cylinder = RevolverCylinder.normalize({})
 		age.erase(id)
 		for s in EXTRA_SLOTS:
 			if extra.get(s, "") == id:
@@ -597,6 +650,7 @@ func use(id: String) -> String:
 	if is_firearm(id):
 		if count(id) < 1: return ""
 		active_rifle = id
+		if RifleDB.SIDEARMS.has(id): holstered_sidearm = id
 		return "Slung the " + name_of(id)
 	if id=="clean_water":
 		if needs==null or count(id)<1:return "No drinking water"
