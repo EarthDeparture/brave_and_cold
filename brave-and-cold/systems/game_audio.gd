@@ -32,6 +32,7 @@ var _wstate: Dictionary = {}
 var _zgroan: Dictionary = {}
 var _zsus: Dictionary = {}
 var _step_n := 0
+const STEP_TRIM_DB := 4.0
 var _step_player: AudioStreamPlayer
 
 
@@ -130,7 +131,8 @@ func _on_step(tier: int, radius: float) -> void:
 				var height: float = player.ice.ice_at(player.position.x,player.position.z)
 				if not is_nan(height) and absf(player.position.y-player.eye_h-height)<.7:
 					p.stream = _surface_step("ice")
-	p.volume_db = lerpf(-36.0, -17.0, clampf((radius - 3.0) / 15.0, 0.0, 1.0))
+	# W20: -4 dB (Troy: "30% lower") - the mix only; the noise the infected / wildlife hear is NoiseBus, unchanged
+	p.volume_db = lerpf(-36.0, -17.0, clampf((radius - 3.0) / 15.0, 0.0, 1.0)) - STEP_TRIM_DB
 	p.pitch_scale = _rng.randf_range(0.9, 1.1)
 	p.finished.connect(p.queue_free)
 	add_child(p)

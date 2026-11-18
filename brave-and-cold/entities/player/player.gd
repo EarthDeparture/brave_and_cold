@@ -12,6 +12,12 @@ const MAX_SLOPE := 1.0
 const STAMINA_DRAIN := 12.0
 const STAMINA_REGEN := 8.0
 const TRAMPLE_STEP := 0.6
+## W20: audible foot contacts have their own stride (snow trampling / prints stay dense at 0.6 m). At 0.6 m the
+## walk clicked ~5 steps/s and the sprint ~10 - a frantic patter. Real contacts at these speeds: ~2.4 / s walking,
+## ~3 / s sprinting, slow and soft crouched.
+const STEP_STRIDE_WALK := 1.35
+const STEP_STRIDE_SPRINT := 1.9
+const STEP_STRIDE_CROUCH := 0.85
 const NOISE_INTERVAL := 0.5
 const JUMP_SPEED := 4.6
 const JUMP_GRAVITY := 16.0
@@ -72,6 +78,9 @@ var speed_now := 0.0
 var fire_w := 0.0  # debug fire heat
 var eye_h := EYE
 var _since_trample := 0.0
+var _since_step := 0.0
+var _was_moving := false
+var _still_t := 0.0
 var _since_noise := 0.0
 var _last_pos := Vector3.ZERO
 var _ready_ground := false
@@ -94,6 +103,7 @@ var struggle_t := 0.0
 var sim_on := false          # tests: drive movement without key events
 var sim_dir := Vector3.ZERO
 var sim_sprint := false
+var sim_crouch := false
 var dbg_blocks := 0
 var sleeping := false       # lying in a bed: no movement, world keeps running
 var hits_taken := 0         # damage events >= 1 HP (wakes sleepers)
@@ -339,7 +349,7 @@ func _move(delta: float) -> void:
 		dir = sim_dir
 	if admin_cursor:
 		dir = Vector3.ZERO
-	crouching = not admin_cursor and Input.is_key_pressed(KEY_C)
+	crouching = not admin_cursor and (Input.is_key_pressed(KEY_C) or (sim_on and sim_crouch))
 	var wish := dir.length() > 0.01
 	var want_sprint := (Input.is_key_pressed(KEY_SHIFT) or (sim_on and sim_sprint)) and not crouching and not exhausted and stamina > 0.0 and aim_k < 0.3
 	var base := CROUCH if crouching else (SPRINT if (want_sprint and wish) else WALK)
@@ -541,16 +551,33 @@ func _footsteps(delta: float) -> void:
 	if airborne:
 		_last_pos = position
 		return
+	var stride := STEP_STRIDE_SPRINT if sprinting else (STEP_STRIDE_CROUCH if crouching else STEP_STRIDE_WALK)
 	if not moving:
+		# settle: the trailing foot plants when a stride is cut short (no click if barely moved). Hysteresis: a
+		# one-frame dip below the moving threshold (deep snow, a bump) must not restart the stride.
+		_still_t += delta
+		if _was_moving and _still_t > 0.15:
+			if _since_step > 0.35 * stride:
+				stepped.emit(_step_snow_tier(), noise_radius() * 0.6)
+			_was_moving = false
+			_since_step = 0.0
 		return
-	_since_trample += position.distance_to(_last_pos)
+	_still_t = 0.0
+	if not _was_moving:
+		_was_moving = true
+		_since_step = 0.55 * stride   # the first contact comes after ~half a stride, not a full one
+	var moved := position.distance_to(_last_pos)
+	_since_trample += moved
+	_since_step += moved
 	_last_pos = position
+	if _since_step >= stride:
+		_since_step = fmod(_since_step, stride)
+		stepped.emit(_step_snow_tier(), noise_radius())
 	if _since_trample >= TRAMPLE_STEP:
 		_since_trample = 0.0
 		var on_structure := _on_spatial_surface()
 		if not on_structure:
 			snow.trample(position.x, position.z, 0.5)
-		stepped.emit(_step_snow_tier(), noise_radius())
 		if footprints != null and not on_structure:
 			var gy: float = ground_at(position.x, position.z)
 			if not is_nan(gy):
@@ -643,6 +670,7 @@ func _jump_vertical(delta: float, floor_y: float) -> void:
 			_landing_dip = 0.025
 			_last_pos = position
 			_since_trample = 0.0
+			_since_step = 0.0
 			var radius := maxf(noise_radius(), NoiseBus.RADIUS_WALK) * 1.1
 			stepped.emit(_step_snow_tier(), radius)
 			noise.emit_noise(position, radius, self)
