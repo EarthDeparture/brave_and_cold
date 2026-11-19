@@ -112,7 +112,7 @@ func run() -> void:
 	var hcb := row_mid(z, "head")
 	var eye3 := hcb + Vector3(0.0, 0.1, 6.0)
 	var tr := HitZones.trace(self, w.terrain, w.forest, eye3, (hcb - eye3).normalized(), 12.0, ["hostile"], [])
-	check(tr.get("node") == z and String(tr.get("zone", "")) == "head" and tr.has("point"), "trace returns the infected, zone head and the hit point")
+	check(tr.get("node") == z and String(tr.get("zone", "")) == "head" and tr.has("point"), "trace returns the infected, zone head and the hit point (%s)" % str(tr))
 	# ---- the real melee path: aim at the head, chop (stagger) vs wound-up power swing (kill)
 	if w.inv.count("axe") == 0: w.inv.add("axe")
 	w.rifle_up = false

@@ -107,6 +107,20 @@ var arms_broken := 0
 var last_hit := {}                            # {zone, part, point, dir, t} of the last hit (wounds / ragdoll impulse)
 var _body_rng := RandomNumberGenerator.new()  # W21: own stream (the life _rng drives gait / coat / wander)
 var death_speed := 0.0
+## W21 P3: who this one is on its feet (own RNG stream, seeded per life). Chase classes: shambler-chaser 78 %,
+## lurcher 20 %, runner 2 % (bursts of 6-10 s, then a 25 % slower spell while it gets its wind back... or not).
+enum Gait { SHAMBLER, LURCHER, RUNNER }
+const RUNNER_P := 0.02
+const LURCHER_P := 0.20
+var gait_class: Gait = Gait.SHAMBLER
+var walk_speed := IDLE_SPEED          # wander / feed walk, 0.55-1.05 m/s
+var chase_top := CHASE_SPEED          # class speed: 1.4-2.1 / 2.2-2.8 / 3.2-3.6
+var react_s := 0.6                    # 0.2-1.5 s from noticing to setting off
+var turn_mult := 1.0                  # 0.75-1.0 of what the boots allow
+var _react_t := 0.0
+var _burst_t := 0.0                   # runner: seconds of sprint left in this burst
+var _wind_t := 0.0                    # runner: seconds still winded (25 % slower)
+var _loco_rng := RandomNumberGenerator.new()
 var _ragdoll: InfectedRagdoll = null          # W21 P2: a near death simulating / about to (null: authored clip)
 static var ragdolls_enabled := true           # tests / perf A-B
 var _base_scale := 1.0
@@ -235,6 +249,7 @@ func activate(p: Vector3, seed_value: int, k: int = 0) -> void:
 	_rng.seed = seed_value
 	_id = seed_value
 	_drop_ragdoll()
+	_roll_gait(seed_value)
 	_body_rng.seed = hash(seed_value * 7919 + 21)
 	hp_max = _body_rng.randf_range(HP_MIN, HP_MAX)
 	hp = hp_max
@@ -353,6 +368,7 @@ func _release() -> void:
 
 
 func _set_state(s: State) -> void:
+	if s == State.CHASE and state != State.CHASE: _react_t = react_s   # it has to notice, turn, and go
 	state = s
 	_state_t = 0.0
 	if s != State.IDLE:
@@ -404,7 +420,7 @@ func _feed_tick(delta: float) -> float:
 			return -1.0
 		if d > FEED_REACH + 0.15:
 			_target = c - to / maxf(d, 0.001) * FEED_REACH
-			return IDLE_SPEED
+			return walk_speed
 		feeding = true
 		_feed_bite = FEED_BITE_S * _rng.randf_range(0.6, 1.0)
 	_face(c, delta, 2.0)
@@ -576,6 +592,34 @@ func hit(dmg: float, from: Vector3, zone: String = "", info: Dictionary = {}) ->
 		suspicious = false
 
 
+func _roll_gait(seed_value: int) -> void:
+	_loco_rng.seed = hash(seed_value * 104729 + 3)
+	var r := _loco_rng.randf()
+	gait_class = Gait.RUNNER if r < RUNNER_P else (Gait.LURCHER if r < RUNNER_P + LURCHER_P else Gait.SHAMBLER)
+	walk_speed = _loco_rng.randf_range(0.55, 1.05)
+	match gait_class:
+		Gait.RUNNER: chase_top = _loco_rng.randf_range(3.2, 3.6)
+		Gait.LURCHER: chase_top = _loco_rng.randf_range(2.2, 2.8)
+		_: chase_top = _loco_rng.randf_range(1.4, 2.1)
+	react_s = _loco_rng.randf_range(0.2, 1.5)
+	turn_mult = _loco_rng.randf_range(0.75, 1.0)
+	_react_t = 0.0; _wind_t = 0.0; _burst_t = _loco_rng.randf_range(6.0, 10.0)
+
+## Chase speed right now: the class top speed; a runner sprints in bursts and is 25 % slower while winded.
+func chase_speed() -> float:
+	if gait_class == Gait.RUNNER and _wind_t > 0.0: return chase_top * 0.75
+	return chase_top
+
+func _gait_tick(delta: float) -> void:
+	if _react_t > 0.0: _react_t -= delta
+	if gait_class != Gait.RUNNER: return
+	if _wind_t > 0.0:
+		_wind_t -= delta * (1.0 if state == State.CHASE else 2.0)
+		if _wind_t <= 0.0: _burst_t = _loco_rng.randf_range(6.0, 10.0)
+	elif state == State.CHASE:
+		_burst_t -= delta
+		if _burst_t <= 0.0: _wind_t = _loco_rng.randf_range(6.0, 9.0)
+
 func _drop_ragdoll() -> void:
 	if _ragdoll != null: _ragdoll.cancel()
 	_ragdoll = null
@@ -664,6 +708,7 @@ func _tick(delta: float) -> void:
 	if _vault_t >= 0.0:
 		_do_vault(delta)
 		return
+	_gait_tick(delta)
 	var pp := player.position
 	var gx := pp.x - position.x
 	var gz := pp.z - position.z
@@ -723,9 +768,9 @@ func _tick(delta: float) -> void:
 					_pick_wander()
 					_state_t = 0.0
 			else:
-				want = IDLE_SPEED
+				want = walk_speed
 		State.INVESTIGATE:
-			want = INVESTIGATE_SPEED
+			want = clampf(walk_speed * 1.8, 1.0, 1.8)
 			if suspicious:   # stop and stare, then shuffle over to look
 				_sus_hold -= delta
 				if _sus_hold > 0.0:
@@ -741,7 +786,10 @@ func _tick(delta: float) -> void:
 				suspicious = false
 				_pick_wander()
 		State.CHASE:
-			want = CHASE_SPEED
+			want = chase_speed()
+			if _react_t > 0.0:   # noticed: stare and turn first
+				want = 0.0
+				_face(pp, delta, 5.0)
 			if dist < GRAB_RANGE and absf(pp.y - global_position.y - 1.0) < 2.0:
 				want = 0.0
 				_face(pp, delta, 10.0)
@@ -842,13 +890,13 @@ func _breach(bld, delta: float, want: float) -> float:
 	if _bdoor:
 		if bld.door_open:
 			_target = player.position
-			return CHASE_SPEED
+			return chase_speed()
 		_target = bld.door_world_pos()
 		if Vector2(_target.x - gp.x, _target.z - gp.z).length() < 2.3:
 			_face(_target, delta, 8.0)
 			bld.bash_door(DOOR_BASH_DPS * delta * (2.0 if kind == Kind.HEAVY else 1.0))
 			return 0.0
-		return CHASE_SPEED
+		return chase_speed()
 	var slot := _bo.reserve(self)
 	if slot < 0:
 		_pick_opening(bld)
@@ -856,7 +904,7 @@ func _breach(bld, delta: float, want: float) -> float:
 	var sp := _bo.slot_pos(slot)
 	if Vector2(sp.x - gp.x, sp.z - gp.z).length() > 0.6:
 		_target = sp
-		return CHASE_SPEED
+		return chase_speed()
 	_face(_bo.global_position, delta, 8.0)
 	if _bo.passable():
 		_vault_from = gp
@@ -899,7 +947,7 @@ func _face(p: Vector3, delta: float, rate: float) -> void:
 	# v3: turns are capped to what the feet can carry - stepping round on the spot (turn clips), or a walking turn
 	var step := wrapf(atan2(-d.x, -d.z) - rotation.y, -PI, PI) * minf(1.0, delta * rate)
 	# walking: the turn radius stays above ~0.8 m (a tighter turn twists the planted boots over the snow)
-	var cap := (clampf(speed_now / 0.8, 0.6, V3_YAW_WALK * 1.9) if speed_now > 0.12 else V3_TURN_W * (3.0 if state == State.CHASE else 2.5)) * delta
+	var cap := (clampf(speed_now / 0.8, 0.6, V3_YAW_WALK * 1.9) if speed_now > 0.12 else V3_TURN_W * (3.0 if state == State.CHASE else 2.5)) * delta * turn_mult
 	rotation.y += clampf(step, -cap, cap)
 
 

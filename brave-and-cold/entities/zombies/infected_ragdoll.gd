@@ -174,7 +174,7 @@ func freeze() -> void:
 		sk.set_bone_pose_position(b, local.origin)
 		sk.set_bone_pose_rotation(b, local.basis.get_rotation_quaternion())
 		sk.set_bone_pose_scale(b, local.basis.get_scale())
-	sim.queue_free(); sim = null
+	_dispose_sim()
 	_free_patch()
 
 func _free_patch() -> void:
@@ -185,10 +185,18 @@ func _free_patch() -> void:
 func cancel() -> void:
 	active.erase(self)
 	phase = "done"
-	if sim != null and is_instance_valid(sim):
-		sim.physical_bones_stop_simulation(); sim.queue_free()
-	sim = null
+	if sim != null and is_instance_valid(sim): sim.physical_bones_stop_simulation()
+	_dispose_sim()
 	_free_patch()
+
+## Off the skeleton at once: a modifier left in the tree until the queued free still writes its (stale) pose over
+## the skeleton for the rest of the frame - a reused infected's hit zones then sat on a lying body.
+func _dispose_sim() -> void:
+	if sim != null and is_instance_valid(sim):
+		sim.active = false
+		if sim.get_parent() != null: sim.get_parent().remove_child(sim)
+		sim.queue_free()
+	sim = null
 
 static func _order(sk: Skeleton3D) -> PackedInt32Array:
 	var out := PackedInt32Array()
