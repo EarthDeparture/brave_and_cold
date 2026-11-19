@@ -11,6 +11,7 @@ func reserve(carried:bool,handset:float,home:float)->LookoutAssignment:
 	s.walkie_carried=carried;s.walkie_wh=handset;s.battery_wh=home;return s
 func run()->void:
 	var s:=LookoutAssignment.new();s.new_run(20261004)
+	s.grid_fail_s=1e12   # W20: the mains now fail on the first evening; these charge checks assume mains throughout
 	check(not s.walkie_carried and s.walkie_wh==12,"fresh game has one fully charged handset on desk")
 	s.walkie_carried=true;s.advance_to(12*3600)
 	check(close(s.walkie_wh,6),"carried monitor lasts 24 game hours at full charge")

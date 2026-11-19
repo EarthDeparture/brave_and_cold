@@ -1,5 +1,6 @@
 extends "res://tests/test_town_life.gd"
 func run()->void:
+	StoryTime.compressed=false   # W20: phases checked on the authored (uncompressed) calendar
 	create_timer(200).timeout.connect(func()->void:print("FAIL timeout");quit(2))
 	var p:=ResidentPresence.new();p.initialize(901)
 	var count_by_fps:Array=[]
