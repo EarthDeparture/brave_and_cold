@@ -109,8 +109,13 @@ func run() -> void:
 	check(z.is_dead(), "zone-less legacy damage still kills")
 	# ---- the bullet path: a shot at the head through the real trace
 	fresh(z, w, zp); z.set_process(false)
-	var hcb := row_mid(z, "head")
-	var eye3 := hcb + Vector3(0.0, 0.1, 6.0)
+	# aim at the head zone's own centre from in front and above (a random yaw + a drooping head put the chest in
+	# front of a level shot from a fixed world direction)
+	var hcb := InfectedBody.head_centre(z._skin, z._skin.find_bone("head"))
+	var toward := Vector3(pp.x - hcb.x, 0.0, pp.z - hcb.z).normalized()   # from the open meadow side (no trunks)
+	z.rotation.y = atan2(toward.x, toward.z) + PI; z._v3_advance(0.0)        # facing the shooter
+	hcb = InfectedBody.head_centre(z._skin, z._skin.find_bone("head"))
+	var eye3 := hcb + toward * 3.5 + Vector3(0.0, 1.0, 0.0)
 	var tr := HitZones.trace(self, w.terrain, w.forest, eye3, (hcb - eye3).normalized(), 12.0, ["hostile"], [])
 	check(tr.get("node") == z and String(tr.get("zone", "")) == "head" and tr.has("point"), "trace returns the infected, zone head and the hit point (%s)" % str(tr))
 	# ---- the real melee path: aim at the head, chop (stagger) vs wound-up power swing (kill)
@@ -121,7 +126,7 @@ func run() -> void:
 	w.player.place(stand.x, stand.z)
 	for f in 3: await process_frame
 	var aim := func() -> void:
-		var hh := row_mid(z, "head")
+		var hh := InfectedBody.head_centre(z._skin, z._skin.find_bone("head"))
 		var to: Vector3 = hh - w.player.cam.global_position
 		w.player.yaw = atan2(-to.x, -to.z); w.player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
 	aim.call()
@@ -143,7 +148,7 @@ func run() -> void:
 	var st_after: float = w.player.stamina
 	w.guard_sim = false
 	await create_timer(0.5).timeout
-	check(w.last_swing_power and z.is_dead(), "a wound-up power swing to the head kills")
+	check(w.last_swing_power and z.is_dead(), "a wound-up power swing to the head kills (power %s, last hit %s, hp %.0f)" % [w.last_swing_power, str(z.last_hit.get("zone", "")), z.hp])
 	check(st_after <= 100.0 - w.POWER_STAMINA + 0.5, "the power swing cost stamina (%.0f)" % st_after)
 	print("RESULT %d/%d" % [checks - failures, checks])
 	quit(1 if failures > 0 else 0)

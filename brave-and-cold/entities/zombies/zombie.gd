@@ -17,6 +17,7 @@ const V3_VARIANTS := 4
 const V3_SPEED := {"shamble": 0.78, "chase": 2.0, "crawl": 0.19}   # = infected_anim CLIP_SPEED (30 fps authored)
 const V3_TURN_W := 0.81      # infected_anim turn_rate: yaw (rad/s) the turn_l / turn_r steps carry at 1x
 const V3_TURN_STEP := 0.45   # standing and turning faster than this: it steps round (no sliding round on planted boots)
+const POSTURE_FWD := -1.0     # sign of a forward bend about a spine / head bone's local X on the v3 rig (checked in test)
 const V3_YAW_WALK := 1.6     # max yaw rate while walking (rad/s): a faster turn twists the planted boots over the snow
 var _v3_last_yaw := 0.0
 var turn_rate := 0.0
@@ -121,6 +122,15 @@ var _react_t := 0.0
 var _burst_t := 0.0                   # runner: seconds of sprint left in this burst
 var _wind_t := 0.0                    # runner: seconds still winded (25 % slower)
 var _loco_rng := RandomNumberGenerator.new()
+## W21 P3 posture layer (additive over the clip, written right after each clip advance so it never compounds):
+var lean := 0.0          # rad forward over spine2 / chest (0-14 deg)
+var head_tilt := 0.0     # rad roll of the head (+-11 deg)
+var head_droop := 0.0    # rad head hung forward (0-12 deg)
+var dangle_arm := -1     # 0 L / 1 R: that arm hangs dead and swings (25 %), -1 none
+var arc_off := 0.0       # m: lateral offset it closes in on (a group arrives as a ragged arc, not a file)
+var _pb := {}            # posture bone ids
+var _swing_t := 0.0      # dangling-arm swing phase
+var _hang := {}          # bone -> local rotation of the arm / leg in the idle clip (dangle / limp target)
 var _ragdoll: InfectedRagdoll = null          # W21 P2: a near death simulating / about to (null: authored clip)
 static var ragdolls_enabled := true           # tests / perf A-B
 var _base_scale := 1.0
@@ -603,6 +613,11 @@ func _roll_gait(seed_value: int) -> void:
 		_: chase_top = _loco_rng.randf_range(1.4, 2.1)
 	react_s = _loco_rng.randf_range(0.2, 1.5)
 	turn_mult = _loco_rng.randf_range(0.75, 1.0)
+	lean = deg_to_rad(_loco_rng.randf_range(0.0, 14.0))
+	head_tilt = deg_to_rad(_loco_rng.randf_range(-11.0, 11.0))
+	head_droop = deg_to_rad(_loco_rng.randf_range(0.0, 12.0))
+	dangle_arm = (0 if _loco_rng.randf() < 0.5 else 1) if _loco_rng.randf() < 0.25 else -1
+	arc_off = _loco_rng.randf_range(-1.4, 1.4)
 	_react_t = 0.0; _wind_t = 0.0; _burst_t = _loco_rng.randf_range(6.0, 10.0)
 
 ## Chase speed right now: the class top speed; a runner sprints in bursts and is 25 % slower while winded.
@@ -744,7 +759,11 @@ func _tick(delta: float) -> void:
 		awareness = maxf(0.0, awareness - AWARE_DECAY * delta)
 	var sees := sk > 0.0 and (awareness >= 1.0 or state == State.CHASE)
 	if sees:
-		_target = pp
+		# close in on a point beside the player that slides onto it over the last few metres: several arrive spread
+		var to_p := Vector2(pp.x - global_position.x, pp.z - global_position.z)
+		var dl := to_p.length()
+		var lat := Vector2(-to_p.y, to_p.x) / maxf(dl, 0.001) * arc_off * clampf((dl - 2.5) / 6.0, 0.0, 1.0)
+		_target = pp + Vector3(lat.x, 0.0, lat.y)
 		_last_seen_t = 0.0
 		suspicious = false
 		if state != State.CHASE:
@@ -1111,11 +1130,70 @@ func _animate_v3(delta: float) -> void:
 ## cannot know about: a crawler's legs are gone.
 func _v3_advance(delta: float) -> void:
 	anim.advance(delta)
-	if crawling and _skin != null:
-		for b in ["thigh.L", "thigh.R"]:
-			var i := _skin.find_bone(b)
-			if i >= 0: _skin.set_bone_pose_scale(i, Vector3.ONE * 0.001)
+	_swing_t += delta * (1.2 + speed_now * 2.6)
+	# (W21 Reduced gore: a crawler keeps its legs - the thighs are no longer scaled away every frame)
+	if state != State.DEAD and _skin != null: _posture()
 
+## Additive posture over the clip pose just advanced: lean, head tilt / droop, a dead arm, a limp on a broken leg.
+func _posture() -> void:
+	if _pb.is_empty(): _bind_posture()
+	if _pb.is_empty(): return
+	var sk := _skin
+	_keyed_now = _keyed_for(anim.current_animation)
+	if lean > 0.0 and not crawling:
+		for b in [_pb.spine2, _pb.chest]:
+			if b >= 0: sk.set_bone_pose_rotation(b, _base(b) * Quaternion(Vector3.RIGHT, lean * 0.5 * POSTURE_FWD))
+	if _pb.head >= 0:
+		sk.set_bone_pose_rotation(_pb.head, _base(_pb.head) * Quaternion(Vector3.RIGHT, head_droop * POSTURE_FWD) * Quaternion(Vector3.BACK, head_tilt))
+	if dangle_arm >= 0 or arms_broken > 0:
+		var sides: Array = [dangle_arm] if dangle_arm >= 0 else []
+		if arms_broken > 0 and sides.is_empty(): sides = [0 if arm_hp[0] <= 0.0 else 1]
+		for sd: int in sides:
+			var sw := sin(_swing_t + float(sd)) * 0.14 * clampf(speed_now / 1.5, 0.15, 1.0)   # it swings with the gait
+			for b: int in [_pb.upperarm[sd], _pb.forearm[sd]]:
+				if b >= 0 and _hang.has(b): sk.set_bone_pose_rotation(b, _base(b).slerp(_hang[b], 0.85) * Quaternion(Vector3.RIGHT, sw))
+	if legs_broken == 1 and not crawling:
+		var bs := 0 if leg_hp[0] <= 0.0 else 1
+		for b: int in [_pb.thigh[bs], _pb.shin[bs]]:   # the broken leg stays stiff and drags
+			if b >= 0 and _hang.has(b): sk.set_bone_pose_rotation(b, _base(b).slerp(_hang[b], 0.6))
+		if _pb.pelvis >= 0: sk.set_bone_pose_rotation(_pb.pelvis, _base(_pb.pelvis) * Quaternion(Vector3.BACK, deg_to_rad(6.0) * (1.0 if bs == 0 else -1.0)))
+
+## The pose the layer builds on: the clip's pose when the playing clip keys that bone, else the rest pose. Building on
+## an un-keyed bone's current pose compounded every advance (a limping infected's pelvis spun it into the air).
+var _keyed_now := {}
+var _keyed_cache := {}
+func _base(b: int) -> Quaternion:
+	return _skin.get_bone_pose_rotation(b) if _keyed_now.has(b) else _skin.get_bone_rest(b).basis.get_rotation_quaternion()
+
+func _keyed_for(clip_name: String) -> Dictionary:
+	if _keyed_cache.has(clip_name): return _keyed_cache[clip_name]
+	var out := {}
+	if anim.has_animation(clip_name):
+		var a: Animation = anim.get_animation(clip_name)
+		for t in a.get_track_count():
+			if a.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+				var bn := String(a.track_get_path(t)).get_slice(":", 1)
+				var bi := _skin.find_bone(bn)
+				if bi >= 0: out[bi] = true
+	_keyed_cache[clip_name] = out
+	return out
+
+## Bone ids + the idle clip's arm / leg rotations (the "hanging" target), sampled once per model.
+func _bind_posture() -> void:
+	var sk := _skin
+	var f := func(n: String) -> int: return sk.find_bone(n)
+	_pb = {"spine2": f.call("spine2"), "chest": f.call("chest"), "head": f.call("head"), "pelvis": f.call("pelvis"),
+		"upperarm": [f.call("upperarm.L"), f.call("upperarm.R")], "forearm": [f.call("forearm.L"), f.call("forearm.R")],
+		"thigh": [f.call("thigh.L"), f.call("thigh.R")], "shin": [f.call("shin.L"), f.call("shin.R")]}
+	if _pb.head < 0: _pb = {}; return
+	var idle: Animation = anim.get_animation("idle") if anim.has_animation("idle") else null
+	if idle == null: return
+	for b: int in _pb.upperarm + _pb.forearm + _pb.thigh + _pb.shin:
+		if b < 0: continue
+		var ti := -1
+		for t in idle.get_track_count():
+			if idle.track_get_type(t) == Animation.TYPE_ROTATION_3D and String(idle.track_get_path(t)).ends_with(":" + sk.get_bone_name(b)): ti = t; break
+		if ti >= 0: _hang[b] = idle.rotation_track_interpolate(ti, 0.5)
 
 func _animate(delta:float)->void:
 	if v3:
