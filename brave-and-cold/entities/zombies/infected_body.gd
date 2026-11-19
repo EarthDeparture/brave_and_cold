@@ -13,7 +13,7 @@ const ROWS := [
 	["spine2", "spine2", 0.135, 0.36, 0.065, true, 7.0, "chest", "cone", [18.0, 10.0]],
 	["chest", "chest", 0.150, 0.40, 0.07, true, 12.0, "chest", "cone", [15.0, 10.0]],
 	["neck", "neck", 0.055, 0.14, 0.05, false, 1.5, "neck", "cone", [30.0, 25.0]],
-	["head", "head", 0.105, 0.25, 0.10, false, 5.0, "head", "cone", [35.0, 30.0]],
+	["head", "head", 0.125, 0.30, 0.065, false, 5.0, "head", "cone", [35.0, 30.0]],   # physics body; shots use HEAD_ELLIPSOID
 	["upperarm.L", "upperarm.L", 0.055, 0.34, 0.155, false, 2.2, "arm", "cone", [80.0, 40.0]],
 	["upperarm.R", "upperarm.R", 0.055, 0.34, 0.155, false, 2.2, "arm", "cone", [80.0, 40.0]],
 	["forearm.L", "forearm.L", 0.045, 0.44, 0.21, false, 1.6, "arm", "hinge", [-3.0, 145.0]],
@@ -42,7 +42,17 @@ static func segment_in(gt: Transform3D, sk: Skeleton3D, bone_id: int, row: Array
 const ZONE_MULT := {"head": 2.5, "neck": 1.6, "chest": 1.0, "belly": 0.9, "pelvis": 0.8, "arm": 0.5, "leg": 0.6}
 ## Forgiveness added to every capsule radius (a click on the body must hit; the head gets less: it is the kill zone).
 const PAD := 0.05
-const PAD_HEAD := 0.03
+const PAD_HEAD := 0.0   # the head is not padded: HEAD_ELLIPSOID is fitted to the mesh with its own small margin
+## Shots at the head test two ellipsoids fitted to the CPU-skinned v3 mesh (all four variants; idle / chase / attack /
+## feed / crawl - tests/visual/measure_head_fit.gd): the cranium on the head bone and the jaw on the jaw bone (it hangs
+## open when feeding / crawling). Box centre and half extents of the >= 50 %-weighted vertices, scaled to hold ~99 % of
+## them: ~1-2 cm past the skin on the axes is the whole forgiveness. The old capsule (r 0.105 on the bone axis) held
+## only 52 % of the head - the face and the back of the skull were outside it.
+## (cranium y extended 1.5 cm down: the skull base, where head / neck / jaw weights blend, is still the head)
+const HEAD_C := Vector3(0.0, 0.0898, 0.0116)
+const HEAD_R := Vector3(0.1083 * 1.12, 0.1113 * 1.12 + 0.015, 0.1292 * 1.12)
+const JAW_C := Vector3(0.0, 0.0739, 0.0203)
+const JAW_R := Vector3(0.1011, 0.0577, 0.0834) * 1.12   # 1.25 reached 4-6 cm under the chin into the collar (live overlay)
 
 ## Nearest hit of a ray against the capsules: {row, bone, t, point, zone, name} or {}. An origin inside a capsule
 ## counts as t = 0 (point blank, the muzzle in its chest).
@@ -56,15 +66,42 @@ static func ray(sk: Skeleton3D, ids: PackedInt32Array, from: Vector3, dir: Vecto
 	if (oc + dir * tc).length() > 1.5 * gt.basis.get_scale().x: return best
 	for i in ROWS.size():
 		if ids[i] < 0: continue
-		var s := segment_in(gt, sk, ids[i], ROWS[i])
-		if padded: s[2] = float(s[2]) + (PAD_HEAD if String(ROWS[i][7]) == "head" else PAD)
-		var t := ray_capsule(from, dir, s[0], s[1], s[2])
-		if t < 0.0 and _inside(from, s[0], s[1], s[2]): t = 0.0
+		var t := -1.0
+		if String(ROWS[i][7]) == "head":
+			t = ray_head(gt * sk.get_bone_global_pose(ids[i]), from, dir)
+			if ids.size() > ROWS.size() and ids[ROWS.size()] >= 0:   # + the jaw
+				var tj := ray_ellipsoid(gt * sk.get_bone_global_pose(ids[ROWS.size()]), JAW_C, JAW_R, from, dir)
+				if tj >= 0.0 and (t < 0.0 or tj < t): t = tj
+		else:
+			var s := segment_in(gt, sk, ids[i], ROWS[i])
+			if padded: s[2] = float(s[2]) + PAD
+			t = ray_capsule(from, dir, s[0], s[1], s[2])
+			if t < 0.0 and _inside(from, s[0], s[1], s[2]): t = 0.0
 		if t >= 0.0 and t < bt:
 			bt = t; best = {"row": i, "bone": ids[i], "t": t, "point": from + dir * t, "zone": String(ROWS[i][7]), "name": String(ROWS[i][0])}
 	return best
 
 ## Ray (unit dir) vs capsule: distance or -1. Closest-approach of the ray to the segment, then sphere intersection.
+## Ray (unit dir, world) vs the head ellipsoid on head-bone transform g: world distance or -1 (0 when inside).
+## The map world -> unit-sphere space is linear, so the ray parameter t is the world distance.
+static func ray_head(g: Transform3D, from: Vector3, dir: Vector3) -> float:
+	return ray_ellipsoid(g, HEAD_C, HEAD_R, from, dir)
+
+static func ray_ellipsoid(g: Transform3D, cen: Vector3, rad: Vector3, from: Vector3, dir: Vector3) -> float:
+	var inv := g.affine_inverse()
+	var o := (inv * from - cen) / rad
+	var d := (inv.basis * dir) / rad
+	var a := d.dot(d); var b := o.dot(d); var c := o.dot(o) - 1.0
+	if c <= 0.0: return 0.0
+	var h := b * b - a * c
+	if h < 0.0: return -1.0
+	var t := (-b - sqrt(h)) / a
+	return t if t >= 0.0 else -1.0
+
+## World centre of the head ellipsoid (aim helpers, tests).
+static func head_centre(sk: Skeleton3D, head_bone: int) -> Vector3:
+	return sk.global_transform * sk.get_bone_global_pose(head_bone) * HEAD_C
+
 static func _inside(p: Vector3, a: Vector3, b: Vector3, r: float) -> bool:
 	var ab := b - a
 	var k: float = clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-9), 0.0, 1.0)
@@ -106,6 +143,7 @@ static func pb_name(row_name: String) -> String: return "PB_" + row_name.replace
 static func bone_ids(sk: Skeleton3D) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for r: Array in ROWS: out.append(sk.find_bone(String(r[1])))
+	out.append(sk.find_bone("jaw"))   # extra slot after the rows: the jaw half of the head zone
 	return out
 
 ## Build the ragdoll under the skeleton (PhysicalBoneSimulator3D + one PhysicalBone3D per row). Not simulating yet.
