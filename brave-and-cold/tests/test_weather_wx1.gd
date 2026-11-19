@@ -21,7 +21,7 @@ func run() -> void:
 		w.clock.hour = 13.0
 		w.weather.lock_state(s); w.weather.advance(240, 0); w.sky_rig.apply_hour(13.0)
 		await process_frame
-		var d: float = w.env.fog_density
+		var d: float = float(w.sky_rig.get("_base_fog")) if w.sky_rig.get("_base_fog") != null else w.env.fog_density   # W20f: indoors the env runs depth fog; the storm's density is the base
 		vis.append(3.0 / d)
 		sky.append(w.env.fog_sky_affect)
 	print("  visibility m ", vis, "  sky fog ", sky)

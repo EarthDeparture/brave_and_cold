@@ -54,8 +54,18 @@ var _noise_t := 0.0
 var _pitch := 0.0
 var _roll := 0.0
 var _idle_lo: AudioStreamPlayer3D     # the recorded idle, pitched with the revs
-var _idle_hi: AudioStreamPlayer3D     # the same loop an octave-ish up, faded in at high revs (crossfade, not one chipmunk)
 var _shot: AudioStreamPlayer3D        # start / sputter one-shots
+const ENGINE_DB_IDLE := -15.0
+const ENGINE_DB_FULL := -9.0
+const PITCH_MAX := 1.15
+const DUCK_DB := -14.0
+var _duck_db := 0.0
+## How far under the radio the engine sits: any live caption on the HUD means the player is hearing a broadcast.
+func _duck(dt: float) -> float:
+	var hud = world.get("hud") if world != null else null
+	var hearing: bool = hud != null and String(hud.get("radio_heading")) != ""
+	_duck_db = move_toward(_duck_db, DUCK_DB if hearing else 0.0, dt * (40.0 if hearing else 12.0))
+	return _duck_db
 var _rpm := 0.0
 var _vol := 0.0                       # 0..1 engine level (fades on start / stop)
 var _start_t := -1.0                  # >= 0 while a start attempt plays out
@@ -78,7 +88,7 @@ func setup(w: Node3D, x: float, z: float, yaw: float) -> void:
 	_build_model()
 	var g: Vector3 = world._ground(x, z)
 	global_position = g; _settle(0.0)
-	_idle_lo = _player(IDLE, true); _idle_hi = _player(IDLE, true); _shot = _player("", false)
+	_idle_lo = _player(IDLE, true); _shot = _player("", false)
 	_head = SpotLight3D.new(); _head.name = "Headlight"; add_child(_head)
 	_head.position = Vector3(0.0, 0.78, -1.80); _head.rotation.x = -0.13   # just ahead of the lens: the cowl must not shadow its own beam
 	_head.spot_range = HEAD_RANGE; _head.spot_angle = 28.0; _head.spot_angle_attenuation = 1.2; _head.light_energy = 12.0
@@ -347,7 +357,7 @@ func try_start() -> bool:
 	_start_ok = _rng.randf() < start_chance()
 	_start_t = 0.0
 	_shot.stream = load(START) if _start_ok and ResourceLoader.exists(START) else (load(SPUTTER) if ResourceLoader.exists(SPUTTER) else null)
-	_shot.volume_db = -3.0; _shot.pitch_scale = 1.0
+	_shot.volume_db = ENGINE_DB_IDLE + 2.0; _shot.pitch_scale = 1.0
 	if _shot.stream != null: _shot.play()
 	if world.noise_bus != null: world.noise_bus.emit_noise(global_position, 70.0, self)   # the pull and the bark carry
 	return true
@@ -365,7 +375,10 @@ func _engine(dt: float) -> void:
 		if not _start_ok and _start_t >= 0.9:
 			_start_t = -1.0
 			if rider != null: world._say("It coughs and won't catch. Try again." if _rng.randf() < 0.7 else "It sputters and dies. Cold.")
-		elif _start_ok and _start_t >= START_SETTLE_S:
+		elif _start_ok and _start_t > 0.3 and (not _shot.playing or throttle > 0.0 or absf(speed) > 0.3):
+			# W20f: one engine voice. The warm-up clip plays only while the sled sits; any throttle / movement cuts it
+			# and the running loop takes over at once.
+			if _shot.playing: _shot.stop()
 			_start_t = -1.0
 	if engine_on: _warm_s = 600.0
 	else: _warm_s = maxf(0.0, _warm_s - dt)
@@ -376,9 +389,13 @@ func _engine(dt: float) -> void:
 	var vol_target := 1.0 if engine_on else 0.0
 	_vol = move_toward(_vol, vol_target, dt * (0.6 if engine_on else 1.8))
 	var settling := _start_t >= 0.0 and _start_ok
-	var idle_k := _vol * (clampf((_start_t - 2.6) / 2.0, 0.0, 1.0) if settling else 1.0)   # the warm-up clip carries the first seconds
-	_loop(_idle_lo, idle_k, lerpf(-9.0, -3.0, _rpm), lerpf(1.0, 1.55, _rpm) * (lerpf(0.75, 1.0, _vol) if not engine_on else 1.0))
-	_loop(_idle_hi, idle_k * smoothstep(0.35, 0.9, _rpm), lerpf(-24.0, -6.0, _rpm), lerpf(1.35, 1.95, _rpm))
+	if settling: _vol = 1.0   # the loop is silent under the warm-up clip, then full at once (no overlap, no fade gap)
+	var idle_k := 0.0 if settling else _vol
+	# W20f (Troy): quieter overall, revs stay close to the recorded pitch (1.0 -> 1.15, louder rather than higher),
+	# and the engine ducks under any radio the player is hearing so the walkie always comes through.
+	var duck := _duck(dt)
+	_loop(_idle_lo, idle_k, lerpf(ENGINE_DB_IDLE, ENGINE_DB_FULL, _rpm) + duck, lerpf(1.0, PITCH_MAX, _rpm) * (lerpf(0.82, 1.0, _vol) if not engine_on else 1.0))
+	if _shot.playing: _shot.volume_db = ENGINE_DB_IDLE + 2.0 + duck
 	# lights follow the engine (alternator); the rider can kill the headlight to sneak
 	var lit := engine_on and headlight_on
 	_head.visible = lit; _tail.visible = engine_on

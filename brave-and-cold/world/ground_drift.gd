@@ -260,11 +260,13 @@ func _process(delta: float) -> void:
 	if _bld_t <= 0.0:
 		_bld_t = 2.0
 		_refresh_blds(pp3)
-	var target := clampf((wind * ground_wind_k - MIN_WIND) / (FULL_WIND - MIN_WIND), 0.0, 1.0) * (1.0 - indoor) * (1.0 if on_snow else 0.4)
+	# W20f: indoors the streaks outside the windows keep streaming (spawns / runs inside a building are already culled
+	# by in_lee); only the 3 m grain emitter at your feet stops. Before, the whole field faded at the door and popped back.
+	var target := clampf((wind * ground_wind_k - MIN_WIND) / (FULL_WIND - MIN_WIND), 0.0, 1.0) * (1.0 if on_snow or indoor > 0.5 else 0.4)
 	level = move_toward(level, target, delta * 0.5)
 	var want := int(round(level * N))
 	if _grains != null:
-		_grains.emitting = level > 0.05
+		_grains.emitting = level > 0.05 and indoor < 0.5
 		_grains.amount_ratio = clampf(level, 0.05, 1.0)
 		var wd0 := weather.wind_dir.normalized() if weather.wind_dir.length() > 0.01 else Vector2(1, 0)
 		# the emitter lies on the slope under you (terrain is not in any particle collider), so the grains

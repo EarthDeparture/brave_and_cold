@@ -953,7 +953,7 @@ func _process(delta: float) -> void:
 	# time / lighting
 	var clock_delta := delta
 	if opening != null and _sl_on and int(_sl.get("phase",0))==1 and clock.time_scale>0:
-		var call_at: float=opening.next_dispatch_wake(clock.total_game_s,clock.total_game_s+delta*clock.time_scale)
+		var call_at: float=opening.next_radio_wake(clock.total_game_s,clock.total_game_s+delta*clock.time_scale)
 		if is_finite(call_at): clock_delta=(call_at-clock.total_game_s)/clock.time_scale
 	var gs := clock.advance(0.0 if dev != null and dev.freeze_time else clock_delta)
 	if prof_on: _pm('s_clock')
@@ -994,19 +994,21 @@ func _process(delta: float) -> void:
 		snowfall.set_light_tint((sky_rig as AtmosphereRig).snow_tint())
 	# inside a cabin the world fog (blizzard haze, aerial perspective) must not veil the room: fade it right down, ease in/out at the door
 	var in_cabin := false
+	var room: Node3D = null   # W20f: the building the player is in (its room gets the dust haze, not the world outside)
 	for cb in cabins:
 		if cb.contains_xz(player.position.x, player.position.z) and not cb.burned:
-			in_cabin = true
+			in_cabin = true; room = cb
 			break
 	if fire_lookout != null and fire_lookout.contains_room(player.position):
-		in_cabin = true
+		in_cabin = true; room = fire_lookout
 	if not in_cabin:   # fishing huts and the general store are interiors too: no blizzard haze inside
 		for hb in huts + stores:
 			if hb.contains_xz(player.position.x, player.position.z):
-				in_cabin = true
+				in_cabin = true; room = hb
 				break
-	if collapse!=null and collapse.clinic!=null and collapse.clinic.contains_xz(player.position.x,player.position.z):in_cabin=true
-	if outpost!=null and _outpost_interior_at(player.position)!=null:in_cabin=true
+	if collapse!=null and collapse.clinic!=null and collapse.clinic.contains_xz(player.position.x,player.position.z):in_cabin=true;room=collapse.clinic
+	if outpost!=null and _outpost_interior_at(player.position)!=null:in_cabin=true;room=_outpost_interior_at(player.position)
+	_place_room_haze(room)
 	_indoor_k = move_toward(_indoor_k, 1.0 if in_cabin else 0.0, delta * 2.0)
 	_track_hint_t -= delta
 	if _track_hint_t <= 0.0:
@@ -1014,6 +1016,8 @@ func _process(delta: float) -> void:
 		hud.track_hint = _track_hint(in_cabin)
 	if sky_rig is AtmosphereRig:
 		(sky_rig as AtmosphereRig).hall_fog_mult = 0.15 if (outpost != null and _outpost_interior_at(player.position) != null) else 1.0
+		(sky_rig as AtmosphereRig).world_room_haze = _room_haze
+		(sky_rig as AtmosphereRig).room_clear_m = _room_clear_m
 		(sky_rig as AtmosphereRig).apply_shelter(_indoor_k)
 	elif _indoor_k > 0.0:
 		env.fog_density *= lerpf(1.0, INDOOR_FOG_MULT, _indoor_k)
@@ -3423,6 +3427,41 @@ func _grade_outpost() -> void:
 	await _ls("outpost.canopy")
 
 
+## W20f: the indoor dust haze (W19h) was GLOBAL volumetric fog: 22 m froxels, and everything beyond them got the
+## accumulated haze - through the lookout's glass the valley went flat grey and the storm outside vanished, then
+## "popped" back at the door. Now the haze is a FogVolume box fitted to the room you are in; the world through the
+## windows keeps its own (storm) fog only.
+var _room_haze: FogVolume
+var _room_haze_for: Node3D
+var _room_clear_m := 0.0
+func _place_room_haze(room: Node3D) -> void:
+	if room == null:
+		_room_clear_m = 0.0; _room_haze_for = null
+		if _room_haze != null: _room_haze.visible = false
+		return
+	if _room_haze == null:
+		_room_haze = FogVolume.new(); _room_haze.name = "RoomHaze"; _room_haze.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+		var fm := FogMaterial.new(); fm.density = 0.05; fm.albedo = Color(0.93, 0.90, 0.84); fm.edge_fade = 0.05
+		_room_haze.material = fm; add_child(_room_haze)
+	_room_haze.visible = Settings.interior_haze()
+	if room == _room_haze_for: return
+	_room_haze_for = room
+	var size := Vector3(6, 3.2, 6); var centre := Vector3(0, 1.8, 0)
+	if room == fire_lookout:
+		size = Vector3(FireLookout.ROOM.size.x, 2.5, FireLookout.ROOM.size.y)
+		centre = Vector3(FireLookout.ROOM.get_center().x, FireLookout.DECK_Y + 1.35, FireLookout.ROOM.get_center().y)
+	elif "hx" in room and "hz" in room:   # outpost interiors
+		size = Vector3(float(room.get("hx")) * 2.0 - 0.3, 3.4, float(room.get("hz")) * 2.0 - 0.3)
+		centre = Vector3(0, float(room.get("floor_y")) - room.global_position.y + 1.8, 0) if "floor_y" in room else centre
+	else:
+		var cm: Dictionary = room.get_script().get_script_constant_map() if room.get_script() != null else {}
+		if cm.has("HX"):
+			var fy: float = float(cm.get("FLOOR_LOCAL_Y", 0.3))
+			size = Vector3(float(cm.HX) * 2.0 - 0.3, 2.6, float(cm.HZ) * 2.0 - 0.3); centre = Vector3(0, fy + 1.3, 0)
+	_room_haze.size = size
+	_room_haze.global_transform = room.global_transform * Transform3D(Basis(), centre)
+	_room_clear_m = Vector2(size.x, size.z).length() * 0.5
+
 func _outpost_interior_at(p: Vector3) -> OutpostHQ:
 	if outpost == null: return null
 	for bi: OutpostHQ in outpost.interiors:
@@ -4693,9 +4732,12 @@ func _sleep_tick(delta: float, cb: Node3D) -> void:
 	if opening != null and not opening.dispatch_for_player(clock.total_game_s).is_empty():
 		_sleep_wake("Your personal walkie wakes you: dispatch is calling")
 		return
+	if opening != null and not opening.public_for_player(clock.total_game_s).is_empty():   # W20f
+		_sleep_wake("The radio wakes you: North Ridge is on the air")
+		return
 	var gs := delta * sleep_rate
 	if opening != null:
-		var call_at: float=opening.next_dispatch_wake(clock.total_game_s,clock.total_game_s+gs)
+		var call_at: float=opening.next_radio_wake(clock.total_game_s,clock.total_game_s+gs)
 		if is_finite(call_at): gs=call_at-clock.total_game_s
 	player.stamina = 100.0
 	player.exhausted = false

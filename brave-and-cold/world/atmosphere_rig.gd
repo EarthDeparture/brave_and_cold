@@ -169,13 +169,30 @@ func apply_hour(h: float) -> void:
 	_base_ambient_color = env.ambient_light_color
 
 var hall_fog_mult := 1.0
+var world_room_haze: FogVolume = null   # set by GameWorld (W20f)
+var room_clear_m := 0.0                 # W20f: the room's half-diagonal (GameWorld), 0 outdoors
 func apply_shelter(indoor: float) -> void:
 	# Fog remains a world-distance effect through windows. Never clear a storm
 	# outside merely because the camera crossed a doorway.
 	var k := clampf(indoor,0.0,1.0)
 	# W18: except in a big hall (the outpost HQ, 28 m), where storm depth fog filled the room like smoke; there the
 	# world sets hall_fog_mult < 1. A 4 m cabin keeps the outdoor storm through its windows, as before.
-	env.fog_density = _base_fog * lerpf(1.0, hall_fog_mult, k)
+	# W20f: exponential fog starts at the eye, so a blizzard (18 m visibility, density .17) filled a 4 m cabin with
+	# 40 % haze - TLD rooms are clear and the whiteout sits outside the glass. Under a roof the fog switches to depth
+	# mode: nothing for the first room_clear_m (the room), then the same storm visibility beyond. Only when the storm
+	# is thick enough to show in a room (visibility < 400 m); in light weather the exponential fog stays (no change).
+	# (Godot resets fog_density when fog_mode changes: set the mode first, and only when it changes.)
+	var vis := 3.0 / maxf(_base_fog, 1e-6)
+	var depth := k > 0.5 and vis < 400.0 and room_clear_m > 0.0
+	var mode := Environment.FOG_MODE_DEPTH if depth else Environment.FOG_MODE_EXPONENTIAL
+	if env.fog_mode != mode: env.fog_mode = mode
+	if depth:
+		env.fog_depth_begin = room_clear_m
+		env.fog_depth_end = room_clear_m + vis
+		env.fog_depth_curve = 0.45   # ease-out ~ the exponential's fast early rise
+		env.fog_density = 1.0
+	else:
+		env.fog_density = _base_fog * lerpf(1.0, hall_fog_mult, k)
 	# W9: Godot has no sky occlusion: the whole outdoor sky ambient (0.8) lit rooms evenly - the store read as a
 	# flat stage. Indoors most of the sky term goes; window pools, fill and fire (shadowed, directional) carry it.
 	env.ambient_light_energy = _base_ambient * lerpf(1.0,0.70,k)
@@ -197,7 +214,8 @@ func apply_shelter(indoor: float) -> void:
 		var hd := 0.05   # A/B 0 / 0.03 / 0.12: 0.03 invisible, 0.12 fogged the rooms; +0.4-0.5 ms indoors (1080 Ti)
 		for a0: String in OS.get_cmdline_user_args():
 			if a0.begins_with("haze_d="): hd = float(a0.substr(7))
-		env.volumetric_fog_density = hd * k
+		env.volumetric_fog_density = 0.0   # W20f: the haze lives in the room's FogVolume (GameWorld._place_room_haze), never the world
+		if world_room_haze != null: (world_room_haze.material as FogMaterial).density = hd * k
 		env.volumetric_fog_albedo = Color(0.93, 0.90, 0.84)
 		env.volumetric_fog_anisotropy = 0.6   # forward scatter: shafts read looking toward the window
 		env.volumetric_fog_length = 22.0

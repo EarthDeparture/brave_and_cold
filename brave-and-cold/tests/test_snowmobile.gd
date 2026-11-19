@@ -53,6 +53,10 @@ func run() -> void:
 	check(sm.try_start() and w.noise_bus.last_radius >= 60.0, "a start attempt is loud (%.0f m)" % w.noise_bus.last_radius)
 	await drive(sm, 0.5, 0.0)
 	check(sm.engine_on, "a warm engine catches on the first pull")
+	check(sm._shot.stream == null or (sm._shot.playing and not sm._idle_lo.playing), "W20f: while the warm-up clip plays the loop is silent (one engine voice)")
+	await drive(sm, 0.2, 1.0)
+	check(not sm._shot.playing and (sm._idle_lo.stream == null or sm._idle_lo.playing), "W20f: throttle cuts the warm-up clip and the running loop takes over")
+	await drive(sm, 4.0, 0.0)
 	await drive(sm, 6.0, 0.0)
 	check(sm._idle_lo.stream == null or sm._idle_lo.playing, "after the warm-up clip the recorded idle loop carries the sound")
 	var idle_pitch: float = sm._idle_lo.pitch_scale
@@ -67,7 +71,14 @@ func run() -> void:
 	await drive(sm, 9.0, 1.0, 0.0, follow)
 	print("SLED road speed %.2f m/s surface %s dist %.0f m crashes %d hit %s at %s" % [sm.speed, sm.last_surface, sm.distance_m - d0, sm.crashes, sm.last_hit, str(sm.global_position)])
 	check(sm.speed > 9.0 and sm.speed <= Snowmobile.MAX_ROAD + 0.01, "on the road it cruises near 12 m/s (%.1f)" % sm.speed)
-	check(sm._idle_lo.stream == null or sm._idle_lo.pitch_scale > idle_pitch + 0.25, "the revs ramp the engine pitch up under load (%.2f -> %.2f)" % [idle_pitch, sm._idle_lo.pitch_scale])
+	check(sm._idle_lo.stream == null or (sm._idle_lo.pitch_scale > idle_pitch + 0.08 and sm._idle_lo.pitch_scale <= Snowmobile.PITCH_MAX + 0.001), "W20f: the revs lift the pitch only a little, close to the recording (%.2f -> %.2f)" % [idle_pitch, sm._idle_lo.pitch_scale])
+	var db_free: float = sm._idle_lo.volume_db
+	w.hud.radio_heading = "PERSONAL WALKIE • FIELD DISPATCH • test"
+	for i in 30:
+		sm._process(1.0 / 60.0); w.hud.radio_heading = "PERSONAL WALKIE • FIELD DISPATCH • test"
+	check(sm._idle_lo.stream == null or sm._idle_lo.volume_db < db_free - 10.0, "W20f: the engine ducks under a radio message (%.1f -> %.1f dB)" % [db_free, sm._idle_lo.volume_db])
+	w.hud.radio_heading = ""
+	for i in 120: sm._process(1.0 / 60.0)
 	check(w.player.position.distance_to(sm.to_global(Snowmobile.SEAT_EYE)) < 0.05, "the rider travels with the sled")
 	var used := fuel0 - sm.fuel_l; var km := (sm.distance_m - d0) / 1000.0
 	check(used > 0.0 and used < 0.1, "fuel burns gently: %.3f L over %.2f km" % [used, km])

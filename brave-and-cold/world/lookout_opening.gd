@@ -304,6 +304,36 @@ func next_dispatch_wake(after: float, through: float) -> float:
 		var needed:=maxf(0,call_at-state.last_s)/3600*LookoutAssignment.WALKIE_MONITOR_W
 		if state.walkie_wh<=needed+.0001:return INF
 	return call_at
+## W20f: sleep never runs through a broadcast you could hear. A public bulletin wakes you when the carried walkie has
+## the battery to monitor it, or you sleep within earshot (12 m) of the docked walkie (charged or on power), or of the
+## desk receiver switched on with power at that moment (mains, or the backup with charge). Dispatch as before.
+## Docking the walkie away from the bed / switching the receiver off is the player's way to sleep through.
+const EARSHOT := 12.0
+func _handset_hears(at: float) -> bool:
+	var near_dock: bool = world.player.position.distance_to(dock_speaker.global_position) < EARSHOT
+	if not state.walkie_carried and not near_dock: return false
+	if not state.walkie_carried and state.powered(): return true
+	var needed := maxf(0.0, at - state.last_s) / 3600.0 * LookoutAssignment.WALKIE_MONITOR_W
+	return state.walkie_wh > needed + .0001
+func _desk_hears(at: float) -> bool:
+	if not state.receiver_on or world.player.position.distance_to(speaker.global_position) >= EARSHOT: return false
+	if state.grid_alive(at): return true
+	return state.backup_on and not state.recovery_lock and state.battery_wh > 0.5
+func public_for_player(now: float) -> Dictionary:
+	var e := state.public_signal_at(now)
+	if e.is_empty() or not (_handset_hears(now) or _desk_hears(now)): return {}
+	return e
+func next_public_wake(after: float, through: float) -> float:
+	if not state.enabled: return INF
+	var best := INF
+	for entry: Dictionary in state.broadcasts:
+		if String(entry.device) != "public": continue
+		var t := state.entry_start(entry)
+		if t > after and t <= through and t < state.source_end_s and t < best and (_handset_hears(t) or _desk_hears(t)): best = t
+	return best
+## Earliest broadcast of either kind the sleeper would hear in (after, through].
+func next_radio_wake(after: float, through: float) -> float:
+	return minf(next_dispatch_wake(after, through), next_public_wake(after, through))
 func _radio_update() -> void:
 	world.hud.radio_heading="";world.hud.radio_text="";world.hud.radio_device=""
 	if world.player.dead:

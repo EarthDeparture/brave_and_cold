@@ -42,6 +42,10 @@ func run() -> void:
 	var fog := upgraded.env.fog_density
 	upgraded.apply_shelter(1.0)
 	check("shelter keeps outdoor storm depth through windows",is_equal_approx(fog,upgraded.env.fog_density))
+	upgraded.room_clear_m = 3.5; upgraded.apply_shelter(1.0)
+	check("W20f: in a room during a whiteout the fog starts past the walls (depth mode, %.1f -> %.1f m)"%[upgraded.env.fog_depth_begin,upgraded.env.fog_depth_end],upgraded.env.fog_mode==Environment.FOG_MODE_DEPTH and is_equal_approx(upgraded.env.fog_depth_begin,3.5) and absf(upgraded.env.fog_depth_end-3.5-18.0)<0.5)
+	upgraded.room_clear_m = 0.0; upgraded.apply_shelter(0.0)
+	check("W20f: outdoors the exponential storm fog is back unchanged",upgraded.env.fog_mode==Environment.FOG_MODE_EXPONENTIAL and is_equal_approx(fog,upgraded.env.fog_density))
 	upgraded.set_cloud_offset(Vector2(2.7,-8.2))
 	var snapshot := JSON.parse_string(JSON.stringify(upgraded.to_dict())) as Dictionary
 	upgraded.set_cloud_offset(Vector2.ZERO)

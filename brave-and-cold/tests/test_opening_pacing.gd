@@ -76,11 +76,22 @@ func run() -> void:
 	op.stoke();op.stoke();op.take_wood();op.stoke();op.take_wood();op.stoke()
 	check(op.wood_left==rack_before-2 and w.inv.count("wood")==0 and w.inv.count("beans")==0 and w.inv.count("clean_water")==1, "overnight preparation consumes real food, water and four finite logs")
 	var rest_start:float=w.clock.total_game_s
+	# W20f: the 23:10 bulletin on the docked walkie / desk wakes you; hear it, then go back to bed for the rest
+	var radio_wakes := 0
 	w._sleep_begin(w.fire_lookout,8);w._sleep_update(w.SLEEP_FADE)
-	for step in 260:
+	for step in 600:
 		w._process(.1)
-		if int(w._sl.phase)==2:break
-	check(w.sleep_last=="You wake rested" and absf(w.clock.total_game_s-rest_start-8*3600)<5 and w.clock.time_scale==30, "prepared eight-hour night completes and restores candidate awake pace")
+		if int(w._sl.phase)==2:
+			if w.sleep_last.contains("radio") or w.sleep_last.contains("walkie"):
+				radio_wakes+=1
+				var left:float=8.0-(w.clock.total_game_s-rest_start)/3600.0
+				w._sleep_restore_clock();w._sl_on=false;w.player.sleeping=false;w.hud.sleep_fade=0
+				var heard_gs:float=w.clock.advance(40.0*60.0/w.clock.time_scale);op.advance(heard_gs)   # listen to the end of it
+				w._sleep_begin(w.fire_lookout,maxf(left-40.0/60.0,0.1));w._sleep_update(w.SLEEP_FADE)
+				continue
+			break
+	check(radio_wakes>=1, "W20f: the late bulletin wakes the sleeper at the tower (%d wakes)"%radio_wakes)
+	check(w.sleep_last=="You wake rested" and absf(w.clock.total_game_s-rest_start-8*3600)<300 and w.clock.time_scale==30, "prepared eight-hour night completes and restores candidate awake pace")
 	check(not w.player.dead and w.body.core>36.5 and w.needs.calories>900 and w.needs.water>45 and w.needs.fatigue<5 and op.fuel_s>2.9*3600, "warm fed hydrated rest succeeds with finite starting reserves")
 	w._sl_on=false;w.player.sleeping=false
 	w.queue_free(); await process_frame; await process_frame

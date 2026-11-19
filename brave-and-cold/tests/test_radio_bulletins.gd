@@ -89,8 +89,18 @@ func run() -> void:
 	w.player.position=w.fire_lookout.to_global(Vector3(0,FireLookout.DECK_Y+w.player.eye_h,0))
 	at(w,1800-12);w._sleep_begin(w.fire_lookout,8);w._sleep_update(w.SLEEP_FADE)
 	w._process(.02)
-	check(w._sl_on and int(w._sl.phase)==1 and not op.speaker.playing and not op.walkie.playing,"sleeping through public bulletin stays asleep and misses it")
-	at(w,d1-12);var hp: float=w.player.health
+	check(is_equal_approx(w.clock.total_game_s,1800) and int(w._sl.phase)==1,"W20f: accelerated sleep stops exactly at a bulletin the player can hear")
+	w._process(.02)
+	check(int(w._sl.phase)==2 and w.sleep_last.contains("radio"),"W20f: a public bulletin on a radio you can hear wakes you (%s)"%w.sleep_last)
+	w._sleep_restore_clock();w._sl_on=false;w.player.sleeping=false;w.hud.sleep_fade=0
+	# nothing that could play it: walkie flat and docked, desk off, no power -> you sleep through
+	var keep:=[op.state.walkie_carried,op.state.walkie_wh,op.state.receiver_on,op.state.grid_fail_s,op.state.backup_on]
+	op.state.walkie_carried=false;op.state.walkie_wh=0;op.state.receiver_on=false;op.state.grid_fail_s=0;op.state.backup_on=false
+	check(not is_finite(op.next_radio_wake(1700,1900)),"W20f: no working radio within earshot: no wake")
+	op.state.receiver_on=true;op.state.backup_on=true;op.state.battery_wh=50;op.state.recovery_lock=false
+	check(is_equal_approx(op.next_radio_wake(1700,1900),1800),"W20f: the desk receiver on backup power wakes you for the bulletin")
+	op.state.walkie_carried=keep[0];op.state.walkie_wh=keep[1];op.state.receiver_on=keep[2];op.state.grid_fail_s=keep[3];op.state.backup_on=keep[4]
+	at(w,d1-12);w._sleep_begin(w.fire_lookout,8);w._sleep_update(w.SLEEP_FADE);var hp: float=w.player.health
 	w._process(.1)
 	check(is_equal_approx(w.clock.total_game_s,d1) and int(w._sl.phase)==1,"accelerated sleep cannot step past dispatch start")
 	check(w.player.health-hp<.011,"sleep health gain uses only time actually advanced to call")
