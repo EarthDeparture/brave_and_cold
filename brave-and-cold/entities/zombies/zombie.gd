@@ -635,6 +635,30 @@ func _gait_tick(delta: float) -> void:
 		_burst_t -= delta
 		if _burst_t <= 0.0: _wind_t = _loco_rng.randf_range(6.0, 9.0)
 
+## W21 P3: crowd separation among the near (LOD 0, < 20 m) infected - they shoulder apart instead of walking through
+## each other in a pack. One shared list per frame (last frame's members), so it is O(near^2) with near ~ 0-20.
+const SEP_R := 0.62
+static var _crowd_frame := -1
+static var _crowd_cur: Array = []
+static var _crowd_prev: Array = []
+func _crowd_register() -> void:
+	var f := Engine.get_process_frames()
+	if f != _crowd_frame:
+		_crowd_prev = _crowd_cur; _crowd_cur = []; _crowd_frame = f
+	if _lod == 0 and state != State.DEAD: _crowd_cur.append(self)
+
+func _separation(pos: Vector3, delta: float) -> Vector3:
+	var push := Vector2.ZERO
+	for o in _crowd_prev:
+		if o == self or not is_instance_valid(o) or o.state == State.DEAD: continue
+		var d := Vector2(pos.x - o.global_position.x, pos.z - o.global_position.z)
+		var l := d.length()
+		if l < SEP_R and l > 0.0001: push += d / l * (SEP_R - l)
+		elif l <= 0.0001: push += Vector2(1, 0).rotated(float(_id % 7))* SEP_R * 0.5
+	if push == Vector2.ZERO: return Vector3.ZERO
+	push = push.limit_length(1.5 * delta)   # shoulders apart at up to 1.5 m/s, not a shove
+	return Vector3(push.x, 0.0, push.y)
+
 func _drop_ragdoll() -> void:
 	if _ragdoll != null: _ragdoll.cancel()
 	_ragdoll = null
@@ -729,6 +753,7 @@ func _tick(delta: float) -> void:
 	var gz := pp.z - position.z
 	var d2 := gx * gx + gz * gz
 	_lod = 0 if d2 < 400.0 else (1 if d2 < 3600.0 else 2)
+	_crowd_register()
 	var sh := d2 < SHADOW_M * SHADOW_M
 	if sh != _shadow_on:
 		_shadow_on = sh
@@ -1010,6 +1035,7 @@ func _move(want: float, delta: float) -> void:
 		_face(_target, delta, 4.0)
 		var fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
 		var np := pos + fwd * speed_now * delta
+		if _lod == 0: np += _separation(pos, delta)
 		np.y = pos.y
 		if forest != null:
 			var q := forest.resolve_trunks(np.x, np.z, 0.35)

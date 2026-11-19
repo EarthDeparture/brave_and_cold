@@ -80,5 +80,13 @@ func run() -> void:
 	var side := Vector2(-to_p.y, to_p.x).normalized()
 	var lateral := Vector2(tz.x - w.player.position.x, tz.z - w.player.position.z).dot(side)
 	check(absf(lateral) > 0.3, "at range it closes on a point beside the player, not on the player (%.2f m)" % lateral)
+	# crowd: two chasers started on top of each other shoulder apart while they come
+	var zb: Zombie = w._add_zombie(zp + Vector3(0.12, 0, 0), 9802)
+	z.global_position = zp; zb.global_position = zp + Vector3(0.12, 0, 0)
+	for q: Zombie in [z, zb]:
+		q.set_process(true); q.arc_off = 0.0; q._react_t = 0.0; q.react_s = 0.0; q._set_state(Zombie.State.CHASE); q.awareness = 1.0
+	await create_timer(2.0).timeout
+	var sep := Vector2(z.global_position.x - zb.global_position.x, z.global_position.z - zb.global_position.z).length()
+	check(sep > 0.45, "two chasers started 12 cm apart shoulder apart (%.2f m)" % sep)
 	print("RESULT %d/%d" % [checks - failures, checks])
 	quit(1 if failures > 0 else 0)
