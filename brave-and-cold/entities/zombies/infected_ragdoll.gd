@@ -32,6 +32,12 @@ var calm := 0.0
 var head := false
 var centre := Vector3.ZERO
 var _frames := 0
+## W21 P4 knockdown: the same ragdoll, but on settle it hands the pose to the infected to get up (rise / rise_back)
+## instead of freezing a corpse. A death while it is down flips knock off and the ragdoll finishes as a corpse.
+var knock := false
+const KNOCK_MIN_S := 0.8
+const KNOCK_MAX_S := 2.2
+var _chest_fwd := Vector3.ZERO   # the chest bone's local axis that points out of the chest (face-up test)
 
 ## Whether this death may ragdoll at all (cheap checks). The patch check (stairs) comes a frame later.
 static func eligible(zz: Node3D, player_pos: Vector3) -> bool:
@@ -40,10 +46,12 @@ static func eligible(zz: Node3D, player_pos: Vector3) -> bool:
 	if float(zz.get("_vault_t")) >= 0.0 or zz.get("_climb") != null: return false   # vaulting / on the lookout
 	return true
 
-static func begin(zz: Node3D) -> InfectedRagdoll:
-	var r := InfectedRagdoll.new(); r.z = zz
+static func begin(zz: Node3D, knocked := false) -> InfectedRagdoll:
+	var r := InfectedRagdoll.new(); r.z = zz; r.knock = knocked
 	var sk: Skeleton3D = zz.get("_skin")
 	r.ids = InfectedBody.bone_ids(sk)
+	var fwd_sk: Vector3 = sk.global_transform.basis.inverse() * (-(zz as Node3D).global_basis.z)   # model forward, skeleton space
+	r._chest_fwd = (sk.get_bone_global_pose(r.ids[3]).basis.inverse() * fwd_sk).normalized()
 	r.head = String((zz.get("last_hit") as Dictionary).get("zone", "")) == "head"
 	r.centre = (sk.global_transform * sk.get_bone_global_pose(r.ids[0])).origin   # pelvis
 	r.grids = InfectedBody.world_grids(zz, r.centre)
@@ -63,7 +71,7 @@ func step(delta: float) -> bool:
 		"start":
 			while active.size() >= MAX_ACTIVE: (active[0] as InfectedRagdoll).freeze()
 			InfectedBody.start(sim, z.get("_model"), z.get("_skin"), ids)
-			_kick()
+			_kick(true)
 			active.append(self); started_total += 1
 			phase = "sim"
 		"sim":
@@ -74,7 +82,9 @@ func step(delta: float) -> bool:
 			calm = calm + delta if v < SETTLE_V else 0.0
 			_frames += 1
 			if _frames % 4 == 0: _rescue()
-			if calm >= SETTLE_HOLD_S or t >= FREEZE_S or _escaping(): freeze()
+			if knock:
+				if (calm >= SETTLE_HOLD_S and t >= KNOCK_MIN_S) or t >= KNOCK_MAX_S or _escaping(): freeze()
+			elif calm >= SETTLE_HOLD_S or t >= FREEZE_S or _escaping(): freeze()
 	return true
 
 func patch_range() -> float:
@@ -92,13 +102,14 @@ func patch_range() -> float:
 			worst = maxf(worst, absf(d[k] - plane))
 	return worst
 
-func _kick() -> void:
+func _kick(momentum := true) -> void:
 	var lh: Dictionary = z.get("last_hit")
 	var dir: Vector3 = lh.get("dir", Vector3.ZERO)
 	var fwd: Vector3 = -(z as Node3D).global_basis.z.normalized()
 	var spd: float = float(z.get("death_speed"))
-	for pb: PhysicalBone3D in sim.get_children():
-		pb.linear_velocity = Vector3(0, -0.3, 0) if head else fwd * spd * 0.9   # a chaser pitches on
+	if momentum:
+		for pb: PhysicalBone3D in sim.get_children():
+			pb.linear_velocity = Vector3(0, -0.3, 0) if head else fwd * spd * 0.9   # a chaser pitches on
 	if dir.length() < 0.1: return
 	var part := String(lh.get("part", ""))
 	var target: PhysicalBone3D = sim.get_node_or_null(InfectedBody.pb_name(part)) if part != "" else null
@@ -164,6 +175,15 @@ func freeze() -> void:
 	var floor_y: float = z.call("_corpse_floor", pel) if z.has_method("_corpse_floor") else pel.y
 	sim.physical_bones_stop_simulation()
 	(z as Node3D).global_position = Vector3(pel.x, floor_y, pel.z)
+	var face_up := false
+	if knock:
+		# turn the node so the get-up clip's lying body lines up with this one: face down -> forward = toward the head;
+		# face up -> forward = toward the feet (rise_back lies with the head behind the hips)
+		var chest_w: Transform3D = world[ids[3]]
+		face_up = (chest_w.basis * _chest_fwd).y > 0.0
+		var hd: Vector3 = world[ids[5]].origin - world[ids[0]].origin
+		var a := Vector2(hd.x, hd.z).normalized() * (-1.0 if face_up else 1.0)
+		if a.length() > 0.1: (z as Node3D).rotation.y = atan2(-a.x, -a.y)
 	var model: Node3D = z.get("_model")
 	model.position = Vector3.ZERO
 	var gt2 := sk.global_transform
@@ -176,6 +196,7 @@ func freeze() -> void:
 		sk.set_bone_pose_scale(b, local.basis.get_scale())
 	_dispose_sim()
 	_free_patch()
+	if knock and z.has_method("begin_getup"): z.call("begin_getup", face_up)
 
 func _free_patch() -> void:
 	if patch != null and is_instance_valid(patch): patch.queue_free()

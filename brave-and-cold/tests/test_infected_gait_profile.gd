@@ -18,7 +18,12 @@ func run() -> void:
 	var pp: Vector3 = w.fire_lookout.approach_point(40.0)
 	for x in w.zombies.duplicate():
 		if is_instance_valid(x): x.park() if x.has_method("park") else x.queue_free()
+	w.pop.pool.clear()   # force a brand-new zombie (setup path, no activate)
 	var z: Zombie = w._add_zombie(pp + Vector3(0, 0, -30), 1)
+	check(z.hp_max >= Zombie.HP_MIN and z.hp_max <= Zombie.HP_MAX and absf(z.hp - z.hp_max) < 0.01, "a freshly made infected gets its own body pool too (hp %.0f / %.0f)" % [z.hp, z.hp_max])
+	var ref := Zombie.new(); ref._roll_gait(1)
+	check(absf(z.chase_top - ref.chase_top) < 0.0001 and absf(z.lean - ref.lean) < 0.0001, "and its own gait / posture profile (seeded by its id)")
+	ref.free()
 	z.set_process(false)
 	var n := [0, 0, 0]; var bad_range := 0; var walk_lo := 9.0; var walk_hi := 0.0; var react_lo := 9.0; var react_hi := 0.0
 	var runner_seed := -1

@@ -132,7 +132,15 @@ var arc_off := 0.0       # m: lateral offset it closes in on (a group arrives as
 var _pb := {}            # posture bone ids
 var _swing_t := 0.0      # dangling-arm swing phase
 var _hang := {}          # bone -> local rotation of the arm / leg in the idle clip (dangle / limp target)
-var _ragdoll: InfectedRagdoll = null          # W21 P2: a near death simulating / about to (null: authored clip)
+var _ragdoll: InfectedRagdoll = null
+var knocked := false                          # W21 P4: down in a knockdown ragdoll (then getting up)
+var knockdowns := 0
+var _torso_hit_t := -99.0                     # time of the last heavy torso hit (a second within 2 s knocks it down)
+var _blend_from := {}                         # bone -> [pos, rot, scale] of the lying pose the get-up blends out of
+var _blend_t := -1.0
+var _was_limping := false
+const GETUP_BLEND_S := 0.35
+const KNOCK_DMG := 50.0          # W21 P2: a near death simulating / about to (null: authored clip)
 static var ragdolls_enabled := true           # tests / perf A-B
 var _base_scale := 1.0
 var _wake_cd := 0.0
@@ -206,6 +214,7 @@ func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, cbs: Array, 
 	_id = seed_value
 	_bus = bus
 	bus.register(self)
+	_init_life(seed_value)
 	if model_path == MODEL and use_v3:
 		_v3_vi = posmod(seed_value, V3_VARIANTS)
 		var vp := MODEL_V3 % _v3_vi
@@ -260,11 +269,7 @@ func activate(p: Vector3, seed_value: int, k: int = 0) -> void:
 	_rng.seed = seed_value
 	_id = seed_value
 	_drop_ragdoll()
-	_roll_gait(seed_value)
-	_body_rng.seed = hash(seed_value * 7919 + 21)
-	hp_max = _body_rng.randf_range(HP_MIN, HP_MAX)
-	hp = hp_max
-	leg_hp = [LEG_HP, LEG_HP]; arm_hp = [ARM_HP, ARM_HP]; legs_broken = 0; arms_broken = 0; last_hit = {}
+	_init_life(seed_value)
 	if _wake_tween!=null and _wake_tween.is_valid():_wake_tween.kill()
 	_dead_t=0;_death_progress=0;_death_start_joints.clear();_death_floor_cache.clear();remove_from_group("bodies")
 	state = State.IDLE
@@ -544,7 +549,7 @@ func _sees_cached(delta: float) -> float:
 
 ## Downed / kneeling / crawling / dormant: the head is low and still - a hatchet finishes it (PZ's loop).
 func is_finishable() -> bool:
-	return crawling or feeding or state == State.SLEEP or (v3 and clip == "rise")
+	return crawling or feeding or knocked or state == State.SLEEP or (v3 and clip in ["rise", "rise_back"])
 
 ## W21: hit(dmg, from, zone, info). zone "" = legacy / environment (raw damage to the pool, no rules).
 ## info: melee (bool), power (bool: a wound-up hatchet swing), point, dir.
@@ -555,6 +560,7 @@ func hit(dmg: float, from: Vector3, zone: String = "", info: Dictionary = {}) ->
 	var power := bool(info.get("power", false))
 	last_hit = {"zone": zone, "part": String(info.get("part", "")), "point": info.get("point", Vector3.ZERO), "dir": info.get("dir", Vector3.ZERO), "melee": melee, "power": power, "dmg": dmg}
 	var full := hp >= hp_max - 0.01
+	_was_limping = legs_broken >= 1
 	var kill := false
 	var stagger := 0.5
 	match zone:
@@ -587,7 +593,16 @@ func hit(dmg: float, from: Vector3, zone: String = "", info: Dictionary = {}) ->
 	if zone != "" and zone != "head" and full and hp <= 0.0: hp = 1.0   # never one body hit from full
 	if kill: hp = 0.0
 	_stagger = maxf(_stagger, stagger)
-	if v3 and hp > 0.0 and state != State.SLEEP: _play_once("hit")
+	if v3 and hp > 0.0 and state != State.SLEEP and not knocked and not (clip in ["rise", "rise_back"] and _once_t > 0.0): _play_once("hit")
+	if knocked and _ragdoll != null and _ragdoll.phase == "sim" and hp > 0.0: _ragdoll._kick(false)   # a hit while down still moves it
+	# W21 P4 knockdowns: a neck drop, a power swing to the body, a broken leg, or two heavy torso hits within 2 s
+	var now_s := Time.get_ticks_msec() / 1000.0
+	var torso := zone in ["chest", "belly", "pelvis"]
+	var knock_it := hp > 0.0 and not knocked and not crawling and state != State.SLEEP and (
+		(zone == "neck" and stagger >= 1.4) or (torso and melee and power) or (zone == "leg" and legs_broken == 1 and not _was_limping)
+		or (torso and dmg >= KNOCK_DMG and now_s - _torso_hit_t < 2.0))
+	if torso and dmg >= KNOCK_DMG: _torso_hit_t = now_s
+	_was_limping = legs_broken >= 1
 	if hp <= 0.0:
 		_die()
 	else:
@@ -596,12 +611,23 @@ func hit(dmg: float, from: Vector3, zone: String = "", info: Dictionary = {}) ->
 			_wake()
 		if not crawling and legs_broken >= 2:
 			_make_crawler()
+		elif knock_it:
+			knock_down()
 		_target = from
 		_set_state(State.CHASE)
 		_last_seen_t = 0.0
 		awareness = 1.0
 		suspicious = false
 
+
+## W21: everything that makes this individual who it is, per life. Called from setup() too: a zombie made fresh
+## (pool empty) never went through activate(), so it kept hp 100 and the default gait / posture - every new one.
+func _init_life(seed_value: int) -> void:
+	_roll_gait(seed_value)
+	_body_rng.seed = hash(seed_value * 7919 + 21)
+	hp_max = _body_rng.randf_range(HP_MIN, HP_MAX)
+	hp = hp_max
+	leg_hp = [LEG_HP, LEG_HP]; arm_hp = [ARM_HP, ARM_HP]; legs_broken = 0; arms_broken = 0; last_hit = {}
 
 func _roll_gait(seed_value: int) -> void:
 	_loco_rng.seed = hash(seed_value * 104729 + 3)
@@ -660,9 +686,42 @@ func _separation(pos: Vector3, delta: float) -> Vector3:
 	push = push.limit_length(1.5 * delta)   # shoulders apart at up to 1.5 m/s, not a shove
 	return Vector3(push.x, 0.0, push.y)
 
+## Knocked off its feet: a ragdoll near the player (P2 rules + budget), else a long stagger.
+func knock_down() -> void:
+	if state == State.DEAD or knocked or not v3: return
+	if ragdolls_enabled and player != null and _ragdoll == null and InfectedRagdoll.eligible(self, player.position):
+		death_speed = speed_now
+		_ragdoll = InfectedRagdoll.begin(self, true)
+		knocked = true; knockdowns += 1
+		speed_now = 0.0; _attack_windup = -1.0
+	else:
+		_stagger = maxf(_stagger, 1.6)
+
+## The ragdoll settled: blend from the lying pose into the matching get-up clip, standing where it lay.
+func begin_getup(face_up: bool) -> void:
+	_ragdoll = null
+	knocked = false
+	_blend_from.clear()
+	for b in _skin.get_bone_count():
+		_blend_from[b] = [_skin.get_bone_pose_position(b), _skin.get_bone_pose_rotation(b), _skin.get_bone_pose_scale(b)]
+	# back to rest first: the frozen pose wrote every bone (positions, scales too); bones the clip does not key would
+	# otherwise keep the lying values for good (it "stood up" with its torso still on the ground)
+	_skin.reset_bone_poses()
+	_play_once("rise_back" if face_up else "rise")
+	anim.play(clip, 0.0); anim.seek(0.0, true)
+	_blend_t = 0.0
+	_stagger = anim.get_animation(clip).length
+	_v3_last_yaw = rotation.y; turn_rate = 0.0
+
+func _knock_tick(delta: float) -> void:
+	if _ragdoll == null: knocked = false; return
+	if not _ragdoll.step(delta):   # stairs / ledge: no ragdoll here after all
+		_ragdoll = null; knocked = false; _stagger = maxf(_stagger, 1.6)
+
 func _drop_ragdoll() -> void:
 	if _ragdoll != null: _ragdoll.cancel()
 	_ragdoll = null
+	knocked = false; _blend_t = -1.0; _blend_from.clear(); _torso_hit_t = -99.0
 
 func _side_of(part: String) -> int: return 1 if part.ends_with(".R") else 0
 
@@ -691,7 +750,10 @@ func _die() -> void:
 	_death_ground_roll=clampf(atan2(_corpse_floor(global_position+global_basis.x*.4)-_corpse_floor(global_position-global_basis.x*.4),.8),-.35,.35)
 	for joint:Node3D in _arms+_legs+_knees+_elbows:_death_start_joints.append(joint.rotation if joint!=null else Vector3.ZERO)
 	if v3: _play_once("death"); _once_t = 1e9
-	if ragdolls_enabled and player != null and InfectedRagdoll.eligible(self, player.position):
+	if knocked and _ragdoll != null and _ragdoll.phase != "done":
+		_ragdoll.knock = false; knocked = false   # killed while down: the knockdown ragdoll finishes as the corpse
+	elif ragdolls_enabled and player != null and InfectedRagdoll.eligible(self, player.position):
+		knocked = false
 		_ragdoll = InfectedRagdoll.begin(self)
 
 
@@ -747,6 +809,9 @@ func _tick(delta: float) -> void:
 		return
 	if _vault_t >= 0.0:
 		_do_vault(delta)
+		return
+	if knocked:
+		_knock_tick(delta)
 		return
 	_gait_tick(delta)
 	var pp := player.position
@@ -1157,10 +1222,21 @@ func _animate_v3(delta: float) -> void:
 ## Manual advance (same tick as the AI, so far-away throttled zombies also animate less), then overrides the clips
 ## cannot know about: a crawler's legs are gone.
 func _v3_advance(delta: float) -> void:
+	# during the get-up blend, start every frame from rest: bones the clip does not key (the pelvis) would otherwise
+	# keep last frame's blended value and the lerp toward "current" never left the lying pose
+	if _blend_t >= 0.0 and _skin != null: _skin.reset_bone_poses()
 	anim.advance(delta)
 	_swing_t += delta * (1.2 + speed_now * 2.6)
 	# (W21 Reduced gore: a crawler keeps its legs - the thighs are no longer scaled away every frame)
 	if state != State.DEAD and _skin != null: _posture()
+	if _blend_t >= 0.0 and _skin != null:   # out of the lying ragdoll pose into the get-up clip
+		_blend_t += delta
+		var k := smoothstep(0.0, GETUP_BLEND_S, _blend_t)
+		for b in _blend_from:
+			var f: Array = _blend_from[b]
+			_skin.set_bone_pose_position(b, (f[0] as Vector3).lerp(_skin.get_bone_pose_position(b), k))
+			_skin.set_bone_pose_rotation(b, (f[1] as Quaternion).slerp(_skin.get_bone_pose_rotation(b), k))
+		if _blend_t >= GETUP_BLEND_S: _blend_t = -1.0; _blend_from.clear()
 
 ## Additive posture over the clip pose just advanced: lean, head tilt / droop, a dead arm, a limp on a broken leg.
 func _posture() -> void:
