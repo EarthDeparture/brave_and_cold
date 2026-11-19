@@ -91,7 +91,21 @@ var state: State = State.IDLE
 var hp := 100.0
 var from_pop := false           # owned by Population (may be parked when far)
 var kind := 0                   # Kind: heavy = 160 hp, bigger, breaks barriers twice as fast, slower
-var crawling := false           # legs gone after a heavy hit: slow, low, small sight
+var crawling := false           # both legs broken: slow, low, small sight
+## W21 damage model (InfectedBody zones). The body pool hp (160-220, seeded per individual; heavies x1.35) never
+## drops from full in one non-head hit - only the brain stops them for good. Legs / arms keep their own hp.
+const HP_MIN := 160.0
+const HP_MAX := 220.0
+const LEG_HP := 70.0
+const ARM_HP := 45.0
+const NECK_DROP_P := 0.30
+var hp_max := 190.0
+var leg_hp: Array[float] = [LEG_HP, LEG_HP]   # L, R
+var arm_hp: Array[float] = [ARM_HP, ARM_HP]
+var legs_broken := 0
+var arms_broken := 0
+var last_hit := {}                            # {zone, part, point, dir, t} of the last hit (wounds / ragdoll impulse)
+var _body_rng := RandomNumberGenerator.new()  # W21: own stream (the life _rng drives gait / coat / wander)
 var _base_scale := 1.0
 var _wake_cd := 0.0
 var speed_now := 0.0
@@ -217,7 +231,10 @@ func activate(p: Vector3, seed_value: int, k: int = 0) -> void:
 	rotation.y = randf() * TAU
 	_rng.seed = seed_value
 	_id = seed_value
-	hp = 100.0
+	_body_rng.seed = hash(seed_value * 7919 + 21)
+	hp_max = _body_rng.randf_range(HP_MIN, HP_MAX)
+	hp = hp_max
+	leg_hp = [LEG_HP, LEG_HP]; arm_hp = [ARM_HP, ARM_HP]; legs_broken = 0; arms_broken = 0; last_hit = {}
 	if _wake_tween!=null and _wake_tween.is_valid():_wake_tween.kill()
 	_dead_t=0;_death_progress=0;_death_start_joints.clear();_death_floor_cache.clear();remove_from_group("bodies")
 	state = State.IDLE
@@ -255,7 +272,7 @@ func activate(p: Vector3, seed_value: int, k: int = 0) -> void:
 			lg.visible = true
 	_model.scale = Vector3.ONE * _base_scale * (1.15 if k == Kind.HEAVY else 1.0)
 	if k == Kind.HEAVY:
-		hp = 160.0
+		hp_max *= 1.35; hp = hp_max
 	if k == Kind.SLEEPER:
 		state = State.SLEEP
 		if v3:   # the clip lies it face down in the snow (and gets it up again: "rise")
@@ -492,13 +509,51 @@ func _sees_cached(delta: float) -> float:
 	return _sight_val
 
 
-func hit(dmg: float, from: Vector3) -> void:
+## Downed / kneeling / crawling / dormant: the head is low and still - a hatchet finishes it (PZ's loop).
+func is_finishable() -> bool:
+	return crawling or feeding or state == State.SLEEP or (v3 and clip == "rise")
+
+## W21: hit(dmg, from, zone, info). zone "" = legacy / environment (raw damage to the pool, no rules).
+## info: melee (bool), power (bool: a wound-up hatchet swing), point, dir.
+func hit(dmg: float, from: Vector3, zone: String = "", info: Dictionary = {}) -> void:
 	if state == State.DEAD:
 		return
-	if state == State.SLEEP:
-		dmg *= 3.0   # a sleeper dies to a sneak attack
-	hp -= dmg
-	_stagger = 0.5
+	var melee := bool(info.get("melee", false))
+	var power := bool(info.get("power", false))
+	last_hit = {"zone": zone, "part": String(info.get("part", "")), "point": info.get("point", Vector3.ZERO), "dir": info.get("dir", Vector3.ZERO), "melee": melee, "power": power}
+	var full := hp >= hp_max - 0.01
+	var kill := false
+	var stagger := 0.5
+	match zone:
+		"":
+			if state == State.SLEEP: dmg *= 3.0   # legacy callers: a sleeper dies to a sneak attack
+			hp -= dmg
+		"head":
+			# the brain: any firearm; a hatchet on a power swing or a downed / kneeling / crawling / dormant target
+			if not melee or power or is_finishable(): kill = true
+			else:
+				hp -= dmg * 2.0; stagger = 1.0
+		"neck":
+			hp -= dmg * 1.6
+			if _body_rng.randf() < NECK_DROP_P: stagger = 1.4   # drops (P4 turns this into a knockdown)
+		"chest", "belly", "pelvis":
+			hp -= dmg * (1.0 if zone == "chest" else (0.9 if zone == "belly" else 0.8))
+			if zone == "pelvis": _hurt_leg(0, dmg * 0.5); _hurt_leg(1, dmg * 0.5)
+			if melee and power: stagger = 1.2
+		"leg":
+			hp -= dmg * 0.6
+			_hurt_leg(_side_of(String(info.get("part", ""))), dmg)
+		"arm":
+			hp -= dmg * 0.5
+			var ai := _side_of(String(info.get("part", "")))
+			if arm_hp[ai] > 0.0:
+				arm_hp[ai] -= dmg
+				if arm_hp[ai] <= 0.0: arms_broken += 1   # hangs limp, grabs weaker
+		_:
+			hp -= dmg
+	if zone != "" and zone != "head" and full and hp <= 0.0: hp = 1.0   # never one body hit from full
+	if kill: hp = 0.0
+	_stagger = maxf(_stagger, stagger)
 	if v3 and hp > 0.0 and state != State.SLEEP: _play_once("hit")
 	if hp <= 0.0:
 		_die()
@@ -506,7 +561,7 @@ func hit(dmg: float, from: Vector3) -> void:
 		damaged.emit()
 		if state == State.SLEEP:
 			_wake()
-		if not crawling and hp < 40.0 and randf() < 0.5:
+		if not crawling and legs_broken >= 2:
 			_make_crawler()
 		_target = from
 		_set_state(State.CHASE)
@@ -514,6 +569,13 @@ func hit(dmg: float, from: Vector3) -> void:
 		awareness = 1.0
 		suspicious = false
 
+
+func _side_of(part: String) -> int: return 1 if part.ends_with(".R") else 0
+
+func _hurt_leg(i: int, dmg: float) -> void:
+	if leg_hp[i] <= 0.0: return
+	leg_hp[i] -= dmg
+	if leg_hp[i] <= 0.0: legs_broken += 1   # one: limps; both: crawls
 
 func _die() -> void:
 	if state==State.DEAD:return
@@ -705,7 +767,7 @@ func _tick(delta: float) -> void:
 		if _attack_windup<=0:
 			_attack_windup=-1
 			if _stagger<=0 and state==State.CHASE and dist<GRAB_RANGE+.08 and absf(pp.y-global_position.y-1)<2 and _can_see_player():
-				grabs+=1;attacked.emit();player.hurt(DAMAGE,"Torn apart by the infected");player.injury.wound(.45,.30,true)
+				grabs+=1;attacked.emit();player.hurt(DAMAGE*(1.0-.3*mini(arms_broken,2)),"Torn apart by the infected");player.injury.wound(.45,.30,true)
 	if _stagger > 0.0:
 		want = 0.0
 	var tm0 := Time.get_ticks_usec() if prof_on else 0
@@ -834,7 +896,7 @@ func _move(want: float, delta: float) -> void:
 		for cbn in cabins:
 			if absf(cbn.position.x - pos.x) < 9.6 and absf(cbn.position.z - pos.z) < 9.6:
 				_near_cabins.append(cbn)
-	var mult := _mcache * _cold_mult() * (0.35 if crawling else 1.0) * (0.9 if kind == Kind.HEAVY else 1.0)
+	var mult := _mcache * _cold_mult() * (0.35 if crawling else (0.65 if legs_broken == 1 else 1.0)) * (0.9 if kind == Kind.HEAVY else 1.0)
 	_climb = null
 	var ch := NAN
 	for cs in climbers:
@@ -1168,8 +1230,9 @@ func _make_crawler() -> void:
 	if not v3:
 		_model.position.y = -0.55
 		_model.rotation.x = 0.35
-	if _skin != null:
-		for side:String in (["thigh.L","thigh.R"] if v3 else ["skin_zombie_leg_l","skin_zombie_leg_r"]):
+	# W21 (Reduced gore, no dismemberment): a v3 crawler keeps its legs - the crawl clip drags them, broken, behind it
+	if _skin != null and not v3:
+		for side:String in ["skin_zombie_leg_l","skin_zombie_leg_r"]:
 			var bone:=_skin.find_bone(side)
 			if bone>=0:_skin.set_bone_pose_scale(bone,Vector3.ONE*.001)
 

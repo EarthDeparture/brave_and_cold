@@ -3365,20 +3365,32 @@ func _attack() -> void:
 		_shoot()
 		return
 	var axe := inv.count("axe") > 0
-	_attack_cd = 0.9 if axe else 0.7
+	# W21: from a held guard (RMB >= POWER_WINDUP_S) the hatchet comes down as a power swing: slower, costs stamina,
+	# louder, and splits a skull; a normal chop only staggers a standing infected
+	var power := axe and guard_t >= POWER_WINDUP_S and player.stamina >= POWER_STAMINA
+	if power:
+		guard_t = 0.0
+		player.stamina -= POWER_STAMINA
+	_attack_cd = (1.25 if power else 0.9) if axe else 0.7
 	swing_n += 1
 	melee_up_t = MELEE_LOWER_S
 	viewmodel.raise_now("axe" if axe else "fists")
-	viewmodel.swing(axe)
-	var dmg := (AXE_DAMAGE * lerpf(0.5, 1.0, inv.condition("axe")) if axe else FIST_DAMAGE)
-	noise_bus.emit_noise(player.position, NoiseBus.RADIUS_AXE if axe else 10.0, player)
-	await get_tree().create_timer(0.27 if axe else 0.14).timeout  # damage lands at swing impact, not at click
+	viewmodel.swing(axe, 0.8 if power else 1.0, 0.16 if power else 0.0)
+	var dmg := (AXE_DAMAGE * lerpf(0.5, 1.0, inv.condition("axe")) * (1.5 if power else 1.0) if axe else FIST_DAMAGE)
+	noise_bus.emit_noise(player.position, NoiseBus.RADIUS_AXE * (1.3 if power else 1.0) if axe else 10.0, player)
+	last_swing_power = power
+	if power: _say("Power swing")
+	await get_tree().create_timer((0.2 if power else 0.27) if axe else 0.14).timeout  # damage lands at swing impact, not at click
 	if player.dead:
 		return
 	var fwd := Vector3(-sin(player.yaw), 0.0, -cos(player.yaw))
-	var best: Node3D = _melee_pick(2.3 if axe else 1.8)
+	var pick := _melee_pick_info(2.3 if axe else 1.8)
+	var best: Node3D = pick.get("node")
 	if best != null:
-		best.call("hit", dmg, player.position)
+		if best is Zombie:
+			(best as Zombie).hit(dmg, player.position, String(pick.get("zone", "chest")), {"melee": true, "power": power, "point": pick.get("point", best.global_position + Vector3(0, 1.2, 0)), "part": pick.get("part", ""), "dir": (player.cam.global_transform.basis * Vector3.FORWARD).normalized()})
+		else:
+			best.call("hit", dmg, player.position)
 		_hit_feedback(best, false)
 		if axe:
 			inv.wear("axe", 0.004)   # no-op while god
@@ -3777,19 +3789,41 @@ func _restore_chests(lst: Array) -> void:
 
 ## Melee target: a fan of rays from the camera (what the crosshair is over), then the old flat cone as a safety net
 ## so a swing at anything adjacent in front of you cannot whiff.
+const POWER_WINDUP_S := 0.6
+const POWER_STAMINA := 12.0
+var guard_t := 0.0            # seconds the melee guard (RMB, hatchet / fists) has been held: the power-swing wind-up
+var last_swing_power := false
+var guard_sim := false        # tests: hold the guard without a mouse
+var _guard_prev_ms := 0
+func _guard_tick(on: bool) -> void:
+	var now := Time.get_ticks_msec()
+	var dt := minf(0.25, float(now - _guard_prev_ms) / 1000.0) if _guard_prev_ms > 0 else 0.0
+	_guard_prev_ms = now
+	guard_t = guard_t + dt if on else 0.0
+
 func _melee_pick(reach: float) -> Node3D:
+	return _melee_pick_info(reach).get("node")
+
+## W21: the melee target AND the zone the blade meets. The centre ray decides the zone when it lands on the target
+## (so you chop where you look); a fan of rays forgives aim for picking the target; the proximity fallback hits the
+## chest. {node, zone, point, part} or {}.
+func _melee_pick_info(reach: float) -> Dictionary:
 	var origin := player.cam.global_position
 	var cb := player.cam.global_transform.basis
 	var best: Node3D = null
+	var best_r := {}
+	var centre := {}
 	var bt := INF
 	for off: Vector2 in [Vector2(0, 0), Vector2(0.1, 0), Vector2(-0.1, 0), Vector2(0, 0.1), Vector2(0, -0.12), Vector2(0.18, -0.1), Vector2(-0.18, -0.1), Vector2(0, -0.3)]:
 		var d := (cb * Vector3(off.x, off.y, -1.0)).normalized()
 		var r := HitZones.trace(get_tree(), terrain, forest, origin, d, reach, ['hostile','resident'], _building_list())
-		if r.has('node') and float(r['t']) < bt:
+		if off == Vector2.ZERO: centre = r
+		if r.has('node') and float(r['t']) < bt - 0.05:
 			bt = float(r['t'])
-			best = r['node']
+			best = r['node']; best_r = r
+	if best != null and centre.get('node') == best: best_r = centre   # the blade meets what the crosshair is on
 	if best != null:
-		return best
+		return {"node": best, "zone": String(best_r.get("zone", "chest")), "point": best_r.get("point", origin + cb * Vector3(0, 0, -bt)), "part": String(best_r.get("part", ""))}
 	var fwd := Vector3(-sin(player.yaw), 0.0, -cos(player.yaw))
 	var bd := reach
 	for h in get_tree().get_nodes_in_group('hostile')+get_tree().get_nodes_in_group('resident'):
@@ -3802,7 +3836,7 @@ func _melee_pick(reach: float) -> Node3D:
 		if dd < bd and (dd < 0.7 or fwd.dot(to / maxf(dd, 0.001)) > 0.5):
 			bd = dd
 			best = n
-	return best
+	return {"node": best, "zone": "chest"} if best != null else {}
 
 
 func _hit_feedback(n: Node3D, head: bool) -> void:
@@ -4182,6 +4216,7 @@ func _step_bullet(b: Dictionary, dt: float) -> Dictionary:
 		r['t'] = d0 + float(r.get('t', 0.0))
 		r['flight'] = float(b['t'])
 		r['damage'] = float(b.get('damage', _shot_damage))
+		r['dir'] = (b['v'] as Vector3).normalized()
 		return r
 	if float(b['dist']) > BULLET_RANGE or (b['p'] as Vector3).y < -80.0:
 		return {'gone': true, 't': float(b['dist'])}
@@ -4215,7 +4250,10 @@ func _bullet_result(r: Dictionary) -> void:
 	if r.has('node') and is_instance_valid(r['node']):
 		var n: Node3D = r['node']
 		var head := String(r['zone']) == 'head'
-		n.call('hit', float(r.get('damage', _shot_damage)) * float(r['mult']), player.position)
+		if n is Zombie:   # W21: the infected applies its own zone rules (head kill, body pool, limb breaks)
+			(n as Zombie).hit(float(r.get('damage', _shot_damage)), player.position, String(r['zone']), {'point': r.get('point', r.get('pos', n.global_position)), 'part': r.get('part', ''), 'dir': r.get('dir', Vector3.ZERO)})
+		else:
+			n.call('hit', float(r.get('damage', _shot_damage)) * float(r['mult']), player.position)
 		audio.hit(n.global_position + Vector3(0, 1.0, 0))
 		_hit_feedback(n, head)
 		_impact_fx('flesh', r.get('pos', n.global_position + Vector3(0, 1.2, 0)))
@@ -5237,8 +5275,11 @@ func _update_viewmodel() -> void:
 		return
 	var now_ms := Time.get_ticks_msec()
 	melee_up_t = maxf(0.0, melee_up_t - minf(0.25, float(now_ms - _vm_prev_ms) / 1000.0)); _vm_prev_ms = now_ms
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not rifle_up and player != null and not player.ui_open:
+	var guarding := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not rifle_up and player != null and not player.ui_open
+	if guarding or guard_sim:
 		melee_up_t = maxf(melee_up_t, 2.0)   # guard raises the fists / hatchet
+	_guard_tick(guarding or guard_sim)
+	viewmodel.power_wind = clampf(guard_t / POWER_WINDUP_S, 0.0, 1.0) if inv != null and inv.count("axe") > 0 and not rifle_up else 0.0
 	if player != null and player.struggling: melee_up_t = maxf(melee_up_t, 1.0)   # a struggle shows the hands
 	var m := 'fists' if melee_up_t > 0.0 else 'none'
 	player.needs=needs

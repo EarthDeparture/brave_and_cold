@@ -28,24 +28,48 @@ const WORLD_MASK := (1 << 2) | (1 << 3)   # layers 3 (terrain patch) and 4 (buil
 
 ## Capsule segment of a row in WORLD space from the live skeleton: [a, b, radius].
 static func segment(sk: Skeleton3D, bone_id: int, row: Array) -> Array:
-	var g: Transform3D = sk.global_transform * sk.get_bone_global_pose(bone_id)
+	return segment_in(sk.global_transform, sk, bone_id, row)
+
+static func segment_in(gt: Transform3D, sk: Skeleton3D, bone_id: int, row: Array) -> Array:
+	var g: Transform3D = gt * sk.get_bone_global_pose(bone_id)
 	var half: float = maxf(float(row[3]) * 0.5 - float(row[2]), 0.0)
 	var c: Vector3 = g * Vector3(0.0, float(row[4]), 0.0)
 	var ax: Vector3 = (g.basis.x if bool(row[5]) else g.basis.y).normalized()
 	return [c - ax * half, c + ax * half, float(row[2]) * g.basis.get_scale().x]
 
-## Nearest hit of a ray against the capsules: {row, bone, t, point, zone} or {}.
-static func ray(sk: Skeleton3D, ids: PackedInt32Array, from: Vector3, dir: Vector3, max_t: float) -> Dictionary:
+## Legacy damage multipliers per zone, for callers that still multiply (HUD / animals path / logs). The infected's own
+## hit() applies its zone rules instead (head kill, body pool, limb breaks).
+const ZONE_MULT := {"head": 2.5, "neck": 1.6, "chest": 1.0, "belly": 0.9, "pelvis": 0.8, "arm": 0.5, "leg": 0.6}
+## Forgiveness added to every capsule radius (a click on the body must hit; the head gets less: it is the kill zone).
+const PAD := 0.05
+const PAD_HEAD := 0.03
+
+## Nearest hit of a ray against the capsules: {row, bone, t, point, zone, name} or {}. An origin inside a capsule
+## counts as t = 0 (point blank, the muzzle in its chest).
+static func ray(sk: Skeleton3D, ids: PackedInt32Array, from: Vector3, dir: Vector3, max_t: float, padded := true) -> Dictionary:
 	var best := {}; var bt := max_t
+	var gt := sk.global_transform
+	# whole-body early out: no capsule of a 1.8 m body reaches more than ~1.3 m from the spine2 bone (feet)
+	var core: Vector3 = gt * sk.get_bone_global_pose(ids[2]).origin if ids[2] >= 0 else gt.origin
+	var oc := from - core
+	var tc: float = clampf(-oc.dot(dir), 0.0, max_t)
+	if (oc + dir * tc).length() > 1.5 * gt.basis.get_scale().x: return best
 	for i in ROWS.size():
 		if ids[i] < 0: continue
-		var s := segment(sk, ids[i], ROWS[i])
+		var s := segment_in(gt, sk, ids[i], ROWS[i])
+		if padded: s[2] = float(s[2]) + (PAD_HEAD if String(ROWS[i][7]) == "head" else PAD)
 		var t := ray_capsule(from, dir, s[0], s[1], s[2])
+		if t < 0.0 and _inside(from, s[0], s[1], s[2]): t = 0.0
 		if t >= 0.0 and t < bt:
 			bt = t; best = {"row": i, "bone": ids[i], "t": t, "point": from + dir * t, "zone": String(ROWS[i][7]), "name": String(ROWS[i][0])}
 	return best
 
 ## Ray (unit dir) vs capsule: distance or -1. Closest-approach of the ray to the segment, then sphere intersection.
+static func _inside(p: Vector3, a: Vector3, b: Vector3, r: float) -> bool:
+	var ab := b - a
+	var k: float = clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-9), 0.0, 1.0)
+	return (p - (a + ab * k)).length() <= r
+
 static func ray_capsule(o: Vector3, d: Vector3, a: Vector3, b: Vector3, r: float) -> float:
 	var ba := b - a; var oa := o - a
 	var baba := ba.dot(ba); var bard := ba.dot(d); var baoa := ba.dot(oa); var rdoa := d.dot(oa); var oaoa := oa.dot(oa)

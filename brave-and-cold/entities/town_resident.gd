@@ -199,9 +199,11 @@ func _apply_health_appearance()->void:
 		if phase==TownResidentState.Phase.INFECTED:curl*=1.7
 		_skin.set_bone_pose_rotation(row[0],(row[1]*Basis(Vector3.RIGHT,curl)*row[2]).get_rotation_quaternion())
 
-func hit(amount: float, source: Vector3) -> void:
-	if infected: super.hit(amount, source); return
+func hit(amount: float, source: Vector3, zone: String = "", info: Dictionary = {}) -> void:
+	if infected: super.hit(amount, source, zone, info); return
 	if state == State.DEAD: return
+	# a living person: plain zone multipliers (W21 callers pass raw damage + the zone)
+	if zone != "": amount *= float(InfectedBody.ZONE_MULT.get(zone, 1.0))
 	hp -= amount; talking=false;end_exchange(); _stagger=.5
 	if hp <= 0: _die()
 	else: damaged.emit()

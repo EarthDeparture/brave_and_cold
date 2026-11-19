@@ -237,10 +237,11 @@ func raise_now(m: String) -> void:
 	_equip = minf(_equip, 0.35)
 
 
-func swing(has_axe: bool, speed := 1.0) -> void:
+## W21: start_t > 0 starts the stroke part-way (a power swing comes down from the already wound-up hatchet).
+func swing(has_axe: bool, speed := 1.0, start_t := 0.0) -> void:
 	_swing_axe = has_axe
 	_swing_speed = speed
-	_swing_t = 0.0
+	_swing_t = start_t
 	if not has_axe: _combat_hold = .8
 
 
@@ -697,8 +698,9 @@ func _free_hand(sx: float, wrist_t: Vector3, elbow: Vector3, twist: float, base:
 	return base * Transform3D(b, wrist_t)
 
 
+var power_wind := 0.0   # W21: 0..1 the hatchet drawn back over the shoulder while the guard winds a power swing
 func _pose_axe(base: Transform3D) -> void:
-	var a := Vector2.ZERO if _swing_t < 0.0 else _swing_curve(_swing_t)
+	var a := Vector2(34.0, 10.0) * _sstep(power_wind) if _swing_t < 0.0 else _swing_curve(_swing_t)
 	var rest := Basis(Vector3.BACK, deg_to_rad(10.0)) * Basis(Vector3.RIGHT, deg_to_rad(-30.0 + a.x * 0.9))
 	var shoulder := Vector3(0.20, -0.30, 0.12)
 	var rot := Basis(Vector3.RIGHT, deg_to_rad(a.x)) * Basis(Vector3.UP, deg_to_rad(a.y)) * Basis(Vector3.BACK, deg_to_rad(-a.y * 0.8))

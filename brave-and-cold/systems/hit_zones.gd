@@ -126,8 +126,27 @@ static func spheres(n: Node3D) -> Array:
 	return out
 
 
-## Nearest zone hit by the ray, or {}. {t, mult, zone}. An origin inside a sphere counts as t = 0 (point blank).
+## W21: a v3 infected is hit on its bone capsules (InfectedBody), posed from the live skeleton at shot time - right in
+## every pose (crawl, feed, lunge, lying dormant) where the old fixed spheres floated at standing height.
+static func _infected_ray(n: Node3D, eye: Vector3, dir: Vector3, max_t: float) -> Dictionary:
+	var sk = n.get("_skin")
+	if not (sk is Skeleton3D) or not bool(n.get("v3")) or not (sk as Skeleton3D).is_inside_tree(): return {"none": true}
+	var ids: PackedInt32Array
+	if n.has_meta("_ib_ids"): ids = n.get_meta("_ib_ids")
+	else:
+		ids = InfectedBody.bone_ids(sk); n.set_meta("_ib_ids", ids)
+	var h := InfectedBody.ray(sk, ids, eye, dir, max_t)
+	if h.is_empty(): return {}
+	var zone := String(h.zone)
+	return {"t": float(h.t), "mult": float(InfectedBody.ZONE_MULT.get(zone, 1.0)), "zone": zone, "point": h.point, "part": String(h.name)}
+
+
+## Nearest zone hit by the ray, or {}. {t, mult, zone} (+ point, part for infected). An origin inside a sphere counts
+## as t = 0 (point blank).
 static func ray(n: Node3D, eye: Vector3, dir: Vector3, max_t: float) -> Dictionary:
+	if n is Zombie:
+		var ir := _infected_ray(n, eye, dir, max_t)
+		if not ir.has("none"): return ir
 	var best := {}
 	for sp: Dictionary in spheres(n):
 		var c: Vector3 = sp["c"]
@@ -280,6 +299,7 @@ static func trace(tree: SceneTree, terrain: Terrain3D, forest, eye: Vector3, dir
 			if not zr.is_empty() and float(zr["t"]) <= bt:
 				bt = float(zr["t"])
 				best = {"node": n, "zone": zr["zone"], "mult": zr["mult"], "t": bt}
+				if zr.has("point"): best["point"] = zr["point"]; best["part"] = zr["part"]
 	var wb := world_block(terrain, forest, eye, dir, bt) if bt > 0.5 else INF
 	if not blds.is_empty() and bt > 0.3:
 		wb = minf(wb, building_block(blds, eye, dir, minf(bt, max_t)))
