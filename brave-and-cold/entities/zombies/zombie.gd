@@ -14,7 +14,8 @@ const MODEL := "res://assets/infected/detail/winter_worker_detail.glb"
 ## a wardrobe variant from their seed. use_v3 = false restores the old worker + procedural joint drivers.
 const MODEL_V3 := "res://assets/infected/v3/infected_v3_%d.glb"
 const V3_VARIANTS := 4
-const V3_SPEED := {"shamble": 0.78, "chase": 2.0, "crawl": 0.19}   # = infected_anim CLIP_SPEED (30 fps authored)
+const V3_SPEED := {"shamble": 0.78, "chase": 2.0, "sprint": 3.66, "crawl": 0.19}   # = infected_anim CLIP_SPEED (30 fps authored)
+const SPRINT_FROM := 2.9     # m/s: above this a chaser plays the sprint clip (runners only reach it)
 const V3_TURN_W := 0.81      # infected_anim turn_rate: yaw (rad/s) the turn_l / turn_r steps carry at 1x
 const V3_TURN_STEP := 0.45   # standing and turning faster than this: it steps round (no sliding round on planted boots)
 const POSTURE_FWD := -1.0     # sign of a forward bend about a spine / head bone's local X on the v3 rig (checked in test)
@@ -23,7 +24,7 @@ var _v3_last_yaw := 0.0
 var turn_rate := 0.0
 const V3_ONCE := ["attack", "hit", "death"]
 const ACTOR_LAYER := 2   # visual layer for characters: decals project on layer 1 (ground, buildings) only
-const V3_LOOPS := ["idle", "shamble", "chase", "bash", "dormant", "turn_l", "turn_r", "crawl", "feed"]
+const V3_LOOPS := ["idle", "shamble", "chase", "sprint", "bash", "dormant", "turn_l", "turn_r", "crawl", "feed"]
 static var use_v3 := true
 var v3 := false
 var _shadow_meshes: Array[MeshInstance3D] = []
@@ -1135,16 +1136,17 @@ func _animate_v3(delta: float) -> void:
 		want = "bash"
 	elif travel > 0.08 or _vault_t >= 0.0:
 		want = "chase" if (state == State.CHASE and travel > 1.3) or _vault_t >= 0.0 else "shamble"
+		if want == "chase" and travel > SPRINT_FROM and _vault_t < 0.0 and anim.has_animation("sprint"): want = "sprint"   # W21 runner
 		scale = clampf(travel / float(V3_SPEED[want]), 0.15, 2.2) if _vault_t < 0.0 else 1.2   # (a 0.45 floor slid the boots 25 cm when wading)
 	elif absf(turn_rate) > V3_TURN_STEP and _vault_t < 0.0:
 		want = "turn_l" if turn_rate > 0.0 else "turn_r"   # + yaw = a left turn seen from above
 		scale = clampf(absf(turn_rate) / V3_TURN_W, 0.6, 3.0)
 	if want != clip:
-		anim.play(want, 0.6 if "feed" in [want, clip] else (0.15 if want in ["shamble", "chase", "turn_l", "turn_r"] else 0.25))   # kneeling down / getting up: a slow blend   # short blends: a long one slid the boots
-		var from_loco := clip in ["shamble", "chase"]
+		anim.play(want, 0.6 if "feed" in [want, clip] else (0.15 if want in ["shamble", "chase", "sprint", "turn_l", "turn_r"] else 0.25))   # kneeling down / getting up: a slow blend   # short blends: a long one slid the boots
+		var from_loco := clip in ["shamble", "chase", "sprint"]
 		clip = want
 		if want == "attack": anim.seek(0.0, true)
-		elif want in ["shamble", "chase"] and not from_loco:
+		elif want in ["shamble", "chase", "sprint"] and not from_loco:
 			# set off from standing at the cycle point where the left boot is planted under the body and the right is
 			# swinging: the blend then only lifts a foot instead of dragging both from the rest pose (slid 25 cm)
 			anim.seek(anim.get_animation(want).length * (0.31 if want == "shamble" else 0.25), true)

@@ -35,7 +35,7 @@ func run() -> void:
 	fresh(z, w, zp)
 	check(z.v3 and z._skin != null, "v3 infected with a skeleton")
 	# ---- zones in every clip, 3 frames each, from the front and the side
-	var clips := ["idle", "shamble", "chase", "attack", "bash", "feed", "crawl", "death", "dormant", "rise", "hit", "turn_l"]
+	var clips := ["idle", "shamble", "chase", "sprint", "attack", "bash", "feed", "crawl", "death", "dormant", "rise", "rise_back", "hit", "turn_l"]
 	var head_ok := 0; var head_n := 0; var chest_ok := 0; var chest_n := 0; var missing := []
 	var t_us := 0.0; var t_n := 0
 	for c: String in clips:

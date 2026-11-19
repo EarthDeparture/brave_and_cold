@@ -90,6 +90,7 @@ def c_idle(t):
 
 WALK_S, WALK_N, WALK_B = 0.58, 36, 0.62
 CHASE_S, CHASE_N, CHASE_B = 0.80, 24, 0.50   # (0.90 over-reached the legs by 4.6 cm)
+SPRINT_S, SPRINT_N, SPRINT_B = 0.82, 16, 0.42   # W21 runner: longer reach, faster cadence, short ground contact
 
 
 def c_shamble(t):
@@ -116,6 +117,20 @@ def c_chase(t):
                           "jaw": R("jaw", down=26.0 + 6.0 * math.sin(2 * w))},
                          arms(55.0 + 14.0 * claw, 60.0 - 14.0 * claw, 30.0 - 10.0 * claw, 26.0 + 10.0 * claw, 18.0, 18.0)),
             "feet": feet2(t, offs, CHASE_S, 0.13, CHASE_B, lift={"HR": 0.7})}
+
+
+def c_sprint(t):
+    """W21 runner (2 %): a headlong sprint - pitched forward, long reaching strides, arms pumping and clawing ahead in
+    turn, jaw wide. (First pass sat the hips 9 cm low: a crouched shuffle with the arms held out level.)"""
+    w = 2 * math.pi * t
+    offs = {"HL": 0.0, "HR": 0.5}
+    claw = math.sin(w)
+    return {"root": (0.0, -0.055 - 0.03 * math.cos(2 * w), 20.0 + 3.0 * math.sin(2 * w), 7.0 * math.sin(w)),
+            "rot": merge({"spine1": R("spine1", 4.0, 5.0 * math.sin(w)), "spine2": R("spine2", 5.0, -4.0 * math.sin(w)),
+                          "chest": R("chest", 3.0), "neck": R("neck", -2.0), "head": R("head", -14.0 + 4.0 * math.sin(2 * w)),
+                          "jaw": R("jaw", down=30.0 + 6.0 * math.sin(2 * w))},
+                         arms(40.0 + 38.0 * claw, 44.0 - 38.0 * claw, 55.0 - 20.0 * claw, 50.0 + 20.0 * claw, 20.0, 20.0)),
+            "feet": feet2(t, offs, SPRINT_S, 0.22, SPRINT_B)}
 
 
 ATTACK_D = 0.0    # lunge stays in place: the zombie node does not move during the windup (a carry would snap back)
@@ -202,6 +217,36 @@ def _rise_pose(u):
             "rot": merge({"spine2": R("spine2", L(a[7], b[7])), "neck": R("neck", L(a[6], b[6]), 15.0 * (1 - u)),
                           "head": R("head", -10.0 * (1 - u)), "jaw": R("jaw", down=14.0)}, arms(*ar)),
             "fk": {"thigh.L": th[0], "thigh.R": th[1], "shin.L": sh[0], "shin.R": sh[1], "foot.L": ft[0], "foot.R": ft[1]}}
+
+
+# W21 P4: getting up from FACE UP (the backward death / a knockdown onto the back): sit up on the hands, draw the
+# knees in, lurch forward onto one knee, then the RISE tail - ending standing where it lay. pitch > 0 = tipped back.
+RISE_BACK = [   # same columns as RISE
+    (0.00, (86.0, 0.00, 0.14), (18.0, 8.0), (-25.0, -12.0), (10.0, 20.0), (-10.0, -15.0, 20.0, 30.0, HANG + 25.0, HANG + 30.0), -10.0, 0.0),
+    (0.30, (38.0, 0.00, 0.20), (84.0, 70.0), (-105.0, -80.0), (-10.0, 0.0), (-45.0, -40.0, 15.0, 15.0, HANG + 5.0, HANG + 5.0), 25.0, 14.0),
+    (0.55, (-32.0, 0.06, 0.42), (112.0, 32.0), (-100.0, -112.0), (-20.0, -35.0), (55.0, 50.0, 20.0, 25.0, HANG - 5.0, HANG - 5.0), 5.0, 12.0),
+    (0.78, (-28.0, 0.04, 0.52), (28.0, 100.0), (-100.0, -75.0), (-30.0, 10.0), (20.0, 55.0, 25.0, 60.0, HANG, HANG - 10.0), 10.0, 10.0),
+    (1.00, (0.0, 0.0, 0.95), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (4.0, 4.0, 12.0, 16.0, HANG, HANG), 18.0, 5.0),
+]
+
+
+def _table_pose(tab, u):
+    k = 0
+    while k < len(tab) - 2 and u > tab[k + 1][0]:
+        k += 1
+    a, b = tab[k], tab[k + 1]
+    f = ss((u - a[0]) / (b[0] - a[0]))
+    L = lambda x, y: x + (y - x) * f
+    return {"hip": tuple(L(a[1][i], b[1][i]) for i in range(3)),
+            "rot": merge({"spine2": R("spine2", L(a[7], b[7])), "neck": R("neck", L(a[6], b[6]), 10.0 * (1 - u)),
+                          "head": R("head", -8.0 * (1 - u)), "jaw": R("jaw", down=16.0)}, arms(*tuple(L(a[5][i], b[5][i]) for i in range(6)))),
+            "fk": {"thigh.L": L(a[2][0], b[2][0]), "thigh.R": L(a[2][1], b[2][1]), "shin.L": L(a[3][0], b[3][0]),
+                   "shin.R": L(a[3][1], b[3][1]), "foot.L": L(a[4][0], b[4][0]), "foot.R": L(a[4][1], b[4][1])}}
+
+
+def c_rise_back(t):
+    """Getting up from face up (2.0 s)."""
+    return _table_pose(RISE_BACK, t)
 
 
 def c_dormant(t):
@@ -394,18 +439,21 @@ CLIPS = {
     "idle": (72, True, c_idle),
     "shamble": (WALK_N, True, c_shamble),
     "chase": (CHASE_N, True, c_chase),
+    "sprint": (SPRINT_N, True, c_sprint),
     "attack": (30, False, c_attack),
     "hit": (16, False, c_hit),
     "bash": (24, True, c_bash),
     "death": (48, False, c_death),
     "dormant": (120, True, c_dormant),
     "rise": (54, False, c_rise),
+    "rise_back": (60, False, c_rise_back),
     "turn_l": (TURN_N, True, _turn(1)),
     "turn_r": (TURN_N, True, _turn(-1)),
     "crawl": (CRAWL_N, True, c_crawl),
     "feed": (FEED_N, True, c_feed),
 }
 CLIP_SPEED = {"shamble": WALK_S / (WALK_B * WALK_N / FPS), "chase": CHASE_S / (CHASE_B * CHASE_N / FPS),
+              "sprint": SPRINT_S / (SPRINT_B * SPRINT_N / FPS),
               "turn": A.turn_rate(TURN_N), "crawl": CRAWL_D / (CRAWL_N / FPS)}
 
 

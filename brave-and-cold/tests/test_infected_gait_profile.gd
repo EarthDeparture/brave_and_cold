@@ -47,6 +47,13 @@ func run() -> void:
 		if absf(v - top * 0.75) < 0.001: saw_wind = true
 		elif saw_wind and absf(v - top) < 0.001: saw_again = true
 	check(saw_wind and saw_again, "a runner sprints in bursts, winds 25 % slower, then bursts again")
+	# a runner at full tilt plays the sprint clip (not the chase clip at x1.8); winded, it drops back to the chase clip
+	z._roll_gait(runner_seed); z.state = Zombie.State.CHASE; z._wind_t = 0.0
+	z.speed_now = z.chase_top; z._gait_speed = -1.0; z._once_t = 0.0
+	z._animate_v3(1.0 / 30.0)
+	check(z.clip == "sprint" and absf(z.anim.speed_scale - z.chase_top / Zombie.V3_SPEED["sprint"]) < 0.05, "a runner sprints with its own clip (%s x%.2f)" % [z.clip, z.anim.speed_scale])
+	z.speed_now = z.chase_top * 0.75; z._animate_v3(1.0 / 30.0)
+	check(z.clip == "chase", "winded, it falls back to the chase clip (%s)" % z.clip)
 	# reaction: noticing does not move it for react_s
 	z.set_process(true); z.state = Zombie.State.IDLE
 	z.activate(pp + Vector3(0, 0, -12.0), 4242, 0); z.add_to_group("hostile")
