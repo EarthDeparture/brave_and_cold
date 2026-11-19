@@ -230,6 +230,20 @@ func add_obstacle(x: float, z: float, r: float) -> void:
 	(_obst[ck] as Array).append(Vector3(x, z, r))
 
 
+## W21: every trunk / understory solid circle Vector3(x, z, r) overlapping the xz rect (the ragdoll patch rasterises
+## these instead of calling resolve_trunks per sample).
+func circles_in(rect: Rect2) -> Array:
+	var out: Array = []
+	for cz in range(int(floor(rect.position.y / TRUNK_CELL)) - 1, int(floor(rect.end.y / TRUNK_CELL)) + 2):
+		for cx in range(int(floor(rect.position.x / TRUNK_CELL)) - 1, int(floor(rect.end.x / TRUNK_CELL)) + 2):
+			for src: Dictionary in [_trunks, _obst]:
+				var arr = src.get(Vector2i(cx, cz))
+				if arr == null: continue
+				for t: Vector3 in (arr as Array):
+					if t.x + t.z >= rect.position.x and t.x - t.z <= rect.end.x and t.y + t.z >= rect.position.y and t.y - t.z <= rect.end.y: out.append(t)
+	return out
+
+
 ## Push a circle (x,z,r) out of any trunk (or understory solid) it overlaps. Returns corrected xz.
 func resolve_trunks(x: float, z: float, r: float) -> Vector2:
 	var p := Vector2(x, z)
