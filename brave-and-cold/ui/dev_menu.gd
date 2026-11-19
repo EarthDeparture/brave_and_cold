@@ -526,6 +526,10 @@ func _build_actors(page: Control) -> void:
 	for pair in [["Spawn infected", "zombie", 1], ["Spawn horde ×6", "zombie", 6],
 			["Spawn wolf", "wolf", 1], ["Spawn bear", "bear", 1]]:
 		AdminUI.button(row, pair[0], _spawn_logged.bind(String(pair[1]), int(pair[2])))
+	AdminUI.button(row, "Spawn snowmobile (V0)", func() -> void:
+		var f: Vector3 = -player.cam.global_basis.z; f.y = 0
+		var at: Vector3 = player.position + f.normalized() * 4.0
+		world.spawn_snowmobile(at.x, at.z, player.yaw, 15.0); world._say("Snowmobile spawned ahead • 15 L"))
 	var cleanup := AdminUI.panel(page, "HOSTILE CLEANUP")
 	AdminUI.note(cleanup, "Affects active, living hostiles. Use a test session to restore killed actors.")
 	AdminUI.button(cleanup, "Kill all active hostiles…", _confirm_cleanup)

@@ -1078,7 +1078,9 @@ func _process(delta: float) -> void:
 		cf.advance(gs, 2.0 if weather.precip > 0.2 else 1.0)
 		fw = maxf(fw, cf.heat_at(player.position.x, player.position.z))
 	body.metabolism_mult = needs.metabolism_mult()
-	body.update(gs, air_c(), wind, player.is_sheltered(), fw, player.activity, 0.0 if player.is_sheltered() else weather.precip * 0.05, false)
+	# W20: riding a sled, the air speed adds to the weather wind (wind chill: clothing / windproofing matter)
+	var felt_wind: float = wind + (absf((player.riding as Snowmobile).speed) * 0.85 if player.riding is Snowmobile else 0.0)
+	body.update(gs, air_c(), felt_wind, player.is_sheltered(), fw, player.activity, 0.0 if player.is_sheltered() else weather.precip * 0.05, false)
 	needs.resting=_sl_on and int(_sl.get("phase",0))==1
 	needs.rest_quality=_sleep_quality() if needs.resting else 1.0
 	needs.update(gs, player.activity, body.core)
@@ -2334,6 +2336,14 @@ func _update_prompt() -> void:
 			if _aim_ok(pt,float(it.get("r",2.1)),float(it.get("tol",.8))) and HitZones.building_block(_building_list(),player.position,(pt-player.position).normalized(),player.position.distance_to(pt))>=player.position.distance_to(pt)-.15:
 				it["m"]=_lm;it["d"]=pt.distance_to(player.position);cands.append(it)
 	if prof_on: _pm('p_townlife')   # PF6 prompt attribution
+	if player.riding == null:   # W20: vehicles
+		for v: Node in get_tree().get_nodes_in_group("vehicles"):
+			var sm := v as Snowmobile
+			if sm == null or not sm.can_mount(player): continue
+			var sp: Vector3 = sm.global_position + Vector3.UP * 0.8
+			if _aim_ok(sp, 2.6, .9):
+				cands.append({"pos": sp, "r": 2.6, "m": _lm, "d": sp.distance_to(player.position), "text": "Ride the snowmobile • fuel %.1f L" % sm.fuel_l, "hold": 0.6,
+							  "act": func() -> void: _mount_vehicle(sm)})
 	var wb := _workbench_point()
 	if wb != Vector3.INF and _aim_ok(wb, 2.2, .9):
 		cands.append({"pos": wb, "r": 2.2, "m": _lm, "d": wb.distance_to(player.position), "text": "Gunsmith at the workbench",
@@ -2991,7 +3001,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		_lmb_held = false
 	if not (e is InputEventKey and e.pressed and not e.echo):
 		return
-	if e.keycode == KEY_E and not _cur.is_empty():
+	if e.keycode == KEY_E and player.riding != null:
+		(player.riding as Snowmobile).dismount(); _say("Off the snowmobile")
+	elif e.keycode == KEY_E and not _cur.is_empty():
 		_act_begin(_cur)
 	elif e.keycode == KEY_V and inv != null:
 		_throw_flare()
@@ -3321,7 +3333,7 @@ func _add_zombie(p: Vector3, idx: int) -> Zombie:
 	return z
 
 func _attack() -> void:
-	if _attack_cd > 0.0 or player.dead or inv == null:
+	if _attack_cd > 0.0 or player.dead or inv == null or player.riding != null:   # W20: no weapons while driving
 		return
 	_act_cancel()
 	if rifle_up and inv.firearm_id() != '':
@@ -4754,6 +4766,16 @@ func save_game() -> bool:
 ## Dev/test: run the real story clock forward to a calendar beat (day 1 = arrival,
 ## hour may be fractional). Only the story systems tick (clock, lookout power and
 ## radio, route, outbreak cohorts, work order); body needs are left as they are.
+## W20 V0: snowmobile (dev spawn only until V3 places Mara's crew sled at the western junction).
+func spawn_snowmobile(x: float, z: float, yaw: float, fuel := 8.0) -> Snowmobile:
+	var sm := Snowmobile.new(); add_child(sm); sm.setup(self, x, z, yaw); sm.fuel_l = fuel
+	return sm
+
+func _mount_vehicle(sm: Snowmobile) -> void:
+	if rifle_up: rifle_up = false
+	sm.mount(player)
+	_say("On the snowmobile • W/S throttle and brake, A/D steer, E to get off" if sm.engine_on else "The sled won't start: no fuel")
+
 func story_skip_to(day: int, hour: float) -> bool:
 	if opening_state == null or not opening_state.enabled: return false
 	var target := opening_state.calendar_s(day, hour)
@@ -4883,6 +4905,7 @@ func _save_data() -> Dictionary:
 		'tracks': animal_tracks.log.to_dict(player.global_position) if animal_tracks != null else {},
 		'world_events': world_events.to_dict() if world_events != null else {},
 		'picked': plants.picked if plants != null else {},
+		'vehicles': get_tree().get_nodes_in_group('vehicles').filter(func(v: Node) -> bool: return v is Snowmobile).map(func(v: Snowmobile) -> Dictionary: return v.to_dict()),
 	}
 	if fire_lookout != null:
 		d['lookout_door']=fire_lookout.door_to_dict()
@@ -5072,6 +5095,9 @@ func _apply_save(sv: Dictionary, launch_options: Dictionary = {}) -> void:
 		stores[sj].restore_state(ssv[sj])
 	_restore_holes(sv.get('holes', []))
 	_restore_chests(sv.get('chests', []))
+	for vd: Dictionary in sv.get('vehicles', []):   # W20: parked sleds keep place, fuel and condition (never ridden on load)
+		var sm := spawn_snowmobile(float(vd.get('x', 0)), float(vd.get('z', 0)), float(vd.get('heading', 0)), float(vd.get('fuel', 0)))
+		sm.condition = float(vd.get('condition', 100))
 	var shs: Array = sv.get('sheds', [])
 	for si in range(mini(shs.size(), outbuildings.size())):
 		outbuildings[si].wood_left = int(shs[si])

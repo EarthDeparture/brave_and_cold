@@ -85,6 +85,7 @@ var _since_noise := 0.0
 var _last_pos := Vector3.ZERO
 var _ready_ground := false
 var frozen := false  # set by GameWorld for screenshots
+var riding: Node3D = null   # W20: seated on a vehicle (Snowmobile places the eye; movement, stamina and steps pause)
 var admin_cursor := false
 signal stepped(tier: int, radius: float)
 var health := 100.0
@@ -303,6 +304,9 @@ func _process(delta: float) -> void:
 			_fly(delta)
 		return
 	if frozen or struggling or ui_open or sleeping:
+		return
+	if riding != null:
+		moving = false; sprinting = false; speed_now = 0.0; activity = 0; _last_pos = position; _ready_ground = true
 		return
 	_move(delta)
 	_stamina(delta)
