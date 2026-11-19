@@ -48,6 +48,17 @@ func _mark(id: String, now: float) -> bool:
 	if done.has(id): return false
 	done[id] = now; return true
 
+## W20: after the stop-work call the order becomes "secure the lookout" (data "secure").
+func secure_list() -> Array: return data.get("secure", [])
+
+func poll_secure(checks: Dictionary, now: float) -> Array:
+	var newly: Array = []
+	for t: Dictionary in secure_list():
+		if done.has(String(t.id)): continue
+		var c: Callable = checks.get(String(t.check), Callable())
+		if c.is_valid() and bool(c.call(t)) and _mark(String(t.id), now): newly.append(t)
+	return newly
+
 ## Latch check-tasks whose condition holds now. checks: check id -> Callable(task)->bool.
 func poll(checks: Dictionary, day: int, now: float) -> Array:
 	var newly: Array = []

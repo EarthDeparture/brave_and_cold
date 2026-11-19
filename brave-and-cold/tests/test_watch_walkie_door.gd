@@ -46,11 +46,11 @@ func run()->void:
 	var old_opening:LookoutOpening=w.opening;w.opening=null;w.gear.open();w.gear._c.queue_redraw();await process_frame
 	check(w.gear.watch_text().contains("Day 3"),"legacy survival without lookout still has watch")
 	w.gear.close();w.opening=old_opening
-	p.position=op.charger_model.global_position+Vector3(250,1,0);at(w,9000+96)
+	p.position=op.charger_model.global_position+Vector3(250,1,0);at(w,3900+96)
 	check(not op.walkie.playing and op.dock_speaker.playing and w.hud.radio_heading=="","leaving docked walkie behind loses remote dispatch")
-	check(op.next_dispatch_wake(8999,9001)==INF and op.dispatch_for_player(9096).is_empty(),"remote docked walkie cannot cause sleep wake")
+	check(op.next_dispatch_wake(3899,3901)==INF and op.dispatch_for_player(3996).is_empty(),"remote docked walkie cannot cause sleep wake")
 	op.toggle_walkie_dock();check(not s.walkie_carried,"walkie cannot be collected remotely")
-	at(w,23400+96);s.receiver_on=true;op._radio_update()
+	at(w,7800+96);s.receiver_on=true;op._radio_update()
 	check(not op.walkie.playing and w.hud.radio_heading=="","docked handset cannot provide public captions remotely")
 	# Collect via the actual aim/action/input path, not just the helper.
 	var stance:=t.to_global(Vector3(2.10,FireLookout.DECK_Y+p.eye_h,-.30))
@@ -61,7 +61,7 @@ func run()->void:
 	check(String(w._cur.get("text","")).begins_with("Take walkie"),"aiming handset selects it ahead of nearby desk props")
 	await key(KEY_E)
 	check(s.walkie_carried and not op.dock_handset.visible,"E takes unique handset and leaves empty cradle")
-	p.position+=Vector3(250,0,0);at(w,23400+s.audio_clock_rate*2)
+	p.position+=Vector3(250,0,0);at(w,7800+s.audio_clock_rate*2)
 	check(op.walkie.playing and w.hud.radio_device=="public" and w.hud.radio_heading.begins_with("PERSONAL WALKIE"),"carried handset receives public bulletin away from home")
 	check(absf(op.walkie.get_playback_position()-2)<.2,"pickup during live bulletin seeks remaining speech")
 	s.receiver_on=false;op._radio_update()
@@ -72,22 +72,22 @@ func run()->void:
 	check(op.walkie.playing and not s.powered(),"portable public news survives complete home blackout")
 	s.walkie_wh=0;op._radio_update()
 	check(not op.walkie.playing and w.hud.radio_heading=="","empty portable battery loses public reception")
-	at(w,9000+96);check(op.dispatch_for_player(s.last_s).is_empty() and not op.walkie.playing,"empty portable battery also loses dispatch")
-	check(op.next_dispatch_wake(8999,9001)==INF,"empty handset never caps accelerated sleep for inaudible call")
-	s.walkie_wh=.0002;s.last_s=8990
-	check(op.next_dispatch_wake(8990,9001)==INF,"battery that expires before next call does not cause phantom wake")
+	at(w,3900+96);check(op.dispatch_for_player(s.last_s).is_empty() and not op.walkie.playing,"empty portable battery also loses dispatch")
+	check(op.next_dispatch_wake(3899,3901)==INF,"empty handset never caps accelerated sleep for inaudible call")
+	s.walkie_wh=.0002;s.last_s=3890
+	check(op.next_dispatch_wake(3890,3901)==INF,"battery that expires before next call does not cause phantom wake")
 	s.walkie_wh=12;s.receiver_on=true;s.backup_on=false
-	p.position=op.speaker.global_position+Vector3(0,.65,1);at(w,23400+96)
+	p.position=op.speaker.global_position+Vector3(0,.65,1);at(w,7800+96)
 	check(op.speaker.playing and not op.walkie.playing and not op.dock_speaker.playing and w.hud.radio_heading.begins_with("DESK RADIO"),"nearby working desk owns public playback without doubled voices")
 	s.receiver_on=false;op._radio_update()
 	check(op.walkie.playing and not op.speaker.playing,"nearby handset takes over when desk receiver is off")
 	op.toggle_walkie_dock()
 	check(not s.walkie_carried and op.dock_handset.visible and op.dock_speaker.playing and not op.walkie.playing,"docking transfers ongoing monitoring to spatial desk handset")
-	at(w,9000+96)
+	at(w,3900+96)
 	check(not op.dispatch_for_player(s.last_s).is_empty() and w.hud.radio_heading.begins_with("DESK WALKIE"),"docked handset can deliver nearby dispatch")
 	s.walkie_wh=0;op.update_presentation();op._radio_update()
 	check(s.walkie_ready() and op.dock_speaker.playing,"empty docked handset still receives on mains")
-	check(op.next_dispatch_wake(8999,9001)==9000,"nearby powered cradle can wake player even if battery initially empty")
+	check(is_equal_approx(op.next_dispatch_wake(3899,3901),3900),"nearby powered cradle can wake player even if battery initially empty")
 	var cm:=op.charger_lens.material_override as StandardMaterial3D
 	check(cm.emission_enabled and cm.albedo_color.r>cm.albedo_color.g,"empty powered cradle displays amber charge indicator")
 	s.walkie_wh=12;op.update_presentation()

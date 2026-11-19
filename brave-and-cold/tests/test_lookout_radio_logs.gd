@@ -38,7 +38,7 @@ func run() -> void:
 	check(lit(op._receiver_power) and lit(op._receiver_channel),"receiver switch lights both LEDs immediately")
 	check((op._receiver_power.material_override as StandardMaterial3D).emission.g>.9,"powered receiver is green")
 	check((op._receiver_channel.material_override as StandardMaterial3D).emission.b>.9 and op._channel_label.text=="PUBLIC","public is blue and labeled immediately")
-	s.last_s=10*3600;op._radio_update();op.update_presentation()
+	s.last_s=3*3600;op._radio_update();op.update_presentation()   # W20: 08:30, between bulletins
 	check(s.broadcast_at(s.last_s).is_empty() and lit(op._receiver_power),"broadcast silence does not imply receiver off")
 	op.toggle_receiver();check(not lit(op._receiver_power) and not lit(op._receiver_channel),"receiver off extinguishes both LEDs immediately")
 	op.toggle_receiver();s.last_s=s.grid_fail_s+1;s.backup_on=false;op.update_presentation()

@@ -1,105 +1,177 @@
 {
-  "date": "2026-10-05",
-  "slots": "06:00, 12:00, 17:00, closing-day 00:00",
+  "date": "2026-11-18",
+  "slots": "W20 one-day collapse: 21 messages on day 1 at authored irregular times, days 2-3 regular hours",
   "public_bulletins": 20,
   "dispatch_calls": 10,
-  "nonoverlap": "entire dispatch window vs every recurring public slot plus guards",
+  "nonoverlap": "every message window plus both guards clear of the next message",
   "all_pcm_hashes_and_script_hashes_verified": true,
   "clips": [
     {
-      "caption_chunks": 8,
+      "caption_chunks": 7,
       "id": "public_d1_06",
-      "seconds": 28.964988662131518,
-      "rms": 0.08597077228870825,
-      "peak": 0.617034912109375,
+      "seconds": 33.64498866213152,
+      "rms": 0.0852263706726051,
+      "peak": 0.6192626953125,
       "voice": "Microsoft David Desktop"
+    },
+    {
+      "caption_chunks": 10,
+      "id": "dispatch_d1_08",
+      "seconds": 27.894965986394556,
+      "rms": 0.07289130382447899,
+      "peak": 0.5167236328125,
+      "voice": "Microsoft Zira Desktop"
     },
     {
       "caption_chunks": 7,
       "id": "public_d1_12",
-      "seconds": 24.18498866213152,
-      "rms": 0.09007753837996878,
-      "peak": 0.61322021484375,
-      "voice": "Microsoft David Desktop"
-    },
-    {
-      "caption_chunks": 8,
-      "id": "public_d1_17",
-      "seconds": 27.279954648526076,
-      "rms": 0.09035998140262247,
-      "peak": 0.63006591796875,
+      "seconds": 25.93496598639456,
+      "rms": 0.09199879453235675,
+      "peak": 0.60809326171875,
       "voice": "Microsoft David Desktop"
     },
     {
       "caption_chunks": 7,
+      "id": "dispatch_d1_14",
+      "seconds": 23.74498866213152,
+      "rms": 0.07613710857576937,
+      "peak": 0.510528564453125,
+      "voice": "Microsoft Zira Desktop"
+    },
+    {
+      "caption_chunks": 6,
+      "id": "public_d1_17",
+      "seconds": 27.054965986394556,
+      "rms": 0.09269346330015792,
+      "peak": 0.629058837890625,
+      "voice": "Microsoft David Desktop"
+    },
+    {
+      "caption_chunks": 6,
+      "id": "dispatch_d1_20",
+      "seconds": 20.90997732426304,
+      "rms": 0.07182299239803774,
+      "peak": 0.513885498046875,
+      "voice": "Microsoft Zira Desktop"
+    },
+    {
+      "caption_chunks": 6,
       "id": "public_d1_24",
-      "seconds": 26.24498866213152,
-      "rms": 0.08711288805372344,
-      "peak": 0.6097412109375,
+      "seconds": 25.88997732426304,
+      "rms": 0.08836561334581029,
+      "peak": 0.621490478515625,
       "voice": "Microsoft David Desktop"
     },
     {
-      "caption_chunks": 9,
+      "caption_chunks": 7,
+      "id": "dispatch_d2_08",
+      "seconds": 22.714965986394557,
+      "rms": 0.0752351010870901,
+      "peak": 0.51434326171875,
+      "voice": "Microsoft Zira Desktop"
+    },
+    {
+      "caption_chunks": 7,
       "id": "public_d2_06",
-      "seconds": 29.234965986394556,
-      "rms": 0.08664665660963698,
-      "peak": 0.616180419921875,
+      "seconds": 26.349977324263037,
+      "rms": 0.08847685916226314,
+      "peak": 0.623046875,
       "voice": "Microsoft David Desktop"
     },
     {
-      "caption_chunks": 9,
+      "caption_chunks": 7,
+      "id": "dispatch_d2_14",
+      "seconds": 20.714965986394557,
+      "rms": 0.07499186863507797,
+      "peak": 0.5091552734375,
+      "voice": "Microsoft Zira Desktop"
+    },
+    {
+      "caption_chunks": 6,
       "id": "public_d2_12",
-      "seconds": 29.579954648526076,
-      "rms": 0.0885062987119999,
-      "peak": 0.620208740234375,
+      "seconds": 24.20498866213152,
+      "rms": 0.08886459049100905,
+      "peak": 0.621063232421875,
       "voice": "Microsoft David Desktop"
     },
     {
       "caption_chunks": 6,
       "id": "public_d2_17",
-      "seconds": 25.174965986394557,
-      "rms": 0.08851218296372387,
-      "peak": 0.63006591796875,
+      "seconds": 23.61496598639456,
+      "rms": 0.08663014038316735,
+      "peak": 0.622894287109375,
+      "voice": "Microsoft David Desktop"
+    },
+    {
+      "caption_chunks": 7,
+      "id": "dispatch_d2_20",
+      "seconds": 21.214965986394557,
+      "rms": 0.07134247019761704,
+      "peak": 0.549468994140625,
+      "voice": "Microsoft Zira Desktop"
+    },
+    {
+      "caption_chunks": 7,
+      "id": "public_d2_24",
+      "seconds": 28.219954648526077,
+      "rms": 0.08897792377353152,
+      "peak": 0.61810302734375,
+      "voice": "Microsoft David Desktop"
+    },
+    {
+      "caption_chunks": 6,
+      "id": "public_d3_06",
+      "seconds": 22.79496598639456,
+      "rms": 0.0900441982621102,
+      "peak": 0.6253662109375,
+      "voice": "Microsoft David Desktop"
+    },
+    {
+      "caption_chunks": 8,
+      "id": "dispatch_d3_08",
+      "seconds": 22.38,
+      "rms": 0.06853442728029183,
+      "peak": 0.5279541015625,
+      "voice": "Microsoft Zira Desktop"
+    },
+    {
+      "caption_chunks": 9,
+      "id": "public_d3_12",
+      "seconds": 28.079954648526076,
+      "rms": 0.0912528666348781,
+      "peak": 0.626190185546875,
       "voice": "Microsoft David Desktop"
     },
     {
       "caption_chunks": 9,
-      "id": "public_d2_24",
-      "seconds": 30.56997732426304,
-      "rms": 0.08474149291814272,
-      "peak": 0.6175537109375,
-      "voice": "Microsoft David Desktop"
-    },
-    {
-      "caption_chunks": 8,
-      "id": "public_d3_06",
-      "seconds": 27.56997732426304,
-      "rms": 0.08919524757777855,
-      "peak": 0.62200927734375,
-      "voice": "Microsoft David Desktop"
-    },
-    {
-      "caption_chunks": 10,
-      "id": "public_d3_12",
-      "seconds": 28.48498866213152,
-      "rms": 0.08821995329076147,
-      "peak": 0.62615966796875,
-      "voice": "Microsoft David Desktop"
+      "id": "dispatch_d3_14",
+      "seconds": 25.034965986394557,
+      "rms": 0.07327356017958102,
+      "peak": 0.548614501953125,
+      "voice": "Microsoft Zira Desktop"
     },
     {
       "caption_chunks": 8,
       "id": "public_d3_17",
-      "seconds": 28.00498866213152,
-      "rms": 0.08695777269110037,
-      "peak": 0.6292724609375,
+      "seconds": 26.629977324263038,
+      "rms": 0.08516882347438119,
+      "peak": 0.613922119140625,
       "voice": "Microsoft David Desktop"
+    },
+    {
+      "caption_chunks": 10,
+      "id": "dispatch_d3_20",
+      "seconds": 27.509977324263037,
+      "rms": 0.07184362162075228,
+      "peak": 0.515167236328125,
+      "voice": "Microsoft Zira Desktop"
     },
     {
       "caption_chunks": 8,
       "id": "public_d3_24",
-      "seconds": 29.75283446712018,
-      "rms": 0.08849609131057101,
-      "peak": 0.63372802734375,
+      "seconds": 30.197868480725624,
+      "rms": 0.09028810080559417,
+      "peak": 0.632904052734375,
       "voice": "Microsoft David Desktop"
     },
     {
@@ -109,6 +181,14 @@
       "rms": 0.09099845152256242,
       "peak": 0.6173095703125,
       "voice": "Microsoft David Desktop"
+    },
+    {
+      "caption_chunks": 9,
+      "id": "dispatch_d4_08",
+      "seconds": 24.554965986394556,
+      "rms": 0.06974870438638257,
+      "peak": 0.507354736328125,
+      "voice": "Microsoft Zira Desktop"
     },
     {
       "caption_chunks": 6,
@@ -127,11 +207,11 @@
       "voice": "Microsoft David Desktop"
     },
     {
-      "caption_chunks": 8,
+      "caption_chunks": 9,
       "id": "public_d4_24",
-      "seconds": 24.89074829931973,
-      "rms": 0.08762943720119784,
-      "peak": 0.634552001953125,
+      "seconds": 25.39074829931973,
+      "rms": 0.0893106429142472,
+      "peak": 0.634735107421875,
       "voice": "Microsoft David Desktop"
     },
     {
@@ -165,86 +245,6 @@
       "rms": 0.0885831261390305,
       "peak": 0.627227783203125,
       "voice": "Microsoft David Desktop"
-    },
-    {
-      "caption_chunks": 7,
-      "id": "dispatch_d1_08",
-      "seconds": 23.174965986394557,
-      "rms": 0.0749759737348931,
-      "peak": 0.523590087890625,
-      "voice": "Microsoft Zira Desktop"
-    },
-    {
-      "caption_chunks": 7,
-      "id": "dispatch_d1_14",
-      "seconds": 23.154965986394558,
-      "rms": 0.07407143804510344,
-      "peak": 0.519378662109375,
-      "voice": "Microsoft Zira Desktop"
-    },
-    {
-      "caption_chunks": 7,
-      "id": "dispatch_d1_20",
-      "seconds": 23.974965986394558,
-      "rms": 0.06984559946549121,
-      "peak": 0.5150146484375,
-      "voice": "Microsoft Zira Desktop"
-    },
-    {
-      "caption_chunks": 7,
-      "id": "dispatch_d2_08",
-      "seconds": 24.58498866213152,
-      "rms": 0.07495775910826823,
-      "peak": 0.524932861328125,
-      "voice": "Microsoft Zira Desktop"
-    },
-    {
-      "caption_chunks": 8,
-      "id": "dispatch_d2_14",
-      "seconds": 22.174965986394557,
-      "rms": 0.07407091698500806,
-      "peak": 0.5093994140625,
-      "voice": "Microsoft Zira Desktop"
-    },
-    {
-      "caption_chunks": 9,
-      "id": "dispatch_d2_20",
-      "seconds": 26.014965986394557,
-      "rms": 0.06894736934777149,
-      "peak": 0.545074462890625,
-      "voice": "Microsoft Zira Desktop"
-    },
-    {
-      "caption_chunks": 8,
-      "id": "dispatch_d3_08",
-      "seconds": 23.649977324263038,
-      "rms": 0.0700507273665126,
-      "peak": 0.52349853515625,
-      "voice": "Microsoft Zira Desktop"
-    },
-    {
-      "caption_chunks": 9,
-      "id": "dispatch_d3_14",
-      "seconds": 23.92997732426304,
-      "rms": 0.07288535426423444,
-      "peak": 0.548919677734375,
-      "voice": "Microsoft Zira Desktop"
-    },
-    {
-      "caption_chunks": 9,
-      "id": "dispatch_d3_20",
-      "seconds": 26.76997732426304,
-      "rms": 0.07203243498834858,
-      "peak": 0.515167236328125,
-      "voice": "Microsoft Zira Desktop"
-    },
-    {
-      "caption_chunks": 9,
-      "id": "dispatch_d4_08",
-      "seconds": 24.554965986394556,
-      "rms": 0.06974870438638257,
-      "peak": 0.507354736328125,
-      "voice": "Microsoft Zira Desktop"
     }
   ]
 }

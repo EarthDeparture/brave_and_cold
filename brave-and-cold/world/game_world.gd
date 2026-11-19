@@ -2997,6 +2997,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		_throw_flare()
 	elif e.keycode == KEY_L and inv != null:
 		_toggle_weapon_light()
+	elif e.keycode == KEY_J and opening != null and reading != null:
+		opening.read_radio_log()
 	elif e.keycode == KEY_B and inv != null:
 		_build_campfire()
 	elif e.keycode == KEY_1 and inv != null:
@@ -4561,6 +4563,9 @@ func air_c() -> float:
 
 
 func _sleep_block_reason() -> String:
+	# W20: the one-day collapse plays out through the first evening; sleeping through it skips the story's radio.
+	if opening_state != null and opening_state.enabled and clock.day == 1 and clock.hour >= 5.0 and clock.hour < 20.0:
+		return "Too much going on to sleep: it's not evening yet"
 	if body.core < 35.8:
 		return "Too cold to sleep: warm up first"
 	if player.injury.bleeding():

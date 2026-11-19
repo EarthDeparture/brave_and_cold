@@ -41,21 +41,21 @@ func run()->void:
  # Temporal integration, ignoring all optional assignments; survival pacing is tested separately.
  for half_hour in 7*48:
   var gs:float=w.clock.advance(1800/w.clock.time_scale);op.advance(gs);w.first_week.update(gs);w.collapse.update(gs)
-  if half_hour==111:mid_save=JSON.parse_string(JSON.stringify(w._save_data()))
+  if half_hour==18:mid_save=JSON.parse_string(JSON.stringify(w._save_data()))
   if half_hour%48==47:
-   check(c.collapse_phase==[0,0,1,2,3,4,4,4,4][w.clock.day],"physical clinic phase agrees with story day "+str(w.clock.day))
+   check(c.collapse_phase==[0,0,3,4,4,4,4,4,4][w.clock.day],"W20: physical clinic phase agrees with the compressed story calendar on day "+str(w.clock.day))
    check(c.stock[0].to_dict()==stock and w.first_week.cache.to_dict()==route_stock,"ignored optional work never replenishes loot on day "+str(w.clock.day))
    check(s.dispatch_at(s.last_s).is_empty() and s.public_signal_at(s.last_s).is_empty(),"missed scheduled speech is not replayed on day "+str(w.clock.day))
- check(w.collapse.stage==4 and w.pop.count_alive()==40,"all one-time threat waves occur without completing the assignment")
+ check(w.collapse.stage==5 and w.pop.count_alive()==40,"all one-time threat waves occur without completing the assignment")
  check(not s.grid_alive() and op.fuel_s==0 and not s.powered(),"ignored repairs and fuel leave a genuinely cold unpowered refuge")
  check(not s.public_signal_at(s.source_end_s+86400).size() and not s.dispatch_at(s.source_end_s+86400).size(),"public and work sources end independently of optional tasks")
  check(s.grid_fail_s==deadlines[0] and s.source_end_s==deadlines[1],"seven-day advances never reroll or extend shutdown deadlines")
  var saved:Dictionary=JSON.parse_string(JSON.stringify(w._save_data()));w.queue_free();await process_frame;await process_frame;w=await build(mid_save)
  check(w.collapse.stage==1 and w.collapse.target_count==40,"partial outbreak save retains its original configured population budget")
  var gs:float=w.clock.advance(68*3600/w.clock.time_scale);w.opening.advance(gs);w.collapse.update(0)
- check(w.collapse.stage==4 and w.pop.count_alive()==40,"continuing a partial save issues remaining cohorts exactly once despite changed launch options")
+ check(w.collapse.stage==5 and w.pop.count_alive()==40,"continuing a partial save issues remaining cohorts exactly once despite changed launch options")
  w.queue_free();await process_frame;await process_frame;w=await build(saved)
- check(w.clock.day==8 and w.collapse.stage==4 and w.pop.count_alive()==40,"fresh restoration retains the complete first-week timeline and population")
+ check(w.clock.day==8 and w.collapse.stage==5 and w.pop.count_alive()==40,"fresh restoration retains the complete first-week timeline and population")
  check(w.collapse.clinic.stock[0].count("bandage")==3 and w.first_week.cache.to_dict()==route_stock,"full-week save cannot restore consumed finite stock")
  # Missing/disabled optional art must not disable the survival threat state.
  var fallback:=FirstWeekCollapse.new();w.add_child(fallback);w.opening_state.zombies_seeded=false;w.opening_zombie_count=40;fallback.build(w,{})

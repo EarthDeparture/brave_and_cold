@@ -47,6 +47,8 @@ func build(opening: LookoutOpening, saved: Dictionary) -> void:
 		"relay_verify": func(_t: Dictionary) -> bool: return op.state.repair_stage >= 3,
 		"feeder": func(_t: Dictionary) -> bool: return world.first_week != null and world.first_week.feeder_isolated,
 		"woodbox": func(t: Dictionary) -> bool: return op.wood_left >= int(t.get("target", 8)),
+		"water": func(t: Dictionary) -> bool: return world.inv != null and world.inv.count("clean_water") >= int(t.get("target", 2)),
+		"door_shut": func(_t: Dictionary) -> bool: return not world.fire_lookout.door_open and world.fire_lookout.contains_room(world.player.position),
 	}
 	# Older saves had no work order: latch what is already true silently, no message burst.
 	if not saved.has("done"): tasks.poll(_checks, world.clock.day, world.clock.total_game_s)
@@ -69,7 +71,8 @@ func update() -> void:
 		if not tasks.suspend_noted:
 			tasks.suspend_noted = true
 			tasks.add_log(now, stamp(), "Dispatch: work order SUSPENDED. Stay at your post.")
-			world._say("Work order suspended by dispatch • stay at your post")
+			world._say("Work order suspended • secure the lookout before dark")
+		for t: Dictionary in tasks.poll_secure(_checks, now): _completed(t)
 		return
 	if day <= tasks.last_day() and day > tasks.announced_day and hour >= 5.5:
 		tasks.announced_day = day
@@ -80,15 +83,20 @@ func _completed(t: Dictionary) -> void:
 	tasks.add_log(world.clock.total_game_s, stamp(), "Done: " + String(t.title))
 	world._say("Work order • done: " + String(t.title))
 
+func _suspended() -> bool: return world.clock.total_game_s >= tasks.suspended_at(op.state)
+
 func progress() -> Vector2i:
-	var order := tasks.order_for(world.clock.day)
+	var order := tasks.secure_list() if _suspended() else tasks.order_for(world.clock.day)
 	var n := 0
 	for t: Dictionary in order:
 		if tasks.is_done(String(t.id)): n += 1
 	return Vector2i(n, order.size())
 
 func next_task_title() -> String:
-	if world.clock.total_game_s >= tasks.suspended_at(op.state): return "Suspended by dispatch — stay at your post."
+	if _suspended():
+		for t: Dictionary in tasks.secure_list():
+			if not tasks.is_done(String(t.id)): return String(t.title)
+		return "The lookout is secure. Keep the stove going."
 	for t: Dictionary in tasks.order_for(world.clock.day):
 		if not tasks.is_done(String(t.id)): return String(t.title)
 	return "All listed work complete."
@@ -98,7 +106,7 @@ func actions() -> Array:
 	var out: Array = []
 	var p := progress()
 	var suspended: bool = world.clock.total_game_s >= tasks.suspended_at(op.state)
-	out.append(op._action(tower.to_global(BINDER + Vector3.UP * FireLookout.DECK_Y), "Read work order • " + ("suspended" if suspended else "%d/%d done" % [p.x, p.y]), read_order, 0, .02))
+	out.append(op._action(tower.to_global(BINDER + Vector3.UP * FireLookout.DECK_Y), "Read work order • " + ("secure the lookout %d/%d" % [p.x, p.y] if suspended else "%d/%d done" % [p.x, p.y]), read_order, 0, .02))
 	out.append(op._action(tower.to_global(READ_POINT + Vector3.UP * FireLookout.DECK_Y), "Take weather readings", take_readings, 4))
 	out.append(op._action(finder_pivot.global_position + Vector3.UP * .06, "Sight the horizon • fire finder", sight, 3))
 	return out
@@ -136,8 +144,11 @@ func read_order() -> void:
 func order_text() -> String:
 	var day: int = world.clock.day
 	var out := ""
-	if world.clock.total_game_s >= tasks.suspended_at(op.state):
-		out += "*** SUSPENDED BY DISPATCH — STAY AT YOUR POST. — J.M. ***\n\n"
+	if _suspended():
+		out += "*** SUSPENDED BY DISPATCH — STOP WORK. — J.M. ***\n\nSECURE THE LOOKOUT\n"
+		for t: Dictionary in tasks.secure_list():
+			out += "%s %s\n      %s\n" % ["[x]" if tasks.is_done(String(t.id)) else "[  ]", String(t.title), String(t.detail)]
+		out += "\n"
 	out += "WORK ORDER — %s (day %d)\n\n" % [tasks.day_name(day), day]
 	var order := tasks.order_for(day)
 	if order.is_empty(): out += "No scheduled work.\n"

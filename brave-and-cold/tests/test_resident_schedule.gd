@@ -23,6 +23,9 @@ func outdoors(a: TownResident) -> bool:
 
 func run() -> void:
 	create_timer(240).timeout.connect(func() -> void: print("FAIL timeout"); quit(2))
+	# W20: the one-day collapse compresses the story calendar; the ordinary routines below are exercised on the
+	# authored (uncompressed) calendar they were written for. The compressed day is checked at the end.
+	StoryTime.compressed = false
 	SaveGame.pending = {}; seed(20261004)
 	w = load("res://world/game_world.gd").new(); root.add_child(w)
 	for f in 700:
@@ -129,4 +132,11 @@ func run() -> void:
 	check(rowan.phase == TownResidentState.Phase.ILL and rowan.mode == "work" and rowan.visible, "D3 11:00 ill Rowan stays at the store")
 	check(not life.conversation.is_open and not rowan.talking, "illness still interrupts an exchange despite the routine guard")
 	w.queue_free(); await process_frame; await process_frame
+	StoryTime.compressed = true
+	var P := func(id: String, h: float) -> TownResidentState.Phase: return TownResidentState.calendar_phase(id, StoryTime.legacy_day(1, h), StoryTime.legacy_hour(1, h))
+	check(P.call("rowan", 9.0) == TownResidentState.Phase.ORDINARY and P.call("lin", 9.0) == TownResidentState.Phase.ORDINARY, "W20 day 1 09:00: an ordinary town")
+	check(P.call("rowan", 12.0) == TownResidentState.Phase.WORRIED, "W20 day 1 noon: Rowan is worried (truck held)")
+	check(P.call("lin", 15.0) == TownResidentState.Phase.ORDINARY and P.call("lin", 16.5) == TownResidentState.Phase.DEPARTED, "W20: Lin leaves around four")
+	check(P.call("sam", 16.5) != TownResidentState.Phase.DEPARTED and P.call("sam", 17.5) == TownResidentState.Phase.DEPARTED, "W20: Sam leaves on foot after the attack (radio: 'left on foot this afternoon')")
+	check(P.call("rowan", 16.8) == TownResidentState.Phase.ILL and P.call("rowan", 22.0) == TownResidentState.Phase.INFECTED, "W20: Rowan sickens in the afternoon and has turned by night")
 	print("RESIDENT_SCHEDULE_TEST checks=", checks, " failures=", failures); quit(1 if failures else 0)

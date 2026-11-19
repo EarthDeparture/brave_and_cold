@@ -149,11 +149,13 @@ func entry_start(entry: Dictionary) -> float:
 	return (int(entry.day)-1)*DAY_S+float(entry.hour)*3600-calendar_origin_s
 ## Reserve station windows globally, even if the desk receiver is off/unpowered.
 ## Guards also stop a malformed call from spilling into a scheduled bulletin.
+## W20: public bulletins no longer sit on fixed hours, so the reserved windows are the public entries themselves
+## (start - guard .. start + window + guard).
 func public_reserved(now: float) -> bool:
-	var absolute := now+calendar_origin_s
-	for hour: float in [0.0,6.0,12.0,17.0]:
-		var distance := fposmod(absolute-hour*3600+dispatch_guard_s,DAY_S)
-		if distance<public_window_s+dispatch_guard_s*2: return true
+	for entry: Dictionary in broadcasts:
+		if String(entry.device)!="public": continue
+		var start := entry_start(entry)
+		if now>=start-dispatch_guard_s and now<start+float(entry.get("window_game_s",public_window_s))+dispatch_guard_s: return true
 	return false
 func _live_entry(device: String, now: float) -> Dictionary:
 	for entry: Dictionary in broadcasts:

@@ -1,7 +1,7 @@
 {
   "status": "Development audio: local synthesized speech; directed human performances remain future production work",
   "text_source": "data/lookout_broadcasts.json (original project writing)",
-  "data_sha256": "d36af52e521381c9311d9f383e68ba78c1d38f2cd7f386eec44384b344d9309e",
+  "data_sha256": "29eef03f4db4470461a6169cd15007e949a32f4f04ac2ac9859ebd15b15a3b99",
   "synthesis": "Windows System.Speech; actual voice and rate recorded per clip",
   "processing": "Public: 180-4300 Hz, quiet hiss and station chime. Dispatch: 300-3000 Hz, handset squelch and acknowledgement tone. Mono PCM16 22050 Hz.",
   "seed": "SHA256 of stable broadcast ID; no downloads or paid service",
@@ -15,613 +15,997 @@
         },
         {
           "start_s": 2.129954648526077,
-          "end_s": 6.774954648526077,
-          "text": "Elliot Ward here, North Ridge Public Radio at six."
+          "end_s": 7.219954648526077,
+          "text": "Elliot Ward, North Ridge Public Radio, six o'clock."
         },
         {
-          "start_s": 6.774954648526077,
-          "end_s": 10.749954648526076,
-          "text": "A cold start, with changeable cloud later."
+          "start_s": 7.219954648526077,
+          "end_s": 12.459954648526077,
+          "text": "A cold, clear start, with cloud building this afternoon."
         },
         {
-          "start_s": 10.749954648526076,
-          "end_s": 16.034954648526075,
-          "text": "The clinic is open; Nurse Roy is covering house calls this morning."
+          "start_s": 12.459954648526077,
+          "end_s": 16.734954648526077,
+          "text": "Fuel and grocery deliveries are due in town later today."
         },
         {
-          "start_s": 16.034954648526075,
-          "end_s": 18.954954648526076,
-          "text": "Regular deliveries are expected."
+          "start_s": 16.734954648526077,
+          "end_s": 23.284954648526078,
+          "text": "Logging crews, the grader is on the junction this morning, so expect a short wait."
         },
         {
-          "start_s": 18.954954648526076,
-          "end_s": 23.739954648526076,
-          "text": "Logging crews, keep the junction clear for the fuel truck."
+          "start_s": 23.284954648526078,
+          "end_s": 31.179954648526078,
+          "text": "In the city, a fast seasonal fever has emergency rooms busy; rest, fluids, and call ahead."
         },
         {
-          "start_s": 23.739954648526076,
-          "end_s": 26.564954648526076,
-          "text": "City trains are running normally."
-        },
-        {
-          "start_s": 26.564954648526076,
-          "end_s": 28.864988662131516,
-          "text": "Another bulletin at noon."
+          "start_s": 31.179954648526078,
+          "end_s": 33.544988662131516,
+          "text": "Next bulletin around eight."
         }
       ],
-      "sha256": "b9ae9d44c704ccb3400565cbdf70d791194ad8bb41505cfedd1ddfd8e659f796",
-      "seconds": 28.964988662131518,
+      "sha256": "5e1256ea79535d2146bdf520131e37e8f72d85bd38ae3b2b2856484ea88f5259",
+      "seconds": 33.64498866213152,
       "sample_rate": 22050,
       "device": "public",
       "voice": "Microsoft David Desktop",
       "rate": -1,
-      "text_sha256": "ee219df6ba487a3451d715701b7139a5e57688dc529ab6ce5943d1dfdcd16406"
+      "text_sha256": "b4fcbc790dbd158ecfd4905e32828a7b667bf81c0f39e899ac0079a54198ab51"
+    },
+    "dispatch_d1_08.wav": {
+      "captions": [
+        {
+          "start_s": 0.18,
+          "end_s": 3.335,
+          "text": "Kestrel Seven, June at dispatch."
+        },
+        {
+          "start_s": 3.335,
+          "end_s": 4.8549999999999995,
+          "text": "Good signal."
+        },
+        {
+          "start_s": 4.8549999999999995,
+          "end_s": 6.705,
+          "text": "Short list today."
+        },
+        {
+          "start_s": 6.705,
+          "end_s": 8.94,
+          "text": "Weather readings from the deck."
+        },
+        {
+          "start_s": 8.94,
+          "end_s": 14.82,
+          "text": "Inspect the transfer cabinet, then collect the replacement relay; it's boxed on the counter at North"
+        },
+        {
+          "start_s": 14.82,
+          "end_s": 16.394999999999996,
+          "text": "Ridge Supply."
+        },
+        {
+          "start_s": 16.394999999999996,
+          "end_s": 19.104999999999997,
+          "text": "Fit it and sign it off before dark."
+        },
+        {
+          "start_s": 19.104999999999997,
+          "end_s": 23.034999999999997,
+          "text": "Mara set a dry trunk below the tower for your woodbox."
+        },
+        {
+          "start_s": 23.034999999999997,
+          "end_s": 25.424999999999997,
+          "text": "The lookout's yours for the week."
+        },
+        {
+          "start_s": 25.424999999999997,
+          "end_s": 27.819999999999997,
+          "text": "Read the desk log before you go."
+        }
+      ],
+      "sha256": "514ce47707f93928be46dd9fed38662ed31db69f89d0ec0687230dcb0b86a42a",
+      "seconds": 27.894965986394556,
+      "sample_rate": 22050,
+      "device": "dispatch",
+      "voice": "Microsoft Zira Desktop",
+      "rate": 0,
+      "text_sha256": "988e6b91d71144104d956269ab86faa5f74d5ad224067c639371ce51cd5db140"
     },
     "public_d1_12.wav": {
       "captions": [
         {
           "start_s": 0.4699546485260771,
-          "end_s": 2.169954648526077,
-          "text": "It is noon."
+          "end_s": 4.554954648526077,
+          "text": "Elliot Ward, a little early with the eight o'clock."
         },
         {
-          "start_s": 2.169954648526077,
-          "end_s": 8.524954648526077,
-          "text": "Elliot Ward with the morning recap: cold weather, normal deliveries, and the clinic open for essential"
+          "start_s": 4.554954648526077,
+          "end_s": 7.424954648526077,
+          "text": "Cold and calm across the valley."
         },
         {
-          "start_s": 8.524954648526077,
-          "end_s": 9.879954648526077,
-          "text": "care."
+          "start_s": 7.424954648526077,
+          "end_s": 12.679954648526078,
+          "text": "The clinic is open; Nurse Sam Roy is on house calls this morning and asks anyone"
         },
         {
-          "start_s": 9.879954648526077,
-          "end_s": 14.784954648526076,
-          "text": "Nurse Roy asks callers to check in before entering the treatment room."
+          "start_s": 12.679954648526078,
+          "end_s": 16.184954648526077,
+          "text": "with a fever to phone ahead before coming in."
         },
         {
-          "start_s": 14.784954648526076,
-          "end_s": 18.374954648526078,
-          "text": "Logging-road crews should leave the junction clear."
+          "start_s": 16.184954648526077,
+          "end_s": 19.249954648526078,
+          "text": "The grader is working the logging road."
         },
         {
-          "start_s": 18.374954648526078,
-          "end_s": 21.509954648526076,
-          "text": "The city rail service is operating."
+          "start_s": 19.249954648526078,
+          "end_s": 23.909954648526078,
+          "text": "City rail is running, with some delays on the coast line."
         },
         {
-          "start_s": 21.509954648526076,
-          "end_s": 24.08498866213152,
-          "text": "Our next bulletin is at five."
+          "start_s": 23.909954648526078,
+          "end_s": 25.834965986394558,
+          "text": "More around ten."
         }
       ],
-      "sha256": "34700b32093b88e7ad0e8decc1559232cebafdc1e3bfc9af8dbb3124e5cdd1b6",
-      "seconds": 24.18498866213152,
+      "sha256": "e40a18f63170363825401a8dddabd5151a7d6382cefc12b1769fe8aa4c5554f1",
+      "seconds": 25.93496598639456,
       "sample_rate": 22050,
       "device": "public",
       "voice": "Microsoft David Desktop",
       "rate": -1,
-      "text_sha256": "086e21c73e6a06a31a8f268c5065ccd3471e59797cbef3b35cd3e71be17df4ca"
+      "text_sha256": "d48d7c22954772d90fabd84dec2f27dd85e208ef576510f5825acd0892e13428"
+    },
+    "dispatch_d1_14.wav": {
+      "captions": [
+        {
+          "start_s": 0.18,
+          "end_s": 2.795,
+          "text": "Kestrel Seven, June."
+        },
+        {
+          "start_s": 2.795,
+          "end_s": 7.435,
+          "text": "Mara says the crew cache on the access track has water and dressings."
+        },
+        {
+          "start_s": 7.435,
+          "end_s": 10.535,
+          "text": "It's a reserve, not a lunch stop."
+        },
+        {
+          "start_s": 10.535,
+          "end_s": 14.85,
+          "text": "Take the logging track to the road for the relay, and leave yourself daylight for the"
+        },
+        {
+          "start_s": 14.85,
+          "end_s": 16.464999999999996,
+          "text": "climb back."
+        },
+        {
+          "start_s": 16.464999999999996,
+          "end_s": 21.279999999999998,
+          "text": "Your handset picks up the public station too, so keep it on you."
+        },
+        {
+          "start_s": 21.279999999999998,
+          "end_s": 23.67002267573696,
+          "text": "Rowan says the case is waiting."
+        }
+      ],
+      "sha256": "2b4d4a6b26379dabbc470ddfb63ae2c5f4c0d0d100972638436b1c483dc195ec",
+      "seconds": 23.74498866213152,
+      "sample_rate": 22050,
+      "device": "dispatch",
+      "voice": "Microsoft Zira Desktop",
+      "rate": 0,
+      "text_sha256": "9cd2f99e09229c2b514b49b4627e58450ca3fde6cdd2954079415e2da9c5736f"
     },
     "public_d1_17.wav": {
       "captions": [
         {
           "start_s": 0.4699546485260771,
-          "end_s": 3.844954648526077,
-          "text": "Elliot Ward with the five o'clock report."
+          "end_s": 3.9949546485260767,
+          "text": "Elliot Ward, quarter past nine."
         },
         {
-          "start_s": 3.844954648526077,
-          "end_s": 8.904954648526077,
-          "text": "The grader will work the logging road tomorrow morning, so expect a short wait at the"
+          "start_s": 3.9949546485260767,
+          "end_s": 9.439954648526077,
+          "text": "City hospitals are now asking people to stay home unless seriously ill."
         },
         {
-          "start_s": 8.904954648526077,
-          "end_s": 10.449954648526077,
-          "text": "junction."
+          "start_s": 9.439954648526077,
+          "end_s": 16.059954648526077,
+          "text": "The fever is spreading faster than expected, and some clinics have stopped taking walk-ins."
         },
         {
-          "start_s": 10.449954648526077,
-          "end_s": 14.159954648526076,
-          "text": "The community hall supper is still on for Friday."
+          "start_s": 16.059954648526077,
+          "end_s": 19.459954648526075,
+          "text": "Officials say there is no cause for alarm."
         },
         {
-          "start_s": 14.159954648526076,
-          "end_s": 20.559954648526077,
-          "text": "In the city, emergency rooms are busy with a fast seasonal fever; officials advise rest and"
+          "start_s": 19.459954648526075,
+          "end_s": 24.729954648526075,
+          "text": "Here in North Ridge the logging road is clear after grading, and the community hall supper"
         },
         {
-          "start_s": 20.559954648526077,
-          "end_s": 22.094954648526077,
-          "text": "fluids."
-        },
-        {
-          "start_s": 22.094954648526077,
-          "end_s": 25.304954648526078,
-          "text": "A clear, hard frost tonight."
-        },
-        {
-          "start_s": 25.304954648526078,
-          "end_s": 27.179954648526074,
-          "text": "Back at midnight."
+          "start_s": 24.729954648526075,
+          "end_s": 26.954965986394555,
+          "text": "is still on for Friday."
         }
       ],
-      "sha256": "f5a84bd25775aec0c73bf39aad4615e6fffb016426200ac32334cec3c79f039a",
-      "seconds": 27.279954648526076,
+      "sha256": "24eef27a74914967f56910441ce022a6d24628020f3551d2eaa417ce4d97e6c3",
+      "seconds": 27.054965986394556,
       "sample_rate": 22050,
       "device": "public",
       "voice": "Microsoft David Desktop",
       "rate": -1,
-      "text_sha256": "f094965fd0577c43e5448fdce3adb570ba92f4bf17ab16213c00f38edac194f4"
+      "text_sha256": "dbb4821c5678b423f53290d03e4fbcf45a165513da357ace94515e55bdef7206"
+    },
+    "dispatch_d1_20.wav": {
+      "captions": [
+        {
+          "start_s": 0.18,
+          "end_s": 2.795,
+          "text": "Kestrel Seven, June."
+        },
+        {
+          "start_s": 2.795,
+          "end_s": 6.615,
+          "text": "Mara made the junction and marked the timber pull-off for you."
+        },
+        {
+          "start_s": 6.615,
+          "end_s": 12.01,
+          "text": "Odd one: head office wants the relay signed off today, not this week."
+        },
+        {
+          "start_s": 12.01,
+          "end_s": 13.79,
+          "text": "They wouldn't say why."
+        },
+        {
+          "start_s": 13.79,
+          "end_s": 17.15,
+          "text": "The supply truck is still booked for this afternoon."
+        },
+        {
+          "start_s": 17.15,
+          "end_s": 20.83501133786848,
+          "text": "If you're still on the deck, it's time to get moving."
+        }
+      ],
+      "sha256": "389a81962afe32ee0b2c8f47aa2a9c54188e3d9c286191518a1850847a94792c",
+      "seconds": 20.90997732426304,
+      "sample_rate": 22050,
+      "device": "dispatch",
+      "voice": "Microsoft Zira Desktop",
+      "rate": 0,
+      "text_sha256": "19f7657d6587604294ac5a1c393bc91826bd095b625ab9c7be05fa3bd2c72cc4"
     },
     "public_d1_24.wav": {
       "captions": [
         {
           "start_s": 0.4699546485260771,
-          "end_s": 2.319954648526077,
-          "text": "It is midnight."
+          "end_s": 2.694954648526077,
+          "text": "This is Elliot Ward."
         },
         {
-          "start_s": 2.319954648526077,
-          "end_s": 6.069954648526077,
-          "text": "Elliot Ward, North Ridge Public Radio."
+          "start_s": 2.694954648526077,
+          "end_s": 7.269954648526077,
+          "text": "We've had calls about heavy traffic on the coast road this morning."
         },
         {
-          "start_s": 6.069954648526077,
-          "end_s": 10.939954648526077,
-          "text": "A quiet night across the valley, cold and still on the ridges."
+          "start_s": 7.269954648526077,
+          "end_s": 11.864954648526076,
+          "text": "As far as we know, that's people heading north to family."
         },
         {
-          "start_s": 10.939954648526077,
-          "end_s": 13.969954648526077,
-          "text": "City rail is running on schedule."
+          "start_s": 11.864954648526076,
+          "end_s": 16.564954648526076,
+          "text": "It's a quiet day otherwise, cold and still on the ridges."
         },
         {
-          "start_s": 13.969954648526077,
-          "end_s": 18.754954648526077,
-          "text": "Fuel and grocery deliveries are due in town tomorrow afternoon."
+          "start_s": 16.564954648526076,
+          "end_s": 21.144954648526078,
+          "text": "If you're out working, keep warm and check in with someone."
         },
         {
-          "start_s": 18.754954648526077,
-          "end_s": 23.854954648526075,
-          "text": "If you are working the late shift, keep warm and check in with someone."
-        },
-        {
-          "start_s": 23.854954648526075,
-          "end_s": 26.144988662131517,
-          "text": "We will be back at six."
+          "start_s": 21.144954648526078,
+          "end_s": 25.789977324263038,
+          "text": "Fuel and grocery deliveries are still expected this afternoon."
         }
       ],
-      "sha256": "d4eeecee35bb194fd4e392359506268a32dcbc9599ca8026dbc22caa73185d36",
-      "seconds": 26.24498866213152,
+      "sha256": "2c26e841ea7fe3332c3e4394d16b17f9c8f8ca9d491ff7d251dc12969bb35c8b",
+      "seconds": 25.88997732426304,
       "sample_rate": 22050,
       "device": "public",
       "voice": "Microsoft David Desktop",
       "rate": -1,
-      "text_sha256": "d642418a57884352f8cefcf0c4062d52051bf69d3aeb75559399644181a21742"
+      "text_sha256": "bbbe9cdd71df3a13b5e7f89660d9c525a27584bbe2a3d3a402ff6431c2defde1"
+    },
+    "dispatch_d2_08.wav": {
+      "captions": [
+        {
+          "start_s": 0.18,
+          "end_s": 2.795,
+          "text": "Kestrel Seven, June."
+        },
+        {
+          "start_s": 2.795,
+          "end_s": 7.335,
+          "text": "If you're on the road, watch for the grader at the junction; the driver says he's"
+        },
+        {
+          "start_s": 7.335,
+          "end_s": 10.145,
+          "text": "running late and coughing his lungs out."
+        },
+        {
+          "start_s": 10.145,
+          "end_s": 13.44,
+          "text": "Mara's crew is clearing deadfall near town."
+        },
+        {
+          "start_s": 13.44,
+          "end_s": 18.224999999999998,
+          "text": "On your way back, isolate the labelled crew spur at Mara's markers."
+        },
+        {
+          "start_s": 18.224999999999998,
+          "end_s": 20.744999999999997,
+          "text": "Every watt counts on the backup."
+        },
+        {
+          "start_s": 20.744999999999997,
+          "end_s": 22.639999999999997,
+          "text": "Keep the stove going."
+        }
+      ],
+      "sha256": "7d40e745c63f00dd5383f60b5311415a82181eb2c17d0102d9394449f5f924c0",
+      "seconds": 22.714965986394557,
+      "sample_rate": 22050,
+      "device": "dispatch",
+      "voice": "Microsoft Zira Desktop",
+      "rate": 0,
+      "text_sha256": "39e0f59c2772097b7f4b3235697bea4cf81c8b7ed1e3716b4c12f2b37ac38f88"
     },
     "public_d2_06.wav": {
       "captions": [
         {
           "start_s": 0.4699546485260771,
-          "end_s": 2.129954648526077,
-          "text": "Good morning."
+          "end_s": 3.654954648526077,
+          "text": "Elliot Ward, ten to twelve."
         },
         {
-          "start_s": 2.129954648526077,
-          "end_s": 4.734954648526077,
-          "text": "Elliot Ward here at six."
+          "start_s": 3.654954648526077,
+          "end_s": 9.424954648526077,
+          "text": "A correction to this morning: city rail has suspended the coast line, and phone lines to"
         },
         {
-          "start_s": 4.734954648526077,
-          "end_s": 7.714954648526077,
-          "text": "Another cold start in North Ridge."
+          "start_s": 9.424954648526077,
+          "end_s": 11.419954648526076,
+          "text": "the city are slow."
         },
         {
-          "start_s": 7.714954648526077,
-          "end_s": 13.674954648526077,
-          "text": "The grader is on the logging road this morning; expect a short wait at the junction."
+          "start_s": 11.419954648526076,
+          "end_s": 15.994954648526077,
+          "text": "Nurse Roy reports several people at the clinic with high fevers."
         },
         {
-          "start_s": 13.674954648526077,
-          "end_s": 16.624954648526078,
-          "text": "Deliveries are due this afternoon."
+          "start_s": 15.994954648526077,
+          "end_s": 20.399954648526077,
+          "text": "She asks families to keep the sick at home and keep them warm."
         },
         {
-          "start_s": 16.624954648526078,
-          "end_s": 21.639954648526075,
-          "text": "The clinic is open, and Nurse Roy asks anyone with a fever to call ahead rather"
+          "start_s": 20.399954648526077,
+          "end_s": 23.629954648526077,
+          "text": "The grader has finished on the logging road."
         },
         {
-          "start_s": 21.639954648526075,
-          "end_s": 23.374954648526078,
-          "text": "than come in."
-        },
-        {
-          "start_s": 23.374954648526078,
-          "end_s": 27.229954648526075,
-          "text": "City trains are running, with some delays."
-        },
-        {
-          "start_s": 27.229954648526075,
-          "end_s": 29.134965986394555,
-          "text": "Recap at noon."
+          "start_s": 23.629954648526077,
+          "end_s": 26.249977324263035,
+          "text": "Deliveries are now running late."
         }
       ],
-      "sha256": "dc4a1554c593889ecc003e9c624ad61111221aab5ea3e2b3a6d11520f078528c",
-      "seconds": 29.234965986394556,
+      "sha256": "b713561a470934b122c54e9c124369c38a3026b948d20ef61d69b6ef4be6c643",
+      "seconds": 26.349977324263037,
       "sample_rate": 22050,
       "device": "public",
       "voice": "Microsoft David Desktop",
       "rate": -1,
-      "text_sha256": "5d3fa1097040313909e2feca7cb79c690464c33d9de216e24ad1f054ad64c51c"
+      "text_sha256": "4aaa6f88237ab8e531fd3586f9591086d4f9b0f95eb5e8201d6521c97acd5a50"
+    },
+    "dispatch_d2_14.wav": {
+      "captions": [
+        {
+          "start_s": 0.18,
+          "end_s": 2.795,
+          "text": "Kestrel Seven, June."
+        },
+        {
+          "start_s": 2.795,
+          "end_s": 4.984999999999999,
+          "text": "Bad news on the delivery."
+        },
+        {
+          "start_s": 4.984999999999999,
+          "end_s": 7.25,
+          "text": "The truck's held at the depot."
+        },
+        {
+          "start_s": 7.25,
+          "end_s": 11.12,
+          "text": "The driver called in sick, along with half the yard."
+        },
+        {
+          "start_s": 11.12,
+          "end_s": 13.389999999999999,
+          "text": "Everybody has this fever."
+        },
+        {
+          "start_s": 13.389999999999999,
+          "end_s": 16.0,
+          "text": "Mara's cache is there if you need it."
+        },
+        {
+          "start_s": 16.0,
+          "end_s": 20.639999999999997,
+          "text": "Get the relay home and commission it, and don't wait around by the road."
+        }
+      ],
+      "sha256": "5ece9d05a350f718089399d5b16f0cb1e2529da46c36982779f4078068c27844",
+      "seconds": 20.714965986394557,
+      "sample_rate": 22050,
+      "device": "dispatch",
+      "voice": "Microsoft Zira Desktop",
+      "rate": 0,
+      "text_sha256": "9278d8e1c835445e840840b84c1ced195b3e235eb1b278b58e62b33e0f29c738"
     },
     "public_d2_12.wav": {
       "captions": [
         {
           "start_s": 0.4699546485260771,
-          "end_s": 2.169954648526077,
-          "text": "It is noon."
+          "end_s": 3.8099546485260767,
+          "text": "Elliot Ward, just after one."
         },
         {
-          "start_s": 2.169954648526077,
-          "end_s": 5.149954648526077,
-          "text": "Elliot Ward with the morning recap."
+          "start_s": 3.8099546485260767,
+          "end_s": 8.734954648526077,
+          "text": "More cars than usual are coming into North Ridge off the coast road, and some are"
         },
         {
-          "start_s": 5.149954648526077,
-          "end_s": 8.804954648526078,
-          "text": "The logging road is clear again after grading."
+          "start_s": 8.734954648526077,
+          "end_s": 10.879954648526077,
+          "text": "asking for the clinic."
         },
         {
-          "start_s": 8.804954648526078,
-          "end_s": 12.224954648526078,
-          "text": "This afternoon's deliveries are running late."
+          "start_s": 10.879954648526077,
+          "end_s": 13.739954648526076,
+          "text": "Please keep the clinic road clear."
         },
         {
-          "start_s": 12.224954648526078,
-          "end_s": 18.234954648526077,
-          "text": "City hospitals report long waits as the seasonal fever spreads, and ask people to stay home"
+          "start_s": 13.739954648526076,
+          "end_s": 20.464954648526078,
+          "text": "City hospitals report very long waits, and officials repeat that this is a seasonal fever."
         },
         {
-          "start_s": 18.234954648526077,
-          "end_s": 20.554954648526078,
-          "text": "unless seriously ill."
-        },
-        {
-          "start_s": 20.554954648526078,
-          "end_s": 23.799954648526075,
-          "text": "Some city train services are delayed."
-        },
-        {
-          "start_s": 23.799954648526075,
-          "end_s": 27.224954648526076,
-          "text": "Nothing unusual to report in North Ridge."
-        },
-        {
-          "start_s": 27.224954648526076,
-          "end_s": 29.479954648526075,
-          "text": "Next bulletin at five."
+          "start_s": 20.464954648526078,
+          "end_s": 24.104988662131518,
+          "text": "Nothing else unusual to report in North Ridge."
         }
       ],
-      "sha256": "a483697aaef7ee3e1f26328331f981ffd13143a77839eaf18a1b82da111b3d80",
-      "seconds": 29.579954648526076,
+      "sha256": "50f96ab141a06942f9c5f9e22743c4bf5990f40d3e804ad2c5353ef5e334bab9",
+      "seconds": 24.20498866213152,
       "sample_rate": 22050,
       "device": "public",
       "voice": "Microsoft David Desktop",
       "rate": -1,
-      "text_sha256": "a66efaa7f203be1431617adef4e81d1a4bf7743b2efe8d2ecca99d443c814539"
+      "text_sha256": "4ea5b7eed85eeae7f80c57a90b07a8ce67281cd6f91769b9ed63df12fd9f3a57"
     },
     "public_d2_17.wav": {
       "captions": [
         {
           "start_s": 0.4699546485260771,
-          "end_s": 3.844954648526077,
-          "text": "Elliot Ward with the five o'clock report."
+          "end_s": 2.989954648526077,
+          "text": "Elliot Ward with an update."
         },
         {
-          "start_s": 3.844954648526077,
-          "end_s": 9.124954648526076,
+          "start_s": 2.989954648526077,
+          "end_s": 8.269954648526076,
           "text": "Police in the city are responding to violent incidents at two hospitals."
         },
         {
-          "start_s": 9.124954648526076,
-          "end_s": 14.004954648526077,
+          "start_s": 8.269954648526076,
+          "end_s": 13.149954648526077,
           "text": "Officials describe them as isolated and have not linked them to the fever."
         },
         {
-          "start_s": 14.004954648526077,
-          "end_s": 17.859954648526077,
-          "text": "Several stations closed early this afternoon."
+          "start_s": 13.149954648526077,
+          "end_s": 16.104954648526075,
+          "text": "Several stations closed early."
         },
         {
-          "start_s": 17.859954648526077,
-          "end_s": 22.624954648526078,
-          "text": "Here in North Ridge, the supply truck has been held at the depot."
+          "start_s": 16.104954648526075,
+          "end_s": 20.934954648526077,
+          "text": "Here in North Ridge, the supply truck is being held at the depot."
         },
         {
-          "start_s": 22.624954648526078,
-          "end_s": 25.074965986394556,
-          "text": "We will have more at midnight."
+          "start_s": 20.934954648526077,
+          "end_s": 23.514965986394557,
+          "text": "We'll bring you more as we get it."
         }
       ],
-      "sha256": "48af0ac8631841a42617e0e95bcc7d7b9059853326863ed59e9105cf6e1146e8",
-      "seconds": 25.174965986394557,
+      "sha256": "03499a68401d0a6ae894be3ef61d09c79c912566a515cd504ea7f3ed64d26208",
+      "seconds": 23.61496598639456,
       "sample_rate": 22050,
       "device": "public",
       "voice": "Microsoft David Desktop",
       "rate": -1,
-      "text_sha256": "2f6059a841fd4e68b0bd77a5084972ade2923ba973c57e022ed2818334d788f7"
+      "text_sha256": "3a52186bd0c59fa0c2d96df0b6d3200d2b70186c3569a1e763c0c10002bff57c"
+    },
+    "dispatch_d2_20.wav": {
+      "captions": [
+        {
+          "start_s": 0.18,
+          "end_s": 2.795,
+          "text": "Kestrel Seven, June."
+        },
+        {
+          "start_s": 2.795,
+          "end_s": 7.234999999999999,
+          "text": "Head office has gone quiet, and I can't get through to the city; the lines are"
+        },
+        {
+          "start_s": 7.234999999999999,
+          "end_s": 8.545,
+          "text": "jammed."
+        },
+        {
+          "start_s": 8.545,
+          "end_s": 10.395,
+          "text": "Probably nothing."
+        },
+        {
+          "start_s": 10.395,
+          "end_s": 13.35,
+          "text": "Mara's crew is staying in town tonight."
+        },
+        {
+          "start_s": 13.35,
+          "end_s": 16.859999999999996,
+          "text": "Finish what you're doing and get back up to the lookout."
+        },
+        {
+          "start_s": 16.859999999999996,
+          "end_s": 21.139999999999997,
+          "text": "If you have family in the city, try them while you still can."
+        }
+      ],
+      "sha256": "255ba459df72f46bdf1ee216905f1c97696538e692c029fdc275feae058f9bc1",
+      "seconds": 21.214965986394557,
+      "sample_rate": 22050,
+      "device": "dispatch",
+      "voice": "Microsoft Zira Desktop",
+      "rate": 0,
+      "text_sha256": "8d56c07a46863f456bf99d6495a33c550c1807a672383713935400db542b6701"
     },
     "public_d2_24.wav": {
       "captions": [
         {
           "start_s": 0.4699546485260771,
-          "end_s": 2.319954648526077,
-          "text": "It is midnight."
-        },
-        {
-          "start_s": 2.319954648526077,
-          "end_s": 5.554954648526077,
+          "end_s": 3.7049546485260767,
           "text": "Elliot Ward, still on the air."
         },
         {
-          "start_s": 5.554954648526077,
-          "end_s": 10.384954648526078,
-          "text": "The incidents in the city have spread across several districts tonight."
+          "start_s": 3.7049546485260767,
+          "end_s": 9.049954648526077,
+          "text": "The incidents in the city have spread across several districts in the last hour."
         },
         {
-          "start_s": 10.384954648526078,
-          "end_s": 16.899954648526077,
-          "text": "Hospitals have locked their doors, and police are asking city residents to stay inside."
+          "start_s": 9.049954648526077,
+          "end_s": 15.204954648526076,
+          "text": "Hospitals have locked their doors, and police are asking residents to stay inside."
         },
         {
-          "start_s": 16.899954648526077,
-          "end_s": 19.769954648526078,
+          "start_s": 15.204954648526076,
+          "end_s": 18.074954648526077,
           "text": "Intercity trains are suspended."
         },
         {
-          "start_s": 19.769954648526078,
-          "end_s": 22.499954648526078,
+          "start_s": 18.074954648526077,
+          "end_s": 20.804954648526078,
           "text": "Officials still give no cause."
         },
         {
-          "start_s": 22.499954648526078,
-          "end_s": 25.464954648526078,
-          "text": "There are no reports from North Ridge."
-        },
-        {
-          "start_s": 25.464954648526078,
-          "end_s": 28.674954648526075,
+          "start_s": 20.804954648526078,
+          "end_s": 24.014954648526075,
           "text": "Phone lines to the city are overloaded."
         },
         {
-          "start_s": 28.674954648526075,
-          "end_s": 30.469977324263038,
-          "text": "Back at six."
+          "start_s": 24.014954648526075,
+          "end_s": 28.119954648526075,
+          "text": "From now on we'll come on every hour, or sooner."
         }
       ],
-      "sha256": "85f78b740cad14e320c31f5c9638c866989da231c8b0cdbc83f1ddc40683cfcf",
-      "seconds": 30.56997732426304,
+      "sha256": "85093e0dca3ec11aa86689a8f2957e4b37c84be8a204c97d43fe6c8dd5ab1e77",
+      "seconds": 28.219954648526077,
       "sample_rate": 22050,
       "device": "public",
       "voice": "Microsoft David Desktop",
       "rate": -1,
-      "text_sha256": "a7da46eedfbd604625a79f05b4dd68ca22704f2eb5ea2fb80c26e7c596559b0a"
+      "text_sha256": "d5a00bc6a8e359beb57e1dec12b3647cb113e15a597d1b871bbe26db1b2c97b1"
     },
     "public_d3_06.wav": {
       "captions": [
         {
           "start_s": 0.4699546485260771,
-          "end_s": 2.129954648526077,
-          "text": "Good morning."
-        },
-        {
-          "start_s": 2.129954648526077,
-          "end_s": 3.9149546485260767,
+          "end_s": 2.254954648526077,
           "text": "Elliot Ward."
         },
         {
-          "start_s": 3.9149546485260767,
-          "end_s": 7.879954648526077,
-          "text": "We lost contact with our city newsroom overnight."
+          "start_s": 2.254954648526077,
+          "end_s": 5.744954648526077,
+          "text": "We've lost contact with our city newsroom."
         },
         {
-          "start_s": 7.879954648526077,
-          "end_s": 13.929954648526076,
-          "text": "Cars have been arriving in North Ridge since three this morning, many with injured passengers, and"
+          "start_s": 5.744954648526077,
+          "end_s": 11.624954648526076,
+          "text": "Cars have been arriving in North Ridge since about noon, many with injured passengers, and the"
         },
         {
-          "start_s": 13.929954648526076,
-          "end_s": 17.249954648526078,
-          "text": "the clinic is treating them in its rear yard."
+          "start_s": 11.624954648526076,
+          "end_s": 14.854954648526077,
+          "text": "clinic is treating them in its rear yard."
         },
         {
-          "start_s": 17.249954648526078,
-          "end_s": 19.804954648526078,
+          "start_s": 14.854954648526077,
+          "end_s": 17.409954648526078,
           "text": "The coast road is closed."
         },
         {
-          "start_s": 19.804954648526078,
-          "end_s": 25.564954648526076,
-          "text": "Please stay home today unless you must travel, and keep the clinic road clear."
-        },
-        {
-          "start_s": 25.564954648526076,
-          "end_s": 27.469977324263038,
-          "text": "Recap at noon."
+          "start_s": 17.409954648526078,
+          "end_s": 22.694965986394557,
+          "text": "Please stay home unless you must travel, and keep the clinic road clear."
         }
       ],
-      "sha256": "0d4b9c343af190d54b94d3d8f847adfd6d293cc130ded4d602bf61f7ccc58dbd",
-      "seconds": 27.56997732426304,
+      "sha256": "9df5e17f2144e5d0da3ff847e3a80ad3bafc7cf122b250d7c2f41761477f0e9e",
+      "seconds": 22.79496598639456,
       "sample_rate": 22050,
       "device": "public",
       "voice": "Microsoft David Desktop",
       "rate": -1,
-      "text_sha256": "6580d71dc5fdb5ffceb8d5d8d818d7d73a0443be59fdf62e99522dcfb927f287"
+      "text_sha256": "ddebee255792e7fe951e3277e82b8b6abccea950408a09ee416edda9c79a6726"
+    },
+    "dispatch_d3_08.wav": {
+      "captions": [
+        {
+          "start_s": 0.18,
+          "end_s": 2.795,
+          "text": "Kestrel Seven, June."
+        },
+        {
+          "start_s": 2.795,
+          "end_s": 4.59,
+          "text": "You heard Elliot."
+        },
+        {
+          "start_s": 4.59,
+          "end_s": 7.2,
+          "text": "Head office still isn't answering."
+        },
+        {
+          "start_s": 7.2,
+          "end_s": 11.915,
+          "text": "The clinic is overwhelmed, so Mara's taken the crew over to help."
+        },
+        {
+          "start_s": 11.915,
+          "end_s": 13.565,
+          "text": "Stop work."
+        },
+        {
+          "start_s": 13.565,
+          "end_s": 15.325,
+          "text": "Forget the list."
+        },
+        {
+          "start_s": 15.325,
+          "end_s": 20.205,
+          "text": "Get yourself back to the lookout, keep the handset on you, and stay out of town"
+        },
+        {
+          "start_s": 20.205,
+          "end_s": 22.30503401360544,
+          "text": "unless you have to be there."
+        }
+      ],
+      "sha256": "1761c40e2b57d770a1bcc43fd65450356904ec2285ddb83605d4c7a8e4f6db16",
+      "seconds": 22.38,
+      "sample_rate": 22050,
+      "device": "dispatch",
+      "voice": "Microsoft Zira Desktop",
+      "rate": 0,
+      "text_sha256": "9c96c7e9faa880c82f9da310cbe95874594b9502efe56f2f3270f62506bfbf6b"
     },
     "public_d3_12.wav": {
       "captions": [
         {
           "start_s": 0.4699546485260771,
-          "end_s": 2.169954648526077,
-          "text": "It is noon."
+          "end_s": 3.234954648526077,
+          "text": "This is not a scheduled bulletin."
         },
         {
-          "start_s": 2.169954648526077,
-          "end_s": 4.444954648526077,
-          "text": "This is not a recap."
+          "start_s": 3.234954648526077,
+          "end_s": 8.329954648526076,
+          "text": "A short time ago, people at the clinic were attacked by patients who had arrived from"
         },
         {
-          "start_s": 4.444954648526077,
-          "end_s": 9.844954648526077,
-          "text": "Shortly after ten, people at the clinic were attacked by patients who had arrived from the"
+          "start_s": 8.329954648526076,
+          "end_s": 9.824954648526077,
+          "text": "the city."
         },
         {
-          "start_s": 9.844954648526077,
-          "end_s": 11.264954648526077,
-          "text": "city."
+          "start_s": 9.824954648526077,
+          "end_s": 12.204954648526076,
+          "text": "Several are badly hurt."
         },
         {
-          "start_s": 11.264954648526077,
-          "end_s": 13.654954648526077,
-          "text": "Several were badly hurt."
-        },
-        {
-          "start_s": 13.654954648526077,
-          "end_s": 17.564954648526076,
+          "start_s": 12.204954648526076,
+          "end_s": 16.114954648526076,
           "text": "Some witnesses say the attackers had already died."
         },
         {
-          "start_s": 17.564954648526076,
-          "end_s": 20.904954648526076,
+          "start_s": 16.114954648526076,
+          "end_s": 19.454954648526076,
           "text": "Stay away from the clinic and the town road."
         },
         {
-          "start_s": 20.904954648526076,
-          "end_s": 22.874954648526078,
+          "start_s": 19.454954648526076,
+          "end_s": 21.424954648526075,
           "text": "Lock your doors."
         },
         {
-          "start_s": 22.874954648526078,
-          "end_s": 26.619954648526075,
+          "start_s": 21.424954648526075,
+          "end_s": 25.169954648526076,
           "text": "Do not try to help anyone acting violently."
         },
         {
-          "start_s": 26.619954648526075,
-          "end_s": 28.38498866213152,
-          "text": "More at five."
+          "start_s": 25.169954648526076,
+          "end_s": 27.979954648526075,
+          "text": "I'll stay on as long as I can."
         }
       ],
-      "sha256": "118bf2d6daa65881ddbd36a9afcaf0c002be73235e5712c73de5e21426e6f7a4",
-      "seconds": 28.48498866213152,
+      "sha256": "5d75dde98cef4eacd833916a2b97a8471f7524d9ba4b0077d46b59a998bda748",
+      "seconds": 28.079954648526076,
       "sample_rate": 22050,
       "device": "public",
       "voice": "Microsoft David Desktop",
       "rate": -1,
-      "text_sha256": "565b329077aca5e16844237d004a49e05d569ed347f33c5834f513bd6c5aa135"
+      "text_sha256": "62b8e479b3f261f096fa63200d3a5cc16a2a7bf8b2e88cff1f9aeb523bf28d88"
+    },
+    "dispatch_d3_14.wav": {
+      "captions": [
+        {
+          "start_s": 0.18,
+          "end_s": 2.795,
+          "text": "Kestrel Seven, June."
+        },
+        {
+          "start_s": 2.795,
+          "end_s": 5.755,
+          "text": "Something has gone very wrong at the clinic."
+        },
+        {
+          "start_s": 5.755,
+          "end_s": 8.385,
+          "text": "Mara called from the service yard."
+        },
+        {
+          "start_s": 8.385,
+          "end_s": 11.86,
+          "text": "People were bitten, and one of the dead got up."
+        },
+        {
+          "start_s": 11.86,
+          "end_s": 13.95,
+          "text": "Police aren't answering."
+        },
+        {
+          "start_s": 13.95,
+          "end_s": 17.189999999999998,
+          "text": "She's moving the crew out to the western junction."
+        },
+        {
+          "start_s": 17.189999999999998,
+          "end_s": 19.134999999999998,
+          "text": "Stay out of town."
+        },
+        {
+          "start_s": 19.134999999999998,
+          "end_s": 21.174999999999997,
+          "text": "Lock the lookout door."
+        },
+        {
+          "start_s": 21.174999999999997,
+          "end_s": 24.959999999999997,
+          "text": "Bring in water and firewood now, while there's light."
+        }
+      ],
+      "sha256": "dfd5b702d2b2d335a5c59ab7fdc1b6740b4a5d009c2e2e1a059b41311ac90b49",
+      "seconds": 25.034965986394557,
+      "sample_rate": 22050,
+      "device": "dispatch",
+      "voice": "Microsoft Zira Desktop",
+      "rate": 0,
+      "text_sha256": "8a8cfdaa92e72284b532488423007ec4cacf5352f536a29b9f3dc4b1f7326dda"
     },
     "public_d3_17.wav": {
       "captions": [
         {
           "start_s": 0.4699546485260771,
-          "end_s": 3.8099546485260767,
-          "text": "Elliot Ward with the five o'clock bulletin."
+          "end_s": 2.254954648526077,
+          "text": "Elliot Ward."
         },
         {
-          "start_s": 3.8099546485260767,
-          "end_s": 6.739954648526077,
+          "start_s": 2.254954648526077,
+          "end_s": 5.184954648526078,
           "text": "Emergency crews now confirm it."
         },
         {
-          "start_s": 6.739954648526077,
-          "end_s": 12.109954648526077,
+          "start_s": 5.184954648526078,
+          "end_s": 10.554954648526078,
           "text": "People who die from these attacks get up again, and they attack the living."
         },
         {
-          "start_s": 12.109954648526077,
-          "end_s": 16.304954648526074,
-          "text": "They have been seen on the town road and at the western junction."
+          "start_s": 10.554954648526078,
+          "end_s": 14.599954648526078,
+          "text": "They've been seen on the town road and at the western junction."
         },
         {
-          "start_s": 16.304954648526074,
-          "end_s": 17.924954648526075,
+          "start_s": 14.599954648526078,
+          "end_s": 16.219954648526077,
           "text": "Avoid them."
         },
         {
-          "start_s": 17.924954648526075,
-          "end_s": 20.089954648526078,
+          "start_s": 16.219954648526077,
+          "end_s": 18.384954648526076,
           "text": "Secure your shelter."
         },
         {
-          "start_s": 20.089954648526078,
-          "end_s": 23.694954648526075,
+          "start_s": 18.384954648526076,
+          "end_s": 21.989954648526076,
           "text": "The power network is failing across the region."
         },
         {
-          "start_s": 23.694954648526075,
-          "end_s": 27.90498866213152,
-          "text": "Fill containers with water and bring in fuel while you can."
+          "start_s": 21.989954648526076,
+          "end_s": 26.529977324263037,
+          "text": "Fill containers with water and bring in fuel while you still can."
         }
       ],
-      "sha256": "b004180b5eedeed844b4eabdc10f035a25b89d13aa2cb91089b362cf66e92cd1",
-      "seconds": 28.00498866213152,
+      "sha256": "ba9bfeecb4c3862855c51592eb24f4a3908dcd6d2b67ad0e8343273d5e3ad7cf",
+      "seconds": 26.629977324263038,
       "sample_rate": 22050,
       "device": "public",
       "voice": "Microsoft David Desktop",
       "rate": -1,
-      "text_sha256": "cc7b68daacdf4811ab5a8e24915ac4c3e678f5f3cb82588056b2d80f2ea9e60a"
+      "text_sha256": "3f82b82c4e1fec5ffadaaf368e75ce9369075bf648c675a5f42e23fcc0faa998"
+    },
+    "dispatch_d3_20.wav": {
+      "captions": [
+        {
+          "start_s": 0.18,
+          "end_s": 2.795,
+          "text": "Kestrel Seven, June."
+        },
+        {
+          "start_s": 2.795,
+          "end_s": 6.17,
+          "text": "Mara's last call was from the western junction."
+        },
+        {
+          "start_s": 6.17,
+          "end_s": 8.58,
+          "text": "Then the crew stopped answering."
+        },
+        {
+          "start_s": 8.58,
+          "end_s": 12.82,
+          "text": "The mains are failing all over the district; switch off what you don't need and run"
+        },
+        {
+          "start_s": 12.82,
+          "end_s": 14.455,
+          "text": "on the backup."
+        },
+        {
+          "start_s": 14.455,
+          "end_s": 17.574999999999996,
+          "text": "I tried the city exchange for your sister."
+        },
+        {
+          "start_s": 17.574999999999996,
+          "end_s": 19.484999999999996,
+          "text": "Nothing gets through."
+        },
+        {
+          "start_s": 19.484999999999996,
+          "end_s": 22.634999999999998,
+          "text": "Secure the lookout and keep the stove going."
+        },
+        {
+          "start_s": 22.634999999999998,
+          "end_s": 25.404999999999998,
+          "text": "Don't go looking for anyone in the dark."
+        },
+        {
+          "start_s": 25.404999999999998,
+          "end_s": 27.435011337868477,
+          "text": "I'll try you in the morning."
+        }
+      ],
+      "sha256": "adf526d8a0f2085d59a562c8883224783498776d49126854b204f624ead4156c",
+      "seconds": 27.509977324263037,
+      "sample_rate": 22050,
+      "device": "dispatch",
+      "voice": "Microsoft Zira Desktop",
+      "rate": 0,
+      "text_sha256": "6508c793adc016c1952920ea5844ffa5a17ccf2434306689a6aea8d6549ec80d"
     },
     "public_d3_24.wav": {
       "captions": [
         {
           "start_s": 0.4699546485260771,
-          "end_s": 2.319954648526077,
-          "text": "It is midnight."
+          "end_s": 2.254954648526077,
+          "text": "Elliot Ward."
         },
         {
-          "start_s": 2.319954648526077,
-          "end_s": 8.054954648526076,
-          "text": "Mains power is failing across North Ridge, and this station is on reserve."
+          "start_s": 2.254954648526077,
+          "end_s": 7.904954648526077,
+          "text": "Mains power has failed across North Ridge, and this station is on reserve."
         },
         {
-          "start_s": 8.054954648526076,
-          "end_s": 13.357829648526076,
+          "start_s": 7.904954648526077,
+          "end_s": 13.207829648526078,
           "text": "The infected are moving through town, along the roads and around the store."
         },
         {
-          "start_s": 13.357829648526076,
-          "end_s": 17.652829648526076,
+          "start_s": 13.207829648526078,
+          "end_s": 17.502829648526077,
           "text": "Nurse Roy and the clinic staff left on foot this afternoon."
         },
         {
-          "start_s": 17.652829648526076,
-          "end_s": 20.887829648526075,
+          "start_s": 17.502829648526077,
+          "end_s": 20.737829648526077,
           "text": "No relief convoy is coming tonight."
         },
         {
-          "start_s": 20.887829648526075,
-          "end_s": 24.332829648526076,
+          "start_s": 20.737829648526077,
+          "end_s": 24.182829648526077,
           "text": "Keep your door secured and your fire small."
         },
         {
-          "start_s": 24.332829648526076,
-          "end_s": 27.857829648526078,
+          "start_s": 24.182829648526077,
+          "end_s": 27.707829648526076,
           "text": "If you can hear me, stay where you are."
         },
         {
-          "start_s": 27.857829648526078,
-          "end_s": 29.65283446712018,
-          "text": "Back at six."
+          "start_s": 27.707829648526076,
+          "end_s": 30.097868480725623,
+          "text": "I'll be back at first light."
         }
       ],
-      "sha256": "dd32367789b13a535a921f6e6b14f61178e6ea283a22b000467003ab3b7bebe2",
-      "seconds": 29.75283446712018,
+      "sha256": "a97b806ba671ce4971968cbb712558e897d56cdb9f602714f56a852ee93ce1f9",
+      "seconds": 30.197868480725624,
       "sample_rate": 22050,
       "device": "public",
       "voice": "Microsoft David Desktop",
       "rate": -1,
-      "text_sha256": "158b5d150f574cc524ec9ab7557dd4f9c8c66472ac9aa18811104b7face20ee3"
+      "text_sha256": "e817103c36e836868f88ab1588014f2154b326b790a5a89074958c1c91ffe931"
     },
     "public_d4_06.wav": {
       "captions": [
@@ -668,6 +1052,62 @@
       "voice": "Microsoft David Desktop",
       "rate": -1,
       "text_sha256": "c38c0d1992720f5ebec8d7403163cc5ff10968e6b09abe4fb3105b63472cd236"
+    },
+    "dispatch_d4_08.wav": {
+      "captions": [
+        {
+          "start_s": 0.18,
+          "end_s": 1.965,
+          "text": "Kestrel Seven."
+        },
+        {
+          "start_s": 1.965,
+          "end_s": 3.38,
+          "text": "June."
+        },
+        {
+          "start_s": 3.38,
+          "end_s": 5.805,
+          "text": "I cannot maintain this net."
+        },
+        {
+          "start_s": 5.805,
+          "end_s": 8.32,
+          "text": "You are released from the assignment."
+        },
+        {
+          "start_s": 8.32,
+          "end_s": 11.95,
+          "text": "Use the lookout and the tools to keep yourself alive."
+        },
+        {
+          "start_s": 11.95,
+          "end_s": 16.575,
+          "text": "The public station is independent; it may still be broadcasting."
+        },
+        {
+          "start_s": 16.575,
+          "end_s": 20.904999999999998,
+          "text": "If Mara reaches you, tell her I stayed as long as I could."
+        },
+        {
+          "start_s": 20.904999999999998,
+          "end_s": 22.935,
+          "text": "Do not wait for us."
+        },
+        {
+          "start_s": 22.935,
+          "end_s": 24.479999999999997,
+          "text": "Dispatch out."
+        }
+      ],
+      "sha256": "609696785b853d07bda7a1252e8f6eb886c4c652baa7d0162f50edf84aef12ba",
+      "seconds": 24.554965986394556,
+      "sample_rate": 22050,
+      "device": "dispatch",
+      "voice": "Microsoft Zira Desktop",
+      "rate": 0,
+      "text_sha256": "256749da47c3ced62f9fbcfed3ddc5975ed72834f8bb3506e7de087ad6083c62"
     },
     "public_d4_12.wav": {
       "captions": [
@@ -770,37 +1210,42 @@
         },
         {
           "start_s": 6.509954648526077,
-          "end_s": 12.189954648526077,
-          "text": "I kept the regular times because someone might still be waiting for a familiar voice."
+          "end_s": 11.244954648526077,
+          "text": "I've gone back to the regular times because someone might still be waiting for a familiar"
         },
         {
-          "start_s": 12.189954648526077,
-          "end_s": 16.357829648526074,
+          "start_s": 11.244954648526077,
+          "end_s": 12.689954648526077,
+          "text": "voice."
+        },
+        {
+          "start_s": 12.689954648526077,
+          "end_s": 16.857829648526078,
           "text": "There are no dependable services behind these bulletins."
         },
         {
-          "start_s": 16.357829648526074,
-          "end_s": 19.100704648526076,
+          "start_s": 16.857829648526078,
+          "end_s": 19.600704648526076,
           "text": "Keep your local equipment working."
         },
         {
-          "start_s": 19.100704648526076,
-          "end_s": 22.225704648526076,
+          "start_s": 19.600704648526076,
+          "end_s": 22.725704648526076,
           "text": "A voice is not a promise of rescue."
         },
         {
-          "start_s": 22.225704648526076,
-          "end_s": 24.790748299319727,
+          "start_s": 22.725704648526076,
+          "end_s": 25.290748299319727,
           "text": "We will try again at six."
         }
       ],
-      "sha256": "3ed4e3f03d4fc92301a26794a5df498b5f6b9358dbd999a004026af38385a35e",
-      "seconds": 24.89074829931973,
+      "sha256": "09f6d730affdeefa2ace9fe0254d7517b63f7d39d68e8f11114e00d28fe9c6d8",
+      "seconds": 25.39074829931973,
       "sample_rate": 22050,
       "device": "public",
       "voice": "Microsoft David Desktop",
       "rate": -1,
-      "text_sha256": "0bbd9b7cbea0399d8aa18ca02c0b348927c7cb5485ef526acc5f2217d4d7217b"
+      "text_sha256": "1d9b7102c71d91c0b8318322b6472fbe76fd2c0996fd41f2f7209e8ff782d1b5"
     },
     "public_d5_06.wav": {
       "captions": [
@@ -980,516 +1425,6 @@
       "voice": "Microsoft David Desktop",
       "rate": -1,
       "text_sha256": "05e58f2f2d9be6f37aaeccf8d361af2560c7706194a91c142ce1cff4fae6ec44"
-    },
-    "dispatch_d1_08.wav": {
-      "captions": [
-        {
-          "start_s": 0.18,
-          "end_s": 3.335,
-          "text": "Kestrel Seven, June at dispatch."
-        },
-        {
-          "start_s": 3.335,
-          "end_s": 4.8549999999999995,
-          "text": "Good signal."
-        },
-        {
-          "start_s": 4.8549999999999995,
-          "end_s": 10.75,
-          "text": "Inspect the transfer cabinet; your replacement relay is reserved at North Ridge Supply."
-        },
-        {
-          "start_s": 10.75,
-          "end_s": 15.02,
-          "text": "Mara left timber markers and a crew cache on the access track."
-        },
-        {
-          "start_s": 15.02,
-          "end_s": 18.08,
-          "text": "Check the labelled feeder before isolating it."
-        },
-        {
-          "start_s": 18.08,
-          "end_s": 20.554999999999996,
-          "text": "The lookout is yours for the week."
-        },
-        {
-          "start_s": 20.554999999999996,
-          "end_s": 23.099999999999998,
-          "text": "Read the desk log before travelling."
-        }
-      ],
-      "sha256": "5bb602bd96caf45b1958a7f4beaecf1bddface95a4876d9721a77ddb0e26a99a",
-      "seconds": 23.174965986394557,
-      "sample_rate": 22050,
-      "device": "dispatch",
-      "voice": "Microsoft Zira Desktop",
-      "rate": 0,
-      "text_sha256": "7fdb6d39fe8ac9ba33d8c19582558b07b699170ac1577eaabee5a53efff3902c"
-    },
-    "dispatch_d1_14.wav": {
-      "captions": [
-        {
-          "start_s": 0.18,
-          "end_s": 2.795,
-          "text": "Kestrel Seven, June."
-        },
-        {
-          "start_s": 2.795,
-          "end_s": 6.845,
-          "text": "Mara says the crew cache has drinking water and dressings."
-        },
-        {
-          "start_s": 6.845,
-          "end_s": 10.235,
-          "text": "It is a reserve, not tomorrow's delivery."
-        },
-        {
-          "start_s": 10.235,
-          "end_s": 13.549999999999999,
-          "text": "The replacement relay is at North Ridge Supply."
-        },
-        {
-          "start_s": 13.549999999999999,
-          "end_s": 17.319999999999997,
-          "text": "Take the logging track and leave daylight for the climb back."
-        },
-        {
-          "start_s": 17.319999999999997,
-          "end_s": 20.38,
-          "text": "Your handset monitors public news too."
-        },
-        {
-          "start_s": 20.38,
-          "end_s": 23.08,
-          "text": "Put it in its charger between trips."
-        }
-      ],
-      "sha256": "57c58aeb6feaaa3b81dcb4a367bb70a782ab8614f60814e020b89cf6b630036d",
-      "seconds": 23.154965986394558,
-      "sample_rate": 22050,
-      "device": "dispatch",
-      "voice": "Microsoft Zira Desktop",
-      "rate": 0,
-      "text_sha256": "adf91f0a75611d9112e90ae148e58c371f38a409f9c7765134b5eb6e2d4a17ed"
-    },
-    "dispatch_d1_20.wav": {
-      "captions": [
-        {
-          "start_s": 0.18,
-          "end_s": 3.82,
-          "text": "Kestrel Seven, June's last check tonight."
-        },
-        {
-          "start_s": 3.82,
-          "end_s": 5.495,
-          "text": "Good first day."
-        },
-        {
-          "start_s": 5.495,
-          "end_s": 10.295,
-          "text": "Mara made it back to the junction and says the timber pull-off is marked for you."
-        },
-        {
-          "start_s": 10.295,
-          "end_s": 13.655,
-          "text": "The supply truck is booked for tomorrow afternoon."
-        },
-        {
-          "start_s": 13.655,
-          "end_s": 17.674999999999997,
-          "text": "Feed the stove and put the handset on its charger before bed."
-        },
-        {
-          "start_s": 17.674999999999997,
-          "end_s": 22.025,
-          "text": "If anything on the list is unfinished, it keeps until morning."
-        },
-        {
-          "start_s": 22.025,
-          "end_s": 23.9,
-          "text": "We will check in at eight."
-        }
-      ],
-      "sha256": "f5e8492f810efed79ac8ea1e1431e1ce22546d2732d18a8d7e588d561b28f08f",
-      "seconds": 23.974965986394558,
-      "sample_rate": 22050,
-      "device": "dispatch",
-      "voice": "Microsoft Zira Desktop",
-      "rate": 0,
-      "text_sha256": "971ba77956fec57d48ef865f1c79ccc7ada2202e80d9ee9ff8c309fff81efbf8"
-    },
-    "dispatch_d2_08.wav": {
-      "captions": [
-        {
-          "start_s": 0.18,
-          "end_s": 2.795,
-          "text": "Kestrel Seven, June."
-        },
-        {
-          "start_s": 2.795,
-          "end_s": 4.2749999999999995,
-          "text": "Morning."
-        },
-        {
-          "start_s": 4.2749999999999995,
-          "end_s": 9.23,
-          "text": "If you still need the replacement relay, it is waiting at North Ridge Supply."
-        },
-        {
-          "start_s": 9.23,
-          "end_s": 13.705,
-          "text": "The grader is on the logging road, so watch for it at the junction."
-        },
-        {
-          "start_s": 13.705,
-          "end_s": 17.244999999999997,
-          "text": "Mara's crew is clearing deadfall near town today."
-        },
-        {
-          "start_s": 17.244999999999997,
-          "end_s": 20.484999999999996,
-          "text": "Check the labelled feeder and keep the stove going."
-        },
-        {
-          "start_s": 20.484999999999996,
-          "end_s": 24.51002267573696,
-          "text": "Take the handset, and leave daylight for the climb back."
-        }
-      ],
-      "sha256": "56515a3f0f9060725f72f50e1414413401ea3326f5c014c63a40594d9247603e",
-      "seconds": 24.58498866213152,
-      "sample_rate": 22050,
-      "device": "dispatch",
-      "voice": "Microsoft Zira Desktop",
-      "rate": 0,
-      "text_sha256": "c7ee475bd5308d9e73534e21a6c102cedab29f8045b30cf70b7729329966c6e3"
-    },
-    "dispatch_d2_14.wav": {
-      "captions": [
-        {
-          "start_s": 0.18,
-          "end_s": 2.795,
-          "text": "Kestrel Seven, June."
-        },
-        {
-          "start_s": 2.795,
-          "end_s": 4.984999999999999,
-          "text": "Bad news on the delivery."
-        },
-        {
-          "start_s": 4.984999999999999,
-          "end_s": 9.49,
-          "text": "The truck is held at the depot; the driver called in sick, along with half the"
-        },
-        {
-          "start_s": 9.49,
-          "end_s": 10.735,
-          "text": "yard."
-        },
-        {
-          "start_s": 10.735,
-          "end_s": 13.004999999999999,
-          "text": "Everybody has this fever."
-        },
-        {
-          "start_s": 13.004999999999999,
-          "end_s": 15.04,
-          "text": "It should run tomorrow."
-        },
-        {
-          "start_s": 15.04,
-          "end_s": 17.65,
-          "text": "Mara's cache is there if you need it."
-        },
-        {
-          "start_s": 17.65,
-          "end_s": 22.099999999999998,
-          "text": "Commission the relay if you can, and do not wait beside the road."
-        }
-      ],
-      "sha256": "833b1e0d283882153b8149bcdcbcdcd9d291272fabfc39a74198efa31eb637e9",
-      "seconds": 22.174965986394557,
-      "sample_rate": 22050,
-      "device": "dispatch",
-      "voice": "Microsoft Zira Desktop",
-      "rate": 0,
-      "text_sha256": "73d693207e16d1c3573a91d204149a5f59d0f033bdd3a6b64ec52014efb41db7"
-    },
-    "dispatch_d2_20.wav": {
-      "captions": [
-        {
-          "start_s": 0.18,
-          "end_s": 2.795,
-          "text": "Kestrel Seven, June."
-        },
-        {
-          "start_s": 2.795,
-          "end_s": 4.52,
-          "text": "End of day two."
-        },
-        {
-          "start_s": 4.52,
-          "end_s": 9.06,
-          "text": "Head office has gone quiet, and I could not get through to the city this evening;"
-        },
-        {
-          "start_s": 9.06,
-          "end_s": 10.934999999999999,
-          "text": "the lines are jammed."
-        },
-        {
-          "start_s": 10.934999999999999,
-          "end_s": 12.785,
-          "text": "Probably nothing."
-        },
-        {
-          "start_s": 12.785,
-          "end_s": 15.854999999999999,
-          "text": "Mara's crew is staying in town overnight."
-        },
-        {
-          "start_s": 15.854999999999999,
-          "end_s": 20.24,
-          "text": "Stay at the lookout, feed the stove and charge the handset."
-        },
-        {
-          "start_s": 20.24,
-          "end_s": 24.064999999999998,
-          "text": "If you have family in the city, try them in the morning."
-        },
-        {
-          "start_s": 24.064999999999998,
-          "end_s": 25.939999999999998,
-          "text": "We will check in at eight."
-        }
-      ],
-      "sha256": "0c674f44bfd7eee919562d60ce6ef5394941683b3a1a7223dfb3303554627224",
-      "seconds": 26.014965986394557,
-      "sample_rate": 22050,
-      "device": "dispatch",
-      "voice": "Microsoft Zira Desktop",
-      "rate": 0,
-      "text_sha256": "13e7f342c97be45ddbe1b2fc49e1022fa1d92b777dc7f757262c07747f3369d9"
-    },
-    "dispatch_d3_08.wav": {
-      "captions": [
-        {
-          "start_s": 0.18,
-          "end_s": 2.795,
-          "text": "Kestrel Seven, June."
-        },
-        {
-          "start_s": 2.795,
-          "end_s": 5.2,
-          "text": "You heard the overnight news."
-        },
-        {
-          "start_s": 5.2,
-          "end_s": 7.91,
-          "text": "Head office still is not answering."
-        },
-        {
-          "start_s": 7.91,
-          "end_s": 12.639999999999999,
-          "text": "Cars came up from the city in the night, and the clinic is overwhelmed, so Mara"
-        },
-        {
-          "start_s": 12.639999999999999,
-          "end_s": 14.979999999999999,
-          "text": "took the town crew to help."
-        },
-        {
-          "start_s": 14.979999999999999,
-          "end_s": 17.185,
-          "text": "Stop work for today."
-        },
-        {
-          "start_s": 17.185,
-          "end_s": 22.185,
-          "text": "Stay near the lookout, keep the handset on you, and do not go into town unless"
-        },
-        {
-          "start_s": 22.185,
-          "end_s": 23.575011337868478,
-          "text": "you have to."
-        }
-      ],
-      "sha256": "b698725e6caaddb57cbf4c7289d92dbaae48d8af333a363d0d84fa0dde6bf6b6",
-      "seconds": 23.649977324263038,
-      "sample_rate": 22050,
-      "device": "dispatch",
-      "voice": "Microsoft Zira Desktop",
-      "rate": 0,
-      "text_sha256": "cc1800d1a002aa17325bb3476208578eca88e491a55d91f56ff230599b7aa410"
-    },
-    "dispatch_d3_14.wav": {
-      "captions": [
-        {
-          "start_s": 0.18,
-          "end_s": 2.795,
-          "text": "Kestrel Seven, June."
-        },
-        {
-          "start_s": 2.795,
-          "end_s": 5.755,
-          "text": "Something has gone very wrong at the clinic."
-        },
-        {
-          "start_s": 5.755,
-          "end_s": 8.385,
-          "text": "Mara called from the service yard."
-        },
-        {
-          "start_s": 8.385,
-          "end_s": 11.86,
-          "text": "People were bitten, and one of the dead got up."
-        },
-        {
-          "start_s": 11.86,
-          "end_s": 14.065,
-          "text": "Police are not answering."
-        },
-        {
-          "start_s": 14.065,
-          "end_s": 17.38,
-          "text": "She is moving the crew out to the western junction."
-        },
-        {
-          "start_s": 17.38,
-          "end_s": 19.324999999999996,
-          "text": "Stay out of town."
-        },
-        {
-          "start_s": 19.324999999999996,
-          "end_s": 21.365,
-          "text": "Lock the lookout door."
-        },
-        {
-          "start_s": 21.365,
-          "end_s": 23.85501133786848,
-          "text": "Bring in water and firewood now."
-        }
-      ],
-      "sha256": "cae7c85e578c6198ae442310940df0e315576c0577d660668c8c1200be8bcfb2",
-      "seconds": 23.92997732426304,
-      "sample_rate": 22050,
-      "device": "dispatch",
-      "voice": "Microsoft Zira Desktop",
-      "rate": 0,
-      "text_sha256": "9543f813fdf1fcfc46ebea68746ff2a733d1dfe863f8b680231a6eca979efde6"
-    },
-    "dispatch_d3_20.wav": {
-      "captions": [
-        {
-          "start_s": 0.18,
-          "end_s": 2.795,
-          "text": "Kestrel Seven, June."
-        },
-        {
-          "start_s": 2.795,
-          "end_s": 6.17,
-          "text": "Mara's last call was from the western junction."
-        },
-        {
-          "start_s": 6.17,
-          "end_s": 8.58,
-          "text": "Then the crew stopped answering."
-        },
-        {
-          "start_s": 8.58,
-          "end_s": 13.665,
-          "text": "The mains are failing all over the district; switch off lights you do not need."
-        },
-        {
-          "start_s": 13.665,
-          "end_s": 16.784999999999997,
-          "text": "I tried the city exchange for your sister."
-        },
-        {
-          "start_s": 16.784999999999997,
-          "end_s": 18.694999999999997,
-          "text": "Nothing gets through."
-        },
-        {
-          "start_s": 18.694999999999997,
-          "end_s": 21.845,
-          "text": "Secure the lookout and keep the stove going."
-        },
-        {
-          "start_s": 21.845,
-          "end_s": 24.789999999999996,
-          "text": "Do not go looking for anyone in the dark."
-        },
-        {
-          "start_s": 24.789999999999996,
-          "end_s": 26.69501133786848,
-          "text": "I will try you at eight."
-        }
-      ],
-      "sha256": "c66cd7d3dd9ce24a88f9697cb760e88bf85a38eefabd3dc91de65cd481c99cf4",
-      "seconds": 26.76997732426304,
-      "sample_rate": 22050,
-      "device": "dispatch",
-      "voice": "Microsoft Zira Desktop",
-      "rate": 0,
-      "text_sha256": "515d7c5f2c8ef9aca5e8777937a9acd0908fc74dae0742a5ce93a16c648d22a5"
-    },
-    "dispatch_d4_08.wav": {
-      "captions": [
-        {
-          "start_s": 0.18,
-          "end_s": 1.965,
-          "text": "Kestrel Seven."
-        },
-        {
-          "start_s": 1.965,
-          "end_s": 3.38,
-          "text": "June."
-        },
-        {
-          "start_s": 3.38,
-          "end_s": 5.805,
-          "text": "I cannot maintain this net."
-        },
-        {
-          "start_s": 5.805,
-          "end_s": 8.32,
-          "text": "You are released from the assignment."
-        },
-        {
-          "start_s": 8.32,
-          "end_s": 11.95,
-          "text": "Use the lookout and the tools to keep yourself alive."
-        },
-        {
-          "start_s": 11.95,
-          "end_s": 16.575,
-          "text": "The public station is independent; it may still be broadcasting."
-        },
-        {
-          "start_s": 16.575,
-          "end_s": 20.904999999999998,
-          "text": "If Mara reaches you, tell her I stayed as long as I could."
-        },
-        {
-          "start_s": 20.904999999999998,
-          "end_s": 22.935,
-          "text": "Do not wait for us."
-        },
-        {
-          "start_s": 22.935,
-          "end_s": 24.479999999999997,
-          "text": "Dispatch out."
-        }
-      ],
-      "sha256": "609696785b853d07bda7a1252e8f6eb886c4c652baa7d0162f50edf84aef12ba",
-      "seconds": 24.554965986394556,
-      "sample_rate": 22050,
-      "device": "dispatch",
-      "voice": "Microsoft Zira Desktop",
-      "rate": 0,
-      "text_sha256": "256749da47c3ced62f9fbcfed3ddc5975ed72834f8bb3506e7de087ad6083c62"
     }
   }
 }

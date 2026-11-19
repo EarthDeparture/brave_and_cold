@@ -35,7 +35,7 @@ func build(w: Node3D, saved: Dictionary={}, legacy:=false) -> void:
 	var backing:=MeshInstance3D.new();backing.mesh=BoxMesh.new();backing.mesh.size=Vector3(.75,.24,.012);closed_sign.add_child(backing);backing.position.z=-.005
 	var dark:=StandardMaterial3D.new();dark.albedo_color=Color(.075,.09,.08);backing.material_override=dark
 	# Existing-save policy: do not materialize an unseen named infected beside a loaded player.
-	_legacy_wait=bool(saved.get("arrival_pending",false)) or (legacy and TownResidentState.calendar_phase("rowan",w.clock.day,w.clock.hour)>=TownResidentState.Phase.INFECTED and _store_distance()<35)
+	_legacy_wait=bool(saved.get("arrival_pending",false)) or (legacy and TownResidentState.calendar_phase("rowan",StoryTime.legacy_day(w.clock.day,w.clock.hour),StoryTime.legacy_hour(w.clock.day,w.clock.hour))>=TownResidentState.Phase.INFECTED and _store_distance()<35)
 	for id: String in TownResidentState.IDS:
 		if id=="rowan" and _legacy_wait:continue
 		_spawn(id,true)
@@ -63,7 +63,7 @@ func _route(id: String) -> Array[Vector3]:
 func _spawn(id: String, restoring: bool) -> void:
 	var r:=history.record(id)
 	if bool(r.departed) or bool(r.get("corpse_cleared",false)):return
-	var phase:=history.phase(id,world.clock.day,world.clock.hour)
+	var phase:=history.phase(id,_lday(),_lhour())
 	if id!="rowan" and phase==TownResidentState.Phase.DEPARTED and not bool(r.get("leaving",false)):r.departed=true;return
 	var a:=TownResident.new();add_child(a);a.initialize(self,id,_route(id),r);actors[id]=a
 	a.tree_exiting.connect(func() -> void:history.record(id).merge(a.snapshot(),true);actors.erase(id))
@@ -80,7 +80,7 @@ func update(_gs: float) -> void:
 	for id: String in actors:
 		var a: TownResident=actors[id]
 		if not is_instance_valid(a):continue
-		var next:=history.phase(id,world.clock.day,world.clock.hour)
+		var next:=history.phase(id,_lday(),_lhour())
 		if a.phase!=next:
 			if conversation.actor==a:conversation.close()
 			if a.mode!="work":_apply(a,id,"work")   # they were at work when the day turned; leave / sicken from there
@@ -88,12 +88,16 @@ func update(_gs: float) -> void:
 			if a.infected and not world.zombies.has(a):world.zombies.append(a)
 	_routine()
 	var off_shift:=String(block_for("rowan",world.clock.day,world.clock.hour)[2])!="work"
-	closed_sign.visible=TownResidentState.calendar_phase("rowan",world.clock.day,world.clock.hour)>=TownResidentState.Phase.ILL or bool(history.record("rowan").dead) or off_shift
+	closed_sign.visible=TownResidentState.calendar_phase("rowan",_lday(),_lhour())>=TownResidentState.Phase.ILL or bool(history.record("rowan").dead) or off_shift
 
 # ------------------------------------------------------------------ daily routine
+## W20: the story calendar (StoryTime) for phases and texts; routines keep the real hour.
+func _lday() -> int: return StoryTime.legacy_day(world.clock.day, world.clock.hour)
+func _lhour() -> float: return StoryTime.legacy_hour(world.clock.day, world.clock.hour)
+
 func block_for(id: String, day: int, hour: float) -> Array:
 	var s: Dictionary = schedules.get(id, {})
-	var list: Array = s.get("worried" if day >= 2 else "ordinary", [])
+	var list: Array = s.get("worried" if StoryTime.legacy_day(day, hour) >= 2 else "ordinary", [])
 	for b in list:
 		if hour >= float(b[0]) and hour < float(b[1]): return b
 	return [0.0, 24.0, "work"]
@@ -238,13 +242,13 @@ func observed(a: TownResident) -> bool:
 func line_for(a: TownResident, topic: String) -> String:
 	var entry: Dictionary=dialogue[a.resident_id]
 	var key: String="ill" if a.phase==TownResidentState.Phase.ILL else ("worried" if a.phase==TownResidentState.Phase.WORRIED else "ordinary")
-	if a.resident_id=="rowan" and topic=="delivery" and a.phase==TownResidentState.Phase.WORRIED and world.clock.day==2 and world.clock.hour>=14:
+	if a.resident_id=="rowan" and topic=="delivery" and a.phase==TownResidentState.Phase.WORRIED and _lday()==2 and _lhour()>=14:
 		return "The depot says the driver called in sick. The truck is held there. Your reserved equipment is already here; don't wait beside the road."
-	if a.resident_id=="rowan" and a.phase==TownResidentState.Phase.WORRIED and world.clock.day>=3 and topic in ["delivery","greeting"]:
-		return "The truck never came. Cars from the city arrived overnight. My brother still has that fever. The marked cases stay here for you."
-	if a.resident_id=="sam" and world.clock.day==1 and world.clock.hour<11:
+	if a.resident_id=="rowan" and a.phase==TownResidentState.Phase.WORRIED and _lday()>=3 and topic in ["delivery","greeting"]:
+		return "The truck never came. Cars keep coming in off the coast road. My brother still has that fever. The marked cases stay here for you."
+	if a.resident_id=="sam" and _lday()==1 and _lhour()<11:
 		return "I'm between house calls. The clinic is open, but check in before entering the treatment room."
-	if a.resident_id=="sam" and world.clock.day==3:
+	if a.resident_id=="sam" and _lday()==3:
 		return "The yard is full. Please keep the entrance clear. If you need reserve dressings, take them and go; we can't offer shelter here."
 	if topic=="greeting":return String(entry.get(key,entry.ordinary))
 	for item: Dictionary in entry.topics:
@@ -261,9 +265,9 @@ func actions() -> Array:
 	return out
 
 func read_ledger() -> void:
-	var text: String="NORTH RIDGE SUPPLY — RESERVED ISSUE\n\nKestrel 07: transfer relay, marked case. Winter controller held separately; crew packet and tested spur lead required. Reserved equipment may be collected without counter service. No new stock issued by this ledger.\n\nMonday: relay counted and set aside. Delivery booked for Tuesday afternoon. — R. Bell"
-	if world.clock.day>=2 and (world.clock.day>2 or world.clock.hour>=14):text+="\n\nTuesday: truck held at depot. Driver off sick. Do not promise replenishment."
-	if world.clock.day>=3 and (world.clock.day>3 or world.clock.hour>=11):text+="\n\nWednesday: shaking, can't get warm. Stayed with my brother on Sunday before opening this week. Sam says close counter and keep clear of people. Cases remain for the technician. — Rowan"
+	var text: String="NORTH RIDGE SUPPLY — RESERVED ISSUE\n\nKestrel 07: transfer relay, marked case. Winter controller held separately; crew packet and tested spur lead required. Reserved equipment may be collected without counter service. No new stock issued by this ledger.\n\nMonday, 7 a.m.: relay counted and set aside. Delivery booked for this afternoon. — R. Bell"
+	if _lday()>=2 and (_lday()>2 or _lhour()>=14):text+="\n\nNoon: truck held at depot. Driver off sick. Do not promise replenishment."
+	if _lday()>=3 and (_lday()>3 or _lhour()>=11):text+="\n\nAfternoon: shaking, can't get warm. Stayed with my brother on Sunday before opening this week. Sam says close counter and keep clear of people. Cases remain for the technician. — Rowan"
 	world.reading.open("Rowan's issue ledger",text,world.player,world.hud)
 
 func to_dict() -> Dictionary:

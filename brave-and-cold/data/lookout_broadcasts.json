@@ -1,54 +1,55 @@
 {
   "schema": 2,
-  "public_hours": [
-    6,
-    12,
-    17,
-    0
-  ],
-  "public_window_game_s": 1800,
+  "public_hours": [],
+  "public_window_game_s": 1740,
   "dispatch_guard_game_s": 120,
-  "public_days": 5,
+  "public_days": 3,
   "audio_game_seconds_per_second": 48,
   "midnight_rule": "Hour 24 closes the narrative day; the world calendar has advanced to the next day.",
   "story": {
-    "note": "Days 1-2: ordinary job, faint fever hints. Day 3 morning: news-only ramp. Day 3 10:15 first local infected; day 4 04:00 full population. Calendar day/hour, not elapsed time.",
+    "note": "W20 one-day collapse. Day 1: ordinary morning, cracks from ~09:15, the city falls 13:00-15:30, clinic attack 15:45, everyone infected by 23:30. Days 2-3: the radio dies. Calendar day/hour.",
     "disruption": {
-      "day": 3,
-      "hour": 0
+      "day": 1,
+      "hour": 14.83
     },
     "grid_fail": {
       "from": {
-        "day": 3,
-        "hour": 22
+        "day": 1,
+        "hour": 20.0
       },
       "to": {
-        "day": 4,
-        "hour": 1
+        "day": 1,
+        "hour": 22.5
       }
     },
     "infected_cohorts": [
       {
-        "day": 3,
-        "hour": 10.25,
-        "share": 0.06,
+        "day": 1,
+        "hour": 12.67,
+        "share": 0.05,
+        "anchor": "roads"
+      },
+      {
+        "day": 1,
+        "hour": 15.75,
+        "share": 0.12,
         "anchor": "clinic"
       },
       {
-        "day": 3,
-        "hour": 16.0,
+        "day": 1,
+        "hour": 17.0,
         "share": 0.25,
         "anchor": "clinic"
       },
       {
-        "day": 3,
-        "hour": 21.0,
+        "day": 1,
+        "hour": 19.5,
         "share": 0.6,
         "anchor": "roads"
       },
       {
-        "day": 4,
-        "hour": 4.0,
+        "day": 1,
+        "hour": 23.5,
         "share": 1.0,
         "anchor": "roads"
       }
@@ -59,301 +60,301 @@
       "id": "public_d1_06",
       "device": "public",
       "day": 1,
-      "hour": 6,
+      "hour": 6.0,
       "title": "Morning weather",
-      "text": "Good morning. Elliot Ward here, North Ridge Public Radio at six. A cold start, with changeable cloud later. The clinic is open; Nurse Roy is covering house calls this morning. Regular deliveries are expected. Logging crews, keep the junction clear for the fuel truck. City trains are running normally. Another bulletin at noon.",
-      "window_game_s": 1800,
+      "text": "Good morning. Elliot Ward, North Ridge Public Radio, six o'clock. A cold, clear start, with cloud building this afternoon. Fuel and grocery deliveries are due in town later today. Logging crews, the grader is on the junction this morning, so expect a short wait. In the city, a fast seasonal fever has emergency rooms busy; rest, fluids, and call ahead. Next bulletin around eight.",
+      "window_game_s": 1740,
       "audio": "res://assets/audio/radio_bulletins/public_d1_06.wav"
-    },
-    {
-      "id": "public_d1_12",
-      "device": "public",
-      "day": 1,
-      "hour": 12,
-      "title": "Midday recap",
-      "text": "It is noon. Elliot Ward with the morning recap: cold weather, normal deliveries, and the clinic open for essential care. Nurse Roy asks callers to check in before entering the treatment room. Logging-road crews should leave the junction clear. The city rail service is operating. Our next bulletin is at five.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d1_12.wav"
-    },
-    {
-      "id": "public_d1_17",
-      "device": "public",
-      "day": 1,
-      "hour": 17,
-      "title": "Evening report",
-      "text": "Elliot Ward with the five o'clock report. The grader will work the logging road tomorrow morning, so expect a short wait at the junction. The community hall supper is still on for Friday. In the city, emergency rooms are busy with a fast seasonal fever; officials advise rest and fluids. A clear, hard frost tonight. Back at midnight.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d1_17.wav"
-    },
-    {
-      "id": "public_d1_24",
-      "device": "public",
-      "day": 1,
-      "hour": 24,
-      "title": "Quiet night",
-      "text": "It is midnight. Elliot Ward, North Ridge Public Radio. A quiet night across the valley, cold and still on the ridges. City rail is running on schedule. Fuel and grocery deliveries are due in town tomorrow afternoon. If you are working the late shift, keep warm and check in with someone. We will be back at six.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d1_24.wav"
-    },
-    {
-      "id": "public_d2_06",
-      "device": "public",
-      "day": 2,
-      "hour": 6,
-      "title": "Morning bulletin",
-      "text": "Good morning. Elliot Ward here at six. Another cold start in North Ridge. The grader is on the logging road this morning; expect a short wait at the junction. Deliveries are due this afternoon. The clinic is open, and Nurse Roy asks anyone with a fever to call ahead rather than come in. City trains are running, with some delays. Recap at noon.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d2_06.wav"
-    },
-    {
-      "id": "public_d2_12",
-      "device": "public",
-      "day": 2,
-      "hour": 12,
-      "title": "Midday recap",
-      "text": "It is noon. Elliot Ward with the morning recap. The logging road is clear again after grading. This afternoon's deliveries are running late. City hospitals report long waits as the seasonal fever spreads, and ask people to stay home unless seriously ill. Some city train services are delayed. Nothing unusual to report in North Ridge. Next bulletin at five.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d2_12.wav"
-    },
-    {
-      "id": "public_d2_17",
-      "device": "public",
-      "day": 2,
-      "hour": 17,
-      "title": "City incidents",
-      "text": "Elliot Ward with the five o'clock report. Police in the city are responding to violent incidents at two hospitals. Officials describe them as isolated and have not linked them to the fever. Several stations closed early this afternoon. Here in North Ridge, the supply truck has been held at the depot. We will have more at midnight.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d2_17.wav"
-    },
-    {
-      "id": "public_d2_24",
-      "device": "public",
-      "day": 2,
-      "hour": 24,
-      "title": "City emergency",
-      "text": "It is midnight. Elliot Ward, still on the air. The incidents in the city have spread across several districts tonight. Hospitals have locked their doors, and police are asking city residents to stay inside. Intercity trains are suspended. Officials still give no cause. There are no reports from North Ridge. Phone lines to the city are overloaded. Back at six.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d2_24.wav"
-    },
-    {
-      "id": "public_d3_06",
-      "device": "public",
-      "day": 3,
-      "hour": 6,
-      "title": "Contact lost",
-      "text": "Good morning. Elliot Ward. We lost contact with our city newsroom overnight. Cars have been arriving in North Ridge since three this morning, many with injured passengers, and the clinic is treating them in its rear yard. The coast road is closed. Please stay home today unless you must travel, and keep the clinic road clear. Recap at noon.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d3_06.wav"
-    },
-    {
-      "id": "public_d3_12",
-      "device": "public",
-      "day": 3,
-      "hour": 12,
-      "title": "Attacks in town",
-      "text": "It is noon. This is not a recap. Shortly after ten, people at the clinic were attacked by patients who had arrived from the city. Several were badly hurt. Some witnesses say the attackers had already died. Stay away from the clinic and the town road. Lock your doors. Do not try to help anyone acting violently. More at five.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d3_12.wav"
-    },
-    {
-      "id": "public_d3_17",
-      "device": "public",
-      "day": 3,
-      "hour": 17,
-      "title": "The dead are rising",
-      "text": "Elliot Ward with the five o'clock bulletin. Emergency crews now confirm it. People who die from these attacks get up again, and they attack the living. They have been seen on the town road and at the western junction. Avoid them. Secure your shelter. The power network is failing across the region. Fill containers with water and bring in fuel while you can.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d3_17.wav"
-    },
-    {
-      "id": "public_d3_24",
-      "device": "public",
-      "day": 3,
-      "hour": 24,
-      "title": "Mains failing",
-      "text": "It is midnight. Mains power is failing across North Ridge, and this station is on reserve. The infected are moving through town, along the roads and around the store. Nurse Roy and the clinic staff left on foot this afternoon. No relief convoy is coming tonight. Keep your door secured and your fire small. If you can hear me, stay where you are. Back at six.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d3_24.wav"
-    },
-    {
-      "id": "public_d4_06",
-      "device": "public",
-      "day": 4,
-      "hour": 6,
-      "title": "Independent survival",
-      "text": "Good morning. There is no reliable regional power or emergency service. Overnight reports place infected groups on roads into and through town. Keep enough fuel to stay warm after dark. If you must seek supplies, plan your return before setting out. This station cannot promise rescue. Our noon bulletin will repeat the practical advice we can still verify.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d4_06.wav"
-    },
-    {
-      "id": "public_d4_12",
-      "device": "public",
-      "day": 4,
-      "hour": 12,
-      "title": "Independent survival recap",
-      "text": "It is noon. A recap of this morning's advice: assume help and regular deliveries are unavailable. Maintain your shelter, treat drinking water, and keep dry heating fuel in reserve. Infected groups have been reported along the town approaches. Travel with a return route and leave room to carry useful supplies. Do not spend your final reserves waiting for rescue.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d4_12.wav"
-    },
-    {
-      "id": "public_d4_17",
-      "device": "public",
-      "day": 4,
-      "hour": 17,
-      "title": "Shrinking information",
-      "text": "This is the five o'clock bulletin. We have fewer working contacts and cannot verify the condition of every road. Silence from a community does not mean that it is safe. Store doors, clinic grounds and traffic queues remain dangerous places to linger. There will be no scheduled supply deliveries. Concentrate on water, warmth and a defensible place to rest.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d4_17.wav"
-    },
-    {
-      "id": "public_d4_24",
-      "device": "public",
-      "day": 4,
-      "hour": 24,
-      "title": "Station reserve warning",
-      "text": "It is midnight. Elliot Ward. We are on reserve power. I kept the regular times because someone might still be waiting for a familiar voice. There are no dependable services behind these bulletins. Keep your local equipment working. A voice is not a promise of rescue. We will try again at six.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d4_24.wav"
-    },
-    {
-      "id": "public_d5_06",
-      "device": "public",
-      "day": 5,
-      "hour": 6,
-      "title": "Final operating day",
-      "text": "Good morning from North Ridge. This is expected to be our final day of scheduled broadcasting. Our reserve power is nearly exhausted. There is still no confirmed relief operation for the northern communities. Maintain water, warmth and food before considering another journey. We intend to return at noon, five, and midnight if the transmitter holds.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d5_06.wav"
-    },
-    {
-      "id": "public_d5_12",
-      "device": "public",
-      "day": 5,
-      "hour": 12,
-      "title": "Final midday recap",
-      "text": "It is noon. This morning's notice remains unchanged: today is expected to be the final operating day for this station. No relief service has been confirmed. Conserve medical supplies, keep drinking water safe, and prepare your shelter for another cold night. We intend to make the five o'clock report and a final midnight signoff.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d5_12.wav"
-    },
-    {
-      "id": "public_d5_17",
-      "device": "public",
-      "day": 5,
-      "hour": 17,
-      "title": "Preparing for silence",
-      "text": "This is the five o'clock bulletin. We have no new verified outside reports. The transmitter has enough reserve for the planned midnight signoff. Do not treat the silence afterwards as an all clear. Continue the precautions you already know. Keep a route home, keep dry fuel, and help the people you can reach without abandoning your own shelter.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d5_17.wav"
-    },
-    {
-      "id": "public_d5_24",
-      "device": "public",
-      "day": 5,
-      "hour": 24,
-      "title": "Final signoff",
-      "text": "It is midnight. Elliot Ward, North Ridge Public Radio. This is our final scheduled transmission. No bulletin will follow at six. The names on our call sheet are still here, even when nobody answers. Keep your shelter secure, your water clean and your people warm. You have already survived without dependable help. North Ridge signing off.",
-      "window_game_s": 1800,
-      "audio": "res://assets/audio/radio_bulletins/public_d5_24.wav"
     },
     {
       "id": "dispatch_d1_08",
       "device": "dispatch",
       "day": 1,
-      "hour": 8,
-      "title": "Assignment check",
-      "text": "Kestrel Seven, June at dispatch. Good signal. Inspect the transfer cabinet; your replacement relay is reserved at North Ridge Supply. Mara left timber markers and a crew cache on the access track. Check the labelled feeder before isolating it. The lookout is yours for the week. Read the desk log before travelling.",
-      "window_game_s": 1800,
+      "hour": 6.583333333333333,
+      "title": "Assignment",
+      "text": "Kestrel Seven, June at dispatch. Good signal. Short list today. Weather readings from the deck. Inspect the transfer cabinet, then collect the replacement relay; it's boxed on the counter at North Ridge Supply. Fit it and sign it off before dark. Mara set a dry trunk below the tower for your woodbox. The lookout's yours for the week. Read the desk log before you go.",
+      "window_game_s": 1740,
       "audio": "res://assets/audio/radio_bulletins/dispatch_d1_08.wav"
+    },
+    {
+      "id": "public_d1_12",
+      "device": "public",
+      "day": 1,
+      "hour": 7.666666666666667,
+      "title": "Eight o'clock",
+      "text": "Elliot Ward, a little early with the eight o'clock. Cold and calm across the valley. The clinic is open; Nurse Sam Roy is on house calls this morning and asks anyone with a fever to phone ahead before coming in. The grader is working the logging road. City rail is running, with some delays on the coast line. More around ten.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d1_12.wav"
     },
     {
       "id": "dispatch_d1_14",
       "device": "dispatch",
       "day": 1,
-      "hour": 14,
-      "title": "Afternoon work check",
-      "text": "Kestrel Seven, June. Mara says the crew cache has drinking water and dressings. It is a reserve, not tomorrow's delivery. The replacement relay is at North Ridge Supply. Take the logging track and leave daylight for the climb back. Your handset monitors public news too. Put it in its charger between trips.",
-      "window_game_s": 1800,
+      "hour": 8.5,
+      "title": "Work check",
+      "text": "Kestrel Seven, June. Mara says the crew cache on the access track has water and dressings. It's a reserve, not a lunch stop. Take the logging track to the road for the relay, and leave yourself daylight for the climb back. Your handset picks up the public station too, so keep it on you. Rowan says the case is waiting.",
+      "window_game_s": 1740,
       "audio": "res://assets/audio/radio_bulletins/dispatch_d1_14.wav"
+    },
+    {
+      "id": "public_d1_17",
+      "device": "public",
+      "day": 1,
+      "hour": 9.25,
+      "title": "Fever spreading",
+      "text": "Elliot Ward, quarter past nine. City hospitals are now asking people to stay home unless seriously ill. The fever is spreading faster than expected, and some clinics have stopped taking walk-ins. Officials say there is no cause for alarm. Here in North Ridge the logging road is clear after grading, and the community hall supper is still on for Friday.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d1_17.wav"
     },
     {
       "id": "dispatch_d1_20",
       "device": "dispatch",
       "day": 1,
-      "hour": 20,
-      "title": "End of shift",
-      "text": "Kestrel Seven, June's last check tonight. Good first day. Mara made it back to the junction and says the timber pull-off is marked for you. The supply truck is booked for tomorrow afternoon. Feed the stove and put the handset on its charger before bed. If anything on the list is unfinished, it keeps until morning. We will check in at eight.",
-      "window_game_s": 1800,
+      "hour": 9.916666666666666,
+      "title": "Head office wants it today",
+      "text": "Kestrel Seven, June. Mara made the junction and marked the timber pull-off for you. Odd one: head office wants the relay signed off today, not this week. They wouldn't say why. The supply truck is still booked for this afternoon. If you're still on the deck, it's time to get moving.",
+      "window_game_s": 1740,
       "audio": "res://assets/audio/radio_bulletins/dispatch_d1_20.wav"
+    },
+    {
+      "id": "public_d1_24",
+      "device": "public",
+      "day": 1,
+      "hour": 10.583333333333334,
+      "title": "Traffic on the coast road",
+      "text": "This is Elliot Ward. We've had calls about heavy traffic on the coast road this morning. As far as we know, that's people heading north to family. It's a quiet day otherwise, cold and still on the ridges. If you're out working, keep warm and check in with someone. Fuel and grocery deliveries are still expected this afternoon.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d1_24.wav"
     },
     {
       "id": "dispatch_d2_08",
       "device": "dispatch",
-      "day": 2,
-      "hour": 8,
-      "title": "Day two",
-      "text": "Kestrel Seven, June. Morning. If you still need the replacement relay, it is waiting at North Ridge Supply. The grader is on the logging road, so watch for it at the junction. Mara's crew is clearing deadfall near town today. Check the labelled feeder and keep the stove going. Take the handset, and leave daylight for the climb back.",
-      "window_game_s": 1800,
+      "day": 1,
+      "hour": 11.25,
+      "title": "Grader and crew spur",
+      "text": "Kestrel Seven, June. If you're on the road, watch for the grader at the junction; the driver says he's running late and coughing his lungs out. Mara's crew is clearing deadfall near town. On your way back, isolate the labelled crew spur at Mara's markers. Every watt counts on the backup. Keep the stove going.",
+      "window_game_s": 1740,
       "audio": "res://assets/audio/radio_bulletins/dispatch_d2_08.wav"
+    },
+    {
+      "id": "public_d2_06",
+      "device": "public",
+      "day": 1,
+      "hour": 11.833333333333334,
+      "title": "Coast line suspended",
+      "text": "Elliot Ward, ten to twelve. A correction to this morning: city rail has suspended the coast line, and phone lines to the city are slow. Nurse Roy reports several people at the clinic with high fevers. She asks families to keep the sick at home and keep them warm. The grader has finished on the logging road. Deliveries are now running late.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d2_06.wav"
     },
     {
       "id": "dispatch_d2_14",
       "device": "dispatch",
-      "day": 2,
-      "hour": 14,
+      "day": 1,
+      "hour": 12.5,
       "title": "Truck held",
-      "text": "Kestrel Seven, June. Bad news on the delivery. The truck is held at the depot; the driver called in sick, along with half the yard. Everybody has this fever. It should run tomorrow. Mara's cache is there if you need it. Commission the relay if you can, and do not wait beside the road.",
-      "window_game_s": 1800,
+      "text": "Kestrel Seven, June. Bad news on the delivery. The truck's held at the depot. The driver called in sick, along with half the yard. Everybody has this fever. Mara's cache is there if you need it. Get the relay home and commission it, and don't wait around by the road.",
+      "window_game_s": 1740,
       "audio": "res://assets/audio/radio_bulletins/dispatch_d2_14.wav"
+    },
+    {
+      "id": "public_d2_12",
+      "device": "public",
+      "day": 1,
+      "hour": 13.083333333333334,
+      "title": "Cars arriving",
+      "text": "Elliot Ward, just after one. More cars than usual are coming into North Ridge off the coast road, and some are asking for the clinic. Please keep the clinic road clear. City hospitals report very long waits, and officials repeat that this is a seasonal fever. Nothing else unusual to report in North Ridge.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d2_12.wav"
+    },
+    {
+      "id": "public_d2_17",
+      "device": "public",
+      "day": 1,
+      "hour": 13.666666666666666,
+      "title": "City incidents",
+      "text": "Elliot Ward with an update. Police in the city are responding to violent incidents at two hospitals. Officials describe them as isolated and have not linked them to the fever. Several stations closed early. Here in North Ridge, the supply truck is being held at the depot. We'll bring you more as we get it.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d2_17.wav"
     },
     {
       "id": "dispatch_d2_20",
       "device": "dispatch",
-      "day": 2,
-      "hour": 20,
-      "title": "End of day two",
-      "text": "Kestrel Seven, June. End of day two. Head office has gone quiet, and I could not get through to the city this evening; the lines are jammed. Probably nothing. Mara's crew is staying in town overnight. Stay at the lookout, feed the stove and charge the handset. If you have family in the city, try them in the morning. We will check in at eight.",
-      "window_game_s": 1800,
+      "day": 1,
+      "hour": 14.25,
+      "title": "Head office quiet",
+      "text": "Kestrel Seven, June. Head office has gone quiet, and I can't get through to the city; the lines are jammed. Probably nothing. Mara's crew is staying in town tonight. Finish what you're doing and get back up to the lookout. If you have family in the city, try them while you still can.",
+      "window_game_s": 1740,
       "audio": "res://assets/audio/radio_bulletins/dispatch_d2_20.wav"
+    },
+    {
+      "id": "public_d2_24",
+      "device": "public",
+      "day": 1,
+      "hour": 14.833333333333334,
+      "title": "City emergency",
+      "text": "Elliot Ward, still on the air. The incidents in the city have spread across several districts in the last hour. Hospitals have locked their doors, and police are asking residents to stay inside. Intercity trains are suspended. Officials still give no cause. Phone lines to the city are overloaded. From now on we'll come on every hour, or sooner.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d2_24.wav"
+    },
+    {
+      "id": "public_d3_06",
+      "device": "public",
+      "day": 1,
+      "hour": 15.416666666666666,
+      "title": "Contact lost",
+      "text": "Elliot Ward. We've lost contact with our city newsroom. Cars have been arriving in North Ridge since about noon, many with injured passengers, and the clinic is treating them in its rear yard. The coast road is closed. Please stay home unless you must travel, and keep the clinic road clear.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d3_06.wav"
     },
     {
       "id": "dispatch_d3_08",
       "device": "dispatch",
-      "day": 3,
-      "hour": 8,
+      "day": 1,
+      "hour": 16.0,
       "title": "Stop work",
-      "text": "Kestrel Seven, June. You heard the overnight news. Head office still is not answering. Cars came up from the city in the night, and the clinic is overwhelmed, so Mara took the town crew to help. Stop work for today. Stay near the lookout, keep the handset on you, and do not go into town unless you have to.",
-      "window_game_s": 1800,
+      "text": "Kestrel Seven, June. You heard Elliot. Head office still isn't answering. The clinic is overwhelmed, so Mara's taken the crew over to help. Stop work. Forget the list. Get yourself back to the lookout, keep the handset on you, and stay out of town unless you have to be there.",
+      "window_game_s": 1740,
       "audio": "res://assets/audio/radio_bulletins/dispatch_d3_08.wav"
+    },
+    {
+      "id": "public_d3_12",
+      "device": "public",
+      "day": 1,
+      "hour": 16.583333333333332,
+      "title": "Attacks in town",
+      "text": "This is not a scheduled bulletin. A short time ago, people at the clinic were attacked by patients who had arrived from the city. Several are badly hurt. Some witnesses say the attackers had already died. Stay away from the clinic and the town road. Lock your doors. Do not try to help anyone acting violently. I'll stay on as long as I can.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d3_12.wav"
     },
     {
       "id": "dispatch_d3_14",
       "device": "dispatch",
-      "day": 3,
-      "hour": 14,
+      "day": 1,
+      "hour": 17.166666666666668,
       "title": "Trouble at the clinic",
-      "text": "Kestrel Seven, June. Something has gone very wrong at the clinic. Mara called from the service yard. People were bitten, and one of the dead got up. Police are not answering. She is moving the crew out to the western junction. Stay out of town. Lock the lookout door. Bring in water and firewood now.",
-      "window_game_s": 1800,
+      "text": "Kestrel Seven, June. Something has gone very wrong at the clinic. Mara called from the service yard. People were bitten, and one of the dead got up. Police aren't answering. She's moving the crew out to the western junction. Stay out of town. Lock the lookout door. Bring in water and firewood now, while there's light.",
+      "window_game_s": 1740,
       "audio": "res://assets/audio/radio_bulletins/dispatch_d3_14.wav"
+    },
+    {
+      "id": "public_d3_17",
+      "device": "public",
+      "day": 1,
+      "hour": 18.333333333333332,
+      "title": "The dead are rising",
+      "text": "Elliot Ward. Emergency crews now confirm it. People who die from these attacks get up again, and they attack the living. They've been seen on the town road and at the western junction. Avoid them. Secure your shelter. The power network is failing across the region. Fill containers with water and bring in fuel while you still can.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d3_17.wav"
     },
     {
       "id": "dispatch_d3_20",
       "device": "dispatch",
-      "day": 3,
-      "hour": 20,
+      "day": 1,
+      "hour": 20.416666666666668,
       "title": "Crew silent",
-      "text": "Kestrel Seven, June. Mara's last call was from the western junction. Then the crew stopped answering. The mains are failing all over the district; switch off lights you do not need. I tried the city exchange for your sister. Nothing gets through. Secure the lookout and keep the stove going. Do not go looking for anyone in the dark. I will try you at eight.",
-      "window_game_s": 1800,
+      "text": "Kestrel Seven, June. Mara's last call was from the western junction. Then the crew stopped answering. The mains are failing all over the district; switch off what you don't need and run on the backup. I tried the city exchange for your sister. Nothing gets through. Secure the lookout and keep the stove going. Don't go looking for anyone in the dark. I'll try you in the morning.",
+      "window_game_s": 1740,
       "audio": "res://assets/audio/radio_bulletins/dispatch_d3_20.wav"
+    },
+    {
+      "id": "public_d3_24",
+      "device": "public",
+      "day": 1,
+      "hour": 23.166666666666668,
+      "title": "Mains failed",
+      "text": "Elliot Ward. Mains power has failed across North Ridge, and this station is on reserve. The infected are moving through town, along the roads and around the store. Nurse Roy and the clinic staff left on foot this afternoon. No relief convoy is coming tonight. Keep your door secured and your fire small. If you can hear me, stay where you are. I'll be back at first light.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d3_24.wav"
+    },
+    {
+      "id": "public_d4_06",
+      "device": "public",
+      "day": 2,
+      "hour": 6.0,
+      "title": "Independent survival",
+      "text": "Good morning. There is no reliable regional power or emergency service. Overnight reports place infected groups on roads into and through town. Keep enough fuel to stay warm after dark. If you must seek supplies, plan your return before setting out. This station cannot promise rescue. Our noon bulletin will repeat the practical advice we can still verify.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d4_06.wav"
     },
     {
       "id": "dispatch_d4_08",
       "device": "dispatch",
-      "day": 4,
-      "hour": 8,
+      "day": 2,
+      "hour": 8.333333333333334,
       "title": "Last dispatch call",
       "text": "Kestrel Seven. June. I cannot maintain this net. You are released from the assignment. Use the lookout and the tools to keep yourself alive. The public station is independent; it may still be broadcasting. If Mara reaches you, tell her I stayed as long as I could. Do not wait for us. Dispatch out.",
-      "window_game_s": 1800,
+      "window_game_s": 1740,
       "audio": "res://assets/audio/radio_bulletins/dispatch_d4_08.wav"
+    },
+    {
+      "id": "public_d4_12",
+      "device": "public",
+      "day": 2,
+      "hour": 12.0,
+      "title": "Independent survival recap",
+      "text": "It is noon. A recap of this morning's advice: assume help and regular deliveries are unavailable. Maintain your shelter, treat drinking water, and keep dry heating fuel in reserve. Infected groups have been reported along the town approaches. Travel with a return route and leave room to carry useful supplies. Do not spend your final reserves waiting for rescue.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d4_12.wav"
+    },
+    {
+      "id": "public_d4_17",
+      "device": "public",
+      "day": 2,
+      "hour": 17.0,
+      "title": "Shrinking information",
+      "text": "This is the five o'clock bulletin. We have fewer working contacts and cannot verify the condition of every road. Silence from a community does not mean that it is safe. Store doors, clinic grounds and traffic queues remain dangerous places to linger. There will be no scheduled supply deliveries. Concentrate on water, warmth and a defensible place to rest.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d4_17.wav"
+    },
+    {
+      "id": "public_d4_24",
+      "device": "public",
+      "day": 2,
+      "hour": 24.0,
+      "title": "Station reserve warning",
+      "text": "It is midnight. Elliot Ward. We are on reserve power. I've gone back to the regular times because someone might still be waiting for a familiar voice. There are no dependable services behind these bulletins. Keep your local equipment working. A voice is not a promise of rescue. We will try again at six.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d4_24.wav"
+    },
+    {
+      "id": "public_d5_06",
+      "device": "public",
+      "day": 3,
+      "hour": 6.0,
+      "title": "Final operating day",
+      "text": "Good morning from North Ridge. This is expected to be our final day of scheduled broadcasting. Our reserve power is nearly exhausted. There is still no confirmed relief operation for the northern communities. Maintain water, warmth and food before considering another journey. We intend to return at noon, five, and midnight if the transmitter holds.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d5_06.wav"
+    },
+    {
+      "id": "public_d5_12",
+      "device": "public",
+      "day": 3,
+      "hour": 12.0,
+      "title": "Final midday recap",
+      "text": "It is noon. This morning's notice remains unchanged: today is expected to be the final operating day for this station. No relief service has been confirmed. Conserve medical supplies, keep drinking water safe, and prepare your shelter for another cold night. We intend to make the five o'clock report and a final midnight signoff.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d5_12.wav"
+    },
+    {
+      "id": "public_d5_17",
+      "device": "public",
+      "day": 3,
+      "hour": 17.0,
+      "title": "Preparing for silence",
+      "text": "This is the five o'clock bulletin. We have no new verified outside reports. The transmitter has enough reserve for the planned midnight signoff. Do not treat the silence afterwards as an all clear. Continue the precautions you already know. Keep a route home, keep dry fuel, and help the people you can reach without abandoning your own shelter.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d5_17.wav"
+    },
+    {
+      "id": "public_d5_24",
+      "device": "public",
+      "day": 3,
+      "hour": 24.0,
+      "title": "Final signoff",
+      "text": "It is midnight. Elliot Ward, North Ridge Public Radio. This is our final scheduled transmission. No bulletin will follow at six. The names on our call sheet are still here, even when nobody answers. Keep your shelter secure, your water clean and your people warm. You have already survived without dependable help. North Ridge signing off.",
+      "window_game_s": 1740,
+      "audio": "res://assets/audio/radio_bulletins/public_d5_24.wav"
     }
   ],
   "characters": {

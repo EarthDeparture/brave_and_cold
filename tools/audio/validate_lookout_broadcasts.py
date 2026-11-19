@@ -9,17 +9,15 @@ A=R/'brave-and-cold/assets/audio/radio_bulletins'
 manifest=json.loads((A/'manifest.json').read_text(encoding='utf8'))
 assert manifest['data_sha256']==hashlib.sha256(P.read_text(encoding='utf8').replace('\r\n','\n').encode()).hexdigest(),'stale script/audio manifest'
 entries=data['broadcasts'];ids=[e['id'] for e in entries];assert len(set(ids))==len(ids)==30
-assert data['public_hours']==[6,12,17,0]
+# W20 one-day collapse: public bulletins have no fixed hours. Every message (either device) keeps its whole window
+# plus both guards clear of the next one, so no call can talk over a bulletin.
 public=[e for e in entries if e['device']=='public'];dispatch=[e for e in entries if e['device']=='dispatch']
 assert len(public)==20 and len(dispatch)==10
-for day in range(1,6):
- assert sorted(e['hour'] for e in public if e['day']==day)==[6,12,17,24]
 start=lambda e:(e['day']-1)*86400+e['hour']*3600
-# All recurring slots, including midnight and days after source ends.
-slots=[d*86400+h*3600 for d in range(7) for h in data['public_hours']]
-for e in dispatch:
- lo=start(e);hi=lo+e['window_game_s']
- assert all(hi<=slot-data['dispatch_guard_game_s'] or lo>=slot+data['public_window_game_s']+data['dispatch_guard_game_s'] for slot in slots),('dispatch/public overlap',e['id'])
+assert sum(1 for e in entries if e['day']==1)==21 and max(e['day'] for e in entries)==data['public_days']
+ordered=sorted(entries,key=start)
+for a,b in zip(ordered,ordered[1:]):
+ assert start(a)+a['window_game_s']+2*data['dispatch_guard_game_s']<=start(b),('messages crowd each other',a['id'],b['id'])
 for device in ['public','dispatch']:
  ordered=sorted((start(e),start(e)+e['window_game_s']) for e in entries if e['device']==device)
  assert all(a[1]<=b[0] for a,b in zip(ordered,ordered[1:])),('same device overlap',device)
@@ -41,6 +39,6 @@ for e in entries:
  assert all(a['end_s']<=b['start_s'] for a,b in zip(cues,cues[1:]))
  assert ' '.join(c['text'] for c in cues)==e['text'],('caption/script mismatch',e['id'])
  clips.append({'caption_chunks':len(cues),'id':e['id'],'seconds':duration,'rms':rms,'peak':peak,'voice':record['voice']})
-receipt={'date':'2026-10-05','slots':'06:00, 12:00, 17:00, closing-day 00:00','public_bulletins':len(public),'dispatch_calls':len(dispatch),'nonoverlap':'entire dispatch window vs every recurring public slot plus guards','all_pcm_hashes_and_script_hashes_verified':True,'clips':clips}
+receipt={'date':'2026-11-18','slots':'W20 one-day collapse: 21 messages on day 1 at authored irregular times, days 2-3 regular hours','public_bulletins':len(public),'dispatch_calls':len(dispatch),'nonoverlap':'every message window plus both guards clear of the next message','all_pcm_hashes_and_script_hashes_verified':True,'clips':clips}
 out=R/'docs/validation/RADIO_BULLETINS_AUDIO_RECEIPT.json';out.parent.mkdir(parents=True,exist_ok=True);out.write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf8',newline='\n')
 print('BROADCAST_PREFLIGHT_PASS',len(clips),'clips; full windows separated; PCM/hash/script checks passed')

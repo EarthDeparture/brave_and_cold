@@ -18,6 +18,7 @@ func build(saved: Dictionary={}) -> Node3D:
 func when(w: Node3D,day: int,hour: float) -> void:
 	w.clock.day=day;w.clock.hour=hour;w.town_life.update(0)
 func run() -> void:
+	StoryTime.compressed = false   # W20: dialogue / phases checked on the authored (uncompressed) calendar
 	create_timer(200).timeout.connect(func() -> void:print("FAIL timeout");quit(2))
 	var h:=TownResidentState.new()
 	for beat: Array in [[1,12,0],[2,12,1],[3,10.5,1],[3,11,2],[3,18,3],[3,21,4],[8,5,4]]:

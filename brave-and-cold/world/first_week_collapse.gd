@@ -33,7 +33,7 @@ static func plan(w:Node3D,water:Image)->Dictionary:
 func build(w:Node3D,site:Dictionary,saved:Dictionary={})->void:
 	world=w
 	target_count=int(saved.get("target_count",-1))
-	stage=clampi(int(saved.get("stage",4 if w.opening_state.zombies_seeded else 0)),0,4);issued=maxi(0,int(saved.get("issued",0)))
+	stage=_saved_stage(w,saved);issued=maxi(0,int(saved.get("issued",0)))
 	if site.is_empty():return
 	clinic=Clinic.new();w.add_child(clinic)
 	if not clinic.setup(w.terrain,site.x,site.z,site.yaw):clinic.queue_free();clinic=null;return
@@ -48,7 +48,7 @@ func build(w:Node3D,site:Dictionary,saved:Dictionary={})->void:
 		for pt:Vector2 in remove:w.forest.fell(pt.x,pt.y);w.forest.felled.erase(ForestScatter.tree_key(pt.x,pt.y))
 	clinic.build_stock(w,saved.get("clinic",{}));w.colliders.append(clinic);w.player.cabins=w.colliders;w.noise_bus.buildings=w.colliders
 	for o:Opening in clinic.openings:o.event.connect(w._on_opening_event)
-	stage=clampi(int(saved.get("stage",4 if w.opening_state.zombies_seeded else 0)),0,4);issued=maxi(0,int(saved.get("issued",0)))
+	stage=_saved_stage(w,saved);issued=maxi(0,int(saved.get("issued",0)))
 	_triage=Node3D.new();clinic.add_child(_triage);_abandoned=Node3D.new();clinic.add_child(_abandoned)
 	for x:float in [-1.8,1.8]:
 		_box(_triage,Vector3(x,.75,5.0),Vector3(.12,.9,.12),Color(.60,.42,.11))
@@ -62,19 +62,31 @@ func _box(parent:Node3D,p:Vector3,size:Vector3,col:Color)->void:
 func update(gs:float)->void:
 	var state:LookoutAssignment=world.opening_state
 	if state.enabled:_issue_cohorts(state)
-	var day:=clampi(int(floor((state.last_s+state.calendar_origin_s)/86400)),0,4)
+	var day:=clampi(StoryTime.legacy_day_from_s(state.last_s+state.calendar_origin_s)-1,0,4)   # W20: story calendar
 	if clinic!=null:
-		var ph:=clinic_phase(day,stage)
+		var ph:=clinic_phase(day,_clinic_hit(state))
 		clinic.collapse_phase=ph;clinic.set_night(world.sky_rig.gameplay_night_factor)
 		for c:StorageChest in clinic.stock:c.tick(gs)
 		if ph!=phase:phase=ph;_triage.visible=ph==2;_abandoned.visible=ph>=3
 		_lamp.light_energy=.25 if state.grid_alive() else 0
 ## Notice + props: 0 Mon routine, 1 Tue fever hint, 2 Wed-morning yard triage,
 ## 3 abandoned once the first local infected exist, 4 final notice from day five.
-static func clinic_phase(day:int,stage_issued:int)->int:
+## W20: story-calendar day (StoryTime); "hit" = a clinic-anchored cohort has been issued (early road strays don't
+## empty the clinic).
+static func clinic_phase(day:int,clinic_hit:bool)->int:
 	if day<2:return day
-	if day==2 and stage_issued==0:return 2
+	if day==2 and not clinic_hit:return 2
 	return 3 if day<4 else 4
+## W20: five cohorts now (was four). A fully seeded old save stays fully seeded, never issues a "new" last wave.
+static func _saved_stage(w:Node3D,saved:Dictionary)->int:
+	var n:int=w.opening_state.infected_cohorts().size()
+	if w.opening_state.zombies_seeded:return n
+	return clampi(int(saved.get("stage",0)),0,n)
+func _clinic_hit(state:LookoutAssignment)->bool:
+	var cohorts:Array=state.infected_cohorts()
+	for i in mini(stage,cohorts.size()):
+		if String(cohorts[i].anchor)=="clinic":return true
+	return false
 func _issue_cohorts(state:LookoutAssignment)->void:
 	var cohorts:Array=state.infected_cohorts()
 	while stage<cohorts.size() and state.last_s>=float(cohorts[stage].at_s):

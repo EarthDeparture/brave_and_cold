@@ -48,11 +48,11 @@ func run() -> void:
 	check(is_equal_approx(float(op.cooking.portions[0].remaining_s),1170),"cooking cannot advance beyond actual stove burn time")
 	check(op.heat_at(w.fire_lookout.to_global(Vector3(0,1.7,0)))==0,"upstairs stove cannot heat ground through 21 metres")
 	# Independent live devices seek elapsed audio; neither queues missed messages.
-	s.walkie_carried=true;s.receiver_on=false;s.last_s=2.5*3600+s.audio_clock_rate*2
+	s.walkie_carried=true;s.receiver_on=false;s.last_s=3900+s.audio_clock_rate*2   # W20: June at 06:35
 	op._radio_update()
 	check(op.walkie.playing and not op.speaker.playing and w.hud.radio_device=="dispatch","personal walkie receives live dispatch with desk off")
 	check(absf(op.walkie.get_playback_position()-2)<.2,"late dispatch starts two real seconds into transmission")
-	s.last_s=3*3600;op._radio_update()
+	s.last_s=3900+1800;op._radio_update()
 	check(not op.walkie.playing and w.hud.radio_text=="","expired dispatch stops without backlog")
 	s.last_s=6.5*3600;s.receiver_on=true;op._radio_update()
 	check(op.speaker.playing and not op.walkie.playing,"desk reaches the live noon bulletin alone")
