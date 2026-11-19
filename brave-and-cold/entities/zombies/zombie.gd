@@ -106,6 +106,9 @@ var legs_broken := 0
 var arms_broken := 0
 var last_hit := {}                            # {zone, part, point, dir, t} of the last hit (wounds / ragdoll impulse)
 var _body_rng := RandomNumberGenerator.new()  # W21: own stream (the life _rng drives gait / coat / wander)
+var death_speed := 0.0
+var _ragdoll: InfectedRagdoll = null          # W21 P2: a near death simulating / about to (null: authored clip)
+static var ragdolls_enabled := true           # tests / perf A-B
 var _base_scale := 1.0
 var _wake_cd := 0.0
 var speed_now := 0.0
@@ -231,6 +234,7 @@ func activate(p: Vector3, seed_value: int, k: int = 0) -> void:
 	rotation.y = randf() * TAU
 	_rng.seed = seed_value
 	_id = seed_value
+	_drop_ragdoll()
 	_body_rng.seed = hash(seed_value * 7919 + 21)
 	hp_max = _body_rng.randf_range(HP_MIN, HP_MAX)
 	hp = hp_max
@@ -290,6 +294,7 @@ func activate(p: Vector3, seed_value: int, k: int = 0) -> void:
 
 
 func park() -> void:
+	_drop_ragdoll()
 	_release()
 	_bo = null
 	remove_from_group("hostile")
@@ -305,6 +310,7 @@ func can_park() -> bool:
 
 
 func _exit_tree() -> void:
+	_drop_ragdoll()
 	_release()
 	if _bus != null:
 		_bus.unregister(self)
@@ -520,7 +526,7 @@ func hit(dmg: float, from: Vector3, zone: String = "", info: Dictionary = {}) ->
 		return
 	var melee := bool(info.get("melee", false))
 	var power := bool(info.get("power", false))
-	last_hit = {"zone": zone, "part": String(info.get("part", "")), "point": info.get("point", Vector3.ZERO), "dir": info.get("dir", Vector3.ZERO), "melee": melee, "power": power}
+	last_hit = {"zone": zone, "part": String(info.get("part", "")), "point": info.get("point", Vector3.ZERO), "dir": info.get("dir", Vector3.ZERO), "melee": melee, "power": power, "dmg": dmg}
 	var full := hp >= hp_max - 0.01
 	var kill := false
 	var stagger := 0.5
@@ -570,6 +576,10 @@ func hit(dmg: float, from: Vector3, zone: String = "", info: Dictionary = {}) ->
 		suspicious = false
 
 
+func _drop_ragdoll() -> void:
+	if _ragdoll != null: _ragdoll.cancel()
+	_ragdoll = null
+
 func _side_of(part: String) -> int: return 1 if part.ends_with(".R") else 0
 
 func _hurt_leg(i: int, dmg: float) -> void:
@@ -586,6 +596,7 @@ func _die() -> void:
 	_vault_t = -1.0
 	remove_from_group("hostile")
 	add_to_group("bodies")
+	death_speed = speed_now   # W21: the ragdoll carries the stride on (a shot runner pitches forward)
 	speed_now = 0.0
 	_attack_windup=-1;_dead_t=0;_death_progress=0;_death_floor_cache.clear()
 	if _wake_tween!=null and _wake_tween.is_valid():_wake_tween.kill()
@@ -596,6 +607,8 @@ func _die() -> void:
 	_death_ground_roll=clampf(atan2(_corpse_floor(global_position+global_basis.x*.4)-_corpse_floor(global_position-global_basis.x*.4),.8),-.35,.35)
 	for joint:Node3D in _arms+_legs+_knees+_elbows:_death_start_joints.append(joint.rotation if joint!=null else Vector3.ZERO)
 	if v3: _play_once("death"); _once_t = 1e9
+	if ragdolls_enabled and player != null and InfectedRagdoll.eligible(self, player.position):
+		_ragdoll = InfectedRagdoll.begin(self)
 
 
 ## Optional frame-budget accounting (profile_frame_budget.gd); off in play.
@@ -619,6 +632,15 @@ func _tick(delta: float) -> void:
 		return
 	if state == State.DEAD:
 		_dead_t += delta
+		if _ragdoll != null:
+			if _ragdoll.phase != "done":
+				# a body shot: the death clip leads for the pending frames and the blend; a headshot holds the pose
+				if not _ragdoll.head and (_ragdoll.phase != "sim" or _ragdoll.t < InfectedRagdoll.BLEND_S): anim.advance(delta)
+				if not _ragdoll.step(delta): _ragdoll = null   # stairs / ledge: the authored clip takes over
+			if _ragdoll != null:
+				_death_progress = 1.0
+				if _dead_t > CORPSE_LIFE_S: queue_free()
+				return
 		if _death_progress<1:
 			_death_progress=minf(1,_death_progress+delta/(1.7 if v3 else COLLAPSE_S))
 			if v3: anim.advance(delta); _settle_corpse()   # the death clip falls; this keeps it on the local floor
