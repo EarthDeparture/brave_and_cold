@@ -120,3 +120,6 @@ tools/blender/watch_build.log
 /tools/blender/generated/worker-detail-build.log
 /tools/blender/generated/worker_detail/*.blend[0-9]
 fonts_unused/
+
+# W20e: Troy-supplied reference audio (licence unknown): local use only, never committed / shipped
+brave-and-cold/assets/audio/local/

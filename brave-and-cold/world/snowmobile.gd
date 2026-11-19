@@ -26,7 +26,7 @@ const IDLE_L_PER_REAL_MIN := 0.03  # idle burn on REAL time: the 30-48x survival
                                    # for a few real minutes (1.5 L / game h = 1.5 L every 2 real min at 30x)
 const NOISE_IDLE := 100.0
 const NOISE_FULL := 250.0
-const SEAT_EYE := Vector3(0.0, 1.50, 0.30)   # sled-local eye position when seated (sled faces -Z)
+const SEAT_EYE := Vector3(0.0, 1.62, 0.28)   # sled-local eye position when seated (sled faces -Z)
 
 var world: Node3D
 var speed := 0.0                 # signed, m/s along the heading
@@ -46,13 +46,31 @@ var distance_m := 0.0
 var crashes := 0
 var last_surface := ""
 var last_hit := ""
+var owner_note := ""             # "mara": the crew sled (note on the seat, locked until the crew leaves it)
+var locked_until_s := 0.0        # calendar-elapsed game seconds (clock.total_game_s) before it may be taken
+var cargo: Dictionary = {}       # item -> count in the rear rack box, taken once
+var note_read := false
 var _noise_t := 0.0
 var _pitch := 0.0
 var _roll := 0.0
-var _audio: AudioStreamPlayer3D
-var _gen: AudioStreamGeneratorPlayback
-var _phase := 0.0
+var _idle_lo: AudioStreamPlayer3D     # the recorded idle, pitched with the revs
+var _idle_hi: AudioStreamPlayer3D     # the same loop an octave-ish up, faded in at high revs (crossfade, not one chipmunk)
+var _shot: AudioStreamPlayer3D        # start / sputter one-shots
 var _rpm := 0.0
+var _vol := 0.0                       # 0..1 engine level (fades on start / stop)
+var _start_t := -1.0                  # >= 0 while a start attempt plays out
+var _start_ok := false
+var _warm_s := 0.0                    # real seconds of warmth left after running: a warm engine starts first pull
+var headlight_on := true
+var _head: SpotLight3D
+var _tail: OmniLight3D
+var _lure_t := 0.0
+const IDLE := "res://assets/audio/local/sled_idle.ogg"       # Troy's reference recording (local only, not shipped)
+const START := "res://assets/audio/local/sled_start.ogg"
+const SPUTTER := "res://assets/audio/local/sled_sputter.ogg"
+const START_CATCH_S := 0.15           # the recording catches almost at once
+const START_SETTLE_S := 4.6           # the idle loop takes over as the warm-up clip fades
+const HEAD_RANGE := 55.0
 var _rng := RandomNumberGenerator.new()
 
 func setup(w: Node3D, x: float, z: float, yaw: float) -> void:
@@ -60,10 +78,23 @@ func setup(w: Node3D, x: float, z: float, yaw: float) -> void:
 	_build_model()
 	var g: Vector3 = world._ground(x, z)
 	global_position = g; _settle(0.0)
-	_audio = AudioStreamPlayer3D.new(); add_child(_audio)
-	var st := AudioStreamGenerator.new(); st.mix_rate = 22050; st.buffer_length = 0.12
-	_audio.stream = st; _audio.unit_size = 9.0; _audio.max_distance = 260.0; _audio.volume_db = -6.0
+	_idle_lo = _player(IDLE, true); _idle_hi = _player(IDLE, true); _shot = _player("", false)
+	_head = SpotLight3D.new(); _head.name = "Headlight"; add_child(_head)
+	_head.position = Vector3(0.0, 0.78, -1.80); _head.rotation.x = -0.13   # just ahead of the lens: the cowl must not shadow its own beam
+	_head.spot_range = HEAD_RANGE; _head.spot_angle = 28.0; _head.spot_angle_attenuation = 1.2; _head.light_energy = 12.0
+	_head.light_color = Color(1.0, 0.94, 0.82); _head.shadow_enabled = true; _head.shadow_bias = 0.08; _head.light_specular = 0.3; _head.visible = false
+	_tail = OmniLight3D.new(); _tail.name = "Taillight"; add_child(_tail); _tail.position = Vector3(0.0, 0.70, 2.25)
+	_tail.omni_range = 3.0; _tail.light_energy = 0.6; _tail.light_color = Color(1.0, 0.08, 0.04); _tail.visible = false
 	add_to_group("vehicles")
+
+func _player(path: String, loop: bool) -> AudioStreamPlayer3D:
+	var a := AudioStreamPlayer3D.new(); add_child(a); a.unit_size = 7.0; a.max_distance = 320.0; a.bus = "Master"
+	a.attenuation_filter_cutoff_hz = 9000.0; a.attenuation_filter_db = -12.0
+	if path != "" and ResourceLoader.exists(path):
+		var st := load(path) as AudioStream
+		if st is AudioStreamOggVorbis and loop: (st as AudioStreamOggVorbis).loop = true
+		a.stream = st
+	return a
 
 # ------------------------------------------------------------------ model (graybox, TLD palette)
 func _mat(c: Color, rough := 0.85, metal := 0.0) -> StandardMaterial3D:
@@ -71,7 +102,56 @@ func _mat(c: Color, rough := 0.85, metal := 0.0) -> StandardMaterial3D:
 func _box(parent: Node3D, size: Vector3, pos: Vector3, m: Material, rot := Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; mi.mesh = b; mi.material_override = m
 	mi.position = pos; mi.rotation = rot; parent.add_child(mi); return mi
+const GLB := "res://assets/vehicles/snowmobile.glb"   # tools/blender/gen_snowmobile.py
+const BARS_PIVOT := Vector3(0.56, 1.08, 0.0)          # model space (Blender x forward -> Godot +X; the model is turned to face -Z)
+const BARS_AXIS := Vector3(-0.447, 0.894, 0.0)
+var _bars: Node3D
+var _lamp_mat: StandardMaterial3D
+var _bars_ang := 0.0
+
 func _build_model() -> void:
+	if ResourceLoader.exists(GLB) and _load_model(): return
+	_build_graybox()
+
+## W20e: the generated mountain sled. Slots: snowmobile_Body (baked), _Glass, _Bars (steers on its column), _Lamp.
+func _load_model() -> bool:
+	var ps := load(GLB) as PackedScene
+	if ps == null: return false
+	var model := ps.instantiate() as Node3D
+	var body := Node3D.new(); body.name = "Body"; add_child(body); body.position.y = 0.06
+	body.add_child(model); model.rotation.y = PI * 0.5; body.position.y = 0.11   # skis on the snow surface, not in it
+	_lamp_mat = StandardMaterial3D.new(); _lamp_mat.albedo_color = Color(0.85, 0.84, 0.78); _lamp_mat.roughness = 0.2
+	_lamp_mat.emission_enabled = true; _lamp_mat.emission = Color(1.0, 0.93, 0.80); _lamp_mat.emission_energy_multiplier = 0.0
+	var dark := StandardMaterial3D.new(); dark.albedo_color = Color(0.03, 0.03, 0.033); dark.roughness = 0.6; dark.metallic_specular = 0.4
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		mi.visibility_range_end = 300.0
+		if mi.name.ends_with("Lamp"): mi.material_override = _lamp_mat
+		elif mi.name.ends_with("Glass"):   # a tinted, see-through shield (the kit's car glass is near-opaque grime)
+			var g := StandardMaterial3D.new(); g.albedo_color = Color(0.10, 0.11, 0.12, 0.45); g.roughness = 0.08; g.metallic_specular = 0.8
+			g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; g.cull_mode = BaseMaterial3D.CULL_DISABLED; mi.material_override = g
+		elif mi.name.ends_with("Bars"):
+			mi.material_override = dark
+			_bars = Node3D.new(); _bars.name = "BarsPivot"; model.add_child(_bars); _bars.position = BARS_PIVOT
+			mi.reparent(_bars, false); mi.position = -BARS_PIVOT
+			_add_mitts()
+		else:
+			for i in mi.mesh.get_surface_count():
+				mi.set_surface_override_material(i, VehicleKit._mat_for("snowmobile", mi.mesh.surface_get_material(i)))
+	return true
+
+## The rider's mitts on the grips (the first-person hands rig is not posed for bars yet): shown only while seated.
+var _mitts: Array[MeshInstance3D] = []
+func _add_mitts() -> void:
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.11, 0.09, 0.075); m.roughness = 0.95
+	for side in [-1.0, 1.0]:
+		var mi := MeshInstance3D.new(); var c := CapsuleMesh.new(); c.radius = 0.05; c.height = 0.17; c.radial_segments = 10; c.rings = 3
+		mi.mesh = c; mi.material_override = m; _bars.add_child(mi)
+		mi.position = Vector3(0.50, 1.235, 0.36 * side) - BARS_PIVOT; mi.rotation.x = PI * 0.5
+		var thumb := MeshInstance3D.new(); var tc := CapsuleMesh.new(); tc.radius = 0.022; tc.height = 0.08; thumb.mesh = tc; thumb.material_override = m
+		mi.add_child(thumb); thumb.position = Vector3(0.035, 0.02 * side, 0.03); thumb.rotation.z = 0.9
+		mi.visible = false; _mitts.append(mi)
+
+func _build_graybox() -> void:
 	var body := Node3D.new(); body.name = "Body"; add_child(body); body.position.y = 0.14   # skis ride on the snow, not in it
 	var red := _mat(Color(0.42, 0.10, 0.08), 0.7)        # faded utility red
 	var black := _mat(Color(0.05, 0.05, 0.055), 0.9)
@@ -90,21 +170,27 @@ func _build_model() -> void:
 		_box(body, Vector3(0.05, 0.40, 0.06), Vector3(sx * 0.42, 0.28, -0.75), steel)           # spindles
 	var lamp := _mat(Color(0.9, 0.85, 0.7), 0.3); lamp.emission_enabled = true; lamp.emission = Color(1, .9, .7); lamp.emission_energy_multiplier = 0.0
 	var head := _box(body, Vector3(0.24, 0.10, 0.04), Vector3(0, 0.60, -1.36), lamp, Vector3(-0.22, 0, 0)); head.name = "Headlamp"
+	_lamp_mat = lamp
 	for mi: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false): mi.visibility_range_end = 400.0
 
 # ------------------------------------------------------------------ riding
 func can_mount(p: Node3D) -> bool:
 	var d := p.global_position - global_position
-	return rider == null and Vector2(d.x, d.z).length() < 2.4 and absf(d.y) < 2.6
+	return rider == null and not locked() and Vector2(d.x, d.z).length() < 2.4 and absf(d.y) < 2.6
+func locked() -> bool:
+	return world != null and float(world.clock.total_game_s) < locked_until_s
+func near(p: Node3D) -> bool:
+	var d := p.global_position - global_position
+	return rider == null and Vector2(d.x, d.z).length() < 2.6 and absf(d.y) < 2.6
 func mount(p: Node3D) -> void:
 	if rider != null: return
 	rider = p; p.set("riding", self)
-	engine_on = fuel_l > 0.0 and condition > 0.0
-	if _audio != null and engine_on: _audio.play(); _gen = _audio.get_stream_playback()
+	for mi in _mitts: mi.visible = true
 	_seat_rider(0.0)
 func dismount() -> void:
 	if rider == null: return
 	var p := rider; rider = null; p.set("riding", null)
+	for mi in _mitts: mi.visible = false
 	var side := global_transform.basis.x.normalized()
 	var spot := global_position + side * 1.3
 	if world.forest != null:
@@ -112,8 +198,7 @@ func dismount() -> void:
 	if p.has_method("place"): p.call("place", spot.x, spot.z)
 	var g: Vector3 = world._ground(spot.x, spot.z)
 	p.position = Vector3(spot.x, g.y + float(p.get("eye_h")), spot.z)
-	engine_on = false; speed = 0.0
-	if _audio != null: _audio.stop(); _gen = null
+	speed = 0.0   # W20e: getting off leaves the engine as it was - a running, lit sled is a beacon
 
 func _seat_rider(dyaw: float) -> void:
 	if rider == null: return
@@ -189,16 +274,17 @@ func _process(delta: float) -> void:
 	if engine_on:
 		fuel_l = maxf(0.0, fuel_l - Vector2(step.x, step.z).length() / 1000.0 * L_PER_KM * lerpf(0.7, 1.4, throttle) - IDLE_L_PER_REAL_MIN * dt / 60.0)
 		if fuel_l <= 0.0:
-			engine_on = false
+			stop_engine()
 			if rider != null: world._say("The engine coughs and dies. Out of fuel.")
 		if world.snow != null: world.snow.trample(p.x, p.z, 0.6)
 		_noise_t -= dt
 		if _noise_t <= 0.0 and world.noise_bus != null:
 			_noise_t = 0.5; world.noise_bus.emit_noise(global_position, lerpf(NOISE_IDLE, NOISE_FULL, maxf(throttle, absf(speed) / MAX_ROAD)), self)
 	_seat_rider(dyaw)
-	_engine_audio(dt)
-	var lampm := ((get_node("Body/Headlamp") as MeshInstance3D).material_override as StandardMaterial3D)
-	lampm.emission_energy_multiplier = 2.0 if engine_on else 0.0
+	_engine(dt)
+	if _bars != null:
+		_bars_ang = lerpf(_bars_ang, steer_in * 0.42, clampf(dt * 8.0, 0.0, 1.0))
+		_bars.basis = Basis(BARS_AXIS, _bars_ang)
 
 func _impact() -> void:
 	var v := absf(speed)
@@ -240,17 +326,88 @@ func _settle(dt: float) -> void:
 	global_position.y = (pts[0] + pts[1] + pts[2] + pts[3]) * 0.25
 	global_basis = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, _pitch) * Basis(Vector3.FORWARD, _roll)
 
-## Procedural two-stroke buzz: a pulse train whose rate follows the revs (placeholder until recorded audio, V4).
-func _engine_audio(dt: float) -> void:
-	if _gen == null or not engine_on: return
-	var target := 0.25 + 0.75 * maxf(throttle * 0.8, absf(speed) / MAX_ROAD)
-	_rpm = lerpf(_rpm, target, clampf(dt * 3.0, 0.0, 1.0))
-	var f := 28.0 + 95.0 * _rpm
-	var n := _gen.get_frames_available()
-	for i in n:
-		_phase = fposmod(_phase + f / 22050.0, 1.0)
-		var s := (1.0 - _phase * 2.0) * 0.18 + (0.2 if _phase < 0.12 else 0.0) + _rng.randf_range(-0.05, 0.05) * _rpm
-		_gen.push_frame(Vector2(s, s))
+# ------------------------------------------------------------------ engine: start / stop, sound, lights
+## Chance one pull catches: a warm engine always does; cold, low and worn engines need several (each attempt is loud).
+func start_chance() -> float:
+	if _warm_s > 0.0: return 1.0
+	var air: float = float(world.call("air_c")) if world != null and world.has_method("air_c") else -10.0
+	return clampf(0.80 + air * 0.018, 0.30, 0.95) * lerpf(0.55, 1.0, condition / 100.0)
+
+## F while seated, or the prompt beside it. Returns false if nothing happened (already starting / no fuel).
+func toggle_engine() -> bool:
+	if engine_on: stop_engine(); return true
+	return try_start()
+
+func try_start() -> bool:
+	if _start_t >= 0.0 or engine_on: return false
+	if fuel_l <= 0.0:
+		world._say("Nothing. The tank is dry."); return false
+	if condition <= 0.0:
+		world._say("The engine is wrecked."); return false
+	_start_ok = _rng.randf() < start_chance()
+	_start_t = 0.0
+	_shot.stream = load(START) if _start_ok and ResourceLoader.exists(START) else (load(SPUTTER) if ResourceLoader.exists(SPUTTER) else null)
+	_shot.volume_db = -3.0; _shot.pitch_scale = 1.0
+	if _shot.stream != null: _shot.play()
+	if world.noise_bus != null: world.noise_bus.emit_noise(global_position, 70.0, self)   # the pull and the bark carry
+	return true
+
+func stop_engine() -> void:
+	if not engine_on: return
+	engine_on = false; _start_t = -1.0; _warm_s = 600.0
+	if _shot.playing: _shot.stop()
+
+func _engine(dt: float) -> void:
+	if _start_t >= 0.0:
+		_start_t += dt
+		if _start_ok and _start_t >= START_CATCH_S and not engine_on:
+			engine_on = true; _vol = 0.0
+		if not _start_ok and _start_t >= 0.9:
+			_start_t = -1.0
+			if rider != null: world._say("It coughs and won't catch. Try again." if _rng.randf() < 0.7 else "It sputters and dies. Cold.")
+		elif _start_ok and _start_t >= START_SETTLE_S:
+			_start_t = -1.0
+	if engine_on: _warm_s = 600.0
+	else: _warm_s = maxf(0.0, _warm_s - dt)
+	# revs: idle -> throttle, plus road load; rise faster than they fall
+	var want := 0.0
+	if engine_on: want = clampf(throttle * 0.65 + absf(speed) / MAX_ROAD * 0.40, 0.0, 1.0)
+	_rpm = move_toward(_rpm, want, dt * (1.6 if want > _rpm else 0.9))
+	var vol_target := 1.0 if engine_on else 0.0
+	_vol = move_toward(_vol, vol_target, dt * (0.6 if engine_on else 1.8))
+	var settling := _start_t >= 0.0 and _start_ok
+	var idle_k := _vol * (clampf((_start_t - 2.6) / 2.0, 0.0, 1.0) if settling else 1.0)   # the warm-up clip carries the first seconds
+	_loop(_idle_lo, idle_k, lerpf(-9.0, -3.0, _rpm), lerpf(1.0, 1.55, _rpm) * (lerpf(0.75, 1.0, _vol) if not engine_on else 1.0))
+	_loop(_idle_hi, idle_k * smoothstep(0.35, 0.9, _rpm), lerpf(-24.0, -6.0, _rpm), lerpf(1.35, 1.95, _rpm))
+	# lights follow the engine (alternator); the rider can kill the headlight to sneak
+	var lit := engine_on and headlight_on
+	_head.visible = lit; _tail.visible = engine_on
+	if _lamp_mat != null: _lamp_mat.emission_energy_multiplier = 3.0 if lit else 0.0
+	if lit: _light_lure(dt)
+
+func _loop(a: AudioStreamPlayer3D, k: float, db: float, pitch: float) -> void:
+	if a.stream == null: return
+	if k <= 0.001:
+		if a.playing: a.stop()
+		return
+	if not a.playing: a.play(_rng.randf() * 10.0)
+	a.volume_db = db + linear_to_db(maxf(k, 0.0001)); a.pitch_scale = maxf(pitch, 0.05)
+
+## A headlight at night is a lure like any lamp or torch (NoiseBus.emit_light): what the beam lights, and the lamp.
+func _light_lure(dt: float) -> void:
+	_lure_t -= dt
+	if _lure_t > 0.0 or world.noise_bus == null: return
+	_lure_t = 0.5
+	var night: float = world.sky_rig.gameplay_night_factor if world.get("sky_rig") != null else 1.0
+	if night < 0.3: return
+	var fwd := Vector3(-sin(heading), 0.0, -cos(heading))
+	world.noise_bus.emit_light(global_position + fwd * HEAD_RANGE * 0.55, HEAD_RANGE * 0.8, self)
+	world.noise_bus.emit_light(global_position, 30.0, self)
 
 func to_dict() -> Dictionary:
-	return {"x": global_position.x, "z": global_position.z, "heading": heading, "fuel": fuel_l, "condition": condition}
+	return {"x": global_position.x, "z": global_position.z, "heading": heading, "fuel": fuel_l, "condition": condition,
+		"owner": owner_note, "locked_until": locked_until_s, "cargo": cargo, "note_read": note_read, "headlight": headlight_on}
+func restore(d: Dictionary) -> void:
+	condition = float(d.get("condition", 100)); owner_note = String(d.get("owner", "")); locked_until_s = float(d.get("locked_until", 0.0))
+	cargo = (d.get("cargo", {}) as Dictionary).duplicate(); note_read = bool(d.get("note_read", false)); headlight_on = bool(d.get("headlight", true))
+	for k: String in cargo.keys(): cargo[k] = int(cargo[k])

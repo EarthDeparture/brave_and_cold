@@ -764,6 +764,8 @@ func _ready() -> void:
 	reading=ReadingModal.new();add_child(reading)
 	await _ls("readingReadingModal.newa")
 	collapse=FirstWeekCollapse.new();add_child(collapse);collapse.build(self,clinic_plan,sv.get("collapse",{}))
+	fuel_points=FuelPoints.new();add_child(fuel_points);fuel_points.build(self,sv.get("fuel",{}))   # W20e fuel sources
+	if not loading and opening_state.enabled and opts.get("crew_sled","1")!="0":fuel_points.spawn_crew_sled()
 	await _ls("collapseFirstWeekCollapse.n")
 	if opening_state.enabled and opts.get("town_life","1")!="0":
 		town_life=TownLife.new();add_child(town_life);town_life.build(self,sv.get("town_life",{}),loading and not sv.has("town_life"))
@@ -1571,6 +1573,7 @@ func _loot_store(st: Store, i: int) -> void:
 
 
 var town = null   # P6 TownDressing
+var fuel_points: FuelPoints   # W20e
 var hamlet_plan: Array = []   # [{x, z, yaw}] planned BEFORE the forest so trees keep out of it
 var hamlet_extra: Array = []  # [{kind, x, z, yaw}] woodshed / outhouse
 var outbuildings: Array = []
@@ -2336,14 +2339,24 @@ func _update_prompt() -> void:
 			if _aim_ok(pt,float(it.get("r",2.1)),float(it.get("tol",.8))) and HitZones.building_block(_building_list(),player.position,(pt-player.position).normalized(),player.position.distance_to(pt))>=player.position.distance_to(pt)-.15:
 				it["m"]=_lm;it["d"]=pt.distance_to(player.position);cands.append(it)
 	if prof_on: _pm('p_townlife')   # PF6 prompt attribution
+	if fuel_points != null:
+		for it: Dictionary in fuel_points.actions():
+			var fp: Vector3 = it.pos
+			if _aim_ok(fp, float(it.get("r", 2.2)), float(it.get("tol", .8))): it["m"] = _lm; it["d"] = fp.distance_to(player.position); cands.append(it)
 	if player.riding == null:   # W20: vehicles
 		for v: Node in get_tree().get_nodes_in_group("vehicles"):
 			var sm := v as Snowmobile
-			if sm == null or not sm.can_mount(player): continue
+			if sm == null or not sm.near(player): continue
 			var sp: Vector3 = sm.global_position + Vector3.UP * 0.8
-			if _aim_ok(sp, 2.6, .9):
-				cands.append({"pos": sp, "r": 2.6, "m": _lm, "d": sp.distance_to(player.position), "text": "Ride the snowmobile • fuel %.1f L" % sm.fuel_l, "hold": 0.6,
-							  "act": func() -> void: _mount_vehicle(sm)})
+			if not _aim_ok(sp, 2.6, .9): continue
+			_vehicle_extras(sm, sp, cands)
+			if not sm.can_mount(player): continue
+			cands.append({"pos": sp, "r": 2.6, "m": _lm, "d": sp.distance_to(player.position), "text": "Ride the snowmobile • fuel %.1f L" % sm.fuel_l, "hold": 0.6,
+						  "act": func() -> void: _mount_vehicle(sm)})
+			cands.append({"pos": sp, "r": 2.6, "m": _lm, "d": sp.distance_to(player.position) + 0.02, "text": "Shut off the engine" if sm.engine_on else "Pull-start the engine", "hold": 0.0 if sm.engine_on else 0.8,
+						  "act": func() -> void:
+							if sm.engine_on: sm.stop_engine()
+							else: sm.try_start()})
 	var wb := _workbench_point()
 	if wb != Vector3.INF and _aim_ok(wb, 2.2, .9):
 		cands.append({"pos": wb, "r": 2.2, "m": _lm, "d": wb.distance_to(player.position), "text": "Gunsmith at the workbench",
@@ -3001,8 +3014,16 @@ func _unhandled_input(e: InputEvent) -> void:
 		_lmb_held = false
 	if not (e is InputEventKey and e.pressed and not e.echo):
 		return
-	if e.keycode == KEY_E and player.riding != null:
-		(player.riding as Snowmobile).dismount(); _say("Off the snowmobile")
+	if player.riding != null and e.keycode in [KEY_E, KEY_F, KEY_L]:   # W20e: seated controls
+		var sm := player.riding as Snowmobile
+		match e.keycode:
+			KEY_E: sm.dismount(); _say("Off the snowmobile" + (" • engine still running" if sm.engine_on else ""))
+			KEY_F:
+				if sm.engine_on: sm.stop_engine(); _say("Engine off")
+				else: sm.try_start()
+			KEY_L:
+				sm.headlight_on = not sm.headlight_on
+				_say("Headlight " + ("on" if sm.headlight_on else "off") + ("" if sm.engine_on else " (needs the engine running)"))
 	elif e.keycode == KEY_E and not _cur.is_empty():
 		_act_begin(_cur)
 	elif e.keycode == KEY_V and inv != null:
@@ -4766,7 +4787,32 @@ func save_game() -> bool:
 ## Dev/test: run the real story clock forward to a calendar beat (day 1 = arrival,
 ## hour may be fractional). Only the story systems tick (clock, lookout power and
 ## radio, route, outbreak cohorts, work order); body needs are left as they are.
-## W20 V0: snowmobile (dev spawn only until V3 places Mara's crew sled at the western junction).
+## W20e: everything else you can do beside a sled: Mara's note, the rack box, a can of fuel; the crew lock.
+func _vehicle_extras(sm: Snowmobile, sp: Vector3, cands: Array) -> void:
+	var d := sp.distance_to(player.position)
+	if sm.locked():
+		cands.append({"pos": sp, "r": 2.6, "m": _lm, "d": d, "text": "Mara's crew sled • not yours to take", "act": func() -> void: _say("The crew's sled. Mara will want it back by the end of the shift.")})
+		return
+	if sm.owner_note == "mara":
+		cands.append({"pos": sp + Vector3.UP * 0.3, "r": 2.6, "m": _lm, "d": d + 0.03, "text": "Read the note taped to the seat", "act": func() -> void:
+			sm.note_read = true
+			reading.open("Note taped to the seat • Mara", "Whoever finds this - it's the crew sled. Key's in it. Mixed fuel, about three litres, so don't go far on it.\n\nThere's an empty can and a hose in the rack box. Rowan keeps a gas drum beside the store's oil tank and the wrecks on the road still have some in them. Northwind has a fuel farm, but don't go there. Something happened at Northwind before it happened here.\n\nWe're walking to the western junction. If you see the clinic people, tell them that's where we went.\n\n— M.", player, hud)})
+	if not sm.cargo.is_empty():
+		cands.append({"pos": sp, "r": 2.6, "m": _lm, "d": d + 0.04, "text": "Empty the rack box", "hold": 1.0, "act": func() -> void:
+			var got: Array = []
+			for k: String in sm.cargo.keys():
+				inv.add(k, int(sm.cargo[k])); got.append("%s ×%d" % [String(Inventory.ITEMS.get(k, {}).get("name", k)), int(sm.cargo[k])])
+			sm.cargo.clear(); _say("Took: " + ", ".join(got))})
+	if inv.count("gas_can") > 0:
+		var room := Snowmobile.TANK_L - sm.fuel_l
+		cands.append({"pos": sp, "r": 2.6, "m": _lm, "d": d + 0.01, "text": "Pour a can into the tank • %.1f / %.0f L" % [sm.fuel_l, Snowmobile.TANK_L] if room >= 1.0 else "The tank is full", "hold": 3.0 if room >= 1.0 else 0.0,
+			"act": func() -> void:
+				if Snowmobile.TANK_L - sm.fuel_l < 1.0: _say("The tank is full"); return
+				var poured := minf(FuelPoints.CAN_L, Snowmobile.TANK_L - sm.fuel_l)
+				sm.fuel_l += poured; inv.remove("gas_can"); inv.add("gas_can_empty")
+				_say("Poured %.1f L • tank %.1f L" % [poured, sm.fuel_l])})
+
+## W20 V0: snowmobile (dev spawn, and Mara's crew sled at the logging junction from W20e).
 func spawn_snowmobile(x: float, z: float, yaw: float, fuel := 8.0) -> Snowmobile:
 	var sm := Snowmobile.new(); add_child(sm); sm.setup(self, x, z, yaw); sm.fuel_l = fuel
 	return sm
@@ -4774,7 +4820,7 @@ func spawn_snowmobile(x: float, z: float, yaw: float, fuel := 8.0) -> Snowmobile
 func _mount_vehicle(sm: Snowmobile) -> void:
 	if rifle_up: rifle_up = false
 	sm.mount(player)
-	_say("On the snowmobile • W/S throttle and brake, A/D steer, E to get off" if sm.engine_on else "The sled won't start: no fuel")
+	_say("On the snowmobile • F start / stop engine, W/S throttle and brake, A/D steer, L headlight, E get off" + ("" if sm.engine_on else "  •  engine off"))
 
 func story_skip_to(day: int, hour: float) -> bool:
 	if opening_state == null or not opening_state.enabled: return false
@@ -4883,6 +4929,7 @@ func _save_data() -> Dictionary:
 		'holes': ice_holes.map(func(h: IceHole) -> Dictionary: return h.to_dict()),
 		'chests': chests.map(func(c: StorageChest) -> Dictionary: return c.to_dict()),
 		'town': town.to_dict() if town != null else {},
+		'fuel': fuel_points.to_dict() if fuel_points != null else {},
 		'cellar': root_cellar.to_dict() if root_cellar != null else {},
 		'stores': stores.map(func(s: Store) -> Dictionary: return s.state_dict()),
 		'greenhouses': greenhouses.map(func(g: Greenhouse) -> Dictionary: return g.state_dict()),
@@ -5097,7 +5144,7 @@ func _apply_save(sv: Dictionary, launch_options: Dictionary = {}) -> void:
 	_restore_chests(sv.get('chests', []))
 	for vd: Dictionary in sv.get('vehicles', []):   # W20: parked sleds keep place, fuel and condition (never ridden on load)
 		var sm := spawn_snowmobile(float(vd.get('x', 0)), float(vd.get('z', 0)), float(vd.get('heading', 0)), float(vd.get('fuel', 0)))
-		sm.condition = float(vd.get('condition', 100))
+		sm.restore(vd)
 	var shs: Array = sv.get('sheds', [])
 	for si in range(mini(shs.size(), outbuildings.size())):
 		outbuildings[si].wood_left = int(shs[si])

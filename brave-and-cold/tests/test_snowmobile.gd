@@ -44,7 +44,18 @@ func run() -> void:
 	# mount
 	check(sm.can_mount(w.player), "the player can reach the seat")
 	w._mount_vehicle(sm)
-	check(w.player.riding == sm and sm.engine_on, "mounting seats the player and starts the engine")
+	check(w.player.riding == sm and not sm.engine_on, "W20e: mounting seats the player; the engine stays off until started")
+	w.clock.hour = 12.0
+	var cold := sm.start_chance()
+	check(cold > 0.2 and cold < 1.0, "a cold engine may need several pulls (%.2f per pull)" % cold)
+	sm._warm_s = 1.0   # warm: first pull
+	var noise0: float = w.noise_bus.last_radius; w.noise_bus.last_radius = 0.0
+	check(sm.try_start() and w.noise_bus.last_radius >= 60.0, "a start attempt is loud (%.0f m)" % w.noise_bus.last_radius)
+	await drive(sm, 0.5, 0.0)
+	check(sm.engine_on, "a warm engine catches on the first pull")
+	await drive(sm, 6.0, 0.0)
+	check(sm._idle_lo.stream == null or sm._idle_lo.playing, "after the warm-up clip the recorded idle loop carries the sound")
+	var idle_pitch: float = sm._idle_lo.pitch_scale
 	check(w.player.position.distance_to(sm.to_global(Snowmobile.SEAT_EYE)) < 0.05, "the eye sits on the seat")
 	# road speed
 	var follow: Array = []
@@ -56,6 +67,7 @@ func run() -> void:
 	await drive(sm, 9.0, 1.0, 0.0, follow)
 	print("SLED road speed %.2f m/s surface %s dist %.0f m crashes %d hit %s at %s" % [sm.speed, sm.last_surface, sm.distance_m - d0, sm.crashes, sm.last_hit, str(sm.global_position)])
 	check(sm.speed > 9.0 and sm.speed <= Snowmobile.MAX_ROAD + 0.01, "on the road it cruises near 12 m/s (%.1f)" % sm.speed)
+	check(sm._idle_lo.stream == null or sm._idle_lo.pitch_scale > idle_pitch + 0.25, "the revs ramp the engine pitch up under load (%.2f -> %.2f)" % [idle_pitch, sm._idle_lo.pitch_scale])
 	check(w.player.position.distance_to(sm.to_global(Snowmobile.SEAT_EYE)) < 0.05, "the rider travels with the sled")
 	var used := fuel0 - sm.fuel_l; var km := (sm.distance_m - d0) / 1000.0
 	check(used > 0.0 and used < 0.1, "fuel burns gently: %.3f L over %.2f km" % [used, km])
@@ -90,13 +102,31 @@ func run() -> void:
 	var dmin := Vector2(sm.global_position.x, sm.global_position.z).distance_to(Vector2(trunk.x, trunk.y))
 	check(dmin >= trunk.z + Snowmobile.RADIUS - 0.05, "never inside the trunk (%.2f m)" % dmin)
 	check(sm.crashes > c0 and sm.condition < 100.0 and w.player.riding == null and w.player.health < hp0, "a fast tree hit throws the rider, hurts and damages the sled")
+	check(sm.engine_on, "W20e: a crash throws the rider but leaves the engine running")
+	# headlight at night is a lure; off by the rider = no lure
+	var lures := [0]
+	w.noise_bus.light.connect(func(_p: Vector3, _r: float, src: Object) -> void: if src == sm: lures[0] += 1)
+	w.clock.hour = 23.0; w.sky_rig.apply_hour(23.0)
+	await drive(sm, 1.2, 0.0)
+	check(sm._head.visible and lures[0] > 0, "running at night, the headlight shines and draws infected (%d lures)" % lures[0])
+	sm.headlight_on = false; lures[0] = 0
+	await drive(sm, 1.2, 0.0)
+	check(not sm._head.visible and lures[0] == 0, "headlight off: dark and no light lure (the engine is still heard)")
+	sm.headlight_on = true
+	sm.stop_engine()
+	await drive(sm, 1.0, 0.0)
+	check(not sm.engine_on and not sm._head.visible and not sm._idle_lo.playing, "shutting off: lights out, the idle fades away")
 	# out of fuel
-	w._mount_vehicle(sm); sm.fuel_l = 0.002; sm.engine_on = true
+	w._mount_vehicle(sm); sm.fuel_l = 0.002; sm._warm_s = 1.0; sm.try_start()
+	await drive(sm, 0.5, 0.0)
 	await drive(sm, 3.0, 1.0)
-	check(not sm.engine_on and sm.fuel_l == 0.0, "running dry stops the engine")
+	check(not sm.engine_on and sm.fuel_l == 0.0 and not sm.try_start(), "running dry stops the engine and it won't restart")
 	sm.dismount()
 	check(w.player.riding == null and w.player.position.distance_to(sm.global_position) < 3.0, "getting off puts the player beside the sled (%s, %.2f m)" % [str(w.player.riding), w.player.position.distance_to(sm.global_position)])
 	var sd: Dictionary = JSON.parse_string(JSON.stringify(w._save_data()))
-	check(sd.vehicles.size() == 1 and absf(float(sd.vehicles[0].condition) - sm.condition) < .01 and absf(float(sd.vehicles[0].x) - sm.global_position.x) < .01, "the parked sled is saved with place, fuel and condition")
+	var mine: Dictionary = {}
+	for v: Dictionary in sd.vehicles:
+		if absf(float(v.x) - sm.global_position.x) < .01: mine = v
+	check(not mine.is_empty() and absf(float(mine.condition) - sm.condition) < .01 and absf(float(mine.fuel) - sm.fuel_l) < .01, "the parked sled is saved with place, fuel and condition")
 	print("RESULT %d/%d" % [checks - failures, checks])
 	quit(1 if failures > 0 else 0)
