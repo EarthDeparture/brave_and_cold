@@ -112,7 +112,7 @@ func _kick(momentum := true) -> void:
 			pb.linear_velocity = Vector3(0, -0.3, 0) if head else fwd * spd * 0.9   # a chaser pitches on
 	if dir.length() < 0.1: return
 	var part := String(lh.get("part", ""))
-	var target: PhysicalBone3D = sim.get_node_or_null(InfectedBody.pb_name(part)) if part != "" else null
+	var target: PhysicalBone3D = sim.get_node_or_null(InfectedBody.pb_name(InfectedBody.row_for_part(part))) if part != "" else null
 	if target == null: target = sim.get_node_or_null("PB_chest")
 	if target == null: return
 	# real bullets barely move a body; the drama is the collapse. Small, calibre-scaled, at the part that was hit.

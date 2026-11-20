@@ -46,7 +46,9 @@ func run() -> void:
 			# limbs legitimately cover the head / chest from some sides (arms up in a bash, the head in front of the
 			# chest when it lies or kneels): the zone must read right from at least one of 5 views, like a player
 			# stepping round it. The point is that the capsules sit ON the posed body.
-			var views: Array[Vector3] = [-z.global_basis.z, z.global_basis.x, -z.global_basis.x, z.global_basis.z, Vector3(0, 1, 0).lerp(-z.global_basis.z, 0.3).normalized()]
+			# + straight down: standing over a crawler you see its back (the head is in front of the chest from the
+			# front-above view, the arms beside it from the sides)
+			var views: Array[Vector3] = [-z.global_basis.z, z.global_basis.x, -z.global_basis.x, z.global_basis.z, Vector3(0, 1, 0).lerp(-z.global_basis.z, 0.3).normalized(), Vector3.UP]
 			for want: String in ["head", "chest"]:
 				var hit_ok := false; var got := []
 				for side: Vector3 in views:
@@ -63,9 +65,10 @@ func run() -> void:
 					chest_n += 1; chest_ok += 1 if hit_ok else 0
 				if not hit_ok: print("  %s miss %s @%.2f -> %s" % [want, c, fr, str(got)])
 	check(missing.is_empty(), "every listed clip exists (%s missing)" % str(missing))
-	check(head_ok == head_n, "the head capsule is hittable on the posed head in every clip pose (%d / %d)" % [head_ok, head_n])
-	check(chest_ok == chest_n, "the chest capsule is hittable on the posed chest in every clip pose (%d / %d)" % [chest_ok, chest_n])
-	check(t_us / t_n < 100.0, "capsule zone test per candidate %.1f us (< 100)" % (t_us / t_n))
+	check(head_ok == head_n, "the head is hittable on the posed head in every clip pose (%d / %d)" % [head_ok, head_n])
+	check(chest_ok == chest_n, "the chest is hittable on the posed chest in every clip pose (%d / %d)" % [chest_ok, chest_n])
+	# the mesh path (InfectedHitMesh): every one of these rays is aimed AT the head or chest - the worst case
+	check(t_us / t_n < 600.0, "mesh zone test per aimed ray %.1f us (< 600)" % (t_us / t_n))
 	# a ray just over the shoulder (0.3 m beside the head) misses: the head is no longer a 0.32 m ball
 	z.anim.play("idle", 0.0); z.anim.seek(0.4, true)
 	var hc2 := row_mid(z, "head")

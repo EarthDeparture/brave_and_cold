@@ -3388,7 +3388,10 @@ func _attack() -> void:
 	var best: Node3D = pick.get("node")
 	if best != null:
 		if best is Zombie:
-			(best as Zombie).hit(dmg, player.position, String(pick.get("zone", "chest")), {"melee": true, "power": power, "point": pick.get("point", best.global_position + Vector3(0, 1.2, 0)), "part": pick.get("part", ""), "dir": (player.cam.global_transform.basis * Vector3.FORWARD).normalized()})
+			var mdir: Vector3 = (player.cam.global_transform.basis * Vector3.FORWARD).normalized()
+			var mpt: Vector3 = pick.get("point", best.global_position + Vector3(0, 1.2, 0))
+			(best as Zombie).hit(dmg, player.position, String(pick.get("zone", "chest")), {"melee": true, "power": power, "point": mpt, "part": pick.get("part", ""), "dir": mdir})
+			InfectedGore.impact(self, best, mpt, mdir, String(pick.get("zone", "chest")), String(pick.get("part", "")), dmg, true)
 		else:
 			best.call("hit", dmg, player.position)
 		_hit_feedback(best, false)
@@ -4176,6 +4179,7 @@ func _spawn_bullet(eye: Vector3, dir: Vector3, speed := MUZZLE_V, zero_range := 
 	if rt.length() > 0.01:
 		d = dir.rotated(rt.normalized(), 0.5 * GRAV * zero_range / (speed * speed))
 	var b := {'p': eye, 'v': d * speed, 'damage': _shot_damage, 'dist': 0.0, 't': 0.0, 'crack': _bullet_crack, 'next_crack': CRACK_EVERY_M}
+	last_bullet = [eye, d]   # tests: the real launch (spread + zero tilt included)
 	crack_log = []
 	_bullet_crack = false
 	if instant_bullets:
@@ -4251,14 +4255,16 @@ func _bullet_result(r: Dictionary) -> void:
 		var n: Node3D = r['node']
 		var head := String(r['zone']) == 'head'
 		if n is Zombie:   # W21: the infected applies its own zone rules (head kill, body pool, limb breaks)
-			(n as Zombie).hit(float(r.get('damage', _shot_damage)), player.position, String(r['zone']), {'point': r.get('point', r.get('pos', n.global_position)), 'part': r.get('part', ''), 'dir': r.get('dir', Vector3.ZERO)})
+			var hp_pt: Vector3 = r.get('point', r.get('pos', n.global_position))
+			(n as Zombie).hit(float(r.get('damage', _shot_damage)), player.position, String(r['zone']), {'point': hp_pt, 'part': r.get('part', ''), 'dir': r.get('dir', Vector3.ZERO)})
+			InfectedGore.impact(self, n, hp_pt, r.get('dir', Vector3.ZERO), String(r['zone']), String(r.get('part', '')), float(r.get('damage', _shot_damage)), false)
 		else:
 			n.call('hit', float(r.get('damage', _shot_damage)) * float(r['mult']), player.position)
-		audio.hit(n.global_position + Vector3(0, 1.0, 0))
+			audio.hit(n.global_position + Vector3(0, 1.0, 0))
+			_impact_fx('flesh', r.get('pos', n.global_position + Vector3(0, 1.2, 0)))
 		_hit_feedback(n, head)
-		_impact_fx('flesh', r.get('pos', n.global_position + Vector3(0, 1.2, 0)))
 		_say('Headshot!' if head else 'Shot hit (%s)' % String(r['zone']))
-		last_shot = {'hit': true, 'zone': r['zone'], 't': r['t'], 'flight': r.get('flight', 0.0)}
+		last_shot = {'hit': true, 'zone': r['zone'], 'part': r.get('part', ''), 't': r['t'], 'flight': r.get('flight', 0.0)}
 	elif r.has('world'):
 		if r.has('pos'):
 			var ip: Vector3 = r['pos']
@@ -4317,6 +4323,7 @@ func _impact_fx(kind: String, pos: Vector3) -> void:
 
 
 var last_shot := {}
+var last_bullet: Array = []
 var aim_override := false  # tests hold the rifle aimed
 
 

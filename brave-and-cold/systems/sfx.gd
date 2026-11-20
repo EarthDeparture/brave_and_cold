@@ -33,6 +33,8 @@ static func get_stream(id: String) -> AudioStreamWAV:
 		"slice": s = _wav(_slice())
 		"glass": s = _wav(_glass())
 		"hammer": s = _wav(_hammer())
+		"headcrack": s = _wav(_headcrack())
+		"fleshhit": s = _wav(_fleshhit())
 		_:
 			if id.begins_with("step"):
 				s = _wav(_step(int(id.substr(4, 1)), int(id.substr(5, 1))))
@@ -247,6 +249,42 @@ static func _hammer() -> PackedFloat32Array:
 		var x := rng.randf_range(-1.0, 1.0)
 		lp += 0.3 * (x - lp)
 		s[i] = (x - lp) * exp(-lt / 0.004) * 0.9 + sin(TAU * 1250.0 * lt) * exp(-lt / 0.025) * 0.7 + sin(TAU * 150.0 * lt) * exp(-lt / 0.05) * 0.8
+	_norm(s, 0.85)
+	return s
+
+
+## W21 headshot: a hard bony crack (bright click + brief bandpassed burst) over a dull wet knock and a short spatter.
+static func _headcrack() -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new(); rng.seed = 77
+	var s := _buf(0.42)
+	var hp_prev := 0.0; var lp := 0.0; var bp := 0.0; var ph := 0.0
+	for i in range(s.size()):
+		var t := float(i) / RATE
+		var n := rng.randf_range(-1.0, 1.0)
+		var hp := n - hp_prev; hp_prev = n                          # crude high-pass: the crack
+		lp += 0.08 * (n - lp)                                      # low noise: the wet knock
+		bp += 0.35 * (hp - bp)
+		ph += TAU * (95.0 + 140.0 * exp(-t / 0.02)) / RATE
+		var crack := bp * exp(-t / 0.012) * 2.2
+		var knock := sin(ph) * exp(-t / 0.05) * 0.9 + lp * exp(-t / 0.06) * 2.0
+		var spatter := 0.0
+		if t > 0.05: spatter = n * 0.25 * exp(-(t - 0.05) / 0.09) * (0.5 + 0.5 * sin(t * 340.0))
+		s[i] = crack + knock + spatter
+	_norm(s, 0.95)
+	return s
+
+
+## W21 body hit: a wet slap - a thump through a padded coat with a short squelch.
+static func _fleshhit() -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new(); rng.seed = 78
+	var s := _buf(0.26)
+	var lp := 0.0; var mp := 0.0; var ph := 0.0
+	for i in range(s.size()):
+		var t := float(i) / RATE
+		var n := rng.randf_range(-1.0, 1.0)
+		lp += 0.12 * (n - lp); mp += 0.45 * (n - mp)
+		ph += TAU * (70.0 + 90.0 * exp(-t / 0.03)) / RATE
+		s[i] = sin(ph) * exp(-t / 0.06) + lp * exp(-t / 0.035) * 1.6 + (mp - lp) * exp(-t / 0.018) * 0.7
 	_norm(s, 0.85)
 	return s
 

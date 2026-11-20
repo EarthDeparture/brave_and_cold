@@ -137,6 +137,17 @@ static func bend(sk: Skeleton3D, parent: int, child: int) -> float:
 	var a := pg.basis.y.normalized(); var b := cg.basis.y.normalized()
 	return rad_to_deg(atan2(a.cross(b).dot(pg.basis.x.normalized()), a.dot(b)))
 
+## The ragdoll row a hit part (a hull bone name) belongs to: hands ride the forearm, boots the shin, the jaw the head.
+static func row_for_part(part: String) -> String:
+	var side := part.get_slice(".", 1)
+	match part.get_slice(".", 0):
+		"hand", "forearm": return "forearm." + side
+		"foot", "toe", "shin": return "shin." + side
+		"shoulder", "upperarm": return "upperarm." + side
+		"jaw", "head": return "head"
+		"root": return "pelvis"
+	return part
+
 ## Node names cannot hold "." (Godot swaps it for "_"), so name the bodies explicitly.
 static func pb_name(row_name: String) -> String: return "PB_" + row_name.replace(".", "_")
 

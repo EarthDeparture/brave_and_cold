@@ -131,6 +131,16 @@ static func spheres(n: Node3D) -> Array:
 static func _infected_ray(n: Node3D, eye: Vector3, dir: Vector3, max_t: float) -> Dictionary:
 	var sk = n.get("_skin")
 	if not (sk is Skeleton3D) or not bool(n.get("v3")) or not (sk as Skeleton3D).is_inside_tree(): return {"none": true}
+	var hm := String(n.get("hit_model"))
+	if hm != "":
+		# the infected's own mesh, per bone (InfectedHitMesh); bone ids cached per actor
+		var hids: PackedInt32Array
+		if n.has_meta("_hm_ids"): hids = n.get_meta("_hm_ids")
+		else:
+			hids = InfectedHitMesh.bones_for(sk, hm); n.set_meta("_hm_ids", hids)
+		var hh := InfectedHitMesh.ray(sk, hm, hids, eye, dir, max_t)
+		if hh.is_empty(): return {}
+		return {"t": float(hh.t), "mult": float(InfectedBody.ZONE_MULT.get(String(hh.zone), 1.0)), "zone": String(hh.zone), "point": hh.point, "part": String(hh.part)}
 	var ids: PackedInt32Array
 	if n.has_meta("_ib_ids"): ids = n.get_meta("_ib_ids")
 	else:

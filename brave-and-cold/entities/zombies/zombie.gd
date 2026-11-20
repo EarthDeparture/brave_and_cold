@@ -140,7 +140,8 @@ var _blend_from := {}                         # bone -> [pos, rot, scale] of the
 var _blend_t := -1.0
 var _was_limping := false
 const GETUP_BLEND_S := 0.35
-const KNOCK_DMG := 50.0          # W21 P2: a near death simulating / about to (null: authored clip)
+const KNOCK_DMG := 50.0
+const POOL_AT_S := 3.0          # W21 P2: a near death simulating / about to (null: authored clip)
 static var ragdolls_enabled := true           # tests / perf A-B
 var _base_scale := 1.0
 var _wake_cd := 0.0
@@ -220,6 +221,7 @@ func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, cbs: Array, 
 		var vp := MODEL_V3 % _v3_vi
 		if ResourceLoader.exists(vp):
 			model_path = vp
+			if InfectedHitMesh.warm(vp): hit_model = vp   # W21: shots meet this mesh (InfectedHitMesh)
 	_model = (load(model_path) as PackedScene).instantiate()
 	add_child(_model)
 	for candidate:Node in _model.find_children("*","Skeleton3D",true,false):
@@ -777,7 +779,13 @@ func _tick(delta: float) -> void:
 	if terrain == null or terrain.data == null or player == null:
 		return
 	if state == State.DEAD:
+		var was := _dead_t
 		_dead_t += delta
+		if was < POOL_AT_S and _dead_t >= POOL_AT_S and not last_hit.is_empty() and _skin != null and get_parent() != null:
+			# W21 P5: once it lies still, a pool spreads under the wound (the head for a headshot)
+			var pb := _skin.find_bone("head" if String(last_hit.get("zone", "")) == "head" else "spine1")
+			var at: Vector3 = (_skin.global_transform * _skin.get_bone_global_pose(pb)).origin if pb >= 0 else global_position
+			InfectedGore.pool(get_parent(), at, 1.25 if String(last_hit.get("zone", "")) == "head" else 1.0)
 		if _ragdoll != null:
 			if _ragdoll.phase != "done":
 				# a body shot: the death clip leads for the pending frames and the blend; a headshot holds the pose
@@ -1143,6 +1151,7 @@ func _move(want: float, delta: float) -> void:
 ## (body layout, outfit), so outfits batch like the base tints. Re-applied on every pool acquire.
 static var _outfit_mats: Dictionary = {}
 var outfit := ""
+var hit_model := ""     # W21: the glb whose own mesh shots are tested against ("" -> capsule zones)
 var _v3_vi := 0   # which body layout this instance loaded (fixed for its life, through pool reuse)
 func set_outfit(o: String) -> void:
 	if not v3 or _model == null or o == outfit:
