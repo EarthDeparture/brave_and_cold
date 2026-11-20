@@ -53,14 +53,15 @@ func run() -> void:
 		await grab(tiles)
 	# a body shot on the other (two, so it goes down)
 	var z1: Zombie = zs[1]
-	var ch := InfectedBody.segment(z1._skin, z1._skin.find_bone("chest"), InfectedBody.ROWS[3])
-	aim.call((ch[0] + ch[1]) * 0.5); await process_frame; aim.call((ch[0] + ch[1]) * 0.5); await process_frame
+	# the sternum: the spine2 joint (the old chest capsule's middle sits at the base of the neck, under a hunched head)
+	var sternum := func() -> Vector3: return z1._skin.global_transform * z1._skin.get_bone_global_pose(z1._skin.find_bone("spine2")).origin
+	aim.call(sternum.call()); await process_frame; aim.call(sternum.call()); await process_frame
 	w._attack_cd = 0.0; w._attack()
 	print("GORE shot 2: ", w.last_shot)
 	await create_timer(0.06).timeout
 	await grab(tiles)
 	await create_timer(0.6).timeout
-	w._attack_cd = 0.0; aim.call((ch[0] + ch[1]) * 0.5); await process_frame; w._attack()
+	w._attack_cd = 0.0; aim.call(sternum.call()); await process_frame; aim.call(sternum.call()); await process_frame; w._attack()
 	print("GORE shot 3: ", w.last_shot)
 	await create_timer(5.0).timeout
 	aim.call(z0.global_position + Vector3(0, 0.2, 0)); await process_frame; await process_frame

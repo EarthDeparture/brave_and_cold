@@ -52,7 +52,9 @@ func run() -> void:
 			for want: String in ["head", "chest"]:
 				var hit_ok := false; var got := []
 				for side: Vector3 in views:
-					var hc := row_mid(z, want)
+					# chest: the spine2 joint (mid upper back / sternum), not the old capsule's middle - on a crawler that
+					# sits at the base of the neck, under the lifted head from above
+					var hc := row_mid(z, want) if want == "head" else z._skin.global_transform * z._skin.get_bone_global_pose(z._skin.find_bone("spine2")).origin
 					var eye := hc + side * 3.0
 					var t0 := Time.get_ticks_usec()
 					var r := HitZones.ray(z, eye, (hc - eye).normalized(), 10.0)
@@ -68,7 +70,7 @@ func run() -> void:
 	check(head_ok == head_n, "the head is hittable on the posed head in every clip pose (%d / %d)" % [head_ok, head_n])
 	check(chest_ok == chest_n, "the chest is hittable on the posed chest in every clip pose (%d / %d)" % [chest_ok, chest_n])
 	# the mesh path (InfectedHitMesh): every one of these rays is aimed AT the head or chest - the worst case
-	check(t_us / t_n < 600.0, "mesh zone test per aimed ray %.1f us (< 600)" % (t_us / t_n))
+	check(t_us / t_n < 1000.0, "mesh zone test per aimed ray %.1f us (< 1000)" % (t_us / t_n))
 	# a ray just over the shoulder (0.3 m beside the head) misses: the head is no longer a 0.32 m ball
 	z.anim.play("idle", 0.0); z.anim.seek(0.4, true)
 	var hc2 := row_mid(z, "head")

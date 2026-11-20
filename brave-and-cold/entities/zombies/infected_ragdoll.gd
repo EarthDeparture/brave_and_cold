@@ -156,20 +156,10 @@ func freeze() -> void:
 	active.erase(self)
 	if sim == null or not is_instance_valid(sim): _free_patch(); return
 	var sk: Skeleton3D = z.get("_skin")
-	var bones := sk.get_bone_count()
-	var world: Array[Transform3D] = []; world.resize(bones)
-	var have := PackedByteArray(); have.resize(bones)
-	var gt := sk.global_transform
+	var world := world_poses()
 	var by_bone := {}
 	for pb: PhysicalBone3D in sim.get_children(): by_bone[sk.find_bone(pb.bone_name)] = pb
 	var order := _order(sk)
-	for b in order:
-		if by_bone.has(b):
-			var pb: PhysicalBone3D = by_bone[b]
-			world[b] = pb.global_transform * pb.body_offset.affine_inverse()
-		else:
-			var par := sk.get_bone_parent(b)
-			world[b] = (world[par] if par >= 0 else gt) * sk.get_bone_pose(b)
 	# move the infected onto the body (prompts, feeders, the search action all use the node position)
 	var pel: Vector3 = (by_bone[ids[0]] as PhysicalBone3D).global_position if by_bone.has(ids[0]) else (z as Node3D).global_position
 	var floor_y: float = z.call("_corpse_floor", pel) if z.has_method("_corpse_floor") else pel.y
@@ -197,6 +187,25 @@ func freeze() -> void:
 	_dispose_sim()
 	_free_patch()
 	if knock and z.has_method("begin_getup"): z.call("begin_getup", face_up)
+
+## Every bone's world transform as the body lies NOW (the physical bones; the rest follow their parents). While the
+## simulator runs, Skeleton3D.get_bone_global_pose still returns the last animated pose - shots at a body that is
+## going down use this instead (HitZones -> InfectedHitMesh.ray).
+func world_poses() -> Array[Transform3D]:
+	var sk: Skeleton3D = z.get("_skin")
+	var bones := sk.get_bone_count()
+	var world: Array[Transform3D] = []; world.resize(bones)
+	var gt := sk.global_transform
+	var by_bone := {}
+	for pb: PhysicalBone3D in sim.get_children(): by_bone[sk.find_bone(pb.bone_name)] = pb
+	for b in _order(sk):
+		if by_bone.has(b):
+			var pb: PhysicalBone3D = by_bone[b]
+			world[b] = pb.global_transform * pb.body_offset.affine_inverse()
+		else:
+			var par := sk.get_bone_parent(b)
+			world[b] = (world[par] if par >= 0 else gt) * sk.get_bone_pose(b)
+	return world
 
 func _free_patch() -> void:
 	if patch != null and is_instance_valid(patch): patch.queue_free()

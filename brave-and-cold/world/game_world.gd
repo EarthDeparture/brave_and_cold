@@ -559,6 +559,9 @@ func _ready() -> void:
 			plants.suppress_near(hu.global_position.x, hu.global_position.z, 7.0)
 			await _ls("plants.suppress_nearhu.glob")
 	await _stage(0.86, "Waking the dead")
+	for vi in Zombie.V3_VARIANTS:   # the exact hit meshes (~40 ms each): here, not on the first infected that streams in
+		InfectedHitMesh.warm(Zombie.MODEL_V3 % vi)
+	await _ls("InfectedHitMesh.warm")
 	pop = Population.new()
 	await _ls("popPopulation.new")
 	add_child(pop)

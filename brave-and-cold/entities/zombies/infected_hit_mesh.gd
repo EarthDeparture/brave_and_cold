@@ -1,53 +1,46 @@
 class_name InfectedHitMesh
 extends RefCounted
-## W21: where a v3 infected can be HIT is its own mesh. Every triangle of the body is given to the bone(s) that move it
-## (any vertex weighted >= 0.3 to that bone: joint triangles go to both sides, no gaps when a knee bends), stored
-## rigid in that bone's space (bind pose), and loaded as one trimesh per bone into a private physics space. At shot
-## time the ray is taken into each bone's live space (only bones whose bounding sphere it passes) and cast against
-## that trimesh: the zone is the part of the body the bullet actually meets - parka bulk, hood, hands, boots, the
-## open jaw - with no shape filling the gap under the chin or between the arm and the coat.
-## The head + jaw meshes are scaled 6 % about their centre: ~7 mm of forgiveness on the kill zone, nowhere else.
-## (Replaces the W21 P1 capsules / ellipsoids and the convex-hull try: both filled concavities - the hull under the
-## chin read neck shots as headshots, the capsules missed the parka.)
+## W21: where a v3 infected can be HIT is its own mesh, skinned exactly like the GPU draws it - no proxy shape.
+## Per model (once): every vertex with its 4 bones / weights and its position in each of those bones' spaces, every
+## triangle with its zone (the majority of its vertices' dominant bones - the same rule the truth tests use) and a
+## culling sphere carried rigidly by its primary bone, grown by how far that triangle can drift from rigid in any clip
+## pose (measured offline, data/infected_hit_slack.json; a quick in-game sample when the cache is stale) + a margin
+## for the posture layer / ragdolls. At shot time: the ray is taken into each bone's live space, culled against
+## per-bone clusters, the surviving triangles are sorted by their earliest possible t and only those are skinned and
+## tested (Moller-Trumbore) until none can beat the nearest hit.
+## The head + jaw triangles are scaled 6 % about the head centre: ~7 mm of forgiveness on the kill zone, nowhere else.
+## (Replaces W21 P1 capsules / ellipsoids, the convex-hull try, and the P5a rigid per-bone trimeshes: a rigid
+## shoulder sat 2-3 cm proud of the skinned collar on a hunched walker and ate shots at its face.)
 const ZONE := {"head": "head", "jaw": "head", "neck": "neck", "chest": "chest", "spine2": "chest", "shoulder.L": "chest",
 	"shoulder.R": "chest", "spine1": "belly", "pelvis": "pelvis", "root": "pelvis", "upperarm.L": "arm", "upperarm.R": "arm",
 	"forearm.L": "arm", "forearm.R": "arm", "hand.L": "arm", "hand.R": "arm", "thigh.L": "leg", "thigh.R": "leg",
 	"shin.L": "leg", "shin.R": "leg", "foot.L": "leg", "foot.R": "leg", "toe.L": "leg", "toe.R": "leg"}
-const SHARE_W := 0.3
 const HEAD_GROW := 1.06
-const SLOT := 20.0
-const SEAM_TIE := 0.015          # metres between the per-bone bodies in the private space
-static var _space := RID()
-static var _rids: Array[RID] = []   # bodies + shapes, freed by shutdown()
-static var _models := {}    # model path -> Array of [bone_name, centre (bone space), radius, slot offset, body RID]
-static var _q: PhysicsRayQueryParameters3D
-## The kill-zone seam (chin / throat / collar) is decided on the EXACTLY skinned mesh: per model, the head + jaw + neck
-## triangles with their vertices' bones and weights; at shot time only the triangles near the ray are skinned.
-static var _exact := {}     # model path -> {verts, vb (PackedInt32Array, 4 per vertex, skeleton ids), vw, bind: {bone: Transform3D},
-							#  tris: PackedInt32Array (i0,i1,i2), tz: PackedStringArray zone, tc: PackedVector3Array centre in head space, tr: radius}
-const EXACT_BONES := ["head", "jaw", "neck"]
-const EXACT_CULL := 0.09    # m: how far a neck-skinned triangle's rigid head-space centre can sit from where it is drawn
-const EXACT_JAW := 0.05     # m: the same for jaw-skinned ones (the open mouth)
+const CELL := 0.07                # m: cluster grid in bone space
+const SLACK_K := 1.25             # measured clip drift x this ...
+const SLACK_MARGIN := 0.025       # ... + this (posture layer, get-up blends, ragdoll poses are not clips)
+const SLACK_CACHE := "res://data/infected_hit_slack.json"
+const QUICK_FRAMES := 2           # per clip, when the offline cache does not match the model
+static var _data := {}            # model path -> Dictionary (see warm)
+static var _slack_cache = null
 
-## Build (once per model) the per-bone trimeshes from the glb's skinned mesh. Cheap to call again.
+## Build (once per model). Cheap to call again. false when the model has no skinned mesh.
 static func warm(model_path: String) -> bool:
-	if _models.has(model_path): return not (_models[model_path] as Array).is_empty()
-	_models[model_path] = []
-	if not ResourceLoader.exists(model_path): return false
-	if not _space.is_valid():
-		_space = PhysicsServer3D.space_create()
-		PhysicsServer3D.space_set_active(_space, true)
-		var tree := Engine.get_main_loop() as SceneTree
-		if tree and tree.root and not tree.root.tree_exiting.is_connected(shutdown):
-			tree.root.tree_exiting.connect(shutdown)
-		_q = PhysicsRayQueryParameters3D.new(); _q.hit_back_faces = true; _q.collide_with_areas = false
+	if _data.has(model_path): return not (_data[model_path] as Dictionary).is_empty()
+	_data[model_path] = {}
 	var m: Node3D = (load(model_path) as PackedScene).instantiate()
-	var sk: Skeleton3D = m.find_children("*", "Skeleton3D", true, false)[0] if not m.find_children("*", "Skeleton3D", true, false).is_empty() else null
-	if sk == null: m.free(); return false
-	var per := {}   # bone -> PackedVector3Array (bone-space faces)
-	var ex_v := PackedVector3Array(); var ex_b := PackedInt32Array(); var ex_w := PackedFloat32Array(); var ex_bind := {}
-	var ex_t := PackedInt32Array(); var ex_z := PackedStringArray()
-	var head_b := sk.find_bone("head")
+	var sks := m.find_children("*", "Skeleton3D", true, false)
+	if sks.is_empty(): m.free(); return false
+	var sk: Skeleton3D = sks[0]
+	var nb := sk.get_bone_count()
+	var names := PackedStringArray()
+	for b in nb: names.append(sk.get_bone_name(b))
+	var vv := PackedVector3Array()           # mesh-space vertex
+	var vb := PackedInt32Array()             # 4 per vertex: skeleton bone (-1 none)
+	var vw := PackedFloat32Array()           # 4 per vertex: normalised weight
+	var vp := PackedVector3Array()           # 4 per vertex: the vertex in that bone's space (bind * v)
+	var bind := {}                           # skeleton bone -> bind Transform3D
+	var tri := PackedInt32Array()
 	for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
 		if mi.skin == null or mi.mesh == null: continue
 		var skin: Skin = mi.skin
@@ -55,226 +48,208 @@ static func warm(model_path: String) -> bool:
 		for i in skin.get_bind_count():
 			var bn := skin.get_bind_name(i)
 			bind_bone.append(sk.find_bone(bn) if bn != "" else skin.get_bind_bone(i)); bind_xf.append(skin.get_bind_pose(i))
+			if bind_bone[i] >= 0 and not bind.has(bind_bone[i]): bind[bind_bone[i]] = bind_xf[i]
 		for s in mi.mesh.get_surface_count():
 			var a := mi.mesh.surface_get_arrays(s)
 			var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 			var bones = a[Mesh.ARRAY_BONES]; var wts = a[Mesh.ARRAY_WEIGHTS]; var idx = a[Mesh.ARRAY_INDEX]
 			if bones == null or wts == null: continue
 			var nper: int = int(bones.size()) / verts.size()
-			var n_idx: int = idx.size() if idx != null else verts.size()
-			var base := ex_v.size()
-			for vi in verts.size():   # every vertex, 4 weights, skeleton bone ids (for exact skinning near the head)
-				ex_v.append(verts[vi])
+			var base := vv.size()
+			for vi in verts.size():
+				vv.append(verts[vi])
+				var tw := 0.0
+				for k in mini(nper, 4): tw += float(wts[vi * nper + k])
 				for k in 4:
-					if k < nper:
-						var bi0: int = bones[vi * nper + k]
-						ex_b.append(bind_bone[bi0]); ex_w.append(float(wts[vi * nper + k]))
-						if bind_bone[bi0] >= 0 and not ex_bind.has(bind_bone[bi0]): ex_bind[bind_bone[bi0]] = bind_xf[bi0]
+					var bi0: int = int(bones[vi * nper + k]) if k < nper else -1
+					var w0: float = float(wts[vi * nper + k]) if k < nper else 0.0
+					if bi0 < 0 or w0 <= 0.0 or bind_bone[bi0] < 0:
+						vb.append(-1); vw.append(0.0); vp.append(Vector3.ZERO)
 					else:
-						ex_b.append(-1); ex_w.append(0.0)
-			for f in range(0, n_idx, 3):
-				var tri := [idx[f] if idx != null else f, idx[f + 1] if idx != null else f + 1, idx[f + 2] if idx != null else f + 2]
-				# primary owner: the bone most of its vertices are dominated by (the part it IS); secondary owners: any
-				# other bone weighted >= SHARE_W on one of its vertices (a seam copy that only fills gaps)
-				var owners := {}; var votes := {}
-				for vi: int in tri:
-					var dom := -1; var dw := 0.0
-					for k in nper:
-						var bi: int = bones[vi * nper + k]; var w: float = wts[vi * nper + k]
-						if w >= SHARE_W: owners[bi] = true
-						if w > dw: dw = w; dom = bi
-					votes[dom] = int(votes.get(dom, 0)) + 1
-				var prim := -1; var pv := 0
-				for bi: int in votes:
-					if int(votes[bi]) > pv: pv = int(votes[bi]); prim = bi
-				owners[prim] = true
-				var pbn := sk.get_bone_name(bind_bone[prim]) if prim >= 0 and bind_bone[prim] >= 0 else ""
-				if pbn in EXACT_BONES or (owners.keys().any(func(o) -> bool: return bind_bone[o] >= 0 and sk.get_bone_name(bind_bone[o]) in ["head", "jaw"])):
-					ex_t.append_array([base + tri[0], base + tri[1], base + tri[2]]); ex_z.append(String(ZONE.get(pbn, "neck")))
-				for bi: int in owners:
-					var b := bind_bone[bi]
-					if b < 0: continue
-					var key := sk.get_bone_name(b) + ("" if bi == prim else "#2")
-					if not per.has(key): per[key] = []
-					for vi: int in tri: (per[key] as Array).append(bind_xf[bi] * verts[vi])
-	var rows: Array = []
-	var slot := 0
-	for key: String in per:
-		var pts: Array = per[key]
-		if pts.size() < 9: continue
-		var bn := key.get_slice("#", 0); var secondary := key.ends_with("#2")
-		var lo := Vector3.INF; var hi := -Vector3.INF
-		for p: Vector3 in pts: lo = lo.min(p); hi = hi.max(p)
-		var c := (lo + hi) * 0.5
-		var g := HEAD_GROW if ZONE.get(bn, "") == "head" else 1.0
-		var fv := PackedVector3Array(); fv.resize(pts.size())
-		var r := 0.0
-		for i in pts.size():
-			var p: Vector3 = c + ((pts[i] as Vector3) - c) * g
-			fv[i] = p; r = maxf(r, p.distance_to(c))
-		var off := Vector3(SLOT * float(slot % 8), SLOT * float(_models.size()), SLOT * float(slot / 8))
-		slot += 1
-		var shape := PhysicsServer3D.concave_polygon_shape_create()
-		PhysicsServer3D.shape_set_data(shape, {"faces": fv, "backface_collision": true})
-		var body := PhysicsServer3D.body_create()
-		PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
-		PhysicsServer3D.body_add_shape(body, shape)
-		PhysicsServer3D.body_set_space(body, _space)
-		_rids.append(body); _rids.append(shape)
-		PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(Basis(), off))
-		rows.append([bn, c, r + 0.01, off, body, secondary])
-	# exact-skin data for the head region: rigid head-space centres for culling
-	var ex_c := PackedVector3Array(); var ex_r := PackedFloat32Array()
-	var hb_bind: Transform3D = ex_bind.get(head_b, Transform3D())
-	for t in range(0, ex_t.size(), 3):
-		var a0 := hb_bind * ex_v[ex_t[t]]; var a1 := hb_bind * ex_v[ex_t[t + 1]]; var a2 := hb_bind * ex_v[ex_t[t + 2]]
-		var cc := (a0 + a1 + a2) / 3.0
-		ex_c.append(cc); ex_r.append(maxf(cc.distance_to(a0), maxf(cc.distance_to(a1), cc.distance_to(a2))))
-	var hc := Vector3.ZERO; var nh := 0
-	for i in ex_z.size():
-		if ex_z[i] == "head": hc += ex_c[i]; nh += 1
+						vb.append(bind_bone[bi0]); vw.append(w0 / maxf(tw, 1e-6)); vp.append(bind_xf[bi0] * verts[vi])
+			var n_idx: int = idx.size() if idx != null else verts.size()
+			for f in n_idx:
+				tri.append(base + (int(idx[f]) if idx != null else f))
+	if tri.is_empty(): m.free(); return false
+	var nt := tri.size() / 3
+	# per vertex: dominant bone; per triangle: zone / part (truth rule) and primary bone (cull space)
+	var dom := PackedInt32Array(); dom.resize(vv.size())
+	for vi in vv.size():
+		var best := -1; var bw := 0.0
+		for k in 4:
+			if vw[vi * 4 + k] > bw: bw = vw[vi * 4 + k]; best = vb[vi * 4 + k]
+		dom[vi] = best
+	var tz := PackedStringArray(); var tpart := PackedStringArray(); var tprim := PackedInt32Array()
+	tz.resize(nt); tpart.resize(nt); tprim.resize(nt)
+	for t in nt:
+		var d0 := dom[tri[t * 3]]; var d1 := dom[tri[t * 3 + 1]]; var d2 := dom[tri[t * 3 + 2]]
+		var z0 := zone_of(names[d0]); var z1 := zone_of(names[d1]); var z2 := zone_of(names[d2])
+		var zn := z0 if (z0 == z1 or z0 == z2) else z1
+		tz[t] = zn
+		tpart[t] = names[d0] if z0 == zn else (names[d1] if z1 == zn else names[d2])
+		tprim[t] = d0 if (d0 == d1 or d0 == d2) else d1
+	var head_b := sk.find_bone("head")
+	var hc := Vector3.ZERO; var nh := 0   # head-space centre of the head-zone triangles (grow pivot)
+	var hbind: Transform3D = bind.get(head_b, Transform3D())
+	for t in nt:
+		if tz[t] != "head": continue
+		hc += hbind * vv[tri[t * 3]]; nh += 1
 	hc /= maxf(nh, 1)
-	# per-triangle cull slack = how far its rigid head-space centre can drift from the skinned one: ~0 for head-only
-	# skin (+ the 6 % grow), the jaw's travel for head/jaw skin, the full neck bend otherwise. Then clusters on a
-	# 6 cm head-space grid, so a shot tests ~30 spheres instead of every triangle.
-	var jaw_b := sk.find_bone("jaw")
-	var cl_map := {}
-	for i in ex_c.size():
-		var slack := 0.0
+	# drift slack: offline cache when it matches this mesh, else a quick in-game sample
+	var slack := _cached_slack(model_path, vv.size(), nt)
+	if slack.is_empty():
+		push_warning("InfectedHitMesh: no slack cache for %s - sampling %d frames per clip" % [model_path, QUICK_FRAMES])
+		slack = compute_slack(m, sk, vv, vb, vw, vp, bind, tri, tprim, QUICK_FRAMES)
+	# culling spheres in the primary bone's space, clustered per bone
+	var per_bone := {}   # bone -> {cell: Array of tri}
+	var tc := PackedVector3Array(); tc.resize(nt); var tr := PackedFloat32Array(); tr.resize(nt)
+	# rigid triangles (every vertex weighted only to the primary bone) are exact in that bone's space in ANY pose -
+	# posture layer and ragdolls included: tested there directly, no skinning, no margin (head ones pre-grown)
+	var rig := PackedByteArray(); rig.resize(nt); var rv := PackedVector3Array(); rv.resize(nt * 3)
+	var hc_mesh := hbind.affine_inverse() * hc
+	for t in nt:
+		var p := tprim[t]
+		var bx: Transform3D = bind.get(p, Transform3D())
+		var a0 := bx * vv[tri[t * 3]]; var a1 := bx * vv[tri[t * 3 + 1]]; var a2 := bx * vv[tri[t * 3 + 2]]
+		var c := (a0 + a1 + a2) / 3.0
+		var r := maxf(c.distance_to(a0), maxf(c.distance_to(a1), c.distance_to(a2)))
+		var rigid := true
 		for k in 3:
-			var vi: int = ex_t[i * 3 + k]
+			var vi: int = tri[t * 3 + k]; var wp := 0.0
 			for j in 4:
-				var bb: int = ex_b[vi * 4 + j]; var ww: float = ex_w[vi * 4 + j]
-				if ww <= 0.02 or bb == head_b: continue
-				slack = maxf(slack, EXACT_JAW if bb == jaw_b else EXACT_CULL)
-		ex_r[i] += slack + 0.012
-		var key := Vector3i((ex_c[i] / 0.06).floor())
-		if not cl_map.has(key): cl_map[key] = []
-		(cl_map[key] as Array).append(i)
-	var cl_c := PackedVector3Array(); var cl_r := PackedFloat32Array(); var cl_t: Array[PackedInt32Array] = []
-	for key in cl_map:
-		var ids: Array = cl_map[key]
-		var cc := Vector3.ZERO
-		for i: int in ids: cc += ex_c[i]
-		cc /= ids.size()
-		var rr := 0.0
-		for i: int in ids: rr = maxf(rr, cc.distance_to(ex_c[i]) + ex_r[i])
-		cl_c.append(cc); cl_r.append(rr); cl_t.append(PackedInt32Array(ids))
-	_exact[model_path] = {"v": ex_v, "b": ex_b, "w": ex_w, "bind": ex_bind, "t": ex_t, "z": ex_z, "c": ex_c, "r": ex_r, "head": head_b, "hc": hc,
-		"cc": cl_c, "cr": cl_r, "ct": cl_t}
+				if vb[vi * 4 + j] == p: wp += vw[vi * 4 + j]
+			if wp < 0.999: rigid = false
+		if rigid:
+			rig[t] = 1
+			var g := HEAD_GROW if tz[t] == "head" else 1.0
+			var hcp := bx * hc_mesh
+			rv[t * 3] = hcp + (a0 - hcp) * g; rv[t * 3 + 1] = hcp + (a1 - hcp) * g; rv[t * 3 + 2] = hcp + (a2 - hcp) * g
+			c = (rv[t * 3] + rv[t * 3 + 1] + rv[t * 3 + 2]) / 3.0
+			r = maxf(c.distance_to(rv[t * 3]), maxf(c.distance_to(rv[t * 3 + 1]), c.distance_to(rv[t * 3 + 2]))) + 0.001
+		else:
+			r += slack[t] * SLACK_K + SLACK_MARGIN
+			if tz[t] == "head":   # the grow moves it (HEAD_GROW - 1) x its distance from the head centre
+				var hm := (hbind * vv[tri[t * 3]] + hbind * vv[tri[t * 3 + 1]] + hbind * vv[tri[t * 3 + 2]]) / 3.0
+				r += (HEAD_GROW - 1.0) * (hm.distance_to(hc) + r) + 0.003
+		tc[t] = c; tr[t] = r
+		if not per_bone.has(p): per_bone[p] = {}
+		var cells: Dictionary = per_bone[p]
+		var key := Vector3i((c / CELL).floor())
+		if not cells.has(key): cells[key] = []
+		(cells[key] as Array).append(t)
+	var rows: Array = []   # [bone, sphere c, sphere r, cluster c, cluster r, cluster tris]
+	for p: int in per_bone:
+		var cl_c := PackedVector3Array(); var cl_r := PackedFloat32Array(); var cl_t: Array[PackedInt32Array] = []
+		var lo := Vector3.INF; var hi := -Vector3.INF
+		for key in per_bone[p]:
+			var ids: Array = per_bone[p][key]
+			var cc := Vector3.ZERO
+			for t: int in ids: cc += tc[t]
+			cc /= ids.size()
+			var rr := 0.0
+			for t: int in ids: rr = maxf(rr, cc.distance_to(tc[t]) + tr[t])
+			cl_c.append(cc); cl_r.append(rr); cl_t.append(PackedInt32Array(ids))
+			lo = lo.min(cc - Vector3.ONE * rr); hi = hi.max(cc + Vector3.ONE * rr)
+		var sc := (lo + hi) * 0.5; var sr := 0.0
+		for k in cl_c.size(): sr = maxf(sr, sc.distance_to(cl_c[k]) + cl_r[k])
+		rows.append([p, sc, sr, cl_c, cl_r, cl_t])
+	_data[model_path] = {"names": names, "v": vv, "vb": vb, "vw": vw, "vp": vp, "t": tri, "tz": tz, "tpart": tpart,
+		"tc": tc, "tr": tr, "rig": rig, "rv": rv, "rows": rows, "head": head_b, "hc": hc, "nb": nb}
 	m.free()
-	_models[model_path] = rows
-	return not rows.is_empty()
+	return true
 
-## Nearest body part the ray (unit dir, world) meets within max_t: {t, point, zone, part, bone} or {}.
-## bone_ids: per-row skeleton ids from bones_for().
-## Frees the private physics space (hooked to root.tree_exiting; safe to call twice).
-static func shutdown() -> void:
-	for r in _rids:
-		PhysicsServer3D.free_rid(r)   # bodies were appended before their shape
-	_rids.clear()
-	if _space.is_valid():
-		PhysicsServer3D.free_rid(_space)
-	_space = RID()
-	_models.clear(); _exact.clear()
+static func zone_of(bn: String) -> String: return String(ZONE.get(bn, "chest"))
 
+## Live skeleton ids for the model's bones (same rig, but looked up by name).
+static func bones_for(sk: Skeleton3D, model_path: String) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var e: Dictionary = _data.get(model_path, {})
+	for bn in (e.get("names", PackedStringArray()) as PackedStringArray): out.append(sk.find_bone(bn))
+	return out
 
-static func ray(sk: Skeleton3D, model_path: String, bone_ids: PackedInt32Array, from: Vector3, dir: Vector3, max_t: float) -> Dictionary:
-	var rows: Array = _models.get(model_path, [])
-	if rows.is_empty(): return {}
-	var state := PhysicsServer3D.space_get_direct_state(_space)
-	if state == null: return {}
-	var best := {}; var bt := max_t; var best2 := {}; var bt2 := max_t
+## Nearest part of the skinned mesh the ray (unit dir, world) meets within max_t: {t, point, zone, part, bone} or {}.
+## world: optional per-skeleton-bone world transforms that override the skeleton's pose (a simulating ragdoll).
+static func ray(sk: Skeleton3D, model_path: String, bone_ids: PackedInt32Array, from: Vector3, dir: Vector3, max_t: float,
+		world: Array[Transform3D] = []) -> Dictionary:
+	var e: Dictionary = _data.get(model_path, {})
+	if e.is_empty(): return {}
 	var gt := sk.global_transform
-	var ex := _exact_head(sk, model_path, from, dir, max_t)   # {} when the ray does not pass the head region
-	var use_ex := not ex.has("skip")
-	for i in rows.size():
-		var b: int = bone_ids[i]
-		if b < 0: continue
-		var row: Array = rows[i]
-		if use_ex and String(row[0]) in EXACT_BONES: continue   # decided exactly below
-		var inv := (gt * sk.get_bone_global_pose(b)).affine_inverse()
-		var o: Vector3 = inv * from
-		var d: Vector3 = inv.basis * dir   # not unit: t along it stays the world distance
-		var c: Vector3 = row[1]; var r: float = row[2]
-		# the segment of the ray inside the bone's bounding sphere
-		var oc := o - c
-		var a := d.dot(d); var hb := oc.dot(d); var cc := oc.dot(oc) - r * r
-		var disc := hb * hb - a * cc
-		if disc < 0.0: continue
-		var sq := sqrt(disc)
-		var sec: bool = row[5]
-		var ta := maxf((-hb - sq) / a, 0.0); var tb := minf((-hb + sq) / a, bt2 if sec else bt)
-		if ta >= tb: continue
-		var off: Vector3 = row[3]
-		_q.from = o + d * ta + off; _q.to = o + d * tb + off
-		var hit := state.intersect_ray(_q)
-		if hit.is_empty(): continue
-		var t := ta + ((hit.position as Vector3) - _q.from).length() / d.length()
-		var bn := String(row[0])
-		var h := {"t": t, "point": from + dir * t, "zone": String(ZONE.get(bn, "chest")), "part": bn, "bone": b}
-		if sec:
-			if t < bt2: bt2 = t; best2 = h
-		elif t < bt:
-			bt = t; best = h
-	# a seam copy only wins where it fills a gap the owning parts leave (a bent knee / elbow / armpit), not on a tie
-	if not best2.is_empty() and (best.is_empty() or bt2 < bt - SEAM_TIE): best = best2; bt = bt2
-	if use_ex and ex.has("t") and float(ex.t) <= bt: return ex
-	return best
-
-## The head region, exactly skinned where the ray passes: {t, point, zone, part, bone}, {} (passes the region, no
-## hit), or {"skip": true} (the ray is nowhere near the head - the rigid meshes decide alone).
-static func _exact_head(sk: Skeleton3D, model_path: String, from: Vector3, dir: Vector3, max_t: float) -> Dictionary:
-	var e: Dictionary = _exact.get(model_path, {})
-	if e.is_empty(): return {"skip": true}
-	var hb: int = e.head
-	var hg := sk.global_transform * sk.get_bone_global_pose(hb)
-	var inv := hg.affine_inverse()
-	var o: Vector3 = inv * from; var d: Vector3 = inv.basis * dir
-	var dl := d.length(); var du := d / dl
-	var cs: PackedVector3Array = e.c; var rs: PackedFloat32Array = e.r
-	# head-region bounding test: the ray within ~35 cm of the head-space origin
-	var oc0 := o - Vector3(0, 0.08, 0)
-	var tc0 := clampf(-oc0.dot(du), 0.0, max_t * dl)
-	if (oc0 + du * tc0).length() > 0.35: return {"skip": true}
-	var cand := PackedInt32Array()
-	var ccs: PackedVector3Array = e.cc; var crs: PackedFloat32Array = e.cr; var cts: Array[PackedInt32Array] = e.ct
-	for k in ccs.size():
-		var wk := ccs[k] - o
-		var tk := wk.dot(du)
-		if tk < -crs[k] or (wk - du * tk).length() > crs[k]: continue
-		for i in cts[k]:
-			var w := cs[i] - o
-			var tp := w.dot(du)
-			if tp < -rs[i]: continue
-			if (w - du * tp).length() <= rs[i]: cand.append(i)
-	if cand.is_empty(): return {}
-	# skin only the candidates' vertices
-	var vv: PackedVector3Array = e.v; var vb: PackedInt32Array = e.b; var vw: PackedFloat32Array = e.w; var bind: Dictionary = e.bind
-	var tris: PackedInt32Array = e.t; var zs: PackedStringArray = e.z
-	var gt := sk.global_transform
-	var mats := {}
+	var nb: int = e.nb
+	var G: Array[Transform3D] = []; G.resize(nb)
+	var have := PackedByteArray(); have.resize(nb)
+	var tc: PackedVector3Array = e.tc; var tr: PackedFloat32Array = e.tr
+	var rows: Array = e.rows
+	var cl: Array[Vector3] = []          # (earliest t, row, cluster) of every cluster the ray passes
+	var ro: Array[Vector3] = []; var rd: Array[Vector3] = []; var rl := PackedFloat32Array()   # per row: ray in bone space
+	ro.resize(rows.size()); rd.resize(rows.size()); rl.resize(rows.size())
+	for ri in rows.size():
+		var row: Array = rows[ri]
+		var p: int = row[0]
+		var lb := bone_ids[p] if p < bone_ids.size() else -1
+		if lb < 0: continue
+		var g := world[lb] if lb < world.size() else gt * sk.get_bone_global_pose(lb)
+		G[p] = g; have[p] = 1
+		var inv := g.affine_inverse()
+		var o: Vector3 = inv * from; var d: Vector3 = inv.basis * dir
+		var dl := d.length(); var du := d / dl
+		var tmax := max_t * dl
+		var w0: Vector3 = (row[1] as Vector3) - o
+		var t0 := w0.dot(du); var r0: float = row[2]
+		if t0 < -r0 or t0 > tmax + r0 or (w0 - du * t0).length_squared() > r0 * r0: continue
+		ro[ri] = o; rd[ri] = du; rl[ri] = dl
+		var cc: PackedVector3Array = row[3]; var cr: PackedFloat32Array = row[4]
+		for k in cc.size():
+			var wk := cc[k] - o
+			var tk := wk.dot(du); var rk := cr[k]
+			if tk < -rk or tk > tmax + rk or (wk - du * tk).length_squared() > rk * rk: continue
+			cl.append(Vector3((tk - rk) / dl, ri, k))
+	if cl.is_empty(): return {}
+	cl.sort()
+	var vb: PackedInt32Array = e.vb; var vw: PackedFloat32Array = e.vw
+	var vp: PackedVector3Array = e.vp; var tri: PackedInt32Array = e.t; var tz: PackedStringArray = e.tz
+	var rig: PackedByteArray = e.rig; var rv: PackedVector3Array = e.rv
 	var cache := {}
-	var best_t := max_t; var best_i := -1
-	var hcw: Vector3 = hg * (e.hc as Vector3)
-	for ci in cand:
-		var grow := HEAD_GROW if zs[ci] == "head" else 1.0   # the kill zone's ~7 mm of forgiveness
-		var pw: Array[Vector3] = []
-		for k in 3:
-			var vi: int = tris[ci * 3 + k]
-			if cache.has(vi): pw.append(hcw + ((cache[vi] as Vector3) - hcw) * grow); continue
-			var p := Vector3.ZERO; var tw := 0.0
-			for j in 4:
-				var b: int = vb[vi * 4 + j]; var w: float = vw[vi * 4 + j]
-				if b < 0 or w <= 0.0: continue
-				if not mats.has(b): mats[b] = gt * sk.get_bone_global_pose(b) * (bind[b] as Transform3D)
-				p += (mats[b] as Transform3D) * vv[vi] * w; tw += w
-			p /= maxf(tw, 1e-6); cache[vi] = p; pw.append(hcw + (p - hcw) * grow)
-		var t := _tri(from, dir, pw[0], pw[1], pw[2])
-		if t >= 0.0 and t < best_t: best_t = t; best_i = ci
-	if best_i < 0: return {}
-	var zn := zs[best_i]
-	return {"t": best_t, "point": from + dir * best_t, "zone": zn, "part": "head" if zn == "head" else "neck", "bone": hb}
+	var head_b: int = e.head
+	var hcw := Vector3.INF
+	var best_t := max_t; var best := -1
+	for cv in cl:
+		if cv.x > best_t: break   # every triangle of this (and every later) cluster starts beyond the nearest hit
+		var ri := int(cv.y)
+		var o: Vector3 = ro[ri]; var du: Vector3 = rd[ri]; var dl: float = rl[ri]
+		var ctl: Array = (rows[ri] as Array)[5]
+		var tl: PackedInt32Array = ctl[int(cv.z)]
+		for t in tl:
+			var w := tc[t] - o
+			var tp := w.dot(du); var rt := tr[t]
+			if (tp - rt) / dl > best_t or tp < -rt or (w - du * tp).length_squared() > rt * rt: continue
+			if rig[t]:
+				var tb := _tri(o, du, rv[t * 3], rv[t * 3 + 1], rv[t * 3 + 2])
+				if tb >= 0.0 and tb / dl < best_t: best_t = tb / dl; best = t
+				continue
+			var pw: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+			for k in 3:
+				var vi: int = tri[t * 3 + k]
+				if cache.has(vi): pw[k] = cache[vi]; continue
+				var s := Vector3.ZERO
+				for j in 4:
+					var b: int = vb[vi * 4 + j]
+					if b < 0: continue
+					if not have[b]:
+						var lb2 := bone_ids[b] if b < bone_ids.size() else -1
+						G[b] = (world[lb2] if lb2 < world.size() else gt * sk.get_bone_global_pose(lb2)) if lb2 >= 0 else gt; have[b] = 1
+					s += (G[b] * vp[vi * 4 + j]) * vw[vi * 4 + j]
+				cache[vi] = s; pw[k] = s
+			if tz[t] == "head" and head_b >= 0:
+				if hcw == Vector3.INF:
+					if not have[head_b]:
+						G[head_b] = world[bone_ids[head_b]] if bone_ids[head_b] < world.size() else gt * sk.get_bone_global_pose(bone_ids[head_b]); have[head_b] = 1
+					hcw = G[head_b] * (e.hc as Vector3)
+				for k in 3: pw[k] = hcw + (pw[k] - hcw) * HEAD_GROW
+			var th := _tri(from, dir, pw[0], pw[1], pw[2])
+			if th >= 0.0 and th < best_t: best_t = th; best = t
+	if best < 0: return {}
+	var part := String((e.tpart as PackedStringArray)[best])
+	return {"t": best_t, "point": from + dir * best_t, "zone": tz[best], "part": part, "bone": sk.find_bone(part)}
 
 ## Moller-Trumbore, both faces: distance along d (unit) or -1.
 static func _tri(o: Vector3, d: Vector3, a: Vector3, b: Vector3, c: Vector3) -> float:
@@ -291,7 +266,108 @@ static func _tri(o: Vector3, d: Vector3, a: Vector3, b: Vector3, c: Vector3) -> 
 	var t := e2.dot(qv) * inv
 	return t if t >= 0.0 else -1.0
 
-static func bones_for(sk: Skeleton3D, model_path: String) -> PackedInt32Array:
-	var out := PackedInt32Array()
-	for row: Array in _models.get(model_path, []): out.append(sk.find_bone(String(row[0])))
+## Per triangle: the most any of its vertices sits away from where its primary bone would carry it rigidly, over
+## every clip of the model's AnimationPlayer sampled at `frames` points (poses composed from the tracks; no tree).
+static func compute_slack(m: Node3D, sk: Skeleton3D, vv: PackedVector3Array, vb: PackedInt32Array, vw: PackedFloat32Array,
+		vp: PackedVector3Array, bind: Dictionary, tri: PackedInt32Array, tprim: PackedInt32Array, frames: int) -> PackedFloat32Array:
+	var nt := tri.size() / 3
+	var out := PackedFloat32Array(); out.resize(nt)
+	var nb := sk.get_bone_count()
+	var rest: Array[Transform3D] = []; var par := PackedInt32Array()
+	for b in nb: rest.append(sk.get_bone_rest(b)); par.append(sk.get_bone_parent(b))
+	# rigid positions in each triangle's primary bone space
+	var rp := PackedVector3Array(); rp.resize(nt * 3)
+	for t in nt:
+		var bx: Transform3D = bind.get(tprim[t], Transform3D())
+		for k in 3: rp[t * 3 + k] = bx * vv[tri[t * 3 + k]]
+	var aps := m.find_children("*", "AnimationPlayer", true, false)
+	if aps.is_empty(): return out
+	var ap: AnimationPlayer = aps[0]
+	for an in ap.get_animation_list():
+		var anim := ap.get_animation(an)
+		var tracks := []   # [type, track, bone]
+		for ti in anim.get_track_count():
+			var bname := String(anim.track_get_path(ti).get_concatenated_subnames())
+			var b := sk.find_bone(bname)
+			if b < 0: continue
+			var ty := anim.track_get_type(ti)
+			if ty in [Animation.TYPE_POSITION_3D, Animation.TYPE_ROTATION_3D, Animation.TYPE_SCALE_3D]: tracks.append([ty, ti, b])
+		if tracks.is_empty(): continue
+		for fi in frames:
+			var at := anim.length * (float(fi) + 0.5) / float(frames)
+			var pos: Array[Vector3] = []; var rot: Array[Quaternion] = []; var scl: Array[Vector3] = []
+			for b in nb: pos.append(rest[b].origin); rot.append(rest[b].basis.get_rotation_quaternion()); scl.append(rest[b].basis.get_scale())
+			for tk: Array in tracks:
+				match int(tk[0]):
+					Animation.TYPE_POSITION_3D: pos[tk[2]] = anim.position_track_interpolate(tk[1], at)
+					Animation.TYPE_ROTATION_3D: rot[tk[2]] = anim.rotation_track_interpolate(tk[1], at)
+					Animation.TYPE_SCALE_3D: scl[tk[2]] = anim.scale_track_interpolate(tk[1], at)
+			var G: Array[Transform3D] = []; G.resize(nb)
+			for b in nb:   # parents come first in these rigs
+				var loc := Transform3D(Basis(rot[b]).scaled(scl[b]), pos[b])
+				G[b] = G[par[b]] * loc if par[b] >= 0 else loc
+			var S := PackedVector3Array(); S.resize(vv.size())
+			for vi in vv.size():
+				var s := Vector3.ZERO
+				for j in 4:
+					var b: int = vb[vi * 4 + j]
+					if b >= 0: s += (G[b] * vp[vi * 4 + j]) * vw[vi * 4 + j]
+				S[vi] = s
+			for t in nt:
+				var g: Transform3D = G[tprim[t]]
+				var dv := 0.0
+				for k in 3: dv = maxf(dv, S[tri[t * 3 + k]].distance_to(g * rp[t * 3 + k]))
+				if dv > out[t]: out[t] = dv
 	return out
+
+static func _cached_slack(model_path: String, nv: int, nt: int) -> PackedFloat32Array:
+	if _slack_cache == null:
+		_slack_cache = {}
+		if FileAccess.file_exists(SLACK_CACHE):
+			var j = JSON.parse_string(FileAccess.get_file_as_string(SLACK_CACHE))
+			if j is Dictionary: _slack_cache = j
+	var rec = (_slack_cache as Dictionary).get(model_path)
+	if not (rec is Dictionary) or int(rec.get("verts", -1)) != nv or int(rec.get("tris", -1)) != nt: return PackedFloat32Array()
+	var mm: Array = rec.get("slack_mm", [])
+	if mm.size() != nt: return PackedFloat32Array()
+	var out := PackedFloat32Array(); out.resize(nt)
+	for t in nt: out[t] = float(mm[t]) * 0.001
+	return out
+
+## Offline: the slack cache record for one model (tests/visual/gen_hit_slack.gd writes data/infected_hit_slack.json).
+static func slack_record(model_path: String, frames: int) -> Dictionary:
+	_data.erase(model_path)
+	_slack_cache = {}   # no cache: warm() takes the quick sample, measured properly below
+	if not warm(model_path): return {}
+	var e: Dictionary = _data[model_path]
+	var m2: Node3D = (load(model_path) as PackedScene).instantiate()
+	var sk2: Skeleton3D = m2.find_children("*", "Skeleton3D", true, false)[0]
+	var tri: PackedInt32Array = e.t
+	var nt := tri.size() / 3
+	# primary bones again (by part dominance as in warm)
+	var tprim := PackedInt32Array(); tprim.resize(nt)
+	var vb: PackedInt32Array = e.vb; var vw: PackedFloat32Array = e.vw
+	var dom := PackedInt32Array(); dom.resize((e.v as PackedVector3Array).size())
+	for vi in dom.size():
+		var best := -1; var bw := 0.0
+		for k in 4:
+			if vw[vi * 4 + k] > bw: bw = vw[vi * 4 + k]; best = vb[vi * 4 + k]
+		dom[vi] = best
+	for t in nt:
+		var d0 := dom[tri[t * 3]]; var d1 := dom[tri[t * 3 + 1]]
+		tprim[t] = d0 if (d0 == d1 or d0 == dom[tri[t * 3 + 2]]) else d1
+	var bind := {}
+	for mi: MeshInstance3D in m2.find_children("*", "MeshInstance3D", true, false):
+		if mi.skin == null: continue
+		for i in mi.skin.get_bind_count():
+			var b := sk2.find_bone(mi.skin.get_bind_name(i))
+			if b >= 0 and not bind.has(b): bind[b] = mi.skin.get_bind_pose(i)
+	var sl := compute_slack(m2, sk2, e.v, vb, vw, e.vp, bind, tri, tprim, frames)
+	m2.free()
+	var mm := []
+	for t in nt: mm.append(int(ceil(sl[t] * 1000.0)))
+	_data.erase(model_path); _slack_cache = null
+	return {"verts": (e.v as PackedVector3Array).size(), "tris": nt, "frames": frames, "slack_mm": mm}
+
+static func shutdown() -> void:   # (nothing server-side any more; kept for callers)
+	_data.clear()

@@ -54,6 +54,17 @@ func run() -> void:
 	check(z.knocked, "a power swing to the body knocks it down")
 	# finished while down
 	await create_timer(0.5).timeout
+	# while the body is still going down (simulator running) the shot meets the body where it lies
+	if z._ragdoll != null and z._ragdoll.phase == "sim":
+		var wp: Array[Transform3D] = z._ragdoll.world_poses()
+		var hb := z._skin.find_bone("head")
+		var tgt: Vector3 = wp[hb] * (InfectedHitMesh._data[z.hit_model].hc as Vector3)
+		var stale := bone_w(z, "head")
+		var eye := tgt + Vector3(0.4, 2.5, 0.5)
+		var r := HitZones.ray(z, eye, (tgt - eye).normalized(), 6.0)
+		check(String(r.get("zone", "")) == "head", "a shot at the falling body's head reads head (%s; the animated pose's head is %.2f m away)" % [r.get("zone", "none"), stale.distance_to(wp[hb].origin)])
+	else:
+		check(false, "the knockdown ragdoll is simulating 0.5 s in (%s)" % (z._ragdoll.phase if z._ragdoll != null else "none"))
 	z.hit(40.0, pp, "head", {"melee": true})
 	check(z.is_dead(), "a plain chop to the head finishes it while it is down")
 	t0 = Time.get_ticks_msec()

@@ -138,7 +138,11 @@ static func _infected_ray(n: Node3D, eye: Vector3, dir: Vector3, max_t: float) -
 		if n.has_meta("_hm_ids"): hids = n.get_meta("_hm_ids")
 		else:
 			hids = InfectedHitMesh.bones_for(sk, hm); n.set_meta("_hm_ids", hids)
-		var hh := InfectedHitMesh.ray(sk, hm, hids, eye, dir, max_t)
+		# a body going down (ragdoll simulating) is hit where it lies, not where the last clip frame left it
+		var rd = n.get("_ragdoll")
+		var wp: Array[Transform3D] = []
+		if rd != null and rd.phase == "sim" and rd.sim != null and is_instance_valid(rd.sim): wp = rd.world_poses()
+		var hh := InfectedHitMesh.ray(sk, hm, hids, eye, dir, max_t, wp)
 		if hh.is_empty(): return {}
 		return {"t": float(hh.t), "mult": float(InfectedBody.ZONE_MULT.get(String(hh.zone), 1.0)), "zone": String(hh.zone), "point": hh.point, "part": String(hh.part)}
 	var ids: PackedInt32Array
