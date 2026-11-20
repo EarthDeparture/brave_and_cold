@@ -8,14 +8,14 @@ extends RefCounted
 ## for the posture layer / ragdolls. At shot time: the ray is taken into each bone's live space, culled against
 ## per-bone clusters, the surviving triangles are sorted by their earliest possible t and only those are skinned and
 ## tested (Moller-Trumbore) until none can beat the nearest hit.
-## The head + jaw triangles are scaled 6 % about the head centre: ~7 mm of forgiveness on the kill zone, nowhere else.
+## No forgiveness anywhere: the head is exactly the drawn head (the 6 % grow read as 1-2 cm outside it on the GPU test).
 ## (Replaces W21 P1 capsules / ellipsoids, the convex-hull try, and the P5a rigid per-bone trimeshes: a rigid
 ## shoulder sat 2-3 cm proud of the skinned collar on a hunched walker and ate shots at its face.)
 const ZONE := {"head": "head", "jaw": "head", "neck": "neck", "chest": "chest", "spine2": "chest", "shoulder.L": "chest",
 	"shoulder.R": "chest", "spine1": "belly", "pelvis": "pelvis", "root": "pelvis", "upperarm.L": "arm", "upperarm.R": "arm",
 	"forearm.L": "arm", "forearm.R": "arm", "hand.L": "arm", "hand.R": "arm", "thigh.L": "leg", "thigh.R": "leg",
 	"shin.L": "leg", "shin.R": "leg", "foot.L": "leg", "foot.R": "leg", "toe.L": "leg", "toe.R": "leg"}
-const HEAD_GROW := 1.06
+const HEAD_GROW := 1.0           # W21: exact (was 1.06 = ~1-2 cm of headshot outside the drawn head; GPU perimeter test)
 const CELL := 0.07                # m: cluster grid in bone space
 const SLACK_K := 1.25             # measured clip drift x this ...
 const SLACK_MARGIN := 0.025       # ... + this (posture layer, get-up blends, ragdoll poses are not clips)

@@ -3860,7 +3860,11 @@ func _shot_dir() -> Vector3:
 	var zr := Vector2.ZERO
 	if inv != null and inv.firearm_id() != '':
 		var rid := inv.firearm_id()
-		deg *= RifleDB.value(rid, 'spread', 1.0) * float(RifleDB.muzzle(rid).get('spread_mult', 1.0))
+		# a loose gun (sidearms 2.8-3x) keeps its full cone from the hip; aimed, most of it goes: an aimed pistol at
+		# 10 m holds ~3.5 cm (was 6), so a head (18-20 cm) is a sure hit for a steady hand (W21: Troy, pistol headshots)
+		var gm: float = RifleDB.value(rid, 'spread', 1.0) * float(RifleDB.muzzle(rid).get('spread_mult', 1.0))
+		var gm_aim := gm if gm <= 1.0 else 1.0 + (gm - 1.0) * 0.35
+		deg *= lerpf(gm, gm_aim, player.aim_k)
 		if RifleDB.is_v3(rid): zr = inv.zero_of(rid) * 0.001   # sight not zeroed: the bullet lands off the dot / reticle
 	var sp := deg_to_rad(deg)
 	var ang := randf() * TAU
@@ -4257,6 +4261,9 @@ func _bullet_result(r: Dictionary) -> void:
 	if r.has('node') and is_instance_valid(r['node']):
 		var n: Node3D = r['node']
 		var head := String(r['zone']) == 'head'
+		if n is Zombie and shot_dry:
+			last_shot = {'hit': true, 'zone': r['zone'], 'part': r.get('part', ''), 't': r['t'], 'point': r.get('point', Vector3.INF), 'dry': true}
+			return
 		if n is Zombie:   # W21: the infected applies its own zone rules (head kill, body pool, limb breaks)
 			var hp_pt: Vector3 = r.get('point', r.get('pos', n.global_position))
 			(n as Zombie).hit(float(r.get('damage', _shot_damage)), player.position, String(r['zone']), {'point': hp_pt, 'part': r.get('part', ''), 'dir': r.get('dir', Vector3.ZERO)})
@@ -4327,6 +4334,7 @@ func _impact_fx(kind: String, pos: Vector3) -> void:
 
 var last_shot := {}
 var last_bullet: Array = []
+var shot_dry := false      # tests: a bullet that meets an infected records last_shot but does not hurt it (pose held)
 var aim_override := false  # tests hold the rifle aimed
 
 

@@ -382,15 +382,18 @@ func _process(delta: float) -> void:
 	_bob += delta * (2.2 + spd * 1.5)
 	var bk := clampf(spd / 3.0, 0.0, 1.6)
 	var off := Vector3(sin(_bob) * 0.004 * bk, (cos(_bob*2.0)-1.0) * 0.003 * bk, 0.0)
-	off.y += sin(_clock * 1.7) * 0.0025
-	off.x += sin(_clock * 0.9) * 0.0015
+	# W21: aimed, the sights ARE the shot line (bullets leave along the camera axis) - the idle drift and the
+	# mouse-lag sway below are hip-only, else the irons point up to 3 deg off where the round goes on a flick
+	var hipk := 1.0 - 0.95 * clampf(player.aim_k, 0.0, 1.0)
+	off.y += sin(_clock * 1.7) * 0.0025 * hipk
+	off.x += sin(_clock * 0.9) * 0.0015 * hipk
 	var dyaw := wrapf(player.yaw - _prev_yaw, -PI, PI)
 	var dpitch := player.pitch - _prev_pitch
 	_prev_yaw = player.yaw
 	_prev_pitch = player.pitch
 	var want := Vector2(clampf(-dyaw * 0.9, -0.05, 0.05), clampf(-dpitch * 0.9, -0.04, 0.04))
 	_sway = _sway.lerp(want, clampf(delta * 9.0, 0.0, 1.0))
-	off += Vector3(_sway.x, _sway.y, 0.0)
+	off += Vector3(_sway.x, _sway.y, 0.0) * hipk
 	_sprint_k = move_toward(_sprint_k, 1.0 if player.sprinting else 0.0, delta * 4.0)
 	# W19l wall tuck: a wall within arm's length lowers and tucks the weapon about the shoulder (TLD / most FPS).
 	# The old pullback slid the whole viewmodel up to 0.55 m back toward the eye: the pistol (0.40 m out) swelled
@@ -412,7 +415,7 @@ func _process(delta: float) -> void:
 	var e := _sstep(_equip)
 	off.y -= (1.0 - e) * 0.5
 	off += Vector3(0.025, -0.045, 0.0) * _sprint_k
-	var base := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-12.0) * _sprint_k) * Basis(Vector3.UP, deg_to_rad(_sway.x * 60.0)), off)
+	var base := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-12.0) * _sprint_k) * Basis(Vector3.UP, deg_to_rad(_sway.x * 60.0 * hipk)), off)
 	if _push > 0.0:
 		var tk := _sstep(_push)
 		# about the trigger hand (last frame, base space): the muzzle drops, the hands do not come at the eye

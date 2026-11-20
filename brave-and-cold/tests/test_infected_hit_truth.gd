@@ -3,8 +3,8 @@ extends SceneTree
 ## (triangles by their vertices' dominant bone) - the ground truth of what a bullet meets. Random rays are shot at
 ## the body from all round (and just past its silhouette) and the shot zones (InfectedHitMesh, the code the game uses)
 ## are compared with the truth: a ray that meets the mesh must register, on the same zone; a ray that misses the
-## mesh should miss. InfectedHitMesh skins exactly, so what is left is the deliberate 6 % head grow (a ray grazing
-## the chin / crown). History: P1 capsules 80 % same-zone, head 91 %, 30 % of misses read as hits; P5a rigid per-bone
+## mesh should miss. InfectedHitMesh skins exactly, so no head grow since the GPU perimeter test,
+## so it should agree to the triangle. History: P1 capsules 80 % same-zone, head 91 %, 30 % of misses read as hits; P5a rigid per-bone
 ## trimeshes 89.7 % / 96.3 % / 4.4 %.
 var checks := 0
 var failures := 0
@@ -85,11 +85,11 @@ func run() -> void:
 	var hok := float(tot.head_ok) / maxf(tot.head_n, 1); var fh := float(tot.false_head) / maxf(tot.nothead_n, 1)
 	var mh := float(tot.miss_hit) / maxf(tot.miss_n, 1)
 	print("TRUTH total: registered %.1f%%, same zone %.1f%%, head->head %.1f%% (%d), body->head %.2f%%, misses->hit %.1f%%, %.1f us/ray" % [reg * 100, zok * 100, hok * 100, tot.head_n, fh * 100, mh * 100, float(t_us) / t_n])
-	check(reg >= 0.995, "a ray that meets the mesh registers a hit (%.1f %%)" % (reg * 100))
-	check(zok >= 0.98, "on the part it meets (%.1f %%)" % (zok * 100))
-	check(hok >= 0.98, "a ray that meets the head reads head (%.1f %%)" % (hok * 100))
-	check(fh <= 0.01, "a ray that meets the body almost never reads head (%.2f %%)" % (fh * 100))
-	check(mh <= 0.02, "rays that pass the mesh miss (%.1f %% read as hits: the 6 %% head grow)" % (mh * 100))
+	check(reg >= 0.998, "a ray that meets the mesh registers a hit (%.1f %%)" % (reg * 100))
+	check(zok >= 0.995, "on the part it meets (%.1f %%)" % (zok * 100))
+	check(hok >= 0.995, "a ray that meets the head reads head (%.1f %%)" % (hok * 100))
+	check(fh <= 0.002, "a ray that meets the body almost never reads head (%.2f %%)" % (fh * 100))
+	check(mh <= 0.005, "rays that pass the mesh miss (%.1f %% read as hits)" % (mh * 100))
 	if not old_mode: check(float(t_us) / t_n < 900.0, "exact skinned test %.0f us per ray (< 900)" % (float(t_us) / t_n))
 	print("RESULT %d/%d" % [checks - failures, checks])
 	quit(1 if failures > 0 else 0)
