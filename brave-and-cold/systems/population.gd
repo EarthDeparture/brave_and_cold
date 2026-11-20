@@ -125,6 +125,9 @@ func generate(n: int, home: Vector2, anchors: Array, road_pts_in: Array, water: 
 	if road_pts.is_empty():
 		road_pts = road_pts_in
 	water_mask = water
+	attract_pts = road_pts_in.duplicate()
+	attract_pts.append_array(anchors)
+	_attract.clear()
 	var horde_budget := int(float(n) * 0.22) if not road_pts.is_empty() else 0
 	var in_hordes := 0
 	var htries := 0
@@ -351,6 +354,11 @@ var wander_enabled := true
 var water_mask: Image = null      # kept from generate(): they do not walk onto open water
 var wandered_total := 0
 var _wander_half := 0             # alternate halves of the cells each tick (step doubled): half the spike
+## W22b: the dead gather where the living were: beyond ~30 m from a road / building the flow bends toward the
+## nearest one (up to 65 % of the step at 280 m+); near them they mill on the flow. Night: 1.6x faster.
+var attract_pts: Array = []       # Vector2: road points + building anchors (from generate)
+var _attract := {}                # Vector2i 32 m cell -> Vector3(dir x, dir z, distance)
+var night_k := 0.0                # GameWorld: 0 day .. 1 night
 
 
 func _materialize(v: Vector3, from_horde: Horde = null, kind: int = -1) -> void:
@@ -537,12 +545,28 @@ func _flow(x: float, z: float) -> Vector2:
 	var a := sin(x * 0.0041 + t) * 1.7 + cos(z * 0.0053 - t * 0.7) * 1.9 + sin((x + z) * 0.0023) * 1.3
 	return Vector2(cos(a), sin(a))
 
+## Direction (x, z) to the nearest road point / building and the distance (z), per 32 m cell, cached.
+func _attract_at(x: float, z: float) -> Vector3:
+	if attract_pts.is_empty(): return Vector3(0, 0, 0)
+	var key := Vector2i(int(floorf(x / 32.0)), int(floorf(z / 32.0)))
+	if _attract.has(key): return _attract[key]
+	var c := Vector2((float(key.x) + 0.5) * 32.0, (float(key.y) + 0.5) * 32.0)
+	var best := INF; var bp := c
+	for ap: Vector2 in attract_pts:
+		var dd := c.distance_squared_to(ap)
+		if dd < best: best = dd; bp = ap
+	var dv := bp - c
+	var dl := dv.length()
+	var r := Vector3(dv.x / maxf(dl, 0.001), dv.y / maxf(dl, 0.001), dl)
+	_attract[key] = r
+	return r
+
 func _wander_step(dt: float) -> void:
 	if not wander_enabled or player == null: return
 	var pp := player.position
 	var c0 := cell_of(pp.x - WANDER_R, pp.z - WANDER_R)
 	var c1 := cell_of(pp.x + WANDER_R, pp.z + WANDER_R)
-	var step := WANDER_SPEED * dt * 2.0
+	var step := WANDER_SPEED * dt * 2.0 * (1.6 if night_k > 0.5 else 1.0)
 	_wander_half = 1 - _wander_half
 	var moved: Array = []   # Vector3 leaving their cell
 	for cx in range(c0.x, c1.x + 1):
@@ -558,6 +582,9 @@ func _wander_step(dt: float) -> void:
 				if d2 < (SPAWN_R + 10.0) * (SPAWN_R + 10.0) or d2 > WANDER_R * WANDER_R:
 					keep.append(v); continue
 				var f := _flow(v.x, v.z)
+				var at := _attract_at(v.x, v.z)
+				var aw := clampf((at.z - 30.0) / 250.0, 0.0, 0.65)
+				if aw > 0.0: f = (f * (1.0 - aw) + Vector2(at.x, at.y) * aw).normalized()
 				var nx := v.x + f.x * step; var nz := v.z + f.y * step
 				var ok := absf(nx) < 940.0 and absf(nz) < 940.0
 				if ok and water_mask != null:

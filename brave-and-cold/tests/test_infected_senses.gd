@@ -154,5 +154,93 @@ func run() -> void:
 	check(zd.state == Zombie.State.IDLE, "one behind a cabin's walls is not pulled in")
 	za._rouse_near()
 	check(za.roused_n == 0, "and it does not keep calling (once per 8 s)")
+	# ================= W22b
+	var fz: Node3D = w.forest
+	# ---- open snow at noon: seen out to ~25 m (no trunks between), not at 29 m
+	var clear_dir := Vector3.ZERO
+	for i in 24:
+		var dv := Vector3(cos(TAU * i / 24.0), 0, sin(TAU * i / 24.0))
+		var far: Vector3 = eye + dv * 30.0
+		if fz == null or int(fz.trunks_on_segment(eye.x, eye.z, far.x, far.z)) == 0: clear_dir = dv; break
+	var p24: Vector3 = eye + clear_dir * 24.0; p24.y = w._ground_y(p24.x, p24.z)
+	var p29: Vector3 = eye + clear_dir * 29.0; p29.y = w._ground_y(p29.x, p29.z)
+	still(za, p24, eye); var k24 := za._sight_k()
+	still(za, p29, eye); var k29 := za._sight_k()
+	check(clear_dir != Vector3.ZERO and k24 > 0.0 and k29 == 0.0, "open snow at noon: seen at 24 m (%.2f), not at 29 m (%.2f)" % [k24, k29])
+	# ---- up is hard to see
+	var p5: Vector3 = eye + clear_dir * 5.0; p5.y = w._ground_y(p5.x, p5.z)
+	var p18: Vector3 = eye + clear_dir * 18.0; p18.y = w._ground_y(p18.x, p18.z)
+	still(za, p18, eye); var flat18 := za._sight_k()
+	var py0: float = w.player.position.y
+	w.player.position.y = py0 + 8.0
+	still(za, p5, w.player.position); var up5 := za._sight_k()
+	still(za, p18, w.player.position); var up18 := za._sight_k()
+	w.player.position.y = py0
+	check(up5 == 0.0 and up18 > 0.0 and up18 < flat18, "8 m up: unseen from 5 m below (%.2f), seen less from 18 m (%.2f vs %.2f on the level)" % [up5, up18, flat18])
+	# ---- wind carries sound downwind
+	var tsave = w.noise_bus.terrain
+	w.noise_bus.terrain = null
+	var pdn: Vector3 = eye + Vector3(34, 0, 0); pdn.y = w._ground_y(pdn.x, pdn.z)
+	var pup: Vector3 = eye + Vector3(-34, 0, 0); pup.y = w._ground_y(pup.x, pup.z)
+	still(za, pdn, pdn + Vector3(10, 0, 0)); still(zb, pup, pup + Vector3(-10, 0, 0))
+	w.noise_bus.wind_mask = 0.0; w.noise_bus.wind_dir = Vector2(1, 0); w.noise_bus.wind_k = 0.3
+	w.noise_bus.emit_noise(eye, 45.0, w.player)
+	var down_heard := za.state == Zombie.State.INVESTIGATE; var up_heard := zb.state == Zombie.State.INVESTIGATE
+	w.noise_bus.wind_k = 0.0
+	check(down_heard and not up_heard, "an axe blow carries 34 m downwind (%s), not upwind (%s)" % [down_heard, up_heard])
+	w.noise_bus.terrain = tsave
+	# ---- a ridge between shades a loud sound
+	var lk: Vector3 = w.fire_lookout.global_position
+	var lg: float = w._ground_y(lk.x, lk.z)
+	var pa := Vector3.INF; var pb2 := Vector3.INF
+	for i in 36:
+		var dv := Vector3(cos(TAU * i / 36.0), 0, sin(TAU * i / 36.0))
+		var a3: Vector3 = lk + dv * 55.0; a3.y = w._ground_y(a3.x, a3.z) + 1.7
+		var b3: Vector3 = lk - dv * 55.0; b3.y = w._ground_y(b3.x, b3.z)
+		if w.noise_bus.terrain_blocks(a3, b3 + Vector3(0, 1.6, 0)): pa = a3; pb2 = b3; break
+	check(pa != Vector3.INF, "found a line across the lookout hill that the hill blocks (top %.0f m)" % lg)
+	if pa != Vector3.INF:
+		still(za, pb2, pb2 + (pb2 - pa))
+		w.noise_bus.wind_k = 0.0; w.noise_bus.wind_mask = 0.0
+		w.noise_bus.emit_noise(pa, 150.0, null)   # 110 m < 150, shaded 82 m: not heard
+		var over_hill := za.state != Zombie.State.IDLE
+		var t2 = w.noise_bus.terrain; w.noise_bus.terrain = null
+		still(za, pb2, pb2 + (pb2 - pa))
+		w.noise_bus.emit_noise(pa, 150.0, null)
+		var flat := za.state != Zombie.State.IDLE
+		w.noise_bus.terrain = t2
+		check(flat and not over_hill, "a gunshot 110 m off over the hill is shaded (%s), the same with no hill is heard (%s)" % [over_hill, flat])
+	# ---- the stir passes through a crowd in a wave
+	var far_eye: Vector3 = eye + clear_dir * -45.0
+	var o: Vector3 = eye + clear_dir * 60.0
+	var side := Vector3(-clear_dir.z, 0, clear_dir.x)
+	var q0 := o; var q1: Vector3 = o + side * 12.0; var q2: Vector3 = o + side * 20.0 + clear_dir * 4.0
+	for q in [q0, q1, q2]: q.y = w._ground_y(q.x, q.z)
+	q0.y = w._ground_y(q0.x, q0.z); q1.y = w._ground_y(q1.x, q1.z); q2.y = w._ground_y(q2.x, q2.z)
+	still(za, q0, o + clear_dir * 20.0); still(zb, q1, o + clear_dir * 20.0); still(zc, q2, o + clear_dir * 20.0)
+	za._target = o + clear_dir * 30.0; za._rouse_t = -99.0; zb._rouse_t = -99.0
+	za._rouse_near()
+	var c_now := zc.state
+	print("SENSES relay: za roused %d, zb state %s relay_t %.2f hops %d, zb-zc %.1f m" % [za.roused_n, Zombie.State.keys()[zb.state], zb._relay_t, zb._relay_hops, zb.global_position.distance_to(zc.global_position)])
+	zb.set_process(true)
+	await create_timer(2.4).timeout
+	zb.set_process(false)
+	print("SENSES relay after: zb state %s relay_t %.2f roused %d, zb-zc %.1f m" % [Zombie.State.keys()[zb.state], zb._relay_t, zb.roused_n, zb.global_position.distance_to(zc.global_position)])
+	check(zb.state == Zombie.State.INVESTIGATE and c_now == Zombie.State.IDLE and zc.state == Zombie.State.INVESTIGATE and zc._relay_hops == 2, "the stir passes on: 12 m pulled at once, 20 m (9 m from it) a beat later (%s, then %s, hops %d)" % [Zombie.State.keys()[c_now], Zombie.State.keys()[zc.state], zc._relay_hops])
+	# ---- the unseen drift gathers on roads / at buildings
+	var pp2: Vector3 = w.player.position
+	var md := func() -> float:
+		var tot2 := 0.0; var n2 := 0
+		for k in w.pop.cells:
+			for v: Vector3 in (w.pop.cells[k] as PackedVector3Array):
+				var dv2 := Vector2(v.x - pp2.x, v.z - pp2.z).length()
+				if dv2 < 120.0 or dv2 > 650.0: continue
+				tot2 += (w.pop._attract_at(v.x, v.z) as Vector3).z; n2 += 1
+		return tot2 / maxf(n2, 1)
+	w.pop.enabled = false
+	var m0: float = md.call()
+	for it in 400: w.pop._wander_step(3.0)
+	var m1: float = md.call()
+	check(m1 < m0 * 0.8, "over ~20 min the unseen gather toward roads / buildings (mean %.0f m -> %.0f m)" % [m0, m1])
 	print("RESULT %d/%d" % [checks - failures, checks])
 	quit(1 if failures > 0 else 0)

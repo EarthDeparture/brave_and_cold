@@ -39,7 +39,8 @@ var _once_t := 0.0
 const IDLE_SPEED := 0.8
 const INVESTIGATE_SPEED := 1.5
 const CHASE_SPEED := 2.4
-const SIGHT_RANGE := 18.0
+const SIGHT_RANGE := 28.0       # W22b: open snow at noon (was 18: you could walk past at 20 m). The far band is slow:
+                                # weight (1 - (d/r)^2)^1.5 - a walker is picked up within ~3 s out to ~22 m
 const GRAB_RANGE := 1.15
 const DAMAGE := 7.0
 const COOLDOWN := 1.6
@@ -196,6 +197,11 @@ var _heard_at := Vector3.INF     # W22: the last sound it placed, and when: a se
 var _heard_t := -99.0
 var _rouse_t := -99.0            # W22: last time this one pulled the others in (once per 8 s)
 var roused_n := 0                # tests: how many it pulled in last time
+var just_roused := false         # GameAudio: a low questioning groan as it is pulled along (then clears it)
+var _relay_t := -1.0             # W22b: a pulled-in one passes it on after a beat (a wave through a crowd)
+var _relay_hops := 0
+const RELAY_R := 10.0
+const RELAY_HOPS := 2
 var _acc := 0.0
 var _lod := 0
 var _hx := 1e9
@@ -409,7 +415,7 @@ func on_light(pos: Vector3, _radius: float, _source: Object) -> void:
 ## W22 (PZ's herd): one that spots you and turns to give chase pulls the idle ones round it along - those within
 ## 15 m that can see it (not through a wall) come to look where it is going. They still have to see you themselves
 ## to chase: a herd drifts toward trouble, it does not teleport onto you.
-func _rouse_near() -> void:
+func _rouse_near(r := ROUSE_R, hops := 0) -> void:
 	roused_n = 0
 	var now_s := Time.get_ticks_msec() / 1000.0
 	if _bus == null or now_s - _rouse_t < 8.0: return
@@ -420,9 +426,9 @@ func _rouse_near() -> void:
 		if z == null or z == self or not is_instance_valid(z): continue
 		if z.state == State.DEAD or z.state == State.SLEEP or z.state == State.CHASE: continue
 		var dd := z.global_position.distance_to(global_position)
-		if dd > ROUSE_R: continue
+		if dd > r: continue
 		if z._building_at(z.global_position) != me_in: continue   # a wall between: it did not see
-		if z.roused(_target, global_position): roused_n += 1
+		if z.roused(_target, global_position, hops + 1): roused_n += 1
 
 func _building_at(p: Vector3):
 	if _bus != null:
@@ -431,8 +437,9 @@ func _building_at(p: Vector3):
 	return null
 
 ## Pulled along by another's chase: go and look where it was heading (the guess spreads with distance).
-func roused(where: Vector3, from: Vector3) -> bool:
+func roused(where: Vector3, from: Vector3, hops := 1) -> bool:
 	if state == State.CHASE or state == State.DEAD or state == State.SLEEP: return false
+	if state == State.INVESTIGATE and _relay_t > 0.0: return false   # already on its way, passing it on
 	if feeding and global_position.distance_to(from) > 6.0: return false   # busy at a kill
 	var err := global_position.distance_to(where) * 0.12
 	var a := _sense_rng.randf() * TAU
@@ -440,6 +447,10 @@ func roused(where: Vector3, from: Vector3) -> bool:
 	suspicious = false
 	awareness = maxf(awareness, SUSPICIOUS * 0.8)
 	_set_state(State.INVESTIGATE)
+	just_roused = true
+	# W22b: it passes the stir on (smaller ring) after 1-1.8 s - up to RELAY_HOPS deep, so a crowd turns in a wave
+	_relay_hops = hops
+	_relay_t = (1.0 + 0.8 * _sense_rng.randf()) if hops <= RELAY_HOPS else -1.0
 	return true
 
 func _release() -> void:
@@ -566,8 +577,17 @@ func _can_see_player() -> bool:
 ## falloff (1 - (d / range)^2). Range scales with stance and light; walls and trunks still block.
 func _sight_k() -> float:
 	var to := player.position - global_position
+	var dy: float = to.y - 1.6          # player eye vs its eyes
 	to.y = 0.0
 	var d := to.length()
+	# W22b: up is hard to see - it looks ahead and down. A player above it (roof, deck, the lookout) is seen less as
+	# the angle climbs (from 15 deg) and not at all past 40 deg (right underneath a deck it never looks up)
+	var el_k := 1.0
+	if dy > 2.0 and d > 3.0:
+		var el := rad_to_deg(atan2(dy, d))
+		if el > 40.0: return 0.0
+		el_k = 1.0 - 0.7 * clampf((el - 15.0) / 25.0, 0.0, 1.0)
+		d = sqrt(d * d + dy * dy)
 	var rng_m := SIGHT_RANGE * (0.55 if player.crouching else 1.0) * light_factor() * (0.5 if crawling else 1.0) * sight_vis
 	if d > rng_m:
 		return 0.0
@@ -600,7 +620,7 @@ func _sight_k() -> float:
 			rng_m *= maxf(0.0, 1.0 - 0.25 * float(n))
 			if d > rng_m:
 				return 0.0
-	return cone * (1.0 - pow(d / maxf(rng_m, 0.01), 2.0))
+	return cone * el_k * pow(1.0 - pow(d / maxf(rng_m, 0.01), 2.0), 1.5)
 
 
 func _sees_cached(delta: float) -> float:
@@ -689,7 +709,7 @@ func hit(dmg: float, from: Vector3, zone: String = "", info: Dictionary = {}) ->
 func _init_life(seed_value: int) -> void:
 	_roll_gait(seed_value)
 	_body_rng.seed = hash(seed_value * 7919 + 21)
-	_sense_rng.seed = hash(seed_value * 3571 + 9); _heard_at = Vector3.INF; _heard_t = -99.0; _rouse_t = -99.0
+	_sense_rng.seed = hash(seed_value * 3571 + 9); _heard_at = Vector3.INF; _heard_t = -99.0; _rouse_t = -99.0; _relay_t = -1.0; just_roused = false
 	hp_max = _body_rng.randf_range(HP_MIN, HP_MAX)
 	hp = hp_max
 	leg_hp = [LEG_HP, LEG_HP]; arm_hp = [ARM_HP, ARM_HP]; legs_broken = 0; arms_broken = 0; last_hit = {}
@@ -899,6 +919,9 @@ func _tick(delta: float) -> void:
 		_knock_tick(delta)
 		return
 	_gait_tick(delta)
+	if _relay_t > 0.0:
+		_relay_t -= delta
+		if _relay_t <= 0.0 and state == State.INVESTIGATE: _rouse_near(RELAY_R, _relay_hops)
 	var pp := player.position
 	var gx := pp.x - position.x
 	var gz := pp.z - position.z

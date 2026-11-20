@@ -514,6 +514,9 @@ func _creatures(delta: float) -> void:
 		var st: int = z.state
 		if _zstate.get(id, -1) != st and st == Zombie.State.CHASE and d < 70.0:
 			v.say("groan", 6.0, _rng.randf_range(1.05, 1.25), 6.0, 140.0, "alert")
+		if bool(z.just_roused):   # W22b: pulled along by another's chase - a low questioning groan as it turns
+			z.just_roused = false
+			if d < 60.0: v.say("groan", -2.0, _rng.randf_range(0.66, 0.78), 4.0, 70.0, "alert")
 		var sus: bool = z.suspicious
 		if sus and not bool(_zsus.get(id, false)) and d < 50.0:   # A5: a low questioning groan as it turns
 			v.say("groan", 0.0, _rng.randf_range(0.62, 0.72), 4.0, 60.0, "alert")

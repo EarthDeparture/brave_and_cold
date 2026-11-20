@@ -1036,6 +1036,10 @@ func _process(delta: float) -> void:
 	if weather != null:
 		Zombie.sight_vis = clampf(float(weather.visibility) / 25.0, 0.45, 1.0)
 		noise_bus.wind_mask = clampf((float(weather.wind) - 4.0) / 27.0, 0.0, 0.55)
+		noise_bus.wind_dir = weather.wind_dir
+		noise_bus.wind_k = clampf(float(weather.wind) / 20.0, 0.0, 1.0) * 0.3
+	if noise_bus.terrain == null: noise_bus.terrain = terrain
+	pop.night_k = night
 	if prof_on: _pm('weather_sky')
 	pop.tick(delta)
 	_tick_draw(delta)

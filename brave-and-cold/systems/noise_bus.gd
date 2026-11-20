@@ -18,6 +18,12 @@ var last_radius: float = 0.0
 ## W22 senses: wind over the snow buries sound. 0 still air .. 0.55 a blizzard: a noise carries (1 - mask) as far
 ## (a gunshot keeps most of its reach: (1 - 0.35 mask)). GameWorld sets it from the weather every frame.
 var wind_mask := 0.0
+## W22b: sound rides the wind (downwind carries up to 1 + wind_k farther, upwind 1 - wind_k) and a ridge between
+## shades a loud sound (x0.55). GameWorld sets wind_dir (the way it blows TOWARD) / wind_k / terrain.
+var wind_dir := Vector2(1, 0)
+var wind_k := 0.0
+var terrain: Terrain3D
+var shaded_total := 0   # tests
 var last_time_left: float = 0.0
 
 
@@ -25,7 +31,8 @@ func emit_noise(pos: Vector3, radius: float, source: Object = null) -> void:
 	radius *= 1.0 - wind_mask * (0.35 if radius >= 100.0 else 1.0)
 	last_radius = radius
 	last_time_left = 1.0
-	var r2 := radius * radius
+	var rmax := radius * (1.0 + wind_k)
+	var r2 := rmax * rmax
 	var bld = null
 	var leak2 := 1.0
 	for b in buildings:
@@ -42,10 +49,33 @@ func emit_noise(pos: Vector3, radius: float, source: Object = null) -> void:
 		var d2 := dx * dx + dz * dz + dy * dy
 		if d2 > r2:
 			continue
-		if bld != null and leak2 < 1.0 and d2 > r2 * leak2 and not bld.contains_xz(zp.x, zp.z):
+		# this listener's own reach: the wind, then a ridge in between
+		var eff := radius
+		var dh := sqrt(dx * dx + dz * dz)
+		if wind_k > 0.0 and dh > 0.5:
+			eff *= 1.0 + wind_k * (wind_dir.x * dx + wind_dir.y * dz) / dh
+		if d2 > eff * eff:
+			continue
+		if radius >= 30.0 and dh > 25.0 and terrain_blocks(pos, zp + Vector3(0, 1.6, 0)):
+			eff *= 0.55
+			if d2 > eff * eff:
+				shaded_total += 1
+				continue
+		if bld != null and leak2 < 1.0 and d2 > eff * eff * leak2 and not bld.contains_xz(zp.x, zp.z):
 			continue  # muffled by walls: outsiders only hear the leaked radius
-		z.on_noise(pos, radius, source)
+		z.on_noise(pos, eff, source)
 	noise.emit(pos, radius * (1.0 if bld == null else sqrt(leak2)), source)   # wolves/deer also hear walls muffled
+
+
+## Ground rises more than 1 m above the straight line between them somewhere (7 samples): a ridge / hill between.
+func terrain_blocks(a: Vector3, b: Vector3) -> bool:
+	if terrain == null or terrain.data == null: return false
+	for i in range(1, 8):
+		var t := float(i) / 8.0
+		var p := a.lerp(b, t)
+		var h: float = terrain.data.get_height(Vector3(p.x, 0.0, p.z))
+		if not is_nan(h) and h > p.y + 1.0: return true
+	return false
 
 
 func register(z: Object) -> void:
