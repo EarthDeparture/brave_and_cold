@@ -15,10 +15,14 @@ var buildings: Array = []        # cabins/huts: walls muffle sound made inside t
 var _idx: Dictionary = {}        # instance id -> index in listeners (O(1) register/unregister: no spawn hitch)
 var listeners: Array = []        # zombies register here: one cheap loop instead of N signal callbacks
 var last_radius: float = 0.0
+## W22 senses: wind over the snow buries sound. 0 still air .. 0.55 a blizzard: a noise carries (1 - mask) as far
+## (a gunshot keeps most of its reach: (1 - 0.35 mask)). GameWorld sets it from the weather every frame.
+var wind_mask := 0.0
 var last_time_left: float = 0.0
 
 
 func emit_noise(pos: Vector3, radius: float, source: Object = null) -> void:
+	radius *= 1.0 - wind_mask * (0.35 if radius >= 100.0 else 1.0)
 	last_radius = radius
 	last_time_left = 1.0
 	var r2 := radius * radius

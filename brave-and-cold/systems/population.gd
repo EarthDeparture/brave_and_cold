@@ -124,6 +124,7 @@ func generate(n: int, home: Vector2, anchors: Array, road_pts_in: Array, water: 
 	rng.seed = rng_seed
 	if road_pts.is_empty():
 		road_pts = road_pts_in
+	water_mask = water
 	var horde_budget := int(float(n) * 0.22) if not road_pts.is_empty() else 0
 	var in_hordes := 0
 	var htries := 0
@@ -167,6 +168,8 @@ func generate(n: int, home: Vector2, anchors: Array, road_pts_in: Array, water: 
 			if Vector2(x - home.x, z - home.y).length() < safe_r:
 				continue
 			if water != null and water.get_pixel(int(x + HALF), int(z + HALF)).r > 0.5:
+				continue
+			if blocked_at.is_valid() and bool(blocked_at.call(x, z)):
 				continue
 			var h: float = RoadNet.lift(terrain.data.get_height(Vector3(x, 0.0, z)),x,z)
 			if is_nan(h):
@@ -229,6 +232,7 @@ func tick(delta: float) -> void:
 		_spawn_step()
 	if _t_drag >= 3.0:
 		_drag_step(_t_drag)
+		_wander_step(_t_drag)
 		_t_drag = 0.0
 	if _t_slow >= 0.5:
 		var dts := _t_slow
@@ -334,9 +338,23 @@ func _spawn_step() -> void:
 
 ## (x, z) -> "" | "soldier" | "medic": who these people were where they turned (the outpost dresses its own)
 var outfit_at: Callable
+## (x, z) -> bool: inside a building's footprint. W22: the scatter / noise drift put the infected (and their far
+## proxies) inside walls - generation skips those spots, a drifted one is walked out to the nearest open ground.
+var blocked_at: Callable
+var unblocked_total := 0   # tests
+## W22: the unseen dead drift. Virtual infected between the actor ring and WANDER_R walk a slow coherent flow
+## (a few streams that turn over hours, not jitter), so a valley you cleared is not empty forever and one you left
+## full has moved on. Hordes keep their own logic.
+const WANDER_R := 700.0
+const WANDER_SPEED := 0.12        # m/s: a shuffle - ~430 m an hour
+var wander_enabled := true
+var water_mask: Image = null      # kept from generate(): they do not walk onto open water
+var wandered_total := 0
+var _wander_half := 0             # alternate halves of the cells each tick (step doubled): half the spike
 
 
 func _materialize(v: Vector3, from_horde: Horde = null, kind: int = -1) -> void:
+	if kind != Zombie.Kind.SLEEPER: v = _unblock(v)
 	if kind < 0:
 		kind = Zombie.Kind.HEAVY if int(absf(v.x * 7.0 + v.z * 13.0)) % 9 == 0 else Zombie.Kind.SHAMBLER   # ~11 % heavies (position-hashed)
 	var z := acquire(v, -1, kind)
@@ -351,6 +369,19 @@ func _materialize(v: Vector3, from_horde: Horde = null, kind: int = -1) -> void:
 		if clock < float(ev[3]) and Vector2(v.x - float(ev[0]), v.z - float(ev[1])).length() < float(ev[2]):
 			z.on_noise(Vector3(float(ev[0]), v.y, float(ev[1])), float(ev[2]), null)
 			break
+
+## Outside every building: the spot itself, else the nearest free one on rings 1.5..12 m round it (ground height).
+func _unblock(v: Vector3) -> Vector3:
+	if not blocked_at.is_valid() or not bool(blocked_at.call(v.x, v.z)): return v
+	for r in [1.5, 3.0, 5.0, 8.0, 12.0]:
+		for k in 12:
+			var a: float = TAU * float(k) / 12.0
+			var x: float = v.x + cos(a) * float(r); var z: float = v.z + sin(a) * float(r)
+			if not bool(blocked_at.call(x, z)):
+				var h := _ground(x, z)
+				unblocked_total += 1
+				return Vector3(x, h if not is_nan(h) else v.y, z)
+	return v
 
 ## Scope LOD: virtual zombies inside the view cone (beyond the actor ring, within
 ## max_d) become real, hittable actors, nearest the reticle first, up to cap per
@@ -499,6 +530,50 @@ func _drag_step(dt: float) -> void:
 		var h: float = _ground(np.x, np.z)
 		np.y = h if not is_nan(h) else (m[1] as Vector3).y
 		add_virtual(np)
+
+
+func _flow(x: float, z: float) -> Vector2:
+	var t := clock / 3600.0   # the field turns slowly over the hours
+	var a := sin(x * 0.0041 + t) * 1.7 + cos(z * 0.0053 - t * 0.7) * 1.9 + sin((x + z) * 0.0023) * 1.3
+	return Vector2(cos(a), sin(a))
+
+func _wander_step(dt: float) -> void:
+	if not wander_enabled or player == null: return
+	var pp := player.position
+	var c0 := cell_of(pp.x - WANDER_R, pp.z - WANDER_R)
+	var c1 := cell_of(pp.x + WANDER_R, pp.z + WANDER_R)
+	var step := WANDER_SPEED * dt * 2.0
+	_wander_half = 1 - _wander_half
+	var moved: Array = []   # Vector3 leaving their cell
+	for cx in range(c0.x, c1.x + 1):
+		for cz in range(c0.y, c1.y + 1):
+			if (cx + cz) % 2 != _wander_half: continue
+			var k := cx * 64 + cz
+			if not cells.has(k): continue
+			var arr: PackedVector3Array = cells[k]
+			var keep := PackedVector3Array()
+			for v in arr:
+				var dx := v.x - pp.x; var dz := v.z - pp.z
+				var d2 := dx * dx + dz * dz
+				if d2 < (SPAWN_R + 10.0) * (SPAWN_R + 10.0) or d2 > WANDER_R * WANDER_R:
+					keep.append(v); continue
+				var f := _flow(v.x, v.z)
+				var nx := v.x + f.x * step; var nz := v.z + f.y * step
+				var ok := absf(nx) < 940.0 and absf(nz) < 940.0
+				if ok and water_mask != null:
+					var wx := clampi(int(nx + HALF), 0, water_mask.get_width() - 1); var wz := clampi(int(nz + HALF), 0, water_mask.get_height() - 1)
+					ok = water_mask.get_pixel(wx, wz).r <= 0.5
+				if ok and blocked_at.is_valid(): ok = not bool(blocked_at.call(nx, nz))
+				if not ok:
+					keep.append(v); continue
+				var h := _ground(nx, nz)
+				var nv := Vector3(nx, h if not is_nan(h) else v.y, nz)
+				wandered_total += 1
+				if key_of(cell_of(nx, nz)) == k: keep.append(nv)
+				else: moved.append(nv)
+			if keep.is_empty(): cells.erase(k)
+			else: cells[k] = keep
+	for nv: Vector3 in moved: add_virtual(nv)
 
 
 # ------------------------------------------------------------------ proxies (one draw call)

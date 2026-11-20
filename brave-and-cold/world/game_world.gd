@@ -571,6 +571,7 @@ func _ready() -> void:
 	pop.world_list = zombies
 	pop.bus = noise_bus
 	pop.make_zombie = Callable(self, "_new_zombie")
+	pop.blocked_at = Callable(self, "_blocked_at")
 	if outpost != null: pop.outfit_at = outpost.outfit_at   # W18 O5: the garrison wears uniforms
 	if opening_state.enabled:pop.reserve_target=Population.T0_CAP
 	noise_bus.noise.connect(pop.on_noise)
@@ -1030,6 +1031,11 @@ func _process(delta: float) -> void:
 	var night := sky_rig.gameplay_night_factor
 	Zombie.night_factor = night
 	Zombie.ambient_c = clock.ambient_c()
+	# W22 senses: snow / fog shortens their eyes (a whiteout ~13 m), wind buries quiet sound (blizzard: steps carry
+	# under half as far)
+	if weather != null:
+		Zombie.sight_vis = clampf(float(weather.visibility) / 25.0, 0.45, 1.0)
+		noise_bus.wind_mask = clampf((float(weather.wind) - 4.0) / 27.0, 0.0, 0.55)
 	if prof_on: _pm('weather_sky')
 	pop.tick(delta)
 	_tick_draw(delta)
@@ -3310,6 +3316,28 @@ var _vmtest := ''
 var _opts_vmact := ''
 const AXE_DAMAGE := 40.0
 const FIST_DAMAGE := 10.0
+
+
+## W22: inside any building's footprint? A 32 m grid of which buildings can be near (each within 50 m of its origin)
+## keeps the open map at one dictionary lookup (the population drift asks this thousands of times).
+var _bgrid := {}
+var _bgrid_n := -1
+func _blocked_at(x: float, z: float) -> bool:
+	if _bgrid_n != noise_bus.buildings.size():
+		_bgrid.clear(); _bgrid_n = noise_bus.buildings.size()
+		for b in noise_bus.buildings:
+			if not is_instance_valid(b): continue
+			var bp: Vector3 = (b as Node3D).global_position
+			for gx in range(int(floorf((bp.x - 50.0) / 32.0)), int(floorf((bp.x + 50.0) / 32.0)) + 1):
+				for gz in range(int(floorf((bp.z - 50.0) / 32.0)), int(floorf((bp.z + 50.0) / 32.0)) + 1):
+					var key := Vector2i(gx, gz)
+					if not _bgrid.has(key): _bgrid[key] = []
+					(_bgrid[key] as Array).append(b)
+	var cell: Variant = _bgrid.get(Vector2i(int(floorf(x / 32.0)), int(floorf(z / 32.0))))
+	if cell == null: return false
+	for b in (cell as Array):
+		if is_instance_valid(b) and b.contains_xz(x, z): return true
+	return false
 
 
 func _populate(n: int, center: Vector2) -> void:

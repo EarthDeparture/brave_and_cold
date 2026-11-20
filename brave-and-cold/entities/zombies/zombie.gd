@@ -64,6 +64,7 @@ var _feed_walk := 0.0
 var _sated := 0.0
 
 static var night_factor := 0.0
+static var sight_vis := 1.0          # W22: weather on their eyes (1 clear .. 0.45 whiteout); GameWorld sets it
 static var player_lit := false     # player's flashlight / weapon light on: seen from far, even at night
 ## A5 stealth: noticing is gradual. GameWorld sets these once a frame.
 static var player_vis := 1.0       # how noticeable the player's movement is: still 0.35 .. crouch-walk 0.6 .. walk 1 .. sprint 2
@@ -74,6 +75,7 @@ const NOTICE_RATE := 1.6           # awareness / s at full sight weight and play
 const SUSPICIOUS := 0.35           # stop, turn, groan, go and look
 const AWARE_DECAY := 0.15          # / s while unseen
 const POINT_BLANK := 2.5           # closer than this: noticed at once
+const ROUSE_R := 15.0              # W22: a chase pulls in the idle ones this close
 static var ambient_c := 0.0       # cold stiffens them: slower below -24 C, idle ones freeze solid below -32 C
 static var _mats: Array[StandardMaterial3D] = []     # shared tints (batching) instead of one material per zombie
 static var _scw_frame := -1
@@ -189,6 +191,11 @@ var _rng := RandomNumberGenerator.new()
 var _dead_t := 0.0
 var _id := 0
 var _bus: NoiseBus
+var _sense_rng := RandomNumberGenerator.new()   # W22: own stream for hearing error / attention
+var _heard_at := Vector3.INF     # W22: the last sound it placed, and when: a second one near it narrows the guess
+var _heard_t := -99.0
+var _rouse_t := -99.0            # W22: last time this one pulled the others in (once per 8 s)
+var roused_n := 0                # tests: how many it pulled in last time
 var _acc := 0.0
 var _lod := 0
 var _hx := 1e9
@@ -364,8 +371,23 @@ func on_noise(pos: Vector3, _radius_in: float, _source: Object) -> void:
 			_target = pos
 			_wake()
 		return
-	_target = pos
+	# W22 hearing: sound tells WHERE only roughly - the error grows with distance (~15 %), a second sound from the
+	# same place within 8 s halves it; far at the edge of its reach a quiet sound is only sometimes noticed
+	var dist := global_position.distance_to(pos)
+	if _radius < 100.0 and dist > _radius * 0.6 and state != State.CHASE:
+		var p_notice := lerpf(1.0, 0.45, clampf((dist / _radius - 0.6) / 0.4, 0.0, 1.0))
+		if _sense_rng.randf() > p_notice: return
+	var now_s := Time.get_ticks_msec() / 1000.0
+	var err := dist * 0.15
+	if now_s - _heard_t < 8.0 and _heard_at.distance_to(pos) < maxf(6.0, dist * 0.3): err *= 0.4
+	_heard_at = pos; _heard_t = now_s
+	var guess := pos
+	if err > 0.5:
+		var a := _sense_rng.randf() * TAU
+		guess += Vector3(cos(a), 0.0, sin(a)) * err * sqrt(_sense_rng.randf())
+	_target = guess
 	if _radius >= 100.0 and _source == player and global_position.distance_to(pos) < 40.0:
+		_target = pos
 		awareness = 1.0   # a gunshot this close: it knows exactly where you are
 		suspicious = false
 		_last_seen_t = 0.0
@@ -383,6 +405,42 @@ func on_light(pos: Vector3, _radius: float, _source: Object) -> void:
 		_target = pos
 		_set_state(State.INVESTIGATE)
 
+
+## W22 (PZ's herd): one that spots you and turns to give chase pulls the idle ones round it along - those within
+## 15 m that can see it (not through a wall) come to look where it is going. They still have to see you themselves
+## to chase: a herd drifts toward trouble, it does not teleport onto you.
+func _rouse_near() -> void:
+	roused_n = 0
+	var now_s := Time.get_ticks_msec() / 1000.0
+	if _bus == null or now_s - _rouse_t < 8.0: return
+	_rouse_t = now_s
+	var me_in = _building_at(global_position)
+	for o in _bus.listeners:
+		var z := o as Zombie
+		if z == null or z == self or not is_instance_valid(z): continue
+		if z.state == State.DEAD or z.state == State.SLEEP or z.state == State.CHASE: continue
+		var dd := z.global_position.distance_to(global_position)
+		if dd > ROUSE_R: continue
+		if z._building_at(z.global_position) != me_in: continue   # a wall between: it did not see
+		if z.roused(_target, global_position): roused_n += 1
+
+func _building_at(p: Vector3):
+	if _bus != null:
+		for b in _bus.buildings:
+			if b.contains_xz(p.x, p.z): return b
+	return null
+
+## Pulled along by another's chase: go and look where it was heading (the guess spreads with distance).
+func roused(where: Vector3, from: Vector3) -> bool:
+	if state == State.CHASE or state == State.DEAD or state == State.SLEEP: return false
+	if feeding and global_position.distance_to(from) > 6.0: return false   # busy at a kill
+	var err := global_position.distance_to(where) * 0.12
+	var a := _sense_rng.randf() * TAU
+	_target = where + Vector3(cos(a), 0.0, sin(a)) * err * sqrt(_sense_rng.randf())
+	suspicious = false
+	awareness = maxf(awareness, SUSPICIOUS * 0.8)
+	_set_state(State.INVESTIGATE)
+	return true
 
 func _release() -> void:
 	if _bo != null:
@@ -510,7 +568,7 @@ func _sight_k() -> float:
 	var to := player.position - global_position
 	to.y = 0.0
 	var d := to.length()
-	var rng_m := SIGHT_RANGE * (0.55 if player.crouching else 1.0) * light_factor() * (0.5 if crawling else 1.0)
+	var rng_m := SIGHT_RANGE * (0.55 if player.crouching else 1.0) * light_factor() * (0.5 if crawling else 1.0) * sight_vis
 	if d > rng_m:
 		return 0.0
 	var fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
@@ -631,6 +689,7 @@ func hit(dmg: float, from: Vector3, zone: String = "", info: Dictionary = {}) ->
 func _init_life(seed_value: int) -> void:
 	_roll_gait(seed_value)
 	_body_rng.seed = hash(seed_value * 7919 + 21)
+	_sense_rng.seed = hash(seed_value * 3571 + 9); _heard_at = Vector3.INF; _heard_t = -99.0; _rouse_t = -99.0
 	hp_max = _body_rng.randf_range(HP_MIN, HP_MAX)
 	hp = hp_max
 	leg_hp = [LEG_HP, LEG_HP]; arm_hp = [ARM_HP, ARM_HP]; legs_broken = 0; arms_broken = 0; last_hit = {}
@@ -885,6 +944,7 @@ func _tick(delta: float) -> void:
 		suspicious = false
 		if state != State.CHASE:
 			_set_state(State.CHASE)
+			_rouse_near()
 	else:
 		_last_seen_t += delta
 		if sk > 0.0 and awareness >= SUSPICIOUS and state != State.CHASE:
