@@ -2,7 +2,9 @@ class_name InfectedRagdoll
 extends RefCounted
 ## W21 P2: a near infected dies as a Jolt ragdoll on its own local world patch, then freezes into a static pose.
 ## Phases (one per frame so no single frame pays for all of it):
-##   kill frame  : world grids sampled (floor + walls, ~3.8 ms)          -> "build"
+##   kill frame  : -> "grids" (nothing paid yet)
+##   grids       : world grids sampled (floor + walls, ~3.8 ms)          -> "build"
+##   (grids / build / start each run for ONE body per frame: a burst of deaths queues up a frame or two)
 ##   +1          : patch + PhysicalBones built (~1.6 ms + 0.5 ms)          -> "start"
 ##   +2          : lift / wall-exempt, simulation on, momentum + impulse   -> "sim"
 ##   sim         : damping ramp, settle check (all < 0.05 m/s for 0.5 s), 4 s cap, patch-escape guard
@@ -19,6 +21,9 @@ const STAIRS_RANGE := 0.6     # floor spread on the open patch cells above this:
 static var active: Array = []   # simulating controllers, oldest first
 static var started_total := 0   # tests / perf views
 static var fallback_total := 0
+static var _grids_frame := -1
+static var _build_frame := -1   # W21 P6: one ragdoll build and one start per frame (4 deaths in a frame was an 11 ms spike)
+static var _start_frame := -1
 static var rescued_total := 0   # bodies found under the floor and put back (should stay 0; tests watch it)
 
 var z: Node3D
@@ -37,6 +42,9 @@ var _frames := 0
 var knock := false
 const KNOCK_MIN_S := 0.8
 const KNOCK_MAX_S := 2.2
+var _land: Array = []        # W21 P5d: [pelvis, chest] physical bones, watched for the moment the body lands
+var _land_vy := PackedFloat32Array([0.0, 0.0])
+var _land_y := PackedFloat32Array([NAN, NAN])
 var _chest_fwd := Vector3.ZERO   # the chest bone's local axis that points out of the chest (face-up test)
 
 ## Whether this death may ragdoll at all (cheap checks). The patch check (stairs) comes a frame later.
@@ -54,13 +62,22 @@ static func begin(zz: Node3D, knocked := false) -> InfectedRagdoll:
 	r._chest_fwd = (sk.get_bone_global_pose(r.ids[3]).basis.inverse() * fwd_sk).normalized()
 	r.head = String((zz.get("last_hit") as Dictionary).get("zone", "")) == "head"
 	r.centre = (sk.global_transform * sk.get_bone_global_pose(r.ids[0])).origin   # pelvis
-	r.grids = InfectedBody.world_grids(zz, r.centre)
+	r.phase = "grids"   # sampled in step(), one body per frame (W21 P6: 4 kills in one frame sampled 4 x 3.8 ms at once)
 	return r
 
 ## One step per frame from the infected's DEAD tick. Returns false when it fell back (caller plays the clip).
 func step(delta: float) -> bool:
 	match phase:
+		"grids":
+			var fr0 := Engine.get_process_frames()
+			if fr0 == _grids_frame: return true
+			_grids_frame = fr0
+			grids = InfectedBody.world_grids(z, centre)
+			phase = "build"
 		"build":
+			var fr := Engine.get_process_frames()
+			if fr == _build_frame: return true   # another body built this frame: next frame (the death clip leads)
+			_build_frame = fr
 			if float(patch_range()) > STAIRS_RANGE:
 				fallback_total += 1; phase = "done"; return false
 			patch = InfectedBody.build_patch_grid(centre, grids[0], grids[1], grids[2])
@@ -69,15 +86,22 @@ func step(delta: float) -> bool:
 			sim.influence = 1.0 if head else 0.0
 			phase = "start"
 		"start":
+			var fr2 := Engine.get_process_frames()
+			if fr2 == _start_frame: return true
+			_start_frame = fr2
 			while active.size() >= MAX_ACTIVE: (active[0] as InfectedRagdoll).freeze()
 			InfectedBody.start(sim, z.get("_model"), z.get("_skin"), ids)
 			_kick(true)
 			active.append(self); started_total += 1
+			for row in [0, 3]:
+				var pbn := InfectedBody.pb_name(String(InfectedBody.ROWS[row][0]))
+				_land.append(sim.get_node_or_null(pbn))
 			phase = "sim"
 		"sim":
 			t += delta
 			if not head: sim.influence = clampf(t / BLEND_S, 0.0, 1.0)
 			InfectedBody.damp_ramp(sim, t)
+			_landing(delta)
 			var v := InfectedBody.max_speed(sim)
 			calm = calm + delta if v < SETTLE_V else 0.0
 			_frames += 1
@@ -86,6 +110,23 @@ func step(delta: float) -> bool:
 				if (calm >= SETTLE_HOLD_S and t >= KNOCK_MIN_S) or t >= KNOCK_MAX_S or _escaping(): freeze()
 			elif calm >= SETTLE_HOLD_S or t >= FREEZE_S or _escaping(): freeze()
 	return true
+
+## The thud: the first time the pelvis or the chest stops falling (was coming down > 1.2 m/s, now near still) within
+## 45 cm of the floor patch -> z.body_fell, once per fall.
+func _landing(delta: float) -> void:
+	if bool(z.get("_fell")) or delta <= 0.0: return
+	for i in _land.size():
+		var pb = _land[i]
+		if pb == null or not is_instance_valid(pb): continue
+		var p: Vector3 = (pb as PhysicalBone3D).global_position
+		# (PhysicalBone3D.linear_velocity is the set-up value, not the simulated one: difference the positions)
+		var vy: float = 0.0 if is_nan(_land_y[i]) else (p.y - _land_y[i]) / delta
+		_land_y[i] = p.y
+		if _land_vy[i] < -1.2 and vy > _land_vy[i] * 0.35 and p.y - floor_at(p.x, p.z) < 0.45:
+			z.set("_fell", true)
+			z.emit_signal("body_fell", Vector3(p.x, floor_at(p.x, p.z), p.z), clampf(-_land_vy[i] / 4.0, 0.3, 1.0))
+			return
+		_land_vy[i] = vy
 
 func patch_range() -> float:
 	var d: PackedFloat32Array = grids[0]; var b: PackedByteArray = grids[1]

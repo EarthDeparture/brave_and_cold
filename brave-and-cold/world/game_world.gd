@@ -2512,6 +2512,8 @@ func _update_prompt() -> void:
 	info += '   Wt %.1f/%d kg' % [inv.total_weight(), int(Inventory.WEIGHT_SOFT)]
 	hud.info = info
 	hud.rifle_up = rifle_up
+	hud.spread_deg = shot_spread_deg() if rifle_up and inv.firearm_id() != '' else 0.0
+	hud.cam_fov = player.cam.fov
 	hud.scoped = viewmodel != null and viewmodel.scoped_view
 	player.aim_req = aim_override or rifle_up and inv != null and inv.firearm_id() != '' and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	player.speed_mult = inv.speed_mult()*needs.travel_mult()
@@ -3854,10 +3856,22 @@ func _hit_feedback(n: Node3D, head: bool) -> void:
 ## Shot direction: camera forward + random cone. Hip fire is loose, aimed is tight, moving/sprinting widens it.
 func _shot_dir() -> Vector3:
 	var cb := player.cam.global_transform.basis
+	var deg := shot_spread_deg()
+	var zr := Vector2.ZERO
+	if inv != null and inv.firearm_id() != '':
+		var rid := inv.firearm_id()
+		if RifleDB.is_v3(rid): zr = inv.zero_of(rid) * 0.001   # sight not zeroed: the bullet lands off the dot / reticle
+	var sp := deg_to_rad(deg)
+	var ang := randf() * TAU
+	var rad := sqrt(randf()) * sp
+	return (cb * Vector3(cos(ang) * rad + zr.x, sin(ang) * rad + zr.y, -1.0)).normalized()
+
+
+## The shot cone right now (degrees, half-angle): the HUD's hip crosshair opens to it (W21 P5d).
+func shot_spread_deg() -> float:
 	var deg := lerpf(2.2, 0.12, player.aim_k)
 	deg *= 0.7 if player.crouching else 1.0
 	deg += minf(player._vel.length(), 6.0) * lerpf(0.35, 0.12, player.aim_k)
-	var zr := Vector2.ZERO
 	if inv != null and inv.firearm_id() != '':
 		var rid := inv.firearm_id()
 		# a loose gun (sidearms 2.8-3x) keeps its full cone from the hip; aimed, most of it goes: an aimed pistol at
@@ -3865,11 +3879,7 @@ func _shot_dir() -> Vector3:
 		var gm: float = RifleDB.value(rid, 'spread', 1.0) * float(RifleDB.muzzle(rid).get('spread_mult', 1.0))
 		var gm_aim := gm if gm <= 1.0 else 1.0 + (gm - 1.0) * 0.35
 		deg *= lerpf(gm, gm_aim, player.aim_k)
-		if RifleDB.is_v3(rid): zr = inv.zero_of(rid) * 0.001   # sight not zeroed: the bullet lands off the dot / reticle
-	var sp := deg_to_rad(deg)
-	var ang := randf() * TAU
-	var rad := sqrt(randf()) * sp
-	return (cb * Vector3(cos(ang) * rad + zr.x, sin(ang) * rad + zr.y, -1.0)).normalized()
+	return deg
 
 
 func _zombietest_step(delta: float) -> void:

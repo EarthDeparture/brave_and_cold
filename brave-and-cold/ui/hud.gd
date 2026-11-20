@@ -47,6 +47,8 @@ var sleep_fade := 0.0      # 0..1 black-out while sleeping
 var sleep_text := ""
 var rifle_up := false
 var aim_k := 0.0  # rifle aim blend, from the player
+var spread_deg := 0.0   # W21 P5d: the shot cone now (half-angle); the hip crosshair opens to it
+var cam_fov := 70.0
 var hit_ms := -9999  # last confirmed hit (ticks ms)
 var hit_kill := false
 var hit_head := false
@@ -428,7 +430,10 @@ func _draw_crosshair(sz: Vector2, k: float) -> void:
 		_draw_aim_overlay(sz, c, aim_k)
 		return
 	if rifle_up and inv != null and inv.firearm_id() != "":
-		var g := 7.0 * k
+		# the ticks sit on the edge of the cone the round can leave in: from the hip a pistol's covers a man at 5 m -
+		# what you see is what you get, no small dot promising a headshot
+		var cone := tan(deg_to_rad(spread_deg)) / tan(deg_to_rad(cam_fov) * 0.5) * sz.y * 0.5
+		var g := maxf(7.0 * k, cone)
 		var l := 9.0 * k
 		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 			_ui.draw_line(c + d * g, c + d * (g + l), col, 2.0)

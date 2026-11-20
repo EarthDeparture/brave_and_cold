@@ -35,6 +35,11 @@ static func get_stream(id: String) -> AudioStreamWAV:
 		"hammer": s = _wav(_hammer())
 		"headcrack": s = _wav(_headcrack())
 		"fleshhit": s = _wav(_fleshhit())
+		"bonesnap": s = _wav(_bonesnap())
+		"bodyfall_snow": s = _wav(_bodyfall(false))
+		"bodyfall_wood": s = _wav(_bodyfall(true))
+		"rasp": s = _wav(_rasp(false), true)
+		"rasp_winded": s = _wav(_rasp(true), true)
 		_:
 			if id.begins_with("step"):
 				s = _wav(_step(int(id.substr(4, 1)), int(id.substr(5, 1))))
@@ -287,6 +292,94 @@ static func _fleshhit() -> PackedFloat32Array:
 		s[i] = sin(ph) * exp(-t / 0.06) + lp * exp(-t / 0.035) * 1.6 + (mp - lp) * exp(-t / 0.018) * 0.7
 	_norm(s, 0.85)
 	return s
+
+
+## W21 P5d: a limb giving way inside a sleeve - a dry crack, a splintering crackle, a muffled knock.
+static func _bonesnap() -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new(); rng.seed = 79
+	var s := _buf(0.3)
+	var hp_prev := 0.0; var bp := 0.0; var lp := 0.0; var ph := 0.0
+	var clicks := []
+	for k in 7: clicks.append(0.004 + rng.randf() * 0.045)
+	for i in range(s.size()):
+		var t := float(i) / RATE
+		var n := rng.randf_range(-1.0, 1.0)
+		var hp := n - hp_prev; hp_prev = n
+		bp += 0.5 * (hp - bp); lp += 0.1 * (n - lp)
+		ph += TAU * (180.0 + 120.0 * exp(-t / 0.01)) / RATE
+		var v := bp * exp(-t / 0.004) * 2.5                    # the snap
+		for c: float in clicks:                                 # splinters
+			var dt := t - c
+			if dt >= 0.0 and dt < 0.004: v += bp * exp(-dt / 0.0012) * rng.randf_range(0.6, 1.4)
+		v += sin(ph) * exp(-t / 0.035) * 0.6 + lp * exp(-t / 0.05) * 1.2   # through the coat
+		s[i] = v
+	_norm(s, 0.9)
+	return s
+
+
+## W21 P5d: a body hitting the ground. Snow: a soft heavy whump with a crunch of crust. Wood: a hollow board thud.
+static func _bodyfall(wood: bool) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new(); rng.seed = 80 if wood else 81
+	var dur := 0.55
+	var s := _buf(dur)
+	var lp := 0.0; var lp2 := 0.0; var ph := 0.0; var ph2 := 0.0; var ph3 := 0.0; var hp_prev := 0.0
+	for i in range(s.size()):
+		var t := float(i) / RATE
+		var n := rng.randf_range(-1.0, 1.0)
+		lp += 0.06 * (n - lp); lp2 += 0.3 * (n - lp2)
+		var hp := n - hp_prev; hp_prev = n
+		# the second, smaller impact: the limbs / head land 70-110 ms after the torso
+		var t2 := t - (0.09 if wood else 0.11)
+		var e2 := exp(-t2 / 0.05) * 0.45 if t2 > 0.0 else 0.0
+		if wood:
+			ph += TAU * (70.0 + 50.0 * exp(-t / 0.02)) / RATE
+			ph2 += TAU * 212.0 / RATE; ph3 += TAU * 397.0 / RATE
+			var e := exp(-t / 0.07)
+			s[i] = sin(ph) * e * 1.1 + (sin(ph2) * 0.45 + sin(ph3) * 0.25) * exp(-t / 0.11) + hp * exp(-t / 0.003) * 0.5 \
+				+ (sin(ph) * 0.7 + lp2 * 0.6) * e2
+		else:
+			ph += TAU * (58.0 + 40.0 * exp(-t / 0.04)) / RATE
+			var crunch := (lp2 - lp) * exp(-t / 0.07) * (0.6 + 0.4 * rng.randf())
+			s[i] = sin(ph) * exp(-t / 0.11) * 0.9 + lp * exp(-t / 0.09) * 2.2 + crunch * 1.4 + (lp * 2.0 + crunch) * e2
+	_norm(s, 0.9)
+	return s
+
+
+## W21 P5d: the runner's rasp - torn, wet breathing through a ruined throat, three cycles a loop (~70 / min).
+## winded: deeper, slower and wetter (the spell after a sprint).
+static func _rasp(winded: bool) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new(); rng.seed = 82 if winded else 83
+	var cyc := 1.05 if winded else 0.82
+	var dur := cyc * 3.0
+	var s := _buf(dur)
+	# breath noise through two vocal-tract resonances (state-variable band-pass), then the throat: a rattling
+	# low tone gated by the breath. Inhale: higher, tighter (a pulled wheeze). Exhale: lower, wetter.
+	var l1 := 0.0; var bb1 := 0.0; var l2 := 0.0; var bb2 := 0.0; var lp := 0.0; var ph := 0.0
+	for i in range(s.size()):
+		var t := float(i) / RATE
+		var u := fmod(t, cyc) / cyc
+		var k := int(t / cyc)
+		var jit := 0.92 + 0.16 * float((k * 7 + 3) % 5) / 4.0
+		var inh := u < 0.36
+		var ex := u > 0.42 and u < 0.92
+		var e := 0.0
+		if inh: e = sin(PI * u / 0.36)
+		elif ex: e = pow(sin(PI * (u - 0.42) / 0.5), 0.8)
+		var fc1 := (1650.0 if inh else 520.0) * jit * (0.85 if winded else 1.0)
+		var fc2 := (720.0 if inh else 1150.0) * jit
+		var f1 := 2.0 * sin(PI * fc1 / RATE); var f2 := 2.0 * sin(PI * fc2 / RATE)
+		var n := rng.randf_range(-1.0, 1.0)
+		var h1 := n - l1 - 0.45 * bb1; bb1 += f1 * h1; l1 += f1 * bb1
+		var h2 := n - l2 - 0.7 * bb2; bb2 += f2 * h2; l2 += f2 * bb2
+		var breath := bb1 * (0.9 if inh else 0.5) + bb2 * (0.45 if inh else 0.8)
+		ph += TAU * ((150.0 + 40.0 * u) if inh else (95.0 - 20.0 * u)) * jit * (0.85 if winded else 1.0) / RATE
+		var rattle := 0.5 + 0.5 * sin(TAU * ((46.0 if not winded else 33.0) if inh else (28.0 + 9.0 * sin(TAU * 3.0 * t))) * t)
+		var throat := (sin(ph) + 0.5 * sin(ph * 2.0) + 0.25 * sin(ph * 3.0)) * (0.14 if inh else 0.22)
+		var v := (breath * (0.7 + 0.3 * rattle) + throat * rattle) * e
+		lp += 0.55 * (v - lp)                                   # soften the top (~3.5 kHz)
+		s[i] = lp
+	_norm(s, 0.8)
+	return s   # silent at both ends of every cycle: loops without a seam
 
 
 static func _thud() -> PackedFloat32Array:

@@ -115,9 +115,13 @@ func run() -> void:
 		zk.set_physics_process(false); zk.speed_now = 1.4 + 0.45 * (k % 5)
 		zk.hit(125.0, w.player.position, "chest", {}); zk.hit(125.0, w.player.position, ["chest", "belly", "head", "leg", "neck"][k % 5], {"dir": zk.global_basis.z, "part": ["chest", "spine1", "head", "thigh.L", "neck"][k % 5]})
 		await until_done(zk, 6.0)
+		if not zk.is_dead():
+			print("RAGDOLL runner %d was knocked down, not killed (leg): it is getting up - no corpse to measure" % k)
+			continue
 		var ck := clearance(zk)
 		if ck < -0.05:
-			print("RAGDOLL sink runner %d t=%.2f calm=%.2f centre=%s node=%s grid_floor_range=%.2f" % [k, zk._ragdoll.t, zk._ragdoll.calm, zk._ragdoll.centre, zk.global_position, zk._ragdoll.patch_range()])
+			if zk._ragdoll != null: print("RAGDOLL sink runner %d t=%.2f calm=%.2f centre=%s node=%s grid_floor_range=%.2f" % [k, zk._ragdoll.t, zk._ragdoll.calm, zk._ragdoll.centre, zk.global_position, zk._ragdoll.patch_range()])
+			else: print("RAGDOLL sink runner %d (authored death, no ragdoll) node=%s" % [k, zk.global_position])
 			var idk := InfectedBody.bone_ids(zk._skin)
 			for i in InfectedBody.ROWS.size():
 				var sg := InfectedBody.segment(zk._skin, idk[i], InfectedBody.ROWS[i])

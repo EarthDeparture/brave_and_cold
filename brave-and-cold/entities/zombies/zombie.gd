@@ -8,6 +8,8 @@ enum Kind { SHAMBLER, HEAVY, SLEEPER }
 signal attacked   # for GameAudio: grunt from this body
 signal damaged
 signal died
+signal limb_broke(at: Vector3)          # W21 P5d: GameAudio - the snap
+signal body_fell(at: Vector3, hard: float)   # W21 P5d: GameAudio - the thud on snow / boards (0..1 how hard)
 
 const MODEL := "res://assets/infected/detail/winter_worker_detail.glb"
 ## Infected v3 (gen_infected_rig.py): bulky winter civilians with authored clips (infected_anim.py). Pooled nodes pick
@@ -139,6 +141,8 @@ var _torso_hit_t := -99.0                     # time of the last heavy torso hit
 var _blend_from := {}                         # bone -> [pos, rot, scale] of the lying pose the get-up blends out of
 var _blend_t := -1.0
 var _was_limping := false
+var voice_pitch := 1.0          # W21 P5d: this one's voice (0.86-1.12), from its seed
+var _fell := false              # the body_fell of this fall has sounded
 const GETUP_BLEND_S := 0.35
 const KNOCK_DMG := 50.0
 const POOL_AT_S := 3.0          # W21 P2: a near death simulating / about to (null: authored clip)
@@ -589,7 +593,7 @@ func hit(dmg: float, from: Vector3, zone: String = "", info: Dictionary = {}) ->
 			var ai := _side_of(String(info.get("part", "")))
 			if arm_hp[ai] > 0.0:
 				arm_hp[ai] -= dmg
-				if arm_hp[ai] <= 0.0: arms_broken += 1   # hangs limp, grabs weaker
+				if arm_hp[ai] <= 0.0: arms_broken += 1; limb_broke.emit(last_hit.point if last_hit.point != Vector3.ZERO else global_position + Vector3(0, 1.2, 0))   # hangs limp, grabs weaker
 		_:
 			hp -= dmg
 	if zone != "" and zone != "head" and full and hp <= 0.0: hp = 1.0   # never one body hit from full
@@ -630,6 +634,8 @@ func _init_life(seed_value: int) -> void:
 	hp_max = _body_rng.randf_range(HP_MIN, HP_MAX)
 	hp = hp_max
 	leg_hp = [LEG_HP, LEG_HP]; arm_hp = [ARM_HP, ARM_HP]; legs_broken = 0; arms_broken = 0; last_hit = {}
+	var vr := RandomNumberGenerator.new(); vr.seed = hash(seed_value * 6151 + 77)
+	voice_pitch = vr.randf_range(0.86, 1.12); _fell = false
 
 func _roll_gait(seed_value: int) -> void:
 	_loco_rng.seed = hash(seed_value * 104729 + 3)
@@ -693,6 +699,7 @@ func knock_down() -> void:
 	if state == State.DEAD or knocked or not v3: return
 	if ragdolls_enabled and player != null and _ragdoll == null and InfectedRagdoll.eligible(self, player.position):
 		death_speed = speed_now
+		_fell = false
 		_ragdoll = InfectedRagdoll.begin(self, true)
 		knocked = true; knockdowns += 1
 		speed_now = 0.0; _attack_windup = -1.0
@@ -730,7 +737,10 @@ func _side_of(part: String) -> int: return 1 if part.ends_with(".R") else 0
 func _hurt_leg(i: int, dmg: float) -> void:
 	if leg_hp[i] <= 0.0: return
 	leg_hp[i] -= dmg
-	if leg_hp[i] <= 0.0: legs_broken += 1   # one: limps; both: crawls
+	if leg_hp[i] <= 0.0:
+		legs_broken += 1   # one: limps; both: crawls
+		var at: Vector3 = last_hit.get("point", Vector3.ZERO)
+		limb_broke.emit(at if at != Vector3.ZERO else global_position + Vector3(0, 0.5, 0))
 
 func _die() -> void:
 	if state==State.DEAD:return
@@ -742,6 +752,7 @@ func _die() -> void:
 	remove_from_group("hostile")
 	add_to_group("bodies")
 	death_speed = speed_now   # W21: the ragdoll carries the stride on (a shot runner pitches forward)
+	if not knocked: _fell = false
 	speed_now = 0.0
 	_attack_windup=-1;_dead_t=0;_death_progress=0;_death_floor_cache.clear()
 	if _wake_tween!=null and _wake_tween.is_valid():_wake_tween.kill()
@@ -786,6 +797,13 @@ func _tick(delta: float) -> void:
 			var pb := _skin.find_bone("head" if String(last_hit.get("zone", "")) == "head" else "spine1")
 			var at: Vector3 = (_skin.global_transform * _skin.get_bone_global_pose(pb)).origin if pb >= 0 else global_position
 			InfectedGore.pool(get_parent(), at, 1.25 if String(last_hit.get("zone", "")) == "head" else 1.0)
+		if _ragdoll == null and not _fell and _skin != null and _dead_t > 0.15:
+			# an authored death (no ragdoll): the thud when the chest comes down onto the ground
+			var cb := _skin.find_bone("chest")
+			if cb >= 0:
+				var cw: Vector3 = _skin.global_transform * _skin.get_bone_global_pose(cb).origin
+				if cw.y - _corpse_floor(cw) < 0.42:
+					_fell = true; body_fell.emit(Vector3(cw.x, _corpse_floor(cw), cw.z), 0.8)   # at the floor it lands on
 		if _ragdoll != null:
 			if _ragdoll.phase != "done":
 				# a body shot: the death clip leads for the pending frames and the blend; a headshot holds the pose

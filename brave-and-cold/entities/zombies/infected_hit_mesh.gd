@@ -154,7 +154,7 @@ static func warm(model_path: String) -> bool:
 		for k in cl_c.size(): sr = maxf(sr, sc.distance_to(cl_c[k]) + cl_r[k])
 		rows.append([p, sc, sr, cl_c, cl_r, cl_t])
 	_data[model_path] = {"names": names, "v": vv, "vb": vb, "vw": vw, "vp": vp, "t": tri, "tz": tz, "tpart": tpart,
-		"tc": tc, "tr": tr, "rig": rig, "rv": rv, "rows": rows, "head": head_b, "hc": hc, "nb": nb}
+		"tc": tc, "tr": tr, "rig": rig, "rv": rv, "rows": rows, "pelvis": sk.find_bone("pelvis"), "head": head_b, "hc": hc, "nb": nb}
 	m.free()
 	return true
 
@@ -175,6 +175,14 @@ static func ray(sk: Skeleton3D, model_path: String, bone_ids: PackedInt32Array, 
 	if e.is_empty(): return {}
 	var gt := sk.global_transform
 	var nb: int = e.nb
+	# whole body first (one bone): the ray must pass within 1.3 m of the pelvis - standing, lying or crawling, no part
+	# of the body reaches further. A near-miss in a crowd then costs ~5 us, not 25 bone transforms.
+	var pel: int = e.get("pelvis", -1)
+	if pel >= 0 and pel < bone_ids.size() and bone_ids[pel] >= 0:
+		var pc: Vector3 = world[bone_ids[pel]].origin if bone_ids[pel] < world.size() else gt * sk.get_bone_global_pose(bone_ids[pel]).origin
+		var w0 := pc - from
+		var t0 := clampf(w0.dot(dir), 0.0, max_t)
+		if (w0 - dir * t0).length_squared() > 1.69: return {}
 	var G: Array[Transform3D] = []; G.resize(nb)
 	var have := PackedByteArray(); have.resize(nb)
 	var tc: PackedVector3Array = e.tc; var tr: PackedFloat32Array = e.tr

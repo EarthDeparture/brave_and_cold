@@ -37,7 +37,7 @@ var _step_player: AudioStreamPlayer
 
 
 ## Streams synthesised up front (game_world pre-warms these one per loading slice, W15).
-const PREWARM := ['wind', 'fire', 'gunshot', 'thud', 'groan', 'howl', 'growl', 'chop', 'crash', 'rustle', 'slice', 'glass', 'hammer', 'step00', 'step01', 'step02', 'step10', 'step11', 'step12', 'step20', 'step21', 'step22']
+const PREWARM := ['wind', 'fire', 'gunshot', 'thud', 'groan', 'howl', 'growl', 'chop', 'crash', 'rustle', 'slice', 'glass', 'hammer', 'step00', 'step01', 'step02', 'step10', 'step11', 'step12', 'step20', 'step21', 'step22', 'headcrack', 'fleshhit', 'bonesnap', 'bodyfall_snow', 'bodyfall_wood', 'rasp', 'rasp_winded']
 func setup(p: Player, w: Node, wind: float) -> void:
 	var t0 := Time.get_ticks_msec()
 	for id in PREWARM:
@@ -405,6 +405,11 @@ func _wire(n: Node3D, v: CreatureVoice, kind: String) -> void:
 			n.connect("attacked", func() -> void: v.say("grunt", 3.0, _rng.randf_range(0.9, 1.1), 4.0, 70.0, "attack"))
 			n.connect("damaged", func() -> void: v.say("grunt", 0.0, _rng.randf_range(0.7, 0.85), 4.0, 60.0, "hurt"))
 			n.connect("died", func() -> void: v.say("zdeath", 3.0, _rng.randf_range(0.9, 1.1), 5.0, 90.0, "death"))
+			# W21 P5d: the body - a limb snapping, the fall onto snow or boards
+			n.connect("limb_broke", func(at: Vector3) -> void: play_at("bonesnap", at, -4.0, _rng.randf_range(0.9, 1.1), 4.0, 45.0))
+			n.connect("body_fell", func(at: Vector3, hard: float) -> void:
+				var wood := _hard_floor(at)
+				play_at("bodyfall_wood" if wood else "bodyfall_snow", at, lerpf(-12.0, -2.0, hard) + (2.0 if wood else 0.0), _rng.randf_range(0.9, 1.08), 5.0 if wood else 4.0, 70.0 if wood else 50.0))
 		"wolf":
 			n.connect("attacked", func() -> void: v.say("growl", 5.0, _rng.randf_range(1.2, 1.4), 5.0, 100.0, "attack"))
 			n.connect("damaged", func() -> void: v.say("yelp", 4.0, _rng.randf_range(0.95, 1.1), 6.0, 110.0, "hurt"))
@@ -416,6 +421,17 @@ func _wire(n: Node3D, v: CreatureVoice, kind: String) -> void:
 		"deer":
 			n.connect("damaged", func() -> void: v.say("yelp", 2.0, _rng.randf_range(0.55, 0.65), 5.0, 90.0, "hurt"))
 			n.connect("died", func() -> void: v.say("yelp", 2.0, _rng.randf_range(0.4, 0.5), 5.0, 90.0, "death"))
+
+
+## Boards, a floor, a deck: the point stands clear of the terrain or inside a cabin. Else snow.
+func _hard_floor(p: Vector3) -> bool:
+	if world.has_method("_ground_y"):
+		var g: float = world.call("_ground_y", p.x, p.z)
+		if is_finite(g) and p.y - g > 0.3: return true
+	if player != null:
+		for cabin in player.cabins:
+			if cabin.contains_xz(p.x, p.z): return true
+	return false
 
 
 ## Footfalls come from the creature's own movement: one every `stride` metres, loudness by speed, from the feet.
@@ -486,6 +502,15 @@ func _creatures(delta: float) -> void:
 		var id: int = z.get_instance_id()
 		var v := voice_of(z, 1.6)
 		_wire(z, v, "zombie")
+		v.voice_pitch = float(z.voice_pitch) * (0.88 if int(z.kind) == Zombie.Kind.HEAVY else 1.0)
+		# W21 P5d: breathing you can hear close: the runner's rasp on a sprint, its wheeze while winded, a shambler's
+		# laboured breath when it is on you
+		var bl := 0.0
+		if z.state == Zombie.State.CHASE and d < 40.0:
+			if String(z.clip) == "sprint": bl = 1.0; v.breath_id = "rasp"
+			elif float(z._wind_t) > 0.0: bl = 0.8; v.breath_id = "rasp_winded"
+			elif d < 12.0: bl = 0.35; v.breath_id = "rasp_winded"
+		v.breath_level = bl
 		var st: int = z.state
 		if _zstate.get(id, -1) != st and st == Zombie.State.CHASE and d < 70.0:
 			v.say("groan", 6.0, _rng.randf_range(1.05, 1.25), 6.0, 140.0, "alert")

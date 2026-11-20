@@ -295,6 +295,9 @@ static func building_block(blds: Array, eye: Vector3, dir: Vector3, max_t: float
 static func trace(tree: SceneTree, terrain: Terrain3D, forest, eye: Vector3, dir: Vector3, max_t: float, groups: Array = ["hostile", "prey"], blds: Array = []) -> Dictionary:
 	var best := {}
 	var bt := max_t
+	# candidates near the line, nearest first: once the front one is hit, the ones behind it are skipped
+	# (W21 P6: a rifle trace through a horde of 20 ran every exact hit mesh - 5 ms)
+	var cand: Array = []
 	for g in groups:
 		for h in tree.get_nodes_in_group(g):
 			var n := h as Node3D
@@ -309,11 +312,17 @@ static func trace(tree: SceneTree, terrain: Terrain3D, forest, eye: Vector3, dir
 				continue
 			if (to - dir * along).length() > 3.0:
 				continue
-			var zr := ray(n, eye, dir, bt)
-			if not zr.is_empty() and float(zr["t"]) <= bt:
-				bt = float(zr["t"])
-				best = {"node": n, "zone": zr["zone"], "mult": zr["mult"], "t": bt}
-				if zr.has("point"): best["point"] = zr["point"]; best["part"] = zr["part"]
+			cand.append([along, n])
+	cand.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	for c: Array in cand:
+		var n: Node3D = c[1]
+		if float(c[0]) > bt + 2.0:
+			break
+		var zr := ray(n, eye, dir, bt)
+		if not zr.is_empty() and float(zr["t"]) <= bt:
+			bt = float(zr["t"])
+			best = {"node": n, "zone": zr["zone"], "mult": zr["mult"], "t": bt}
+			if zr.has("point"): best["point"] = zr["point"]; best["part"] = zr["part"]
 	var wb := world_block(terrain, forest, eye, dir, bt) if bt > 0.5 else INF
 	if not blds.is_empty() and bt > 0.3:
 		wb = minf(wb, building_block(blds, eye, dir, minf(bt, max_t)))
