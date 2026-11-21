@@ -270,7 +270,9 @@ func _build_main() -> void:
 	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 56); _main.add_child(gap)
 	if SaveGame.exists():
 		_items.append(_item("Continue", _continue, _save_note()))
-	_items.append(_item("New Game", _new_game))
+	# W24: two ways in. Play = the game as tuned; Are You Dead Yet? = hardcore (death deletes the save)
+	_items.append(_item("Play", func() -> void: Difficulty.chosen = Difficulty.NORMAL; _new_game()))
+	_items.append(_item("Are You Dead Yet?", func() -> void: Difficulty.chosen = Difficulty.HARDCORE; _new_game(), "One life. Death deletes the save."))
 	_items.append(_item("Options", _show_options))
 	_items.append(_item("Controls", _show_controls))
 	_items.append(_item("Quit", _quit))

@@ -28,6 +28,10 @@ func _init() -> void:
 	_box = _column(VBoxContainer.new())
 	_box.add_theme_constant_override("separation", 6)
 	_box.add_child(MenuStyle.heading("PAUSED", 48))
+	if Difficulty.hardcore():   # W24: the run's mode, under the heading
+		var dl := Label.new(); dl.text = Difficulty.title().to_upper() + "   ·   death is final"
+		dl.add_theme_font_size_override("font_size", 16); dl.add_theme_color_override("font_color", Color(0.78, 0.36, 0.28))
+		_box.add_child(dl)
 	_box.add_child(MenuStyle.rule(260))
 	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 30); _box.add_child(gap)
 	for spec in [["Resume", resume], ["Save Game", func() -> void: save_requested.emit()], ["Options", _show_options], ["Main Menu", _to_menu], ["Quit Game", _quit]]:

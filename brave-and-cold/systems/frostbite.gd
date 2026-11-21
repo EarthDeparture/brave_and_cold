@@ -38,7 +38,7 @@ func advance(game_s: float, feels_c: float, warm: bool, inv: Inventory, wetness:
 		var gap := 0.0 if warm else maxf(0.0, need - have(inv, r, wetness)) / FULL_NEED
 		var before := float(risk[r])
 		if gap > 0.0:
-			risk[r] = minf(100.0, before + gap * 100.0 * game_s / (RISE_H * 3600.0))
+			risk[r] = minf(100.0, before + gap * 100.0 * game_s / (RISE_H * 3600.0) * Difficulty.k("frostbite"))
 		else:
 			risk[r] = maxf(0.0, before - 100.0 * game_s / (FALL_H * 3600.0) * (1.0 if warm else 0.4))
 		if float(risk[r]) >= 50.0 and not bool(_warned[r]) and not bool(bitten[r]):

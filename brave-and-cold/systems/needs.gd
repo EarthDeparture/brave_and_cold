@@ -23,15 +23,15 @@ func update(game_s: float, activity: int, core_temp: float) -> void:
 	if game_s<=0:return
 	var h := game_s / 3600.0
 	if resting:
-		fatigue=maxf(0,fatigue-10*h*clampf(rest_quality,0,1))
+		fatigue=maxf(0,fatigue-10*h*clampf(rest_quality,0,1)*Difficulty.k("rest_recover"))
 	else:
 		var rate:float=[3.0,5.0,8.0][clampi(activity,0,2)]
-		fatigue=minf(100,fatigue+rate*h*(1.15 if core_temp<36 else 1.0))
-	var burn := (BASE_CAL_PER_H + ACTIVITY_CAL_PER_H[clampi(activity, 0, 2)]) * rest_mult
+		fatigue=minf(100,fatigue+rate*h*(1.15 if core_temp<36 else 1.0)*Difficulty.k("fatigue"))
+	var burn := (BASE_CAL_PER_H + ACTIVITY_CAL_PER_H[clampi(activity, 0, 2)]) * rest_mult * Difficulty.k("cal_burn")
 	if core_temp < BodyTemperature.SHIVER:
 		burn += SHIVER_BONUS_PER_H
 	calories = maxf(0.0, calories - burn * h)
-	var w := WATER_PER_H * (1.0 + 0.5 * activity) * rest_mult
+	var w := WATER_PER_H * (1.0 + 0.5 * activity) * rest_mult * Difficulty.k("thirst")
 	water = maxf(0.0, water - w * h)
 
 

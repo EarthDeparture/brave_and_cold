@@ -34,7 +34,7 @@ var hot_s := 0.0                    # game seconds of hot-drink warmth left
 func update(delta: float, ambient: float, wind: float, sheltered: bool, fire_w: float, activity: int, precipitation: float, in_water: bool) -> void:
 	var eff_wind := wind * (0.3 if sheltered else 1.0)
 	eff_wind *= (1.0 - 0.85 * windproof)
-	var wind_mult := 1.0 + WIND_FACTOR * eff_wind
+	var wind_mult := 1.0 + WIND_FACTOR * eff_wind * Difficulty.k("wind_chill")
 	var wet_gain := precipitation * (1.0 - waterproof) * 0.02
 	if in_water:
 		wet_gain = 0.5
@@ -48,7 +48,7 @@ func update(delta: float, ambient: float, wind: float, sheltered: bool, fire_w: 
 	var insulation := clampf(warmth * (1.0 - 0.65 * wetness), 0.0, 0.97)
 	var diff := maxf(NORMAL - 10.0 - ambient, -20.0)  # skin ~27 C
 	var loss := LOSS_W_PER_C * diff * wind_mult * (1.0 - insulation) * (1.0 + (WET_LOSS_MULT - 1.0) * wetness)
-	loss = maxf(loss, 0.0)
+	loss = maxf(loss * Difficulty.k("cold_loss"), 0.0)
 	var gain: float = BASE_METABOLISM_W * metabolism_mult + ACTIVITY_W[clampi(activity, 0, 2)] + fire_w + (HOT_W if hot_s > 0.0 else 0.0)
 	hot_s = maxf(0.0, hot_s - delta)
 	last_loss_w = loss

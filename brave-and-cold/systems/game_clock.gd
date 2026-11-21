@@ -53,7 +53,7 @@ func ambient_c() -> float:
 		day_frac = 1.0 - smoothstep(0.0, 1.0, clampf((hour - 14.0) / 15.0, 0.0, 1.0))
 	else:
 		day_frac = 1.0 - smoothstep(0.0, 1.0, clampf((hour + 10.0) / 15.0, 0.0, 1.0))
-	return lerpf(-22.0, -8.0, day_frac) + weather_offset_c + 0.0 * curve
+	return lerpf(-22.0, -8.0, day_frac) + weather_offset_c + 0.0 * curve + Difficulty.k("night_c") * (1.0 - day_frac)
 
 
 func time_string() -> String:

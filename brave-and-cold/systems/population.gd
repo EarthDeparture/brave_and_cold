@@ -128,7 +128,7 @@ func generate(n: int, home: Vector2, anchors: Array, road_pts_in: Array, water: 
 	attract_pts = road_pts_in.duplicate()
 	attract_pts.append_array(anchors)
 	_attract.clear()
-	var horde_budget := int(float(n) * 0.22) if not road_pts.is_empty() else 0
+	var horde_budget := int(float(n) * Difficulty.k("horde_share")) if not road_pts.is_empty() else 0
 	var in_hordes := 0
 	var htries := 0
 	while in_hordes < horde_budget and htries < 200:
@@ -136,7 +136,7 @@ func generate(n: int, home: Vector2, anchors: Array, road_pts_in: Array, water: 
 		var rp0: Vector2 = road_pts[rng.randi() % road_pts.size()]
 		if Vector2(rp0.x - home.x, rp0.y - home.y).length() < 220.0 or absf(rp0.x) > 930.0 or absf(rp0.y) > 930.0:
 			continue
-		var sz := mini(rng.randi_range(12, 45), horde_budget - in_hordes)
+		var sz := mini(rng.randi_range(int(Difficulty.k("horde_min")), int(Difficulty.k("horde_max"))), horde_budget - in_hordes)
 		if sz < 4:
 			break
 		in_hordes += spawn_horde(rp0, sz, rng)
@@ -584,7 +584,7 @@ func _wander_step(dt: float) -> void:
 	var pp := player.position
 	var c0 := cell_of(pp.x - WANDER_R, pp.z - WANDER_R)
 	var c1 := cell_of(pp.x + WANDER_R, pp.z + WANDER_R)
-	var step := WANDER_SPEED * dt * 2.0 * (1.6 if night_k > 0.5 else 1.0)
+	var step := WANDER_SPEED * dt * 2.0 * Difficulty.k("drift_speed") * (Difficulty.k("drift_night") if night_k > 0.5 else 1.0)
 	_wander_half = 1 - _wander_half
 	var moved: Array = []   # Vector3 leaving their cell
 	for cx in range(c0.x, c1.x + 1):

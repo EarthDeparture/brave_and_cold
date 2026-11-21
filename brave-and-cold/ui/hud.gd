@@ -489,7 +489,7 @@ func _draw_death(sz: Vector2, k: float) -> void:
 	DZ.text(_ui, player.death_cause, Vector2(cx - 400.0 * k, sz.y * 0.42 + 44.0 * k), int(22.0 * k), DZ.ACCENT, HORIZONTAL_ALIGNMENT_CENTER, 800.0 * k)
 	var hrs := clock.total_game_s / 3600.0
 	DZ.text(_ui, "You survived %d d %d h.   Zombies killed: %d" % [int(hrs / 24.0), int(fmod(hrs, 24.0)), kills], Vector2(cx - 400.0 * k, sz.y * 0.42 + 80.0 * k), int(18.0 * k), DZ.DIM, HORIZONTAL_ALIGNMENT_CENTER, 800.0 * k)
-	DZ.text(_ui, "R: respawn from last save       M: main menu", Vector2(cx - 400.0 * k, sz.y * 0.42 + 130.0 * k), int(18.0 * k), DZ.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 800.0 * k)
+	DZ.text(_ui, "Your save is gone.       M: main menu" if Difficulty.permadeath() else "R: respawn from last save       M: main menu", Vector2(cx - 400.0 * k, sz.y * 0.42 + 130.0 * k), int(18.0 * k), DZ.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 800.0 * k)
 
 
 func _draw_radio(sz: Vector2, k: float) -> void:

@@ -28,7 +28,7 @@ var last_time_left: float = 0.0
 
 
 func emit_noise(pos: Vector3, radius: float, source: Object = null) -> void:
-	radius *= 1.0 - wind_mask * (0.35 if radius >= 100.0 else 1.0)
+	radius *= (1.0 - wind_mask * (0.35 if radius >= 100.0 else 1.0)) * Difficulty.k("hearing")
 	last_radius = radius
 	last_time_left = 1.0
 	var rmax := radius * (1.0 + wind_k)

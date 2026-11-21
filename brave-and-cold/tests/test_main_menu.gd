@@ -19,7 +19,7 @@ func run() -> void:
 	m._show_backdrop((before + 1) % 3)
 	check(m._cur == (before + 1) % 3 and m._layers[(before + 1) % 3].modulate.a == 1.0, "backdrops crossfade to the next scene")
 	var labels: Array = m._items.map(func(b: Button) -> String: return b.text)
-	check(labels.has("NEW GAME") and labels.has("OPTIONS") and labels.has("CONTROLS") and labels.has("QUIT"), "menu items: %s" % str(labels))
+	check(labels.has("PLAY") and labels.has("ARE YOU DEAD YET?") and labels.has("OPTIONS") and labels.has("CONTROLS") and labels.has("QUIT") and not labels.has("NEW GAME"), "menu items: %s" % str(labels))   # W24
 	check(labels.has("CONTINUE") == SaveGame.exists(), "Continue only when a save exists")
 	if SaveGame.exists():
 		var note_found := false

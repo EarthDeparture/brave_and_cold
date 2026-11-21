@@ -482,6 +482,7 @@ func _ready() -> void:
 	var sv: Dictionary = SaveGame.pending
 	SaveGame.pending = {}
 	var loading := not sv.is_empty()
+	Difficulty.begin(loading, sv)   # W24: Play / Are You Dead Yet? (new game: the title screen's pick)
 	opening_state = LookoutAssignment.new()
 	await _ls("opening_stateLookoutAssig")
 	opening_state.enabled = story_enabled(opts, loading, sv)
@@ -497,7 +498,7 @@ func _ready() -> void:
 		if requested_rate > 0.0: clock.set_pace(requested_rate)
 		else: clock.time_scale = 0.0
 	opening_state.audio_clock_rate = clock.base_time_scale
-	opening_zombie_count = int(opts.get("zombies",250))
+	opening_zombie_count = int(round(float(opts.get("zombies",250)) * Difficulty.k("pop_count")))
 	if opening_state.enabled and not loading and not opts.has("hour"): clock.hour = LookoutAssignment.START_HOUR
 	if not loading: opening_state.align_calendar(clock.day,clock.hour,clock.total_game_s,true)
 	if loading:
@@ -591,12 +592,12 @@ func _ready() -> void:
 			_restore_creatures(sv)
 			await _ls("_restore_creaturessv")
 		else:
-			_spawn_wolves(int(opts.get("wolves", 3)), home, 70.0, 140.0)
+			_spawn_wolves(int(round(float(opts.get("wolves", 3)) * Difficulty.k("wolves"))), home, 70.0, 140.0)
 			await _ls("_spawn_wolvesintopts.get")
 			_spawn_bears(int(opts.get("bears", 2)), home, 150.0, 320.0)
 			await _ls("_spawn_bearsintopts.getb")
 		if not loading:
-			if not opening_state.enabled: _populate(int(opts.get("zombies", 700)), home)
+			if not opening_state.enabled: _populate(int(round(float(opts.get("zombies", 700)) * Difficulty.k("pop_count"))), home)
 			garrison_seeded = outpost == null or int(opts.get("zombies", 250)) <= 0   # W18 O6: seeded on approach, see _tick_discover
 			if opts.has("horde"):   # dev: a horde of N, hordedist m ahead (default 180)
 				var hf := Vector2(-sin(deg_to_rad(float(opts.get('yaw', 0.0)))), -cos(deg_to_rad(float(opts.get('yaw', 0.0)))))
@@ -937,9 +938,13 @@ func _pm(label: String) -> void:
 	prof[label] = float(prof.get(label, 0.0)) + (now - _prof_t) / 1000.0
 	_prof_t = now
 
+var _perma_done := false
 func _process(delta: float) -> void:
 	if hud == null:
 		return
+	if player != null and player.dead and Difficulty.permadeath() and not _perma_done:
+		_perma_done = true   # W24 Are You Dead Yet?: death is final - the run's save (and its backup) is gone
+		SaveGame.delete_run()
 	if prof_on: _prof_t = Time.get_ticks_usec()
 	_frames += 1
 	_update_viewmodel()
@@ -3013,7 +3018,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and e.keycode == KEY_M and player.dead:
 		get_tree().change_scene_to_file('res://ui/main_menu.tscn')
 		return
-	if e is InputEventKey and e.pressed and e.keycode == KEY_R and player.dead:
+	if e is InputEventKey and e.pressed and e.keycode == KEY_R and player.dead and not Difficulty.permadeath():
 		SaveGame.pending = SaveGame.read() if SaveGame.admin_checkpoint.is_empty() else SaveGame.admin_checkpoint.duplicate(true)
 		get_tree().reload_current_scene()
 		return
@@ -4926,7 +4931,9 @@ static func story_enabled(o: Dictionary, loading: bool, sv: Dictionary) -> bool:
 func save_game() -> bool:
 	if not SaveGame.admin_checkpoint.is_empty() or inv == null or player.dead or player.airborne or _sl_on:
 		return false
-	return SaveGame.write(_save_data())
+	var data := _save_data()
+	data["difficulty"] = Difficulty.level
+	return SaveGame.write(data)
 
 
 ## In-memory snapshot also supports non-destructive save/load verification.

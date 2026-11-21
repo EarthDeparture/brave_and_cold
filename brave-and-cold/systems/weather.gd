@@ -95,7 +95,15 @@ func advance(real_delta: float, game_s: float) -> void:
 
 
 func _pick_next() -> void:
-	var w: Array = NEXT[state]
+	var w: Array = (NEXT[state] as Array).duplicate()
+	# W24: Are You Dead Yet? leans toward snow and blizzard (renormalised)
+	var sw := Difficulty.k("storm_weight")
+	if sw != 1.0:
+		var tot := 0.0
+		for i in w.size():
+			if i >= S.SNOW: w[i] = float(w[i]) * sw
+			tot += float(w[i])
+		for i in w.size(): w[i] = float(w[i]) / maxf(tot, 0.0001)
 	var r := _rng.randf()
 	var acc := 0.0
 	var nxt := state

@@ -415,7 +415,8 @@ func on_light(pos: Vector3, _radius: float, _source: Object) -> void:
 ## W22 (PZ's herd): one that spots you and turns to give chase pulls the idle ones round it along - those within
 ## 15 m that can see it (not through a wall) come to look where it is going. They still have to see you themselves
 ## to chase: a herd drifts toward trouble, it does not teleport onto you.
-func _rouse_near(r := ROUSE_R, hops := 0) -> void:
+func _rouse_near(r := -1.0, hops := 0) -> void:
+	if r < 0.0: r = Difficulty.k("rouse_r")
 	roused_n = 0
 	var now_s := Time.get_ticks_msec() / 1000.0
 	if _bus == null or now_s - _rouse_t < 8.0: return
@@ -450,7 +451,7 @@ func roused(where: Vector3, from: Vector3, hops := 1) -> bool:
 	just_roused = true
 	# W22b: it passes the stir on (smaller ring) after 1-1.8 s - up to RELAY_HOPS deep, so a crowd turns in a wave
 	_relay_hops = hops
-	_relay_t = (1.0 + 0.8 * _sense_rng.randf()) if hops <= RELAY_HOPS else -1.0
+	_relay_t = (1.0 + 0.8 * _sense_rng.randf()) if hops <= int(Difficulty.k("relay_hops")) else -1.0
 	return true
 
 func _release() -> void:
@@ -588,7 +589,7 @@ func _sight_k() -> float:
 		if el > 40.0: return 0.0
 		el_k = 1.0 - 0.7 * clampf((el - 15.0) / 25.0, 0.0, 1.0)
 		d = sqrt(d * d + dy * dy)
-	var rng_m := SIGHT_RANGE * (0.55 if player.crouching else 1.0) * light_factor() * (0.5 if crawling else 1.0) * sight_vis
+	var rng_m := SIGHT_RANGE * Difficulty.k("sight") * (0.55 if player.crouching else 1.0) * light_factor() * (0.5 if crawling else 1.0) * sight_vis
 	if d > rng_m:
 		return 0.0
 	var fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
@@ -719,7 +720,8 @@ func _init_life(seed_value: int) -> void:
 func _roll_gait(seed_value: int) -> void:
 	_loco_rng.seed = hash(seed_value * 104729 + 3)
 	var r := _loco_rng.randf()
-	gait_class = Gait.RUNNER if r < RUNNER_P else (Gait.LURCHER if r < RUNNER_P + LURCHER_P else Gait.SHAMBLER)
+	var rp := Difficulty.k("runner_p")   # W24: 2 % (Play) / 6 % (Are You Dead Yet?)
+	gait_class = Gait.RUNNER if r < rp else (Gait.LURCHER if r < rp + LURCHER_P else Gait.SHAMBLER)
 	walk_speed = _loco_rng.randf_range(0.55, 1.05)
 	match gait_class:
 		Gait.RUNNER: chase_top = _loco_rng.randf_range(3.2, 3.6)
@@ -953,7 +955,7 @@ func _tick(delta: float) -> void:
 		if dist < POINT_BLANK:
 			awareness = 1.0
 		else:
-			awareness = minf(1.0, awareness + NOTICE_RATE * player_vis * sk * delta * (FEED_NOTICE if feeding else 1.0))
+			awareness = minf(1.0, awareness + NOTICE_RATE * Difficulty.k("notice") * player_vis * sk * delta * (FEED_NOTICE if feeding else 1.0))
 	else:
 		awareness = maxf(0.0, awareness - AWARE_DECAY * delta)
 	var sees := sk > 0.0 and (awareness >= 1.0 or state == State.CHASE)
@@ -1056,7 +1058,7 @@ func _tick(delta: float) -> void:
 		if _attack_windup<=0:
 			_attack_windup=-1
 			if _stagger<=0 and state==State.CHASE and dist<GRAB_RANGE+.08 and absf(pp.y-global_position.y-1)<2 and _can_see_player():
-				grabs+=1;attacked.emit();player.hurt(DAMAGE*(1.0-.3*mini(arms_broken,2)),"Torn apart by the infected");player.injury.wound(.45,.30,true)
+				grabs+=1;attacked.emit();player.hurt(DAMAGE*Difficulty.k("grab_dmg")*(1.0-.3*mini(arms_broken,2)),"Torn apart by the infected");player.injury.wound(.45,Difficulty.k("bite_infect"),true)
 	if _stagger > 0.0:
 		want = 0.0
 	var tm0 := Time.get_ticks_usec() if prof_on else 0

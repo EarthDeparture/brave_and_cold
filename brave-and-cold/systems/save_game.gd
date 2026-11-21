@@ -55,6 +55,13 @@ static func read() -> Dictionary:
 	return v
 
 
+## W24 permadeath: the save and its one-step-back copy.
+static func delete_run() -> void:
+	delete()
+	var bak := ProjectSettings.globalize_path(path()) + ".bak"
+	if FileAccess.file_exists(bak): DirAccess.remove_absolute(bak)
+
+
 static func delete() -> void:
 	if exists():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path()))

@@ -123,7 +123,7 @@ var _landing_dip := 0.0
 func start_struggle(attacker: Node, gain: float) -> void:
 	struggling = true
 	struggle_by = attacker
-	struggle_gain = gain
+	struggle_gain = gain / Difficulty.k("struggle")   # W24: harder to tear free on Are You Dead Yet?
 	struggle_prog = 0.15
 	struggle_t = 0.0
 
