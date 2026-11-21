@@ -41,7 +41,7 @@ func run()->void:
 			w.player.sim_dir=Vector3.ZERO;w.player.place(sc[0].x,sc[0].y);w.needs.calories=2000;w.needs.water=85;w.needs.fatigue=0;w.body.core=37
 			w.clock.hour=12.0;w.weather.lock_state(sc[2]);w.weather.advance(120,0)
 			var fr:Array[float]=[];var cpu:Array[float]=[];var gpu:Array[float]=[];var pr:Array[float]=[];var ph:Array[float]=[];var dc:Array[float]=[];var prim:Array[float]=[];var zp:Array[float]=[];var za:Array[float]=[];var act:=0;Zombie.prof_on=true;w.prof_on=true;w.prof.clear();var nfr:=0
-			var t0:=Time.get_ticks_msec();var last:=Time.get_ticks_usec()
+			var t0:=Time.get_ticks_msec();var last:=Time.get_ticks_usec();w.pop.stats_reset()
 			while Time.get_ticks_msec()-t0<9000:
 				var to:Vector2=(sc[1]-Vector2(w.player.position.x,w.player.position.z)).normalized()
 				w.player.sim_dir=Vector3(to.x,0,to.y);w.player.yaw=atan2(-to.x,-to.y);w.player.pitch=-.055;w.player.rotation.y=w.player.yaw;w.player.cam.rotation.x=w.player.pitch
@@ -58,6 +58,7 @@ func run()->void:
 			var parts:PackedStringArray=[]
 			for k:String in w.prof:parts.append("%s=%.2f"%[k,float(w.prof[k])/maxf(1,nfr)])
 			print("BUDGET_WORLD ",cname," ",v," ",", ".join(parts))
+			var pq=w.pop;print("BUDGET_POP %s %s spawns %d (new nodes %d) worst %.2f ms mean %.2f | parks %d worst %.2f | worst pop frame %.2f ms | pool %d active %d" % [cname,v,pq.st_spawn_n,pq.st_new_n,pq.st_spawn_max/1000.0,pq.st_spawn_tot/1000.0/maxf(1,pq.st_spawn_n),pq.st_park_n,pq.st_park_max/1000.0,pq.st_frame_max/1000.0,pq.pool.size(),pq.active.size()])
 			for u:Callable in undo:u.call()
 			fr.sort();print("BUDGET %-16s %-11s p95=%6.2f frame=%6.2f render_cpu=%6.2f gpu=%6.2f process=%6.2f physics=%6.2f zombies=%5.2f anim=%5.2f active=%d draws=%5d prims=%8d n=%d" % [cname,v,fr[int(fr.size()*.95)] if fr.size()>0 else 0.0,_med(fr),_med(cpu),_med(gpu),_med(pr),_med(ph),_med(zp),_med(za),act,int(_med(dc)),int(_med(prim)),fr.size()])
 	print("BUDGET_COMPLETE");w.queue_free();await process_frame;quit()

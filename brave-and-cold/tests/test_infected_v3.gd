@@ -105,7 +105,7 @@ func run() -> void:
 	check(bool(w.pop._pmat.get_shader_parameter("retint")) and masked > cols.size() / 5 and masked < cols.size(), "far proxy: parka mask on %d / %d verts, per-instance wardrobe colours on" % [masked, cols.size()])
 	# the old worker path still works when v3 is off
 	Zombie.use_v3 = false
-	var o: Zombie = w._add_zombie(pp + Vector3(0, 0, -6), 4701)
+	var o: Zombie = w._new_zombie(pp + Vector3(0, 0, -6), 4701)   # a fresh node (the pool is full of v3 since W23)
 	Zombie.use_v3 = true
 	o.set_process(false)
 	check(not o.v3 and o._skin.get_bone_count() == 13, "use_v3 = false still spawns the old worker")

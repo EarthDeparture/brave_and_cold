@@ -573,6 +573,12 @@ func _ready() -> void:
 	pop.make_zombie = Callable(self, "_new_zombie")
 	pop.blocked_at = Callable(self, "_blocked_at")
 	if outpost != null: pop.outfit_at = outpost.outfit_at   # W18 O5: the garrison wears uniforms
+	# W23: the whole actor pool is built behind the loading screen. Built on demand, a fresh infected cost 7-62 ms
+	# (8 of the first 11 on the town road were new nodes: the stutter); the opening's 1-per-50 ms reserve did the
+	# same during play.
+	while pop.pool.size() < Population.T0_CAP:
+		pop.prewarm(mini(6, Population.T0_CAP - pop.pool.size()))
+		await _ls("pop.prewarm")
 	if opening_state.enabled:pop.reserve_target=Population.T0_CAP
 	noise_bus.noise.connect(pop.on_noise)
 	noise_bus.light.connect(pop.on_light)
@@ -3361,7 +3367,7 @@ func _populate(n: int, center: Vector2) -> void:
 		for i in range(0, road.points.size(), 4):
 			rp.append(road.points[i])
 	pop.generate(n, center, anchors, rp, water)
-	pop.prewarm(16)
+	pop.prewarm(maxi(0, Population.T0_CAP - pop.pool.size() - pop.active.size()))   # (normally full already)
 	var srng := RandomNumberGenerator.new()
 	srng.seed = 4242   # sleepers are fixed per map, not per run
 	for ci in range(1, cabins.size()):

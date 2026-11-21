@@ -182,6 +182,13 @@ func generate(n: int, home: Vector2, anchors: Array, road_pts_in: Array, water: 
 
 
 # ------------------------------------------------------------------ pool
+## W23 spawn-hitch accounting (cheap, always on): worst / total us per materialise and park, nodes made fresh.
+var st_spawn_max := 0; var st_spawn_tot := 0; var st_spawn_n := 0; var st_new_n := 0
+var st_park_max := 0; var st_park_tot := 0; var st_park_n := 0
+var st_frame_max := 0   # worst population work in a single frame (spawn + park + tick)
+func stats_reset() -> void:
+	st_spawn_max = 0; st_spawn_tot = 0; st_spawn_n = 0; st_new_n = 0; st_park_max = 0; st_park_tot = 0; st_park_n = 0; st_frame_max = 0
+
 func acquire(p: Vector3, id: int = -1, kind: int = 0) -> Zombie:
 	p = RefugeBoundary.safe_spawn(p)
 	var sid := id if id >= 0 else _next_id
@@ -195,6 +202,7 @@ func acquire(p: Vector3, id: int = -1, kind: int = 0) -> Zombie:
 	if z != null:
 		z.activate(p, sid, kind)
 	else:
+		st_new_n += 1
 		z = make_zombie.call(p, sid)
 		if kind != 0:
 			z.activate(p, sid, kind)
@@ -203,8 +211,11 @@ func acquire(p: Vector3, id: int = -1, kind: int = 0) -> Zombie:
 
 
 func park(z: Zombie) -> void:
+	var t0 := Time.get_ticks_usec()
 	z.park()
 	pool.append(z)
+	var us := Time.get_ticks_usec() - t0
+	st_park_max = maxi(st_park_max, us); st_park_tot += us; st_park_n += 1
 
 
 func prewarm(n: int) -> void:
@@ -244,6 +255,7 @@ func tick(delta: float) -> void:
 		_despawn_step()
 		_proxy_step()
 	last_tick_us = Time.get_ticks_usec() - t0
+	st_frame_max = maxi(st_frame_max, last_tick_us)
 
 ## Virtual walkers far from the player only need terrain height; the road/bridge deck lift
 ## (triangle search per point) is reserved for what the player can actually see.
@@ -362,6 +374,12 @@ var night_k := 0.0                # GameWorld: 0 day .. 1 night
 
 
 func _materialize(v: Vector3, from_horde: Horde = null, kind: int = -1) -> void:
+	var t0 := Time.get_ticks_usec()
+	_materialize_inner(v, from_horde, kind)
+	var us := Time.get_ticks_usec() - t0
+	st_spawn_max = maxi(st_spawn_max, us); st_spawn_tot += us; st_spawn_n += 1
+
+func _materialize_inner(v: Vector3, from_horde: Horde = null, kind: int = -1) -> void:
 	if kind != Zombie.Kind.SLEEPER: v = _unblock(v)
 	if kind < 0:
 		kind = Zombie.Kind.HEAVY if int(absf(v.x * 7.0 + v.z * 13.0)) % 9 == 0 else Zombie.Kind.SHAMBLER   # ~11 % heavies (position-hashed)
