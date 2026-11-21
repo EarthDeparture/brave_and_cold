@@ -1,0 +1,61 @@
+extends SceneTree
+## W25 state-of-the-game review sheet (rendered, 1080p, Quality): what the player sees most.
+## -> res://shots/review/w25/<name>.png
+var w: Node3D
+func _initialize() -> void: call_deferred("run")
+func look(from: Vector3, to: Vector3) -> void:
+	w.player.position = from
+	var d := (to - from)
+	w.player.yaw = atan2(-d.x, -d.z); w.player.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+func grab(name: String) -> void:
+	for f in 40: await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://shots/review/w25/%s.png" % name)
+	print("SHOT ", name)
+func run() -> void:
+	root.size = Vector2i(1920, 1080); SaveGame.pending = {}; seed(9)
+	Settings.load_all(); Settings.graphics = "quality"
+	w = load("res://world/game_world.gd").new(); root.add_child(w)
+	for f in 1500:
+		await process_frame
+		if w.opening != null and bool(w.get("built")) and w.pop != null: break
+	DirAccess.make_dir_recursive_absolute("res://shots/review/w25")
+	w.out_path = ""; w.player.god = true; w.clock.time_scale = 0.0
+	w.player.frozen = true; w.player.sim_on = false
+	w.weather.lock_state(Weather.S.CLOUDY); w.weather.advance(240, 0)
+	var path: Array = w.fire_lookout.site.path.points_world_xyz
+	var a: Array = path[75]; var b: Array = path[104]
+	var ta := Vector3(a[0], w._ground_y(a[0], a[2]) + 1.7, a[2]); var tb := Vector3(b[0], w._ground_y(b[0], b[2]) + 1.2, b[2])
+	# 1 trail, cloudy noon
+	w.clock.hour = 12.0; w.sky_rig.apply_hour(12.0)
+	look(ta, tb); await grab("01_trail_noon")
+	# 2 trail clear afternoon
+	w.weather.lock_state(Weather.S.CLEAR); w.weather.advance(240, 0); w.clock.hour = 16.0; w.sky_rig.apply_hour(16.0)
+	look(ta, tb); await grab("02_trail_clear_16h")
+	# 3 infected at 7 m, noon
+	w.clock.hour = 12.0; w.sky_rig.apply_hour(12.0)
+	var zp := ta + (tb - ta).normalized() * 7.0; zp.y = w._ground_y(zp.x, zp.z)
+	var z: Zombie = w._add_zombie(zp, 777)
+	z.global_position = zp; z.rotation.y = atan2(zp.x - ta.x, zp.z - ta.z); z.set_physics_process(false)
+	for f in 30: await process_frame
+	z.set_process(false)
+	look(ta, zp + Vector3(0, 1.3, 0)); await grab("03_infected_7m_noon")
+	# 4 same at dusk
+	w.clock.hour = 17.6; w.sky_rig.apply_hour(17.6)
+	look(ta, zp + Vector3(0, 1.3, 0)); await grab("04_infected_7m_dusk")
+	z.queue_free(); w.zombies.erase(z)
+	# 5 town street
+	var rp: Vector2 = w.road.points[190]; var rq: Vector2 = w.road.points[200]
+	w.clock.hour = 13.0; w.sky_rig.apply_hour(13.0)
+	look(Vector3(rp.x, w._ground_y(rp.x, rp.y) + 1.7, rp.y), Vector3(rq.x, w._ground_y(rq.x, rq.y) + 1.5, rq.y)); await grab("05_road_town")
+	# 6 cabin inside, day
+	var hc: Cabin = w.cabins[2]
+	look(hc.to_global(Vector3(1.0, Cabin.FLOOR_LOCAL_Y + 1.7, 1.0)), hc.to_global(Vector3(-1.5, Cabin.FLOOR_LOCAL_Y + 0.6, -1.2))); await grab("06_cabin_day")
+	# 7 night outside a cabin
+	w.clock.hour = 23.0; w.sky_rig.apply_hour(23.0)
+	look(hc.to_global(Vector3(6.0, 0, 14.0)) + Vector3(0, 1.7, 0), hc.to_global(Vector3(-2.0, 1.8, 0))); await grab("07_hamlet_night")
+	# 8 gear screen + HUD
+	w.clock.hour = 12.0; w.sky_rig.apply_hour(12.0); w.hud.show()
+	look(ta, tb)
+	w.gear.open(); await grab("08_gear_screen")
+	quit(0)

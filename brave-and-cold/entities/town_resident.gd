@@ -286,9 +286,11 @@ func _process(delta: float) -> void:
 		elif _alarm_s>0:_face(_target,delta,3)
 	_animate(delta)
 	# Healthy posture: quiet arm swing and a task gesture, not a reaching shambler.
+	# W25: relaxed, not at attention - upper arms a touch forward, elbows soft, a slow breath through the shoulders.
+	var breath:=sin(_pose_clock*1.35+float(_id))
 	for i in 2:
-		_arms[i].rotation.x=-sin(_phase+i*PI)*minf(.14,speed_now*.12)
-		_elbows[i].rotation.x=.12
+		_arms[i].rotation.x=.07+.012*breath-sin(_phase+i*PI)*minf(.14,speed_now*.12)
+		_elbows[i].rotation.x=.26+.015*breath
 	if stopped and resident_id=="rowan" and not talking and phase<TownResidentState.Phase.ILL:
 		_face(life.store.to_global(Vector3(1.65,Store.FLOOR_LOCAL_Y,life.store.to_local(global_position).z)),delta,3)
 		_arms[1].rotation.x=.18+.04*sin(_pose_clock*1.3); _elbows[1].rotation.x=.30
