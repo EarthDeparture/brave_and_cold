@@ -10,7 +10,9 @@ func look(from: Vector3, to: Vector3) -> void:
 func grab(name: String) -> void:
 	for f in 40: await process_frame
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png("res://shots/review/w25/%s.png" % name)
+	var sub := "nograde/" if OS.get_cmdline_user_args().has("nograde") else ""
+	DirAccess.make_dir_recursive_absolute("res://shots/review/w25/" + sub)
+	root.get_texture().get_image().save_png("res://shots/review/w25/%s%s.png" % [sub, name])
 	print("SHOT ", name)
 func run() -> void:
 	root.size = Vector2i(1920, 1080); SaveGame.pending = {}; seed(9)
@@ -20,7 +22,7 @@ func run() -> void:
 		await process_frame
 		if w.opening != null and bool(w.get("built")) and w.pop != null: break
 	DirAccess.make_dir_recursive_absolute("res://shots/review/w25")
-	w.out_path = ""; w.player.god = true; w.clock.time_scale = 0.0
+	w.out_path = ""; w.player.god = true; w.clock.time_scale = 0.0; w.hud.hide()
 	w.player.frozen = true; w.player.sim_on = false
 	w.weather.lock_state(Weather.S.CLOUDY); w.weather.advance(240, 0)
 	var path: Array = w.fire_lookout.site.path.points_world_xyz

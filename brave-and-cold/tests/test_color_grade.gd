@@ -14,7 +14,11 @@ func run() -> void:
 	check(sat(G.grade(sky)) < sat(sky) * 0.85, "a digital-blue sky is desaturated")
 	var snow := Vector3(0.93, 0.95, 0.98)
 	var gs := G.grade(snow)
-	check(gs.x - gs.z > snow.x - snow.z + 0.02, "sunlit snow turns warmer (cream), not page-blue")
+	var gn := G.grade(Vector3(0.93, 0.93, 0.93))
+	check(gn.z - gn.x > 0.03 and gn.z - gn.x < 0.12, "W25: neutral sunlit snow leans cyan-white like the TLD refs (b-r %.3f), not cream" % (gn.z - gn.x))
+	var wood := Vector3(0.45, 0.30, 0.20)
+	var gw := G.grade(wood)
+	check(gw.x - gw.z > 0.15, "warm wood stays exactly as warm as before W25 (r-b %.3f; 0.168 pre-W25)" % (gw.x - gw.z))
 	check(gs.y < 0.95, "bright snow rolls off below clipping (keeps texture)")
 	var hi := G.grade(Vector3(0.97, 0.97, 0.97)).y - G.grade(Vector3(0.93, 0.93, 0.93)).y
 	check(hi > 0.025, "W6: the sunlit-snow band (ACES 0.93-0.97) keeps its gradation (%.3f)" % hi)

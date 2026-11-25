@@ -1,14 +1,19 @@
 class_name ColorGrade
 extends RefCounted
 ## P2 / R2: TLD-style painterly grade as a 3D LUT on the Environment (applied after tonemapping, display space).
-## Desaturated, lavender-cool shadows, warm creamy highlights, lifted blacks, a soft shoulder so sunlit snow
-## stops clipping to page-white. It reads the whole frame, so world materials keep their own values.
+## Desaturated, cool shadows, lifted blacks, a soft shoulder so sunlit snow stops clipping to page-white.
+## W25: snow is CYAN-white, not cream. Measured on TLD daylight refs (ref03 overcast, ref04 bright day, tld_06 Mystery
+## Lake): lit snow h188-210 s.07-.30, mid h190-211 s.11-.33, shade h197-212 s.19-.35. P2's warm-cream highlights put
+## ours at h49-147 s.01-.06 (neutral / cream). Warmth now only where a pixel is already warm (wood, fire, skin):
+## interiors, dusk and night are unchanged (tools/gradesim.py is the offline twin used to tune this).
 const SIZE := 33
 const SAT := 0.80
 const LIFT := 0.025
 const SHADOW_TINT := Vector3(0.008, -0.002, 0.026)    # lavender (more red read magenta in night blacks)
-const HIGHLIGHT_TINT := Vector3(0.040, 0.020, -0.030) # warm cream
-const WARM := Vector3(1.035, 1.0, 0.955)              # white balance toward TLD's warm paper light (mid / high)
+const HIGHLIGHT_TINT := Vector3(-0.016, 0.004, 0.024) # cool cyan-white (was warm cream: wrong vs the refs)
+const WARM := Vector3(1.035, 1.0, 0.955)              # warm materials stay warm (only already-warm pixels)
+const COOL_SHADE := Vector3(-0.016, 0.0, 0.050)       # snow in shade: TLD cyan-blue (was lavender 0.012/-0.004/0.030)
+const SNOW_CYAN := Vector3(-0.050, -0.008, 0.026)     # near-neutral mid / bright pixels (snow) lean cyan
 const CONTRAST := 0.18
 const SHOULDER := 0.70                                 # first knee (see the two-knee shoulder in grade())
 
@@ -23,12 +28,13 @@ static func grade(c: Vector3, k := 1.0) -> Vector3:
 	g += SHADOW_TINT * ws + HIGHLIGHT_TINT * wh
 	# warm only what is tinted (sunlit, sky-blue): a grey overcast went yellow-grey with a flat shift
 	var chroma := maxf(c.x, maxf(c.y, c.z)) - minf(c.x, minf(c.y, c.z))
-	g = g.lerp(g * WARM, smoothstep(0.25, 0.8, l) * smoothstep(0.03, 0.14, chroma))
+	g = g.lerp(g * WARM, smoothstep(0.25, 0.8, l) * smoothstep(0.03, 0.14, chroma) * smoothstep(-0.01, 0.04, c.x - c.z))
 	# snow in shade (mid values, blue-dominant) keeps TLD's lavender-blue instead of greying out with the desat
 	var cool := clampf((c.z - c.x) * 4.0, 0.0, 1.0)
 	var wm := smoothstep(0.35, 0.55, l) * (1.0 - smoothstep(0.72, 0.88, l))
 	var csat := chroma / maxf(maxf(c.x, maxf(c.y, c.z)), 0.001)
-	g += Vector3(0.012, -0.004, 0.030) * wm * cool * (1.0 - smoothstep(0.25, 0.45, csat))   # not the sky
+	g += COOL_SHADE * wm * cool * (1.0 - smoothstep(0.25, 0.45, csat))   # not the sky
+	g += SNOW_CYAN * smoothstep(0.35, 0.65, l) * (1.0 - smoothstep(0.04, 0.16, csat))
 	# a gentle S back: desat + lift + shoulder flattened the trunks against the snow
 	g = g.lerp(g * g * (Vector3(3.0, 3.0, 3.0) - 2.0 * g), CONTRAST)
 	g = g * (1.0 - LIFT) + Vector3(0.90, 0.95, 1.0) * LIFT
