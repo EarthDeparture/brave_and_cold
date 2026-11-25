@@ -81,10 +81,10 @@ func run() -> void:
 		for i in 3:
 			var n := (load(ForestUnderstory.BANK + ForestUnderstory.OUTCROPS[i] + ".glb") as PackedScene).instantiate() as Node3D
 			root.add_child(n)
-			var bp: Vector3 = mp + fwd * (12.0 + i * 4.0) + side * (float(i) - 1.0) * 7.0; bp.y = w._ground_y(bp.x, bp.z) - 0.15
+			var bp: Vector3 = mp + fwd * (8.0 + i * 3.0) + side * (float(i) - 1.0) * 6.0; bp.y = w._ground_y(bp.x, bp.z) - 0.15
 			n.global_position = bp; n.rotation.y = float(i) * 2.3
 			for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false): mi.material_override = om
-		look(mp, mp + fwd * 14.0 + Vector3(0, -0.6, 0)); await grab("12_outcrops_lookdev")
+		look(mp, mp + fwd * 10.0 + Vector3(0, -0.4, 0)); await grab("12_outcrops_lookdev")
 		# 13 the nearest placed outcrop to the hamlet, seen from 12 m (what the world pass actually puts down)
 		var best := Vector3.INF
 		for c in w.understory.get_children():
@@ -97,7 +97,7 @@ func run() -> void:
 				if o.distance_to(mp) < best.distance_to(mp): best = o
 		if best.is_finite():
 			var to := Vector3(best.x - mp.x, 0, best.z - mp.z).normalized()
-			var cam := best - to * 12.0; cam.y = w._ground_y(cam.x, cam.z) + 1.7
+			var cam := best - to * 9.0; cam.y = w._ground_y(cam.x, cam.z) + 1.7
 			look(cam, best + Vector3(0, 1.2, 0)); await grab("13_placed_outcrop")
 			print("OUTCROP nearest the hamlet %.0f m" % best.distance_to(mp))
 	# 8 gear screen + HUD

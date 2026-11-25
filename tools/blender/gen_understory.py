@@ -230,9 +230,7 @@ def brush(name, seed, radius, twigs, red):
 
 clear()
 obs = [
-    boulder("boulder_a", 3, (1.0, 0.8, 0.75), 1.0, 0.35),
-    boulder("boulder_b", 8, (1.6, 1.1, 0.9), 0.85, 0.40),
-    boulder("boulder_c", 13, (0.6, 0.5, 0.45), 1.0, 0.30),
+    # W25 S3b: boulder_a..c now come from gen_outcrops.py (slab rocks with drift skirts, navy in-game)
     deadfall("deadfall_a", 21, 6.5, 0.20),
     deadfall("deadfall_b", 34, 4.2, 0.15),
     stump_old("stump_old", 5),
@@ -255,7 +253,7 @@ attr = nt.nodes.new("ShaderNodeVertexColor")
 attr.layer_name = "Color"
 nt.links.new(attr.outputs["Color"], nt.nodes["Principled BSDF"].inputs["Base Color"])
 nt.nodes["Principled BSDF"].inputs["Roughness"].default_value = 1.0
-slots = {"boulder_a": (-6, 0), "boulder_b": (-1.5, 0.5), "boulder_c": (2.5, 0), "stump_old": (5.5, 0),
+slots = {"stump_old": (5.5, 0),
          "brush_a": (8.5, 0), "brush_b": (11.5, 0), "deadfall_a": (-1, 5), "deadfall_b": (7, 5.5)}
 for ob in obs:
     ob.data.materials.append(vm)

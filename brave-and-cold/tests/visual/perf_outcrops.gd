@@ -42,6 +42,10 @@ func run() -> void:
 		var ns = (mmi.material_override as ShaderMaterial).get_shader_parameter("normal_snow")
 		if ns == null or float(ns) < 0.5: continue
 		outs.append(mmi)
+	var boulders: Array = []   # S3b: the forest boulders (rock material, no normal snow) - their own on/off line
+	for c in w.understory.get_children():
+		var mmi := c as MultiMeshInstance3D
+		if mmi != null and mmi.material_override == w.understory._rock_mat: boulders.append(mmi)
 	gate(outs.size() > 0, "the outcrops are built (%d draws)" % outs.size())
 	var hc: Cabin = w.cabins[2]
 	var mp: Vector3 = hc.to_global(Vector3(10.0, 0, 22.0)); mp.y = w._ground_y(mp.x, mp.z) + 1.7
@@ -65,5 +69,11 @@ func run() -> void:
 		for o: Node3D in outs: o.visible = true
 		print("PERFROCK %-12s | gpu on %.2f off %.2f (%+.2f ms) | draws %d -> %d | prims %d -> %d" % [v[0], on.gpu, off.gpu, on.gpu - off.gpu, off.draws, on.draws, off.prims, on.prims])
 		gate(on.gpu - off.gpu <= 0.6, "%s: outcrops cost <= 0.6 ms GPU (%+.2f)" % [v[0], on.gpu - off.gpu])
+		for o: Node3D in boulders: o.visible = false
+		var boff := await sample(150)
+		for o: Node3D in boulders: o.visible = true
+		var bon := await sample(150)
+		print("PERFROCK %-12s boulders | gpu on %.2f off %.2f (%+.2f ms) | prims %d -> %d" % [v[0], bon.gpu, boff.gpu, bon.gpu - boff.gpu, boff.prims, bon.prims])
+		gate(bon.gpu - boff.gpu <= 0.8, "%s: forest boulders cost <= 0.8 ms GPU (%+.2f)" % [v[0], bon.gpu - boff.gpu])
 	print("RESULT fails=%d" % fails)
 	quit(1 if fails > 0 else 0)

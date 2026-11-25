@@ -171,7 +171,7 @@ func prune_polyline(points: Array, radius: float) -> int:
 ## pillowed caps; the forest boulders above are knee-high lumps by the trees). Own RNG; clustered by a noise field,
 ## favouring 12-40 deg slopes; never on roads / buildings / ice, never in a tree's footprint. Solid to walkers.
 const OUTCROPS := ["outcrop_a", "outcrop_b", "outcrop_c"]
-const OUTCROP_R := {"outcrop_a": 1.45, "outcrop_b": 1.7, "outcrop_c": 1.3}   # footprint radius at scale 1 (m)
+const OUTCROP_R := {"outcrop_a": 1.6, "outcrop_b": 2.1, "outcrop_c": 1.4}   # footprint radius at scale 1 (m)
 const OUTCROP_STEP := 34.0
 const OUTCROP_VIS_END := 320.0
 const OUTCROP_CHUNK := 128.0   # few instances: bigger buckets (64 m gave ~540 draws map-wide, ~20 in view)
@@ -199,7 +199,7 @@ func build_outcrops(t: Terrain3D, half: float, seed_value: int = 6151) -> void:
 			for c in cl:
 				var a := rng.randf() * TAU; var d := 0.0 if c == 0 else rng.randf_range(3.0, 6.5)
 				var kind: String = OUTCROPS[int(kroll * 3.0 + c) % 3]
-				var sc := rng.randf_range(0.7, 1.35) * (1.0 if c == 0 else 0.75)
+				var sc := rng.randf_range(0.85, 1.5) * (1.0 if c == 0 else 0.7)   # TLD rocks dwarf the player
 				var yaw := rng.randf() * TAU
 				var px := x + cos(a) * d; var pz := z + sin(a) * d
 				var r: float = OUTCROP_R[kind] * sc

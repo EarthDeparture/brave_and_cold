@@ -1,11 +1,15 @@
 """
 W25 rock outcrops: the big angular snow-capped rocks of a TLD clearing / hillside (ref04 Milton, tld_06: 2-5 m blocks
-with flat broken faces, dark navy sides and thick pillowed snow on every top). The understory boulders are knee-high
-lumps near trees; these stand out in the open. Real-metre units, base at z=0 (the outcrop pass sinks them).
-Vertex colours (Godot: understory.gdshader maps the grey rock onto the blue ramp; snow stays white).
+with flat broken faces, stepped ledges, dark navy sides, thick pillowed snow on every top and a drift banked round
+the foot). The understory boulders are knee-high lumps near trees; these stand out in the open.
 
-Run: blender.exe --background --factory-startup --python gen_outcrops.py -- <out_dir> [render]
-Outputs outcrop_a..c.glb
+v2 (S3b): built from stacked, offset, tilted slabs (bevelled boxes with chamfered corners) instead of a clamped
+sphere - v1 read as rounded blobs. Each outcrop carries its own snow drift skirt (white vertex colour, stays white
+in understory.gdshader). Real-metre units; ground at z=0 (the outcrop pass sinks them 0.15 m).
+The cap is painted per pixel in Godot (understory.gdshader normal_snow) - vertex caps saw-tooth on 1k-tri rocks.
+
+Run: blender.exe --background --factory-startup --python gen_outcrops.py -- <out_dir> [render] [bakecap]
+Outputs outcrop_a..c.glb and the forest boulder_a..c.glb (gen_understory no longer writes boulders)
 """
 import sys
 import os
@@ -13,7 +17,7 @@ import math
 import random
 import bpy
 import bmesh
-from mathutils import Vector, noise
+from mathutils import Vector, Matrix, noise
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = argv[0] if argv else "."
@@ -30,68 +34,118 @@ def mix(a, b, t):
     return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
 
 
-def outcrop(name, seed, size, cuts, steps):
-    """Icosphere -> lumpy -> clamped by many near-vertical planes (cliff faces) and a few tilted ones (ledges),
-    then stepped: vertices above a random ledge height pulled in (a broken shelf). Hard edges split for flat facets."""
-    rng = random.Random(seed)
-    bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1.0)
-    off = Vector((rng.random() * 50, rng.random() * 50, rng.random() * 50))
-    for v in bm.verts:
-        d = v.co.normalized()
-        v.co = d * (1.0 + 0.18 * noise.noise(d * 1.2 + off) + 0.05 * noise.noise(d * 3.5 + off))
-    for k in range(cuts):
-        steep = k < cuts * 0.7
-        a = rng.uniform(0, math.tau)
-        pz = rng.uniform(-0.15, 0.25) if steep else rng.uniform(0.55, 0.95)
-        pn = Vector((math.cos(a), math.sin(a), pz)).normalized()
-        cut = rng.uniform(0.62, 0.86)
-        for v in bm.verts:
+def slab(bm, rng, off, centre, size, yaw, tilt, chamfers, cuts=3):
+    """One bevelled box, corners chamfered by random planes, lightly displaced, then placed."""
+    tmp = bmesh.new()
+    bmesh.ops.create_cube(tmp, size=1.0)
+    bmesh.ops.subdivide_edges(tmp, edges=tmp.edges[:], cuts=cuts, use_grid_fill=True)
+    for v in tmp.verts:
+        v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
+    hx, hy, hz = size[0] * 0.5, size[1] * 0.5, size[2] * 0.5
+    for k in range(chamfers):   # knock corners / edges off: flat broken faces at odd angles
+        sx, sy = rng.choice((-1, 1)), rng.choice((-1, 1))
+        sz = rng.choice((-1, 1, 1))
+        pn = Vector((sx * rng.uniform(0.4, 1.0), sy * rng.uniform(0.4, 1.0), sz * rng.uniform(0.2, 0.9))).normalized()
+        corner = Vector((sx * hx, sy * hy, sz * hz))
+        cut = corner.dot(pn) * rng.uniform(0.42, 0.80)
+        for v in tmp.verts:
             dd = v.co.dot(pn)
             if dd > cut:
                 v.co -= pn * (dd - cut)
-    for s in range(steps):   # shelves: everything above h gets pushed back from one side
-        h = rng.uniform(0.15, 0.6)
-        a = rng.uniform(0, math.tau)
-        dirv = Vector((math.cos(a), math.sin(a), 0))
-        for v in bm.verts:
-            if v.co.z > h and v.co.dot(dirv) > 0.1:
-                v.co -= dirv * min(0.22, (v.co.z - h) * 0.9) * min(1.0, v.co.dot(dirv) * 2.0)
-    for v in bm.verts:
-        v.co = Vector((v.co.x * size[0], v.co.y * size[1], (v.co.z + 0.35) * size[2]))
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.02)
-    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.005)
+    for v in tmp.verts:   # weathering: low noise, a touch more on the sides than the faces' middles
+        p = v.co + off
+        v.co += Vector((noise.noise(p * 0.9), noise.noise(p * 0.9 + Vector((7, 0, 0))), noise.noise(p * 0.9 + Vector((0, 9, 0))) * 0.5)) * 0.09 * max(size)
+    m = Matrix.Translation(centre) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Rotation(tilt[0], 4, "X") @ Matrix.Rotation(tilt[1], 4, "Y")
+    tmp.transform(m)
+    me = bpy.data.meshes.new("tmp")
+    tmp.to_mesh(me)
+    tmp.free()
+    bm.from_mesh(me)
+    bpy.data.meshes.remove(me)
+
+
+def outcrop(name, seed, plan, k=1.0, cuts=3):
+    """plan: list of (centre, size, yaw_deg, (tiltx_deg, tilty_deg)) slabs. Lowest slab sits ~1/4 under ground."""
+    rng = random.Random(seed)
+    off = Vector((rng.random() * 50, rng.random() * 50, rng.random() * 50))
+    bm = bmesh.new()
+    for c, s, yaw, tilt in plan:
+        slab(bm, rng, off, Vector(c), s, math.radians(yaw), (math.radians(tilt[0]), math.radians(tilt[1])), rng.randint(7, 11), cuts)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.01)
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.004)
+    # thick pillow caps (TLD: 0.2-0.4 m of snow sat on every flat top, with a visible white edge): the up-facing
+    # regions are extruded up, swollen a little past the rock edge and rounded at the rim
     bm.normal_update()
-    # the snow pillow: up-facing vertices lifted into a soft cap that rounds the broken top (TLD caps are thick)
-    zmax = max(v.co.z for v in bm.verts)
-    lift = {}
-    for v in bm.verts:
-        nz = v.normal.z
-        jitter = noise.noise(Vector((v.co.x * 1.7 + seed, v.co.y * 1.7, v.co.z * 1.7))) * 0.18
-        k = max(0.0, min(1.0, (nz - 0.38 + jitter) / 0.22))
-        lift[v] = k
-    for v, k in lift.items():
-        v.co.z += k * 0.16 * size[2] * (0.6 + 0.4 * v.co.z / zmax)
+    tops = [f for f in bm.faces if f.normal.z > 0.72]
+    cap_faces = set()
+    if tops:
+        res = bmesh.ops.extrude_face_region(bm, geom=tops)
+        nv = [e for e in res["geom"] if isinstance(e, bmesh.types.BMVert)]
+        nset = set(nv)
+        rim = set(v for v in nv if any(e.other_vert(v) not in nset for e in v.link_edges))   # on the extruded wall
+        cx = sum((v.co for v in nv), Vector()) / max(1, len(nv))
+        for v in nv:
+            t = (0.16 + 0.14 * (0.5 + 0.5 * noise.noise(v.co * 1.3 + off))) * k
+            d = Vector((v.co.x - cx.x, v.co.y - cx.y, 0))
+            v.co.z += t * (0.7 if v in rim else 1.0)
+            v.co += d.normalized() * 0.06 * k if d.length > 0.01 else Vector()
+        nvs = set(nv)
+        for f in bm.faces:
+            if any(v in nvs for v in f.verts):
+                cap_faces.add(f)
+    rock_faces = set(bm.faces) - cap_faces
+    # the drift skirt: snow banked round the foot (TLD rocks never meet the snow with a hard line)
+    pts = [v.co.copy() for v in bm.verts if -0.3 * k < v.co.z < 0.6 * k]
+    segs = 28
+    inner = []
+    for i in range(segs):
+        a = math.tau * i / segs
+        d = Vector((math.cos(a), math.sin(a), 0))
+        r = max([p.x * d.x + p.y * d.y for p in pts] + [0.3 * k])
+        inner.append((a, r))
+    # (out, z, shade): the last ring dives under the ground so on a downhill side the bank never floats
+    rings = [(-0.10, 0.0, 0.0), (0.0, 0.42, 0.3), (0.45, 0.28, 0.7), (0.95, 0.02, 1.0), (1.35, -0.9, 1.0)]
+    vrows = []
+    for (dr, z, _) in rings:
+        row = []
+        for a, r in inner:
+            j = noise.noise(Vector((math.cos(a) * 2.0, math.sin(a) * 2.0, seed * 0.1)))
+            rr = r + dr * k * (1.0 + 0.35 * j)
+            zz = (z * (1.0 + 0.5 * j) if z > 0 else z) * k
+            row.append(bm.verts.new((math.cos(a) * rr, math.sin(a) * rr, zz)))
+        vrows.append(row)
+    drift_faces = set()
+    for k in range(len(vrows) - 1):
+        for i in range(segs):
+            j = (i + 1) % segs
+            f = bm.faces.new((vrows[k][i], vrows[k + 1][i], vrows[k + 1][j], vrows[k][j]))
+            drift_faces.add(f)
     bm.normal_update()
-    # hard facets where rock meets rock (not on the snow)
-    sharp = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(38)
-             and lift[e.verts[0]] < 0.5 and lift[e.verts[1]] < 0.5]
+    for f in drift_faces:   # face up
+        if f.normal.z < 0:
+            f.normal_flip()
+    bm.normal_update()
+    sharp = [e for e in bm.edges if len(e.link_faces) == 2 and all(f in rock_faces for f in e.link_faces)
+             and e.calc_face_angle(0) > math.radians(34)]
     bmesh.ops.split_edges(bm, edges=sharp)
     bm.normal_update()
     col = bm.loops.layers.color.new("Color")
     for f in bm.faces:
+        drift = f in drift_faces
         for lp in f.loops:
             p = lp.vert.co
             n = lp.vert.normal
-            base = mix(ROCK, ROCK_DARK, 0.5 + 0.6 * noise.noise(p * 0.9 + off))
-            base = mix(base, ROCK_DARK, max(0.0, -n.z) * 0.7)            # undersides darker
-            base = mix(base, ROCK, max(0.0, noise.noise(p * 3.0 + off * 2.0)) * 0.5)   # weathered streaks
-            # the cap is painted per pixel in Godot (understory.gdshader normal_snow); only the foot drift is baked
-            s = max(0.0, min(1.0, (0.18 - p.z) / 0.18)) * 0.9
-            if PREVIEW_CAP:
-                jit = noise.noise(Vector((p.x * 2.3 + seed, p.y * 2.3, p.z * 2.3))) * 0.2
-                s = max(s, max(0.0, min(1.0, (n.z - 0.40 + jit) / 0.16)))
-            c = mix(base, mix(SNOW_SHADE, SNOW, max(0.0, n.z)), s)
+            if drift or f in cap_faces:
+                c = mix(SNOW_SHADE, SNOW, 0.55 + 0.45 * max(0.0, n.z))
+            else:
+                strata = 0.5 + 0.5 * math.sin(p.z * 9.0 + noise.noise(p * 0.7 + off) * 3.0)
+                base = mix(ROCK, ROCK_DARK, 0.35 + 0.45 * noise.noise(p * 0.8 + off) + 0.2 * strata)
+                base = mix(base, ROCK_DARK, max(0.0, -n.z) * 0.7)
+                s = max(0.0, min(1.0, (0.10 * k - p.z) / (0.25 * k))) * 0.8   # a little snow where rock meets drift
+                if PREVIEW_CAP:
+                    jit = noise.noise(Vector((p.x * 2.3 + seed, p.y * 2.3, p.z * 2.3))) * 0.2
+                    s = max(s, max(0.0, min(1.0, (n.z - 0.45 + jit) / 0.12)))
+                c = mix(base, mix(SNOW_SHADE, SNOW, max(0.0, n.z)), s)
             lp[col] = (c[0], c[1], c[2], 1.0)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
@@ -120,9 +174,27 @@ def export(ob):
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
 obs = [
-    outcrop("outcrop_a", 11, (2.6, 1.9, 1.9), 16, 2),   # a block
-    outcrop("outcrop_b", 27, (3.6, 2.2, 1.5), 18, 3),   # a long low shelf
-    outcrop("outcrop_c", 43, (1.7, 1.5, 2.4), 14, 2),   # a tall tor
+    # a block: a big base slab with a tilted cap slab stepped back (ledge on the front)
+    outcrop("outcrop_a", 11, [((0, 0, 0.55), (3.0, 2.3, 2.0), 0, (4, -3)),
+                              ((0.35, 0.25, 1.85), (2.2, 1.7, 0.9), 12, (-6, 5)),
+                              ((-1.2, -0.6, 0.15), (1.3, 1.1, 0.8), 30, (10, 0))]),
+    # a long low shelf: three slabs in a line, tilted like bedding
+    outcrop("outcrop_b", 27, [((0, 0, 0.35), (4.4, 2.4, 1.4), 0, (0, 8)),
+                              ((1.6, 0.3, 1.15), (2.0, 1.8, 0.8), -8, (3, 10)),
+                              ((-1.9, -0.2, 0.9), (1.6, 1.6, 1.1), 15, (-4, 6))]),
+    # a tall tor: stacked blocks, the top one offset
+    outcrop("outcrop_c", 43, [((0, 0, 0.8), (2.0, 1.8, 2.4), 0, (3, 2)),
+                              ((0.15, -0.1, 2.25), (1.6, 1.4, 1.1), 20, (-5, 4)),
+                              ((0.9, 0.7, 0.2), (1.1, 1.0, 0.9), -25, (0, 12))]),
+]
+# S3b: the forest boulders (were gen_understory icospheres: 5k-tri smooth lumps) - same slab language, small
+obs += [
+    outcrop("boulder_a", 61, [((0, 0, 0.22), (1.5, 1.2, 0.9), 0, (6, -4)),
+                              ((0.25, 0.1, 0.78), (0.9, 0.8, 0.4), 15, (-8, 4))], k=0.45, cuts=2),
+    outcrop("boulder_b", 67, [((0, 0, 0.25), (2.4, 1.6, 1.1), 0, (0, 7)),
+                              ((-0.7, 0.2, 0.75), (1.0, 1.0, 0.6), 20, (5, -6)),
+                              ((0.9, -0.2, 0.55), (0.9, 0.8, 0.5), -15, (0, 10))], k=0.55, cuts=2),
+    outcrop("boulder_c", 71, [((0, 0, 0.12), (0.9, 0.75, 0.55), 0, (8, 5))], k=0.3, cuts=2),
 ]
 for ob in obs:
     export(ob)
@@ -142,7 +214,7 @@ if RENDER:
     nt.nodes["Principled BSDF"].inputs["Roughness"].default_value = 1.0
     for i, ob in enumerate(obs):
         ob.data.materials.append(vm)
-        ob.location = (-8 + i * 8, 0, -0.4)
+        ob.location = (-8 + i * 8, 0, -0.15) if i < 3 else (-6 + (i - 3) * 6, -7, -0.05)
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     bpy.context.collection.objects.link(cam)
     cam.location = (0, -17, 4.5)

@@ -30,8 +30,12 @@ void fragment() {
 	float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
 	float snow = smoothstep(0.30, 0.55, l);
 	float grey = 1.0 - smoothstep(0.012, 0.045, c.r - c.b);
-	vec3 ramp = mix(rock_dark, rock_light, smoothstep(0.02, 0.22, l));
-	vec3 col = mix(c, ramp, grey * (1.0 - snow) * rock_k);
+	vec3 ramp = mix(rock_dark, rock_light, smoothstep(0.03, 0.30, l));
+	// S3b: per-pixel weathering on the rock (flat 1k-tri faces read as plastic): horizontal strata + blotches
+	float rk = grey * (1.0 - snow) * rock_k;
+	float strata = vnoise(wpos * vec3(1.4, 6.5, 1.4)) * 0.55 + vnoise(wpos * 3.3) * 0.45;
+	ramp *= mix(1.0, 0.78 + 0.40 * strata, rock_k);
+	vec3 col = mix(c, ramp, rk);
 	if (normal_snow > 0.0) {
 		vec3 n = normalize(wnrm);
 		float nz = vnoise(wpos * 1.3) * 0.6 + vnoise(wpos * 4.1) * 0.4;
