@@ -40,6 +40,7 @@ var ambient_life: AmbientLife   # alive L1: ravens over kills, aurora nights, di
 var reading: ReadingModal
 var forest: ForestScatter
 var plants: PlantField
+var grass: GrassTufts   # W25 S2a: decorative dead grass through the snow (streamed around the player)
 var footprints: Footprints
 var root_cellar: RootCellar       # A7: the 2 C store under one hamlet cabin floor
 var world_events: WorldEvents     # A4: ransacked cabins, distant shots / flares / kills (store lights: StoreLights)
@@ -559,6 +560,12 @@ func _ready() -> void:
 		for hu in huts:
 			plants.suppress_near(hu.global_position.x, hu.global_position.z, 7.0)
 			await _ls("plants.suppress_nearhu.glob")
+	if opts.get("grass", "1") == "1" and not OS.get_cmdline_user_args().has("grass=0") and forest != null:
+		grass = GrassTufts.new(); add_child(grass)
+		grass.density = 0.6 if Settings.graphics == "performance" else 1.0
+		grass.setup(terrain, forest.exclude, ice, forest, player)
+		grass.warm(player.global_position)
+		await _ls("grass.warm")
 	await _stage(0.86, "Waking the dead")
 	for vi in Zombie.V3_VARIANTS:   # the exact hit meshes (~40 ms each): here, not on the first infected that streams in
 		InfectedHitMesh.warm(Zombie.MODEL_V3 % vi)

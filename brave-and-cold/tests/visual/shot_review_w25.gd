@@ -56,6 +56,12 @@ func run() -> void:
 	# 7 night outside a cabin
 	w.clock.hour = 23.0; w.sky_rig.apply_hour(23.0)
 	look(hc.to_global(Vector3(6.0, 0, 14.0)) + Vector3(0, 1.7, 0), hc.to_global(Vector3(-2.0, 1.8, 0))); await grab("07_hamlet_night")
+	# 9 open ground by the hamlet, noon: the field a TLD player crosses (grass, drifts, rocks)
+	w.clock.hour = 12.0; w.sky_rig.apply_hour(12.0)
+	var mp: Vector3 = hc.to_global(Vector3(10.0, 0, 22.0)); mp.y = w._ground_y(mp.x, mp.z) + 1.7
+	var mq: Vector3 = hc.to_global(Vector3(30.0, 0, 60.0)); mq.y = w._ground_y(mq.x, mq.z) + 0.8
+	if w.grass != null: w.grass.warm(mp)
+	look(mp, mq); await grab("09_open_ground_noon")
 	# 8 gear screen + HUD
 	w.clock.hour = 12.0; w.sky_rig.apply_hour(12.0); w.hud.show()
 	look(ta, tb)
