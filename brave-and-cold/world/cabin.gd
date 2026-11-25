@@ -108,7 +108,14 @@ func setup(terrain: Terrain3D, x: float, z: float, yaw_deg: float) -> bool:
 	light.light_color = Color(1.0, 0.68, 0.38)
 	light.light_energy = 0.0
 	light.omni_range = 7.0
-	light.shadow_enabled = false
+	# W25 S4d: the night glow light had no shadow and lit the roof snow and front logs from inside - every hamlet roof
+	# read lavender-pink at night (warm 0.3 + blue moon) and the walls glowed. Shadowed, and faded past 45 m (the
+	# far cabins keep their window emission, the cost stays with the near ones).
+	light.shadow_enabled = true
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 35.0
+	light.distance_fade_length = 10.0
+	light.distance_fade_shadow = 25.0
 	add_child(light)
 	# wall rects (local xz). Front wall is +z with a door gap.
 	var t := WALL_T

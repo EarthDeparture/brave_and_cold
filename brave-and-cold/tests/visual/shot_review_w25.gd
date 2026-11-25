@@ -34,6 +34,13 @@ func run() -> void:
 	# 2 trail clear afternoon
 	w.weather.lock_state(Weather.S.CLEAR); w.weather.advance(240, 0); w.clock.hour = 16.0; w.sky_rig.apply_hour(16.0)
 	look(ta, tb); await grab("02_trail_clear_16h")
+	# 19 / 20 clear sunset (refs tld_20 / tld_25: orange painted sky, warm-lit snow, dark blue-black trunks)
+	var hc0: Cabin = w.cabins[2]
+	w.clock.hour = 17.6; w.sky_rig.apply_hour(17.6)
+	look(ta, tb); await grab("19_trail_sunset")
+	look(hc0.to_global(Vector3(6.0, 0, 14.0)) + Vector3(0, 1.7, 0), hc0.to_global(Vector3(-2.0, 1.8, 0))); await grab("20_hamlet_sunset")
+	w.clock.hour = 18.25; w.sky_rig.apply_hour(18.25)
+	look(hc0.to_global(Vector3(6.0, 0, 14.0)) + Vector3(0, 1.7, 0), hc0.to_global(Vector3(-2.0, 1.8, 0))); await grab("21_hamlet_afterglow")
 	# 3 infected at 7 m, noon
 	w.clock.hour = 12.0; w.sky_rig.apply_hour(12.0)
 	var zp := ta + (tb - ta).normalized() * 7.0; zp.y = w._ground_y(zp.x, zp.z)
@@ -56,6 +63,8 @@ func run() -> void:
 	# 7 night outside a cabin
 	w.clock.hour = 23.0; w.sky_rig.apply_hour(23.0)
 	look(hc.to_global(Vector3(6.0, 0, 14.0)) + Vector3(0, 1.7, 0), hc.to_global(Vector3(-2.0, 1.8, 0))); await grab("07_hamlet_night")
+	# 18 clear moonlit night in the forest (ref tld_24: snow v ~.07, silhouettes, stars)
+	look(ta, tb); await grab("18_trail_night")
 	# 10 the hamlet cabins by day, the night view's framing (exterior timber vs TLD ref06's warm brown cabin)
 	w.clock.hour = 12.0; w.sky_rig.apply_hour(12.0)
 	look(hc.to_global(Vector3(6.0, 0, 14.0)) + Vector3(0, 1.7, 0), hc.to_global(Vector3(-2.0, 1.8, 0))); await grab("10_hamlet_day")

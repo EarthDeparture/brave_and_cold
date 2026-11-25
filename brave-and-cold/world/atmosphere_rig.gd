@@ -12,7 +12,7 @@ var _base_ambient := 0.0
 var _base_ambient_color := Color.WHITE
 var _hour := 12.0
 var aurora := 0.0   # 0..1, set by AmbientLife (sky curtains + a green cast on moonlight and ambient)
-const MOON_COLOR := Color(0.53,0.66,0.90)
+const MOON_COLOR := Color(0.58,0.67,0.86)   # S4d: less saturated (night snow read cobalt s .52)
 
 var _dev_sunk := 1.0
 var _dev_ambk := 1.0
@@ -101,7 +101,7 @@ func apply_hour(h: float) -> void:
 	var precipitation := weather.precip if weather != null else 0.0
 	var gloom := 0.30 * smoothstep(0.5, 1.0, o) + 0.40 * smoothstep(0.0, 0.7, precipitation)   # W25 S4b (see the fill below)
 	sun.light_color = Color(1.0,0.95,0.83).lerp(Color(1.0,0.61,0.34),warm)
-	sun.light_energy = smoothstep(0.0,7.0,elevation)*(1.45-warm*0.55)*(1.0-o*0.93)
+	sun.light_energy = smoothstep(0.0,7.0,elevation)*(1.45-warm*0.80)*(1.0-o*0.93)   # S4d: dusk snow v .55 vs TLD .29-.30
 	sun.light_energy *= 1.0 - smoothstep(0.84, 0.92, o)   # S4b: no hard tree shadows under a snowing lid (TLD)
 	sun.light_energy *= _dev_sunk
 	sun.visible = sun.light_energy > 0.002
@@ -111,9 +111,13 @@ func apply_hour(h: float) -> void:
 	# P2: day zenith less saturated (0.12,0.31,0.58 read as a digital-blue sky; TLD is a pale, dusty blue)
 	# W5: TLD's clear zenith is a pale, chalky blue; (0.18,0.33,0.53) read as a deep digital blue looking up
 	var zenith := Color(0.034,0.052,0.115).lerp(Color(0.27,0.38,0.52),day)   # W25: night zenith deep blue, not black
-	zenith = zenith.lerp(Color(0.22,0.17,0.34),warm*0.66)
+	# W25 S4d: TLD dusk is GOLDEN while the sun is up (tld_20 / ref02: zenith peach h15-18 s.3 v.51, horizon orange
+	# h26 s.49 v.68) and only turns plum / violet once it is down (ref01 crimson, tld_22 late dusk). Ours was a blue-
+	# violet sky (h244-266) the whole way through. gold = sun above ~3 deg, plum after.
+	var gold := smoothstep(-2.5, 4.0, elevation)
+	zenith = zenith.lerp(Color(0.20,0.13,0.25).lerp(Color(0.42,0.31,0.27),gold),warm*0.80)
 	var horizon := Color(0.074,0.104,0.175).lerp(Color(0.66,0.79,0.88),day)
-	horizon = horizon.lerp(Color(0.66,0.45,0.46),warm*0.55)
+	horizon = horizon.lerp(Color(0.56,0.30,0.38).lerp(Color(0.66,0.44,0.29),gold),warm*0.85)
 	# W25 S4b: TLD overcast / snowing is a NEUTRAL grey (refs tld_14/15/16: sky s .00, snow s .08); the old blue-grey
 	# overcast plus the cyan day fill painted a snowstorm pastel blue (snow h209 s.21 v.77)
 	var grey := Color(0.070,0.085,0.125).lerp(Color(0.555,0.55,0.535),day)   # a hair warm: the grade's cool shade pushes greys blue
@@ -122,7 +126,7 @@ func apply_hour(h: float) -> void:
 	var lit := Color(0.10,0.135,0.22).lerp(Color(0.94,0.96,0.97),day)
 	lit = lit.lerp(Color(1.0,0.69,0.44),warm*0.8)
 	var shade := Color(0.037,0.052,0.10).lerp(Color(0.36,0.46,0.60),day)
-	shade = shade.lerp(Color(0.32,0.25,0.39),warm*0.70)
+	shade = shade.lerp(Color(0.32,0.25,0.39).lerp(Color(0.46,0.32,0.28),gold),warm*0.70)
 	lit = lit.lerp(grey.lightened(0.12),o*0.60)
 	shade = shade.lerp(grey.darkened(0.17),o*0.70)
 	# W25 S4b: the dome dims with the gloom too (a bright sky over a dim storm read as fog-lit pastel)
@@ -144,10 +148,10 @@ func apply_hour(h: float) -> void:
 	material.set_shader_parameter("overcast",o)
 	# day shadow fill: TLD's shadowed snow on a clear day is a light cyan-blue (~h198 s0.31 v0.79 in the ref), ours
 	# read cobalt (h216 s0.56 v0.70). Cyan-er, less saturated fill; night stays deep blue.
-	env.ambient_light_color = Color(0.23,0.31,0.49).lerp(Color(0.60,0.75,0.80),day)
-	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.48,0.45,0.59),warm*0.35)
+	env.ambient_light_color = Color(0.19,0.23,0.32).lerp(Color(0.60,0.75,0.80),day)   # S4d night fill: grey-blue, not cobalt
+	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.50,0.47,0.55),warm*0.45)   # S4d: lavender-grey dusk fill (tld_20 snow h240 s.08)
 	env.ambient_light_color = env.ambient_light_color.lerp(grey,o*0.85)   # S4b: .60 kept a cyan cast under full cloud
-	env.ambient_light_energy = lerpf(0.34,0.72,day)+o*day*0.20   # W25: night 0.23 -> 0.34: walls away from the moon were black slabs
+	env.ambient_light_energy = (lerpf(0.17,0.72,day)+o*day*0.20) * (1.0 - 0.35*warm)   # S4d: dusk snow is dim (tld_20 v .30)   # S4d: night .34 -> .17 (tld_24 moonlit snow v .07 in forest; ours .36)   # W25: night 0.23 -> 0.34: walls away from the moon were black slabs
 	# W16: under cloud the fill takes its direction from the sky (zenith-bright, dim ground): see winter_sky
 	env.ambient_light_sky_contribution = 0.12 + 0.58*o*day
 	# W25 S4b: under thick cloud and falling snow the day goes dim and flat (refs: storm snow v .35-.40, sky v .45-.6);

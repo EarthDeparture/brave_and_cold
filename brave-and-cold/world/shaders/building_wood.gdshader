@@ -144,6 +144,13 @@ void fragment() {
 	float ext = max(step(room_half.x + 0.04, abs(op.x)) * step(0.5, abs(on.x)),
 	                step(room_half.y + 0.04, abs(op.z)) * step(0.5, abs(on.z))) * step(abs(on.y), 0.74);   // walls (octagonal logs: 45 deg faces .71), not the roof (y >= ~.77)
 	ALBEDO = base * f * 1.12 * mix(vec3(1.0), exterior_warm * exterior_lift, ext);
+	// W25 S4d: roof / sill snow takes the per-cabin weathering tint and wood grain like the logs - under the blue
+	// moon it read lavender-pink (h252-278) and brighter than the ground snow. Snow = the terrain's cool white.
+	float raw_l = dot(COLOR.rgb, vec3(0.3, 0.59, 0.11));
+	float raw_mx = max(COLOR.r, max(COLOR.g, COLOR.b));
+	float raw_sat = (raw_mx - min(COLOR.r, min(COLOR.g, COLOR.b))) / max(raw_mx, 1e-3);
+	float snow_k = smoothstep(0.08, 0.16, raw_l) * (1.0 - smoothstep(0.30, 0.40, raw_sat)) * smoothstep(0.5, 0.7, an.y) * step(floor_top + 2.0, op.y);   // roof only
+	ALBEDO = mix(ALBEDO, vec3(0.74, 0.78, 0.84) * (0.94 + 0.06 * f), snow_k);   // (glb roof snow is linear .71/.79/.93: s .24 blue)
 	// W25: inverted-winding faces (cabin fronts) are drawn as back faces under cull_disabled with their normal
 	// pointing into the cabin - lit as if facing away. Face the normal at the viewer's side.
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
