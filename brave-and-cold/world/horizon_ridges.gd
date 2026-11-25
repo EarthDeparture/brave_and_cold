@@ -10,6 +10,10 @@ const RINGS := [
 	[2700.0, 2400.0, 380.0, 220.0, 620.0, 11],
 	[4600.0, 3200.0, 440.0, 340.0, 720.0, 23],
 	[7600.0, 4400.0, 540.0, 520.0, 860.0, 37],
+	# W25 S5: the backdrop peaks - TLD's wide views (tld_11 / 12 / 18 / 20) all end in big jagged snow mountains 10-20 deg
+	# high; ours ended in a low grey band (the 7.6 km ring tops out ~5 deg). Ridged crest: sharp peaks and cols, rock
+	# streaked faces, forest only at the foot. 7th field = peaked crest.
+	[10200.0, 4600.0, 900.0, 3000.0, 1250.0, 61, true],
 ]
 const SEGMENTS := 900
 const ROWS := 22
@@ -19,8 +23,10 @@ const FRINGE_UP := 22.0     # spruce tips above the crest line
 const FRINGE_DOWN := 6.0
 const SNOW := Color(0.90, 0.91, 0.93)
 const ROCK := Color(0.30, 0.30, 0.31)
+const PEAK_SNOW := Color(0.19, 0.25, 0.33)   # W25 S5 backdrop peaks (linear vertex colour, lit by the full sun)
 
 var _mat := ShaderMaterial.new()
+var _peak_mat: ShaderMaterial
 var fringe_quads := 0
 var env: Environment
 const HAZE_SCALE := 0.42   # of the scene fog: full scene fog washed the far ranges into the sky by day
@@ -57,6 +63,16 @@ static func _crest(n: FastNoiseLite, a: float, base: float, amp: float) -> float
 	var fine := n.get_noise_2d(c.x * 900.0 + 77.0, c.y * 900.0) * 0.5 + 0.5
 	return base + amp * (0.72 * pow(broad, 1.6) + 0.28 * fine * fine)   # distinct peaks and saddles, not a level wall
 
+## W25 S5: alpine crest - ridged noise round the circle (sharp peaks, deep cols), seamless.
+static func _peaks(n: FastNoiseLite, a: float, base: float, amp: float) -> float:
+	var c := Vector2(cos(a), sin(a))
+	# few big pyramids (~8 round the circle, 2-3 in a view), a secondary summit line, massifs vs low stretches. The first
+	# pass (14 + 40 cycles) read as a white comb of teeth.
+	var r1 := 1.0 - absf(n.get_noise_2d(c.x * 120.0, c.y * 120.0))
+	var r2 := 1.0 - absf(n.get_noise_2d(c.x * 420.0 + 31.0, c.y * 420.0 - 17.0))
+	var mass := n.get_noise_2d(c.x * 40.0 + 5.0, c.y * 40.0) * 0.5 + 0.5
+	return base + amp * (0.25 + 0.75 * mass) * (0.85 * pow(r1, 1.8) + 0.15 * pow(r2, 2.5))
+
 ## Height of the fitted near ring at (x, z) (world, ring centred on the origin); NAN off its band. For props
 ## (the outpost backdrop's trees) - matches the mesh within its row spacing.
 func near_height(x: float, z: float) -> float:
@@ -68,7 +84,7 @@ func near_height(x: float, z: float) -> float:
 func _ring_y(ring: Array, n: FastNoiseLite, d: FastNoiseLite, a: float, rr: float, fit: bool) -> float:
 	var r0: float = ring[0]; var depth: float = ring[1]; var base: float = ring[2]; var amp: float = ring[3]
 	var floor_y := FLOOR_Y
-	var crest := _crest(n, a, base, amp)
+	var crest := _peaks(n, a, base, amp) if ring.size() > 6 and bool(ring[6]) else _crest(n, a, base, amp)
 	var relief := 1.0
 	if fit:
 		var f: Vector3 = edge_fit.call(a)
@@ -86,17 +102,21 @@ func _ring_y(ring: Array, n: FastNoiseLite, d: FastNoiseLite, a: float, rr: floa
 		floor_y = lerpf(floor_y, FLOOR_Y, smoothstep(0.42, 1.0, t))
 	if t < 0.0 or t > 1.0: return NAN
 	var prof := sin(PI * clampf(t / 0.9, 0.0, 1.0))   # rises to the crest, falls away behind it
+	var peaked := ring.size() > 6 and bool(ring[6])
+	if peaked:   # S5: a tent / concave alpine cross-section (the sine read as snow domes)
+		prof = pow(1.0 - absf(clampf(t / 0.9, 0.0, 1.0) * 2.0 - 1.0), 1.35)
 	var p := Vector2(cos(a), sin(a)) * rr
 	var gully := d.get_noise_2d(p.x, p.y)              # spurs and gullies down the faces
 	# 2D ridged relief over the whole band: spurs, knolls and saddles (a single crest profile read as a wall)
 	var rel := 1.0 - absf(d.get_noise_2d(p.x * 1.7, p.y * 1.7))
+	if peaked: relief *= 0.4   # peaks: faces stay rugged, the skyline does not saw
 	return lerpf(floor_y, crest, prof) + (gully * 45.0 + (rel * rel - 0.45) * 0.30 * (crest - floor_y)) * prof * relief
 
 
 func _ring_mesh(ring: Array, fit := false) -> ArrayMesh:
 	var r0: float = ring[0]; var depth: float = ring[1]
 	var treeline: float = ring[4]
-	var rows := ROWS_FIT if fit else ROWS
+	var rows := ROWS_FIT if fit else (32 if ring.size() > 6 and bool(ring[6]) else ROWS)   # S5 peaks: 148 m rows (sharp faces)
 	var n := FastNoiseLite.new(); n.seed = int(ring[5]); n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	n.frequency = 0.01; n.fractal_octaves = 4
 	var d := FastNoiseLite.new(); d.seed = int(ring[5]) + 5; d.frequency = 0.004; d.fractal_octaves = 3
@@ -192,6 +212,18 @@ static func _colour(v: Vector3, nrm: Vector3, treeline: float, cn: FastNoiseLite
 	var forest := clampf((treeline + patch * 90.0 - v.y) / 70.0, 0.0, 1.0) * smoothstep(0.25, 0.5, nrm.y)
 	var steep := 1.0 - smoothstep(0.35, 0.6, nrm.y)
 	var c := SNOW.lerp(ROCK, steep * 0.55)
+	if treeline > 1000.0:
+		# W25 S5 backdrop peaks: TLD's far mountains are blue-grey rock with snow fields and couloirs (tld_11 / 12 / 18),
+		# not white paper: dark rock on the steeper faces and in vertical streaks, snow on the shoulders
+		var streak := cn.get_noise_2d(v.x * 0.08, v.z * 0.08 + v.y * 0.35) * 0.5 + 0.5   # broad (vertex rows are ~150 m)
+		# alpine faces run 45-55 deg (n.y .6-.7): rock from n.y < .86, snow holds on the shoulders and in broad fields
+		var face := 1.0 - smoothstep(0.72, 0.94, nrm.y)   # (.62-.86 left the 150 m-row faces nearly all snow)
+		var rock := clampf(face * 1.5 + (streak - 0.45) * 1.8, 0.0, 1.0) * smoothstep(treeline - 100.0, treeline + 300.0, v.y)
+		rock = 1.0 if rock >= 0.5 else 0.0   # hard-edged painted shapes, not a blend (each facet snow or rock)
+		# far snow reads blue-grey, not paper white (tld_11: ~(150,185,200)); rock dark slate under the haze
+		c = PEAK_SNOW.lerp(ROCK * 0.40, rock * 0.92)
+		c.a = 0.75   # shader: not a forest stand (the dark tones would be read as spruce)
+		return c
 	c = c.lerp(FOREST * (0.8 + 0.4 * patch), forest * 0.9)
 	return c
 
@@ -208,7 +240,8 @@ func _process(_dt: float) -> void:
 	if not visible: return
 	var nk := 1.0 - smoothstep(0.30, 0.60, env.ambient_light_energy)
 	var c := env.fog_light_color * env.fog_light_energy * 0.88 * lerpf(1.0, 0.40, nk)   # fog colour reads brighter than the graded sky horizon (night most)
-	_mat.set_shader_parameter("haze_color", Vector3(c.r, c.g, c.b))
-	_mat.set_shader_parameter("haze_density", env.fog_density * HAZE_SCALE)
-	_mat.set_shader_parameter("night", 1.0 - smoothstep(0.30, 0.60, env.ambient_light_energy))
-	_mat.set_shader_parameter("haze_floor", 1.0 - exp(-env.fog_density * 2400.0) if env.fog_density > 0.004 else 0.0)   # storms still bury them
+	for m: ShaderMaterial in ([_mat, _peak_mat] if _peak_mat != null else [_mat]):
+		m.set_shader_parameter("haze_color", Vector3(c.r, c.g, c.b))
+		m.set_shader_parameter("haze_density", env.fog_density * HAZE_SCALE)
+		m.set_shader_parameter("night", 1.0 - smoothstep(0.30, 0.60, env.ambient_light_energy))
+		m.set_shader_parameter("haze_floor", 1.0 - exp(-env.fog_density * 2400.0) if env.fog_density > 0.004 else 0.0)   # storms still bury them

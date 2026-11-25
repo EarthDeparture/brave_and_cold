@@ -37,9 +37,9 @@ void fragment() {
 	} else {
 	float lum = dot(COLOR.rgb, vec3(0.3, 0.59, 0.11));
 	float broad = 0.80 + 0.40 * vn(wp.xz * 0.004) * vn(wp.xz * 0.011 + 3.7);
-	float forest = 1.0 - smoothstep(0.30, 0.60, lum);
+	float forest = (1.0 - smoothstep(0.30, 0.60, lum)) * step(0.9, COLOR.a);   // W25 S5: alpha .75 = backdrop peaks (dark rock / blue snow, never a forest stand)
 	float speck = mix(1.0, 0.60 + 0.80 * vn(wp.xz * 0.09), forest);
-	float strata = mix(1.0, 0.75 + 0.5 * vn(vec2(wp.y * 0.08, wp.x * 0.002 + wp.z * 0.002)), smoothstep(0.45, 0.30, lum) * (1.0 - forest));
+	float strata = mix(1.0, 0.75 + 0.5 * vn(vec2(wp.y * 0.08, wp.x * 0.002 + wp.z * 0.002)), smoothstep(0.45, 0.30, lum) * (1.0 - forest) * step(0.9, COLOR.a));   // (no strata on the peaks: banded them)
 	ALBEDO = COLOR.rgb * broad * mix(speck, 1.0, forest) * strata;
 	// W6 stand texture: the near ring (600 m from the hamlet) read as a pale grey crumpled sheet - vertex colours
 	// are linear, so FOREST 0.12 showed as mid grey, and the speckle was a crumple, not trees. TLD's forested
@@ -70,7 +70,9 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	float d = length(VERTEX);
-	float k = max(max(1.0 - exp(-d * haze_density), haze_floor), 0.45 * night);
+	// W25 S5: clear-air haze capped (.42): the 10-14 km backdrop peaks washed to white paper; TLD's far ranges keep
+	// their rock / snow value pattern under a blue veil (tld_11 / 12). Storms (haze_floor) and night still bury them.
+	float k = max(max(min(1.0 - exp(-d * haze_density), 0.42), haze_floor), 0.45 * night);
 	FOG = vec4(haze_color, k);
 	}
 }

@@ -41,6 +41,15 @@ func run() -> void:
 	look(hc0.to_global(Vector3(6.0, 0, 14.0)) + Vector3(0, 1.7, 0), hc0.to_global(Vector3(-2.0, 1.8, 0))); await grab("20_hamlet_sunset")
 	w.clock.hour = 18.25; w.sky_rig.apply_hour(18.25)
 	look(hc0.to_global(Vector3(6.0, 0, 14.0)) + Vector3(0, 1.7, 0), hc0.to_global(Vector3(-2.0, 1.8, 0))); await grab("21_hamlet_afterglow")
+	# 22 / 23 the horizon, clear noon: from the hamlet field and from the fire lookout deck (TLD refs tld_11 / 12 / 18 /
+	# 20: big snow-capped ranges and peaks behind every wide view)
+	w.clock.hour = 12.5; w.sky_rig.apply_hour(12.5)
+	var hz0: Vector3 = hc0.to_global(Vector3(10.0, 0, 22.0)); hz0.y = w._ground_y(hz0.x, hz0.z) + 1.7
+	var hz1: Vector3 = hc0.to_global(Vector3(30.0, 0, 60.0)); hz1.y = hz0.y + 4.0
+	look(hz0, hz0 + (hz1 - hz0).normalized() * 100.0 + Vector3(0, 6.0, 0)); await grab("22_horizon_field")
+	var lk: Node3D = w.fire_lookout
+	var deck: Vector3 = lk.to_global(Vector3(-2.0, FireLookout.DECK_Y + 1.7, 2.9))
+	look(deck, lk.to_global(Vector3(-2.0, FireLookout.DECK_Y - 2.0, 80.0))); await grab("23_horizon_lookout")
 	# 3 infected at 7 m, noon
 	w.clock.hour = 12.0; w.sky_rig.apply_hour(12.0)
 	var zp := ta + (tb - ta).normalized() * 7.0; zp.y = w._ground_y(zp.x, zp.z)

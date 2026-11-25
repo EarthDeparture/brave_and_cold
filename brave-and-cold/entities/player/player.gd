@@ -161,7 +161,7 @@ func setup(t: Terrain3D, s: SnowField, b: BodyTemperature, n: NoiseBus) -> void:
 	body = b
 	noise = n
 	cam = Camera3D.new()
-	cam.far = 6000.0
+	cam.far = 16000.0   # W25 S5: 6 km clipped the far horizon rings (4.6-12 km) and the backdrop peaks; reversed-Z keeps precision
 	cam.fov = 70.0
 	cam.near = 0.05
 	add_child(cam)
