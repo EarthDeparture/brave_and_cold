@@ -104,6 +104,21 @@ func run() -> void:
 	w.weather.lock_state(Weather.S.SNOW); w.weather.advance(600, 0); w.clock.hour = 12.0; w.sky_rig.apply_hour(12.0)
 	look(ta, tb); await grab("14_trail_snowing")
 	look(hc.to_global(Vector3(6.0, 0, 14.0)) + Vector3(0, 1.7, 0), hc.to_global(Vector3(-2.0, 1.8, 0))); await grab("15_hamlet_snowing")
+	# 16 / 17 blizzard (refs tld_19 / tld_23: bright whiteout v .67-.73, near things dark, nothing past ~40-60 m)
+	# + a row of dark posts at 8 / 15 / 25 / 40 / 60 / 90 m on the open ground (read the fog wall by eye)
+	w.weather.lock_state(Weather.S.BLIZZARD); w.weather.advance(600, 0)
+	look(ta, tb); await grab("16_trail_blizzard")
+	var fwd2 := (mq - mp); fwd2.y = 0; fwd2 = fwd2.normalized(); var side2 := fwd2.cross(Vector3.UP)
+	var posts: Array = []
+	var pm := StandardMaterial3D.new(); pm.albedo_color = Color(0.06, 0.06, 0.07)
+	for dd: float in [8.0, 15.0, 25.0, 40.0, 60.0, 90.0]:
+		var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.5 + dd * 0.02, 4.0, 0.5); mi.mesh = bm
+		mi.material_override = pm; root.add_child(mi)
+		var pp: Vector3 = mp + fwd2 * dd + side2 * (dd * 0.18 - 6.0); pp.y = w._ground_y(pp.x, pp.z) + 2.0
+		mi.global_position = pp; posts.append([dd, pp])
+	look(mp, mq); await grab("17_open_blizzard")
+	print("BLIZZENV vis %.1f fog mode %d end %.1f curve %.2f light %s energy %.2f" % [w.weather.visibility, w.env.fog_mode, w.env.fog_depth_end, w.env.fog_depth_curve, str(w.env.fog_light_color), w.env.fog_light_energy])
+	for c in root.get_children(): if c is MeshInstance3D and c.material_override == pm: c.queue_free()
 	w.weather.lock_state(Weather.S.CLOUDY); w.weather.advance(600, 0)
 	# 8 gear screen + HUD
 	w.clock.hour = 12.0; w.sky_rig.apply_hour(12.0); w.hud.show()

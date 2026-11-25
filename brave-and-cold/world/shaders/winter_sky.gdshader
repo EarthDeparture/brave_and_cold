@@ -3,6 +3,7 @@ render_mode use_half_res_pass, disable_fog;
 
 uniform vec3 zenith_color : source_color = vec3(0.12, 0.29, 0.56);
 uniform vec3 haze_color = vec3(0.3,0.45,0.6);
+uniform float whiteout = 0.0;   // W25 S4c: falling snow - the visible dome IS the storm fog (depth fog skips the sky)
 uniform vec3 horizon_color : source_color = vec3(0.65, 0.78, 0.88);
 uniform vec3 sunset_color : source_color = vec3(1.0, 0.57, 0.27);
 uniform vec3 cloud_light : source_color = vec3(0.92, 0.94, 0.94);
@@ -212,5 +213,6 @@ void sky() {
 			base += aurora_light(d, jit) * aurora * (1.0-daylight) * (1.0-overcast);
 		}
 		COLOR = mix(base,HALF_RES_COLOR.rgb,HALF_RES_COLOR.a);
+		COLOR = mix(COLOR, haze_color, whiteout);
 	}
 }

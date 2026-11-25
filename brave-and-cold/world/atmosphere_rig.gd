@@ -165,8 +165,15 @@ func apply_hour(h: float) -> void:
 	# in falling snow the sky is hidden by the same fog (fog_sky_affect 0 kept a blue sky above a blizzard)
 	env.fog_sky_affect = 1.0-smoothstep(60.0,900.0,vis)
 	env.fog_light_energy = 0.8
+	# W25 S4c: a TLD blizzard is a BRIGHT whiteout (tld_19 / tld_23: fog v .67-.73) with the near world dark against
+	# it; ours was a dim grey wall (v .47: the storm darkening + the S4b gloom) that flattened everything to one tone.
+	# Blizzard only (vis < ~90 m): ordinary snowfall keeps the dim grey day (tld_15 / tld_16).
+	var bl := 1.0 - smoothstep(25.0, 260.0, vis)   # snowfall (130 m) ~ .4: its sky read .35, darker than tld_15 (.45)
+	env.fog_light_color = env.fog_light_color.lerp(grey.lightened(0.10), bl)
+	env.fog_light_energy = lerpf(0.8, 1.18, bl * day)
 	var haze := env.fog_light_color.srgb_to_linear()*env.fog_light_energy
 	material.set_shader_parameter("haze_color",Vector3(haze.r,haze.g,haze.b))
+	material.set_shader_parameter("whiteout", 1.0 - smoothstep(90.0, STORM_VIS, vis))
 	if aurora > 0.0:
 		var a := aurora*(1.0-day)*(1.0-o)
 		env.ambient_light_color = env.ambient_light_color.lerp(Color(0.30,0.64,0.50),0.2*a)
@@ -182,6 +189,7 @@ func apply_hour(h: float) -> void:
 	_base_ambient_color = env.ambient_light_color
 
 var hall_fog_mult := 1.0
+const STORM_VIS := 600.0   # W25 S4c: depth-mode (hard far wall) fog below this visibility
 var world_room_haze: FogVolume = null   # set by GameWorld (W20f)
 var room_clear_m := 0.0                 # W20f: the room's half-diagonal (GameWorld), 0 outdoors
 func apply_shelter(indoor: float) -> void:
@@ -196,14 +204,22 @@ func apply_shelter(indoor: float) -> void:
 	# is thick enough to show in a room (visibility < 400 m); in light weather the exponential fog stays (no change).
 	# (Godot resets fog_density when fog_mode changes: set the mode first, and only when it changes.)
 	var vis := 3.0 / maxf(_base_fog, 1e-6)
-	var depth := k > 0.5 and vis < 400.0 and room_clear_m > 0.0
-	var mode := Environment.FOG_MODE_DEPTH if depth else Environment.FOG_MODE_EXPONENTIAL
+	var room := k > 0.5 and vis < 400.0 and room_clear_m > 0.0
+	# W25 S4c: falling-snow fog has a hard far wall. Exponential fog washes the near world first and never quite
+	# closes (Troy: tree outlines still showing deep in a blizzard); TLD's whiteout keeps things within a few metres
+	# crisp and dark, then shuts completely (tld_19: tower 3 m clear, trees 15 m ~half, pole 30 m faint, nothing at
+	# 45 m+). Below STORM_VIS the fog runs in depth mode, amount = (d / (f vis)) ^ c: at STORM_VIS f / c match the
+	# exponential (best fit over 0.05-1.2 vis, max error .064: no pop as the weather blends), easing to the storm shape by 60 m.
+	var storm := vis < STORM_VIS
+	var mode := Environment.FOG_MODE_DEPTH if (storm or room) else Environment.FOG_MODE_EXPONENTIAL
 	if env.fog_mode != mode: env.fog_mode = mode
-	if depth:
-		env.fog_depth_begin = room_clear_m
-		env.fog_depth_end = room_clear_m + vis
-		env.fog_depth_curve = 0.45   # ease-out ~ the exponential's fast early rise
-		env.fog_density = 1.0
+	if storm or room:
+		var t := smoothstep(log(STORM_VIS), log(60.0), log(maxf(vis, 1.0)))
+		var f := lerpf(0.915, 2.6, t)
+		env.fog_depth_begin = room_clear_m if room else 0.0
+		env.fog_depth_end = env.fog_depth_begin + vis * (f if storm else 1.0)
+		env.fog_depth_curve = lerpf(0.5475, 0.62, t) if storm else 0.45
+		env.fog_density = lerpf(1.0, hall_fog_mult, k) if not room else 1.0
 	else:
 		env.fog_density = _base_fog * lerpf(1.0, hall_fog_mult, k)
 	# W9: Godot has no sky occlusion: the whole outdoor sky ambient (0.8) lit rooms evenly - the store read as a

@@ -1,5 +1,7 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, fog_disabled;
+// W25 S4c: flakes skip the scene fog - in a whiteout the depth fog swallowed every flake past ~8 m, and TLD's
+// storm is a screen full of driven snow in front of the white (tld_19). The emitter box (13-24 m) bounds them.
 uniform vec3 flake_tint = vec3(0.8,0.86,0.93);
 // WX1: wind-driven snow smears into streaks along the wind (a blizzard read as a still white fog with no snow in it)
 uniform vec3 wind_vel = vec3(0.0);   // world m/s
@@ -45,7 +47,11 @@ void vertex() {
 		vec2 pp = vec2(-ax.y, ax.x);
 		float s = length(MODEL_MATRIX[0].xyz);
 		float len = 1.0 + streak * min(wl * 2.2, 5.0);   // S4b: 9x read as flying white leaves at 2-5 m
-		vec2 off = ax * VERTEX.x * s * len + pp * VERTEX.y * s * (1.0 + 0.35 * streak);
+		// S4c: storm flakes are thin bright streaks (tld_19 / tld_23), not fat ovals: narrower and smaller as it blows
+		s *= 1.0 - 0.15 * streak;
+		// distant storm flakes stay a readable speck / streak (a 3 cm flake is sub-pixel past ~8 m; TLD's storm grain)
+		s *= 1.0 + streak * clamp((-cv.z - 3.0) / 5.0, 0.0, 1.8);
+		vec2 off = ax * VERTEX.x * s * len + pp * VERTEX.y * s * (1.0 - 0.20 * streak);
 		POSITION = PROJECTION_MATRIX * vec4(cv + vec3(off, 0.0), 1.0);
 	}
 }
@@ -66,6 +72,7 @@ void fragment() {
 	// flakes a metre or two away in the beam are the brightest thing in it: let them come close when lit
 	float cam_d = length(flake_position-CAMERA_POSITION_WORLD);
 	float fade_k = mix(near_fade, smoothstep(0.35, 1.3, cam_d), clamp(lit * 3.0, 0.0, 1.0));
-	ALBEDO = flake_tint + vec3(1.0, 0.95, 0.85) * lit * 4.5;
-	ALPHA = clamp(disc * fade_k * (0.70 - 0.15 * min(lit * 2.0, 1.0)), 0.0, 1.0);   // lit near flakes are soft, out of focus
+	// S4c: driven storm snow reads brighter than the whiteout behind it (tld_19 / tld_23), or it vanishes into the fog
+	ALBEDO = flake_tint * (1.0 + 0.45 * streak) + vec3(1.0, 0.95, 0.85) * lit * 4.5;
+	ALPHA = clamp(disc * fade_k * (0.70 - 0.15 * min(lit * 2.0, 1.0)) * (1.0 + 0.35 * streak), 0.0, 1.0);   // lit near flakes are soft, out of focus
 }

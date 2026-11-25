@@ -119,7 +119,7 @@ func _process(delta: float) -> void:
 			_hf.update_mode = GPUParticlesCollisionHeightField3D.UPDATE_MODE_WHEN_MOVED
 	var p := weather.precip
 	emitting = p > 0.02
-	amount_ratio = clampf(p, 0.05, 1.0)
+	amount_ratio = clampf(pow(p, 1.6) if amount >= 9000 else p, 0.05, 1.0)
 	var wd := weather.wind_dir * weather.wind
 	_pm.gravity = Vector3(wd.x * 0.35, -0.5 - 0.6 * p, wd.y * 0.35)
 	_pm.initial_velocity_max = 3.6 + weather.wind * 0.12
@@ -235,10 +235,10 @@ func _update_shelter_masks() -> void:
 
 ## A wider, finer layer supplies depth without enlarging nearby flakes.
 func enable_detail_layers() -> void:
-	amount = 6500
+	amount = 9000   # W25 S4c: a TLD blizzard is a screen full of driven snow; light snow keeps ~the old count (ratio p^1.6)
 	_far = GPUParticles3D.new()
 	_far.name = "DistantSnow"
-	_far.amount = 3800
+	_far.amount = 3000   # S4c: main layer 6500 -> 9000; the two stay inside the 12k particle budget
 	_far.lifetime = 5.0
 	_far.preprocess = 5.0
 	_far.local_coords = false

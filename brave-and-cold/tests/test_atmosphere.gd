@@ -39,13 +39,28 @@ func run() -> void:
 	check("solar direction continuous across dawn, dusk and midnight",max_turn<0.004)
 	upgraded.weather.lock_state(Weather.S.BLIZZARD)
 	upgraded.apply_hour(12.0)
-	var fog := upgraded.env.fog_density
-	upgraded.apply_shelter(1.0)
-	check("shelter keeps outdoor storm depth through windows",is_equal_approx(fog,upgraded.env.fog_density))
-	upgraded.room_clear_m = 3.5; upgraded.apply_shelter(1.0)
-	check("W20f: in a room during a whiteout the fog starts past the walls (depth mode, %.1f -> %.1f m)"%[upgraded.env.fog_depth_begin,upgraded.env.fog_depth_end],upgraded.env.fog_mode==Environment.FOG_MODE_DEPTH and is_equal_approx(upgraded.env.fog_depth_begin,3.5) and absf(upgraded.env.fog_depth_end-3.5-18.0)<0.5)
 	upgraded.room_clear_m = 0.0; upgraded.apply_shelter(0.0)
-	check("W20f: outdoors the exponential storm fog is back unchanged",upgraded.env.fog_mode==Environment.FOG_MODE_EXPONENTIAL and is_equal_approx(fog,upgraded.env.fog_density))
+	# W25 S4c: falling-snow fog is depth mode with a hard far wall (TLD whiteout: crisp near, nothing past ~45 m)
+	var e := upgraded.env
+	var amt := func(d: float) -> float: return pow(clampf((d - e.fog_depth_begin) / (e.fog_depth_end - e.fog_depth_begin), 0.0, 1.0), e.fog_depth_curve) * e.fog_density
+	check("S4c: blizzard fog is a hard wall: 3 m %.2f, 15 m %.2f, 30 m %.2f, 47 m %.2f" % [amt.call(3.0), amt.call(15.0), amt.call(30.0), amt.call(47.0)], e.fog_mode == Environment.FOG_MODE_DEPTH and amt.call(3.0) < 0.25 and amt.call(15.0) > 0.4 and amt.call(15.0) < 0.62 and amt.call(30.0) > 0.7 and amt.call(47.0) > 0.99)
+	var outdoor_end := e.fog_depth_end
+	upgraded.apply_shelter(1.0)
+	check("shelter keeps outdoor storm depth through windows (no room: same wall)", e.fog_mode == Environment.FOG_MODE_DEPTH and is_equal_approx(outdoor_end, e.fog_depth_end))
+	upgraded.room_clear_m = 3.5; upgraded.apply_shelter(1.0)
+	check("W20f: in a room during a whiteout the fog starts past the walls (depth mode, %.1f -> %.1f m)"%[e.fog_depth_begin,e.fog_depth_end], e.fog_mode==Environment.FOG_MODE_DEPTH and is_equal_approx(e.fog_depth_begin,3.5) and absf(e.fog_depth_end - 3.5 - outdoor_end) < 0.5)
+	upgraded.room_clear_m = 0.0; upgraded.apply_shelter(0.0)
+	check("outdoors the storm wall is back", e.fog_mode==Environment.FOG_MODE_DEPTH and is_equal_approx(e.fog_depth_begin, 0.0) and is_equal_approx(outdoor_end, e.fog_depth_end))
+	# blending out of the storm: at the switch visibility the depth shape matches the exponential (no pop)
+	upgraded.weather.lock_state(Weather.S.CLEAR); upgraded.apply_hour(12.0); upgraded.apply_shelter(0.0)
+	check("clear air keeps the exponential aerial haze", e.fog_mode == Environment.FOG_MODE_EXPONENTIAL)
+	var v := AtmosphereRig.STORM_VIS * 0.999
+	var f := 0.915; var c := 0.5475
+	var worst := 0.0
+	for i in 60:
+		var dd := v * (0.05 + 1.15 * float(i) / 59.0)
+		worst = maxf(worst, absf(pow(minf(dd / (f * v), 1.0), c) - (1.0 - exp(-3.0 * dd / v))))
+	check("S4c: depth fog matches the exponential at the switch (worst %.3f)" % worst, worst < 0.07)
 	upgraded.set_cloud_offset(Vector2(2.7,-8.2))
 	var snapshot := JSON.parse_string(JSON.stringify(upgraded.to_dict())) as Dictionary
 	upgraded.set_cloud_offset(Vector2.ZERO)
