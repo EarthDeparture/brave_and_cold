@@ -27,6 +27,17 @@ func run() -> void:
 		if Difficulty.k(kn) != 1.0: ident = false; print("  normal %s = %s" % [kn, Difficulty.k(kn)])
 	check(ident and Difficulty.k("night_c") == 0.0 and Difficulty.k("runner_p") == Zombie.RUNNER_P and Difficulty.k("bite_infect") == 0.30 and Difficulty.k("refill") == 0.0, "Play: every knob is today's value")
 	check(Difficulty.title() == "Play" and not Difficulty.permadeath(), "Play is called Play and keeps the save on death")
+	# ---- the bite rule (Troy, 2026-11-25: 60 % per bite on Are You Dead Yet?, 30 % on Play; a roll per bite)
+	for lv: String in [Difficulty.NORMAL, Difficulty.HARDCORE]:
+		Difficulty.level = lv
+		var hits := 0
+		for i in 4000:
+			var inj := Injury.new(); inj.rng.seed = 9100 + i
+			inj.wound(.45, Difficulty.k("bite_infect"), true)
+			if inj.outbreak_t >= 0.0: hits += 1
+		var want := 0.30 if lv == Difficulty.NORMAL else 0.60
+		check(Difficulty.k("bite_infect") == want and absf(hits / 4000.0 - want) < 0.03, "%s: a bite infects %.0f %% of the time (%.1f %% over 4000 bites)" % [lv, want * 100.0, hits / 40.0])
+	Difficulty.level = Difficulty.NORMAL
 	# ---- cold
 	var t_n := time_to_shiver()
 	Difficulty.level = Difficulty.HARDCORE

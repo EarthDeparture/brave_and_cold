@@ -5,8 +5,8 @@ shader_type spatial;
 // snow caps are left alone. Outcrops (normal_snow = 1) get their cap per pixel from the world normal + noise instead
 // of the vertex colours (a 1280-tri rock painted per vertex gave a saw-toothed cap edge).
 render_mode cull_back;
-uniform vec3 rock_dark : source_color = vec3(0.27, 0.34, 0.47);
-uniform vec3 rock_light : source_color = vec3(0.40, 0.49, 0.62);
+uniform vec3 rock_dark : source_color = vec3(0.30, 0.34, 0.41);
+uniform vec3 rock_light : source_color = vec3(0.45, 0.50, 0.57);
 uniform float rock_k = 0.0;   // 1 on the rock materials only (deadfall / stumps / brush keep their vertex colours)
 uniform float normal_snow = 0.0;
 uniform vec3 snow_lit : source_color = vec3(0.80, 0.84, 0.90);
@@ -46,6 +46,9 @@ void fragment() {
 		vec3 q = wpos * rock_tex_scale * 0.31 + vec3(0.37, 0.11, 0.73);   // a macro octave breaks the tiling
 		float t2 = texture(rock_alb, q.zy).r * bw.x + texture(rock_alb, q.xz).r * bw.y + texture(rock_alb, q.xy).r * bw.z;
 		ramp *= 0.64 + 0.72 * t1 + 0.40 * (t2 - 0.5);   // mean ~1.0: the texture adds detail, not darkness
+		// S4: refs tld_12/14/17/18/23 put TLD rock at s .12-.43 (ref04's sunny navy was the outlier); faint rust
+		// / lichen-brown stains where the macro octave is low (tld_18 cliffs)
+		ramp = mix(ramp, ramp * vec3(1.22, 0.98, 0.82), (1.0 - smoothstep(0.30, 0.46, t2)) * 0.55);
 		vec2 nx = texture(rock_nrm, p.zy).xy * 2.0 - 1.0;
 		vec2 ny = texture(rock_nrm, p.xz).xy * 2.0 - 1.0;
 		vec2 nz2 = texture(rock_nrm, p.xy).xy * 2.0 - 1.0;

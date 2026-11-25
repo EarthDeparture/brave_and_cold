@@ -26,6 +26,9 @@ uniform float crown_map_k = 0.85;
 // TLD trunks are mid grey-brown with a cool cast, never the near-black poles ours read as under the crowns
 uniform float bark_lift = 1.9;
 uniform vec3 bark_cool : source_color = vec3(0.10, 0.12, 0.16);
+uniform float bark_flatten = 0.40;                                         // W25 S4: bark luminance contrast squeeze
+uniform vec3 bark_tint = vec3(0.86, 0.97, 1.07);                           // W25 S4: lit bark cool blue-grey
+uniform vec3 bark_skirt : source_color = vec3(0.56, 0.61, 0.67);            // W25 S4: frosted trunk base
 varying float surface_kind;
 varying vec3 lpos;      // G1: model-space position (root-normalised 1 m tree) for stable snow-clump noise
 varying float tree_h;
