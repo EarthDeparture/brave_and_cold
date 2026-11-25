@@ -69,6 +69,7 @@ func setup(terrain: Terrain3D, x: float, z: float, yaw_deg: float) -> bool:
 	floor_y = position.y + FT
 	var model := (load(MODEL) as PackedScene).instantiate() as Node3D; add_child(model)
 	var mat := Cabin.wood_material(Color.WHITE)   # X4: framing grain + a gravel path instead of speckled cloud noise
+	mat.set_shader_parameter("exterior_lift", 1.0); mat.set_shader_parameter("exterior_warm", Vector3.ONE)   # W25 lift is sized for the cabin footprint
 	mat.set_shader_parameter("floor_top", FT); mat.set_shader_parameter("gravel_floor", true)
 	mat.set_shader_parameter("room_half", Vector2(HX - 0.05, HZ - 0.05)); mat.set_shader_parameter("side_x", HX - 0.2)
 	mat.set_shader_parameter("door_xz", Vector2(0.0, HZ)); mat.set_shader_parameter("stove_xz", Vector2(0.15, -1.85))

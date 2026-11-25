@@ -158,6 +158,8 @@ static func wood_material(t: Color) -> ShaderMaterial:
 	m.set_shader_parameter("floor_top", FLOOR_LOCAL_Y)
 	m.set_shader_parameter("door_xz", Vector2(0.0, HZ))
 	m.set_shader_parameter("stove_xz", Vector2(STOVE_LOCAL.x, STOVE_LOCAL.z))
+	m.set_shader_parameter("exterior_lift", 3.0)                       # W25 (see building_wood.gdshader)
+	m.set_shader_parameter("exterior_warm", Vector3(1.16, 0.92, 0.74))
 	return m
 
 

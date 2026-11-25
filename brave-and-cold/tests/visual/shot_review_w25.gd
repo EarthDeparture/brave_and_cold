@@ -22,7 +22,7 @@ func run() -> void:
 		await process_frame
 		if w.opening != null and bool(w.get("built")) and w.pop != null: break
 	DirAccess.make_dir_recursive_absolute("res://shots/review/w25")
-	w.out_path = ""; w.player.god = true; w.clock.time_scale = 0.0; w.hud.hide()
+	w.out_path = ""; w.player.god = true; w.clock.time_scale = 0.0; w.hud.hide(); w.viewmodel.visible = false
 	w.player.frozen = true; w.player.sim_on = false
 	w.weather.lock_state(Weather.S.CLOUDY); w.weather.advance(240, 0)
 	var path: Array = w.fire_lookout.site.path.points_world_xyz

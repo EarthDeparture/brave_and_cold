@@ -44,10 +44,12 @@ func setup(terrain: Terrain3D, k: String, x: float, z: float, yaw_deg: float) ->
 	wood_left = 5 if k == "woodshed" else 0
 	var model := (load(String(d["model"])) as PackedScene).instantiate()
 	add_child(model)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.95
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# W25: the cabins' wood (grain, inverted-face normal fix, exterior lift). The plain vertex-colour material left the
+	# outhouse front a black slab: inverted winding under CULL_DISABLED lit it as facing away.
+	var mat := Cabin.wood_material(Color.WHITE)
+	mat.set_shader_parameter("room_half", Vector2(float(d["hx"]) - 0.12, float(d["hz"]) - 0.12))
+	mat.set_shader_parameter("floor_top", -50.0)
+	mat.set_shader_parameter("side_x", float(d["hx"]) - 0.05)
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_override = mat
 	return true

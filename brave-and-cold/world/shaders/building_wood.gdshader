@@ -25,6 +25,11 @@ uniform float wall_board = 0.16;
 uniform bool gravel_floor = false;  // greenhouse: a grey floor is packed gravel, not boards
 uniform float desat = 0.0;          // mute the vertex colours (hut paint reads teal at interior exposure)
 uniform float extra_k = 0.0;        // grain also on painted / weathered greys and greens (siding), not cloth or stone
+// W25: outer wall faces only. TLD exterior timber stays a mid red-brown in shade (ref tld_06 ~120/255); ours read
+// 17-35 (test boxes in the same shade proved the light fine: the timber albedo is just dark). Interiors keep the
+// dark albedo their window / fill lights are tuned to.
+uniform float exterior_lift = 1.0;
+uniform vec3 exterior_warm = vec3(1.0);
 
 varying vec3 op;
 varying vec3 on;
@@ -135,7 +140,13 @@ void fragment() {
 		f *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.5, min(room_half.x - abs(op.x), room_half.y - abs(op.z))));
 		rough = 0.95;
 	}
-	ALBEDO = base * f * 1.12;
+	// outer faces by position + |normal| (cabin.glb's front logs have inverted winding: their normals point in)
+	float ext = max(step(room_half.x + 0.04, abs(op.x)) * step(0.5, abs(on.x)),
+	                step(room_half.y + 0.04, abs(op.z)) * step(0.5, abs(on.z))) * step(abs(on.y), 0.74);   // walls (octagonal logs: 45 deg faces .71), not the roof (y >= ~.77)
+	ALBEDO = base * f * 1.12 * mix(vec3(1.0), exterior_warm * exterior_lift, ext);
+	// W25: inverted-winding faces (cabin fronts) are drawn as back faces under cull_disabled with their normal
+	// pointing into the cabin - lit as if facing away. Face the normal at the viewer's side.
+	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 	ROUGHNESS = rough;
 	SPECULAR = 0.3;
 }
