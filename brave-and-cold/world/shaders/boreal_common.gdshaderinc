@@ -17,6 +17,15 @@ uniform vec2 wind_direction=vec2(0.8,0.6);
 uniform float wind_speed=4.0;
 uniform float wind_phase=0.0;
 uniform float far_mass=0.75;
+// W25: TLD conifers are blue-teal mid-value masses (refs 03/04/06 foliage h207-221 s.44-.54 v.34-.38); ours rendered
+// near-black green (h183-188 s.3, 50-59 % of the upper frame under v.25). Needle pixels are gradient-mapped onto this
+// ramp (texture value detail kept); snow on the boughs is left alone.
+uniform vec3 crown_dark : source_color = vec3(0.17, 0.25, 0.30);
+uniform vec3 crown_light : source_color = vec3(0.41, 0.53, 0.57);
+uniform float crown_map_k = 0.85;
+// TLD trunks are mid grey-brown with a cool cast, never the near-black poles ours read as under the crowns
+uniform float bark_lift = 1.9;
+uniform vec3 bark_cool : source_color = vec3(0.10, 0.12, 0.16);
 varying float surface_kind;
 varying vec3 lpos;      // G1: model-space position (root-normalised 1 m tree) for stable snow-clump noise
 varying float tree_h;
