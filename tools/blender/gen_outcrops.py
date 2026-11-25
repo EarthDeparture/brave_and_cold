@@ -87,8 +87,11 @@ def outcrop(name, seed, plan, k=1.0, cuts=3):
         for v in nv:
             t = (0.16 + 0.14 * (0.5 + 0.5 * noise.noise(v.co * 1.3 + off))) * k
             d = Vector((v.co.x - cx.x, v.co.y - cx.y, 0))
-            v.co.z += t * (0.7 if v in rim else 1.0)
-            v.co += d.normalized() * 0.06 * k if d.length > 0.01 else Vector()
+            # S3c: the rim rides out past the rock edge and lower than the crown - a drooping overhang lip
+            # (TLD caps hang over the edge; v2's vertical white wall read as a box lid)
+            v.co.z += t * (0.55 if v in rim else 1.0)
+            if d.length > 0.01:
+                v.co += d.normalized() * (0.16 if v in rim else 0.05) * k
         nvs = set(nv)
         for f in bm.faces:
             if any(v in nvs for v in f.verts):

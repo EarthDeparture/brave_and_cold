@@ -31,6 +31,8 @@ func build(f: ForestScatter, t: Terrain3D, seed_value: int = 4242) -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://world/shaders/understory.gdshader")
 	_rock_mat = _mat.duplicate() as ShaderMaterial; _rock_mat.set_shader_parameter("rock_k", 1.0)
+	_rock_mat.set_shader_parameter("rock_alb", load("res://assets/environment_detail/textures/rock_facets_alb.png"))
+	_rock_mat.set_shader_parameter("rock_nrm", load("res://assets/environment_detail/textures/rock_facets_nrm.png"))
 	var meshes := {}
 	for k in KINDS:
 		meshes[k] = _load_mesh(BANK + k + ".glb")
@@ -149,6 +151,7 @@ func prune_polyline(points: Array, radius: float) -> int:
 		return false
 	var n := 0
 	for c in get_children():
+		if not (c is MultiMeshInstance3D): continue
 		var mm := (c as MultiMeshInstance3D).multimesh
 		for i in mm.instance_count:
 			var xf := mm.get_instance_transform(i)
@@ -173,16 +176,52 @@ func prune_polyline(points: Array, radius: float) -> int:
 const OUTCROPS := ["outcrop_a", "outcrop_b", "outcrop_c"]
 const OUTCROP_R := {"outcrop_a": 1.6, "outcrop_b": 2.1, "outcrop_c": 1.4}   # footprint radius at scale 1 (m)
 const OUTCROP_STEP := 34.0
-const OUTCROP_VIS_END := 320.0
+const OUTCROP_VIS_END := 480.0   # S3c: 320 popped big rocks on the valley sides; +0.0x ms (perf_outcrops valley)
 const OUTCROP_CHUNK := 128.0   # few instances: bigger buckets (64 m gave ~540 draws map-wide, ~20 in view)
 var ice: IceField
 var outcrops_placed := 0
+var outcrops_hand := 0
+var _outcrop_mat: ShaderMaterial
+var _outcrop_meshes := {}
+## S3c: a hand-placed outcrop (POI dressing, e.g. the hamlet field the noise pass leaves bare). Same footprint rules
+## as the scattered ones plus `keep_clear` (buildings placed after the forest pass: [Vector3(x, z, r)]).
+func add_outcrop(t: Terrain3D, x: float, z: float, kind: String, sc: float, yaw: float, keep_clear: Array = []) -> bool:
+	if _outcrop_mat == null or not _outcrop_meshes.has(kind): return false
+	var r: float = OUTCROP_R[kind] * sc
+	var found := false
+	for tryi in 7:   # the spot itself, then six nudges 7 m out (a road / plot edge often clips the first pick)
+		var px := x if tryi == 0 else x + cos(TAU * tryi / 6.0) * 7.0
+		var pz := z if tryi == 0 else z + sin(TAU * tryi / 6.0) * 7.0
+		var clear := true
+		for kc: Vector3 in keep_clear:
+			if Vector2(px - kc.x, pz - kc.y).length() < r + kc.z: clear = false; break
+		if clear and _outcrop_ok(t, px, pz, r):
+			x = px; z = pz; found = true; break
+	if not found:
+		print("UNDERSTORY hand outcrop skipped at %.0f, %.0f" % [x, z])
+		return false
+	var lo := INF
+	for q in 6:
+		var qa := TAU * q / 6.0
+		lo = minf(lo, t.data.get_height(Vector3(x + cos(qa) * r, 0, z + sin(qa) * r)))
+	if is_nan(lo): return false
+	var mi := MeshInstance3D.new(); mi.mesh = _outcrop_meshes[kind]; mi.material_override = _outcrop_mat
+	mi.transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc), Vector3(x, lo - 0.15, z))
+	mi.visibility_range_end = OUTCROP_VIS_END; mi.visibility_range_end_margin = 20.0
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	add_child(mi)
+	for q in 3:
+		var u := (float(q) - 1.0) * r * 0.55
+		forest.add_obstacle(x + cos(yaw) * u, z - sin(yaw) * u, r * 0.75)
+	outcrops_hand += 1
+	return true
 func build_outcrops(t: Terrain3D, half: float, seed_value: int = 6151) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = seed_value
 	var field := FastNoiseLite.new(); field.seed = seed_value; field.frequency = 0.006; field.fractal_octaves = 2
 	var mat := _rock_mat.duplicate() as ShaderMaterial; mat.set_shader_parameter("normal_snow", 1.0)
 	var meshes := {}
 	for k in OUTCROPS: meshes[k] = _load_mesh(BANK + k + ".glb")
+	_outcrop_mat = mat; _outcrop_meshes = meshes
 	var buckets := {}
 	var n := int(half * 2.0 / OUTCROP_STEP)
 	for j in n:

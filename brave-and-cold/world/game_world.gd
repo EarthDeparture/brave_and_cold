@@ -551,6 +551,7 @@ func _ready() -> void:
 		await _ls("outpost.build")
 	await _build_huts()
 	await _ls("_build_huts")
+	_dress_hamlet_rocks(opts)
 	_build_ice_holes()
 	await _ls("_build_ice_holes")
 	if not loading and (not instant_bullets or opts.has('rifles')): _place_rifle_caches()
@@ -1401,6 +1402,24 @@ func _make_hole(x: float, z: float, perm: bool, born: float = -1.0) -> IceHole:
 	ice_holes.append(h)
 	return h
 
+
+## W25 S3c: the noise-scattered outcrops avoid flat ground, which left the hamlet field (the first open ground a
+## player crosses) a bare white sheet; TLD dresses every homestead clearing with a few big capped rocks.
+## Cabin-local (x, z) either side of the track that runs out of the hamlet toward (30, 60), never on it.
+const HAMLET_ROCKS := [[35.0, 37.0, "outcrop_a", 1.1, 0.4], [8.0, 51.0, "outcrop_b", 1.0, 1.9],
+		[46.0, 54.0, "outcrop_c", 0.9, 2.7], [15.0, 71.0, "outcrop_a", 1.3, 4.1], [58.0, 82.0, "outcrop_b", 1.2, 5.3],
+		[-8.0, 30.0, "outcrop_c", 1.0, 0.9]]
+func _dress_hamlet_rocks(opts: Dictionary) -> void:
+	if understory == null or cabins.size() < 3 or opts.get("outcrops", "1") != "1": return
+	var keep: Array = []
+	for cb in cabins: keep.append(Vector3(cb.global_position.x, cb.global_position.z, 9.0))
+	for hu in huts: keep.append(Vector3(hu.global_position.x, hu.global_position.z, 7.0))
+	var hc: Cabin = cabins[2]
+	for e: Array in HAMLET_ROCKS:
+		var p: Vector3 = hc.to_global(Vector3(float(e[0]), 0.0, float(e[1])))
+		if understory.add_outcrop(terrain, p.x, p.z, String(e[2]), float(e[3]), float(e[4]), keep) and OS.is_debug_build():
+			print("UNDERSTORY hamlet rock near %.0f, %.0f" % [p.x, p.z])
+	print("UNDERSTORY hamlet rocks ", understory.outcrops_hand)
 
 func _build_ice_holes() -> void:
 	for hu in huts:
