@@ -102,6 +102,9 @@ vec4 clouds(vec3 d) {
 		density = mix(density,max(density,0.82+shape*0.12),storm_deck);
 		density = max(density,high*0.20*(1.0-overcast));
 	}
+	// W25 S4b: a snowing sky is a flat grey lid with soft value shifts (refs tld_14/15/16); the cloud masses kept their
+	// lit / shaded contrast and the field smear read as dark radial streaks
+	col = mix(col, mix(cloud_shadow, cloud_light, 0.58 + 0.10 * shape), smoothstep(0.80, 0.95, overcast) * 0.80);
 	float horizon_fade = smoothstep(-0.025,0.10,d.y);
 	col = mix(atmosphere(d),col,horizon_fade);
 	return vec4(col,density*horizon_fade);

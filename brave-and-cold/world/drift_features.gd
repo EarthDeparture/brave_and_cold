@@ -38,7 +38,7 @@ func setup(w: Node, d: GroundDrift) -> void:
 	var wisp := not OS.get_cmdline_user_args().has("wisp=0")
 	for i in 4: _plumes.append(_emitter(160, 4.2, 2.5, 8.0, 0.42, Vector3(8.0, 1.2, 8.0), wisp))
 	for i in 3:
-		if wisp: _roofs.append(_emitter(260, 2.4, 0.35, 1.2, 0.45, Vector3(3.4, 0.15, 0.4), true))
+		if wisp: _roofs.append(_emitter(260, 2.4, 0.35, 1.2, 0.26, Vector3(3.4, 0.15, 0.4), true))   # S4b: .45 read as cotton blobs
 		else: _roofs.append(_emitter(100, 2.6, 1.0, 3.6, 0.6, Vector3(3.4, 0.2, 0.5)))
 	for i in 3:
 		var b := _emitter(90, 2.8, 0.9, 2.8, 0.85, Vector3(1.4, 0.8, 1.4))
@@ -146,6 +146,9 @@ func _process(delta: float) -> void:
 	var strong := wind >= PLUME_WIND
 	var night: float = world.sky_rig.gameplay_night_factor if world.get("sky_rig") != null else 0.0
 	var lum := clampf(1.0 - 0.85 * night, 0.12, 1.0) * (0.92 if weather.overcast > 0.5 else 1.0)
+	# W25 S4b: unshaded spray must dim with the storm gloom (it glowed white against a v .35 snowing scene)
+	var sky_rig = world.get("sky_rig")
+	if sky_rig != null and sky_rig.get("sky_gloom") != null: lum *= 1.0 - 0.8 * float(sky_rig.get("sky_gloom"))
 	for m in _mats: m.albedo_color = Color(lum, lum, lum * 1.03)
 	# ---- ridge plumes
 	_ridge_t -= delta

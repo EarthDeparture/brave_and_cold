@@ -99,8 +99,10 @@ func apply_hour(h: float) -> void:
 	var o := weather.overcast if weather != null else 0.0
 	var c := weather.coverage if weather != null else 0.35
 	var precipitation := weather.precip if weather != null else 0.0
+	var gloom := 0.30 * smoothstep(0.5, 1.0, o) + 0.40 * smoothstep(0.0, 0.7, precipitation)   # W25 S4b (see the fill below)
 	sun.light_color = Color(1.0,0.95,0.83).lerp(Color(1.0,0.61,0.34),warm)
 	sun.light_energy = smoothstep(0.0,7.0,elevation)*(1.45-warm*0.55)*(1.0-o*0.93)
+	sun.light_energy *= 1.0 - smoothstep(0.84, 0.92, o)   # S4b: no hard tree shadows under a snowing lid (TLD)
 	sun.light_energy *= _dev_sunk
 	sun.visible = sun.light_energy > 0.002
 	# W25: clear moonlit nights read (TLD); overcast nights stay black (1 - 0.87 o). Enemy senses use gameplay_night_factor.
@@ -112,7 +114,9 @@ func apply_hour(h: float) -> void:
 	zenith = zenith.lerp(Color(0.22,0.17,0.34),warm*0.66)
 	var horizon := Color(0.074,0.104,0.175).lerp(Color(0.66,0.79,0.88),day)
 	horizon = horizon.lerp(Color(0.66,0.45,0.46),warm*0.55)
-	var grey := Color(0.070,0.085,0.125).lerp(Color(0.54,0.61,0.68),day)
+	# W25 S4b: TLD overcast / snowing is a NEUTRAL grey (refs tld_14/15/16: sky s .00, snow s .08); the old blue-grey
+	# overcast plus the cyan day fill painted a snowstorm pastel blue (snow h209 s.21 v.77)
+	var grey := Color(0.070,0.085,0.125).lerp(Color(0.555,0.55,0.535),day)   # a hair warm: the grade's cool shade pushes greys blue
 	zenith = zenith.lerp(grey.darkened(0.22),minf(1.0,o*1.05))   # (x0.87 left a blue tint in a full overcast)
 	horizon = horizon.lerp(grey.lightened(0.08),minf(1.0,o*1.05))
 	var lit := Color(0.10,0.135,0.22).lerp(Color(0.94,0.96,0.97),day)
@@ -121,6 +125,10 @@ func apply_hour(h: float) -> void:
 	shade = shade.lerp(Color(0.32,0.25,0.39),warm*0.70)
 	lit = lit.lerp(grey.lightened(0.12),o*0.60)
 	shade = shade.lerp(grey.darkened(0.17),o*0.70)
+	# W25 S4b: the dome dims with the gloom too (a bright sky over a dim storm read as fog-lit pastel)
+	var sk := 1.0 - 0.55 * gloom * day
+	zenith = Color(zenith.r * sk, zenith.g * sk, zenith.b * sk); horizon = Color(horizon.r * sk, horizon.g * sk, horizon.b * sk)
+	lit = Color(lit.r * sk, lit.g * sk, lit.b * sk); shade = Color(shade.r * sk, shade.g * sk, shade.b * sk)
 	material.set_shader_parameter("zenith_color",zenith)
 	material.set_shader_parameter("horizon_color",horizon)
 	material.set_shader_parameter("sunset_color",Color(1.0,0.55,0.25))
@@ -138,10 +146,14 @@ func apply_hour(h: float) -> void:
 	# read cobalt (h216 s0.56 v0.70). Cyan-er, less saturated fill; night stays deep blue.
 	env.ambient_light_color = Color(0.23,0.31,0.49).lerp(Color(0.60,0.75,0.80),day)
 	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.48,0.45,0.59),warm*0.35)
-	env.ambient_light_color = env.ambient_light_color.lerp(grey,o*0.60)
+	env.ambient_light_color = env.ambient_light_color.lerp(grey,o*0.85)   # S4b: .60 kept a cyan cast under full cloud
 	env.ambient_light_energy = lerpf(0.34,0.72,day)+o*day*0.20   # W25: night 0.23 -> 0.34: walls away from the moon were black slabs
 	# W16: under cloud the fill takes its direction from the sky (zenith-bright, dim ground): see winter_sky
 	env.ambient_light_sky_contribution = 0.12 + 0.58*o*day
+	# W25 S4b: under thick cloud and falling snow the day goes dim and flat (refs: storm snow v .35-.40, sky v .45-.6);
+	# ours stayed bright (snow v .77-.81 snowing). Gloom from cover, more from precipitation.
+	env.ambient_light_energy *= 1.0 - gloom * day
+	sky_gloom = gloom * day
 	env.ambient_light_energy *= _dev_ambk
 	env.fog_light_color = horizon.lerp(shade,0.12)
 	# a storm is a grey-white wall, not a white page: darker fog so the driven snow reads against it
@@ -233,6 +245,8 @@ func from_dict(data: Dictionary) -> void:
 	var phase: Array = data.get("cloud_offset",[0.0,0.0])
 	if phase.size() == 2:
 		set_cloud_offset(Vector2(float(phase[0]),float(phase[1])))
+
+var sky_gloom := 0.0   # W25 S4b: 0..~0.7 day dimming from cloud + snowfall (the sky dims with it)
 
 func snow_tint() -> Color:
 	var day := smoothstep(-7.0,9.0,sin(PI*(_hour-6.0)/12.0)*42.0)

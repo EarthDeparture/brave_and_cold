@@ -44,7 +44,7 @@ void vertex() {
 		vec2 ax = wl > 0.0001 ? w2 / wl : vec2(1.0, 0.0);
 		vec2 pp = vec2(-ax.y, ax.x);
 		float s = length(MODEL_MATRIX[0].xyz);
-		float len = 1.0 + streak * min(wl * 2.2, 9.0);
+		float len = 1.0 + streak * min(wl * 2.2, 5.0);   // S4b: 9x read as flying white leaves at 2-5 m
 		vec2 off = ax * VERTEX.x * s * len + pp * VERTEX.y * s * (1.0 + 0.35 * streak);
 		POSITION = PROJECTION_MATRIX * vec4(cv + vec3(off, 0.0), 1.0);
 	}
@@ -61,7 +61,7 @@ void fragment() {
 		}
 	}
 	float disc = 1.0-smoothstep(0.16,0.50,length(UV-vec2(0.5)));
-	float near_fade = smoothstep(0.4,2.0,length(flake_position-CAMERA_POSITION_WORLD));
+	float near_fade = smoothstep(1.0,2.8,length(flake_position-CAMERA_POSITION_WORLD));   // S4b: no bokeh blobs right at the lens
 	float lit = lamp_lit;
 	// flakes a metre or two away in the beam are the brightest thing in it: let them come close when lit
 	float cam_d = length(flake_position-CAMERA_POSITION_WORLD);

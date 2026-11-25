@@ -100,6 +100,11 @@ func run() -> void:
 			var cam := best - to * 9.0; cam.y = w._ground_y(cam.x, cam.z) + 1.7
 			look(cam, best + Vector3(0, 1.2, 0)); await grab("13_placed_outcrop")
 			print("OUTCROP nearest the hamlet %.0f m" % best.distance_to(mp))
+	# 14 / 15 snowing (TLD's signature grey-out: refs tld_14/15/16/23 - neutral grey sky, dim grey snow)
+	w.weather.lock_state(Weather.S.SNOW); w.weather.advance(600, 0); w.clock.hour = 12.0; w.sky_rig.apply_hour(12.0)
+	look(ta, tb); await grab("14_trail_snowing")
+	look(hc.to_global(Vector3(6.0, 0, 14.0)) + Vector3(0, 1.7, 0), hc.to_global(Vector3(-2.0, 1.8, 0))); await grab("15_hamlet_snowing")
+	w.weather.lock_state(Weather.S.CLOUDY); w.weather.advance(600, 0)
 	# 8 gear screen + HUD
 	w.clock.hour = 12.0; w.sky_rig.apply_hour(12.0); w.hud.show()
 	look(ta, tb)
