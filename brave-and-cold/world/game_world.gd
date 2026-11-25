@@ -350,6 +350,9 @@ func _ready() -> void:
 			await _ls("add_childunderstory")
 			understory.slice = _load_slice
 			await understory.build(forest, terrain)
+			if opts.get("outcrops", "1") == "1":
+				understory.ice = ice
+				await understory.build_outcrops(terrain, float(forest._half))
 			understory.slice = Callable()
 			await _ls("understory.buildforestter")
 		if opts.get('plants', '1') == '1':

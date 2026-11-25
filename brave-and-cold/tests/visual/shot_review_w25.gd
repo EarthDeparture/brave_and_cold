@@ -65,6 +65,41 @@ func run() -> void:
 	var mq: Vector3 = hc.to_global(Vector3(30.0, 0, 60.0)); mq.y = w._ground_y(mq.x, mq.z) + 0.8
 	if w.grass != null: w.grass.warm(mp)
 	look(mp, mq); await grab("09_open_ground_noon")
+	# 11 rocks lookdev: the understory boulders (in-game material) on open snow in the open-ground light, 4-7 m
+	if w.understory != null:
+		var bank := ["boulder_a", "boulder_b", "boulder_c"]
+		var fwd := (mq - mp); fwd.y = 0; fwd = fwd.normalized(); var side := fwd.cross(Vector3.UP)
+		for i in 3:
+			var n := (load(ForestUnderstory.BANK + bank[i] + ".glb") as PackedScene).instantiate() as Node3D
+			root.add_child(n)
+			var bp: Vector3 = mp + fwd * (4.5 + i * 1.2) + side * (float(i) - 1.0) * 2.2; bp.y = w._ground_y(bp.x, bp.z)
+			n.global_position = bp; n.rotation.y = float(i) * 1.7
+			for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false): mi.material_override = w.understory._rock_mat
+		look(mp, mp + fwd * 6.0 + Vector3(0, -1.2, 0)); await grab("11_rocks_lookdev")
+		# 12 the outcrops (in-game material, normal-snow caps) 10-20 m out on the open ground
+		var om := w.understory._rock_mat.duplicate() as ShaderMaterial; om.set_shader_parameter("normal_snow", 1.0)
+		for i in 3:
+			var n := (load(ForestUnderstory.BANK + ForestUnderstory.OUTCROPS[i] + ".glb") as PackedScene).instantiate() as Node3D
+			root.add_child(n)
+			var bp: Vector3 = mp + fwd * (12.0 + i * 4.0) + side * (float(i) - 1.0) * 7.0; bp.y = w._ground_y(bp.x, bp.z) - 0.15
+			n.global_position = bp; n.rotation.y = float(i) * 2.3
+			for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false): mi.material_override = om
+		look(mp, mp + fwd * 14.0 + Vector3(0, -0.6, 0)); await grab("12_outcrops_lookdev")
+		# 13 the nearest placed outcrop to the hamlet, seen from 12 m (what the world pass actually puts down)
+		var best := Vector3.INF
+		for c in w.understory.get_children():
+			var mmi := c as MultiMeshInstance3D
+			if mmi == null or not (mmi.material_override is ShaderMaterial): continue
+			var ns = (mmi.material_override as ShaderMaterial).get_shader_parameter("normal_snow")
+			if ns == null or float(ns) < 0.5: continue
+			for k in mmi.multimesh.instance_count:
+				var o := mmi.multimesh.get_instance_transform(k).origin
+				if o.distance_to(mp) < best.distance_to(mp): best = o
+		if best.is_finite():
+			var to := Vector3(best.x - mp.x, 0, best.z - mp.z).normalized()
+			var cam := best - to * 12.0; cam.y = w._ground_y(cam.x, cam.z) + 1.7
+			look(cam, best + Vector3(0, 1.2, 0)); await grab("13_placed_outcrop")
+			print("OUTCROP nearest the hamlet %.0f m" % best.distance_to(mp))
 	# 8 gear screen + HUD
 	w.clock.hour = 12.0; w.sky_rig.apply_hour(12.0); w.hud.show()
 	look(ta, tb)

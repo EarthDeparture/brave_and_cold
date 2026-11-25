@@ -20,17 +20,17 @@ var counts := {}
 var record := false   # tests: keep "kind:x:z" of every placed item (MultiMesh transforms read back empty headless)
 var recorded := PackedStringArray()
 var forest: ForestScatter
-var _mat: StandardMaterial3D
+var _rock_mat: ShaderMaterial   # boulders / outcrops: the navy rock ramp on
+var _mat: ShaderMaterial      # W25: understory.gdshader (blue-violet TLD rock ramp over the vertex colours)
 
 
 ## W15: optional loading-screen slice (a coroutine that yields a frame once ~25 ms of work piled up).
 var slice: Callable
 func build(f: ForestScatter, t: Terrain3D, seed_value: int = 4242) -> void:
 	forest = f
-	_mat = StandardMaterial3D.new()
-	_mat.vertex_color_use_as_albedo = true
-	_mat.vertex_color_is_srgb = false
-	_mat.roughness = 1.0
+	_mat = ShaderMaterial.new()
+	_mat.shader = load("res://world/shaders/understory.gdshader")
+	_rock_mat = _mat.duplicate() as ShaderMaterial; _rock_mat.set_shader_parameter("rock_k", 1.0)
 	var meshes := {}
 	for k in KINDS:
 		meshes[k] = _load_mesh(BANK + k + ".glb")
@@ -114,7 +114,7 @@ func build(f: ForestScatter, t: Terrain3D, seed_value: int = 4242) -> void:
 			for i in arr.size(): mm.set_instance_transform(i, arr[i])
 			var inst := MultiMeshInstance3D.new()
 			inst.multimesh = mm
-			inst.material_override = forest.tree_mat() if kind == "sapling" else _mat
+			inst.material_override = forest.tree_mat() if kind == "sapling" else (_rock_mat if kind.begins_with("boulder") else _mat)
 			inst.visibility_range_end = SAPLING_VIS_END if kind == "sapling" else VIS_END
 			inst.visibility_range_end_margin = 10.0
 			inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
@@ -165,6 +165,81 @@ func prune_polyline(points: Array, radius: float) -> int:
 			if box.has_point(Vector2(o.x, o.y)) and near.call(o.x, o.y, o.z): arr.remove_at(j)
 	print("UNDERSTORY pruned ", n, " off the path")
 	return n
+
+
+## W25: big snow-capped rock outcrops out in the open and on hillsides (TLD ref04 / tld_06: 2-5 m navy blocks with
+## pillowed caps; the forest boulders above are knee-high lumps by the trees). Own RNG; clustered by a noise field,
+## favouring 12-40 deg slopes; never on roads / buildings / ice, never in a tree's footprint. Solid to walkers.
+const OUTCROPS := ["outcrop_a", "outcrop_b", "outcrop_c"]
+const OUTCROP_R := {"outcrop_a": 1.45, "outcrop_b": 1.7, "outcrop_c": 1.3}   # footprint radius at scale 1 (m)
+const OUTCROP_STEP := 34.0
+const OUTCROP_VIS_END := 320.0
+const OUTCROP_CHUNK := 128.0   # few instances: bigger buckets (64 m gave ~540 draws map-wide, ~20 in view)
+var ice: IceField
+var outcrops_placed := 0
+func build_outcrops(t: Terrain3D, half: float, seed_value: int = 6151) -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = seed_value
+	var field := FastNoiseLite.new(); field.seed = seed_value; field.frequency = 0.006; field.fractal_octaves = 2
+	var mat := _rock_mat.duplicate() as ShaderMaterial; mat.set_shader_parameter("normal_snow", 1.0)
+	var meshes := {}
+	for k in OUTCROPS: meshes[k] = _load_mesh(BANK + k + ".glb")
+	var buckets := {}
+	var n := int(half * 2.0 / OUTCROP_STEP)
+	for j in n:
+		if slice.is_valid() and j % 4 == 0: await slice.call()
+		for i in n:
+			var x := -half + (float(i) + rng.randf()) * OUTCROP_STEP
+			var z := -half + (float(j) + rng.randf()) * OUTCROP_STEP
+			var roll := rng.randf(); var kroll := rng.randf(); var cl := rng.randi_range(1, 3)
+			var nm: Vector3 = t.data.get_normal(Vector3(x, 0, z))
+			if not nm.is_finite(): continue
+			var slope_w := (1.0 - smoothstep(0.90, 0.98, nm.y)) * (1.0 - (1.0 - smoothstep(0.70, 0.80, nm.y)) * 0.6)   # 12-40 deg best
+			var chance := (0.22 + 0.6 * slope_w) * smoothstep(-0.05, 0.35, field.get_noise_2d(x, z))
+			if roll > chance: continue
+			for c in cl:
+				var a := rng.randf() * TAU; var d := 0.0 if c == 0 else rng.randf_range(3.0, 6.5)
+				var kind: String = OUTCROPS[int(kroll * 3.0 + c) % 3]
+				var sc := rng.randf_range(0.7, 1.35) * (1.0 if c == 0 else 0.75)
+				var yaw := rng.randf() * TAU
+				var px := x + cos(a) * d; var pz := z + sin(a) * d
+				var r: float = OUTCROP_R[kind] * sc
+				if not _outcrop_ok(t, px, pz, r): continue
+				var lo := INF
+				for q in 6:   # sit on the lowest ground under the footprint (no floating side on a slope)
+					var qa := TAU * q / 6.0
+					lo = minf(lo, t.data.get_height(Vector3(px + cos(qa) * r, 0, pz + sin(qa) * r)))
+				if is_nan(lo): continue
+				var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc), Vector3(px, lo - 0.15, pz))
+				for q in 3:   # three circles along the long axis block walkers
+					var u := (float(q) - 1.0) * r * 0.55
+					forest.add_obstacle(px + cos(yaw) * u, pz - sin(yaw) * u, r * 0.75)
+				if record: recorded.append("%s:%.2f:%.2f" % [kind, px, pz])
+				var key := Vector2i(int(floor(px / OUTCROP_CHUNK)), int(floor(pz / OUTCROP_CHUNK)))
+				if not buckets.has(key): buckets[key] = {}
+				if not buckets[key].has(kind): buckets[key][kind] = []
+				buckets[key][kind].append(xf)
+				outcrops_placed += 1
+	for key in buckets:
+		for kind in buckets[key]:
+			var arr: Array = buckets[key][kind]
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = meshes[kind]; mm.instance_count = arr.size()
+			for i in arr.size(): mm.set_instance_transform(i, arr[i])
+			var inst := MultiMeshInstance3D.new(); inst.multimesh = mm; inst.material_override = mat
+			inst.visibility_range_end = OUTCROP_VIS_END; inst.visibility_range_end_margin = 20.0
+			inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			add_child(inst)
+	print("UNDERSTORY outcrops ", outcrops_placed)
+
+func _outcrop_ok(t: Terrain3D, x: float, z: float, r: float) -> bool:
+	if is_nan(t.data.get_height(Vector3(x, 0, z))): return false
+	for q in 9:   # roads / buildings / ice kept 1.5 m clear of the footprint
+		var qx := x; var qz := z
+		if q > 0: qx += cos(TAU * q / 8.0) * (r + 1.5); qz += sin(TAU * q / 8.0) * (r + 1.5)
+		if forest.exclude.is_valid() and bool(forest.exclude.call(qx, qz)): return false
+		if forest.clear_zone.is_valid() and bool(forest.clear_zone.call(qx, qz)): return false
+		if ice != null and not is_nan(ice.ice_at(qx, qz)): return false
+	return forest.circles_in(Rect2(x - r, z - r, r * 2.0, r * 2.0)).is_empty()
 
 
 func _load_mesh(path: String) -> Mesh:
