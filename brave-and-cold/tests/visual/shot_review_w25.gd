@@ -56,6 +56,9 @@ func run() -> void:
 	# 7 night outside a cabin
 	w.clock.hour = 23.0; w.sky_rig.apply_hour(23.0)
 	look(hc.to_global(Vector3(6.0, 0, 14.0)) + Vector3(0, 1.7, 0), hc.to_global(Vector3(-2.0, 1.8, 0))); await grab("07_hamlet_night")
+	# 10 the hamlet cabins by day, the night view's framing (exterior timber vs TLD ref06's warm brown cabin)
+	w.clock.hour = 12.0; w.sky_rig.apply_hour(12.0)
+	look(hc.to_global(Vector3(6.0, 0, 14.0)) + Vector3(0, 1.7, 0), hc.to_global(Vector3(-2.0, 1.8, 0))); await grab("10_hamlet_day")
 	# 9 open ground by the hamlet, noon: the field a TLD player crosses (grass, drifts, rocks)
 	w.clock.hour = 12.0; w.sky_rig.apply_hour(12.0)
 	var mp: Vector3 = hc.to_global(Vector3(10.0, 0, 22.0)); mp.y = w._ground_y(mp.x, mp.z) + 1.7
