@@ -22,19 +22,22 @@ void fragment(){
  float wander=(lane.g-.5)*.24;
  // Two wheel paths per lane, softened by irregular snow and road grit.
  float wheel=min(abs(lateral-(.70+wander)),abs(lateral-(2.00+wander)));
- float wear=1.0-smoothstep(.08,.34+(breakup.r-.5)*.22,wheel);
+ float wear=1.0-smoothstep(.05,.48+(breakup.r-.5)*.16,wheel);   // soft rut shoulders
  float shoulder=smoothstep(2.45+(broad.r-.5)*.22,3.25,lateral);
  float deposit=smoothstep(.32,.76,breakup.r*.6+broad.g*.4);
- float cover=clamp(.63+deposit*.25-wear*.39*(.15+.85*smoothstep(.20,.72,breakup.g))+fresh_snow*.19,0.0,1.0);
+ // W25: TLD roads are packed snow with soft ruts; the old .63 cover let the 2.4 m grit tile through the wheel paths
+ // as rows of dark pebbles (read as footprints from 20 m)
+ float cover=clamp(.80+deposit*.16-wear*.30*(.15+.85*smoothstep(.20,.72,breakup.g))+fresh_snow*.19,0.0,1.0);
  cover=mix(cover,1.0,shoulder);
- vec4 grit=texture(aggregate_albedo,metre/2.4);
+ vec4 grit=texture(aggregate_albedo,metre/2.4,2.0);   // blurred: a grey smear of grit, not pebbles
  vec4 snow=texture(powder_albedo,ground_xz*.12);
  vec4 grit_n=texture(aggregate_normal,metre/2.4);
  vec4 snow_n=texture(powder_normal,ground_xz*.12);
- vec3 asphalt=grit.rgb*(1.18+broad.b*.16);
+ vec3 asphalt=vec3(.50,.53,.56)*(1.0+(broad.b-.5)*.18)+(grit.rgb-vec3(dot(grit.rgb,vec3(.3,.59,.11))))*.12;   // packed ice-grey; grit only tints
  // Dirty compacted snow is confined to traffic lanes, clean powder on banks.
- vec3 compacted=snow.rgb*mix(vec3(.66,.69,.71),vec3(.93,.95,.98),shoulder);
+ vec3 compacted=snow.rgb*mix(vec3(.72,.77,.82),vec3(.93,.95,.98),shoulder);   // packed ruts go cool blue-grey
  vec3 colour=mix(asphalt,compacted,cover);
+ colour*=mix(vec3(1.0),vec3(.72,.80,.88),wear*(1.0-shoulder)*(.55+.45*breakup.b));   // soft blue-grey ruts (TLD)
  float centerline=(1.0-smoothstep(.033,.06,lateral))*step(.58,fract(metre.y/8.0));
  float exposed_paint=centerline*(1.0-cover)*smoothstep(.38,.65,breakup.g)*.52;
  colour=mix(colour,vec3(.48,.37,.105),exposed_paint);

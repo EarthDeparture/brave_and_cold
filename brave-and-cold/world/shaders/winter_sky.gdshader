@@ -59,11 +59,17 @@ vec4 clouds(vec3 d) {
 	if (d.y < -0.025) { return vec4(0.0); }
 	// Bounded curved projection avoids a horizon singularity and distant plane edges.
 	vec2 p = d.xz / (max(d.y,0.0)*0.65 + 0.32) * 3.3 + cloud_offset;
+	// W25: TLD skies are wind-stretched stratocumulus banks, not round puffs: squash the field across the wind
+	// (fixed sky axis) and drop its frequency so masses connect.
+	const vec2 SK = vec2(0.866, 0.5);
+	p = vec2(dot(p, SK) * 0.62, dot(p, vec2(-SK.y, SK.x)) * 1.0) * 0.9;
 	vec2 warp = vec2(textureLod(cloud_fields,p*0.033,0.0).b,textureLod(cloud_fields,p*0.033+vec2(0.31,0.17),0.0).b) - 0.5;
 	p += warp * 1.6;
 	float shape = fbm(p);
 	float wisps = textureLod(cloud_fields,p*0.065 + cloud_offset*0.018,0.0).g;
-	float n = shape * 0.86 + wisps * 0.14;
+	// brush streaks: a fine field stretched hard along the wind, eats the edges and marks the bodies
+	float streak = textureLod(cloud_fields, vec2(p.x * 0.05, p.y * 0.16) + vec2(0.13, 0.71), 0.0).g;
+	float n = shape * 0.84 + wisps * 0.12 + (streak - 0.5) * 0.06;
 	float threshold = 0.67 - coverage * 0.28;
 	float density = smoothstep(threshold-0.015,threshold+0.032,n);
 	density = mix(density, max(density,0.90), smoothstep(0.62,0.86,overcast));
@@ -90,7 +96,8 @@ vec4 clouds(vec3 d) {
 		float silver = (1.0-thickness)*forward*daylight*(1.0-overcast)*0.20;
 		col = mix(col,cloud_light,silver);
 		col = mix(col,cloud_light,high*0.10);
-		density = smoothstep(threshold-0.045,threshold+0.065,n);
+		density = smoothstep(threshold-0.07,threshold+0.11,n);   // soft, broken rims (was a 0.11-wide hard band)
+		col *= 0.95 + 0.08 * smoothstep(0.3, 0.7, streak);        // painted strokes inside the masses
 		float storm_deck = smoothstep(0.62,0.86,overcast);   // cloudy (0.80) is already a near-closed grey deck
 		density = mix(density,max(density,0.82+shape*0.12),storm_deck);
 		density = max(density,high*0.20*(1.0-overcast));
