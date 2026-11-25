@@ -30,7 +30,11 @@ func run() -> void:
 	check(life.ledger!=null and not life.closed_sign.visible,"ordinary shop has physical issue ledger and no closed sign")
 	var baseline: Zombie=w._new_zombie(life.store.global_position+Vector3(12,0,0),194);baseline.set_process(false)
 	# pooled infected are the v3 civilians (24 bones, one skinned surface) unless Zombie.use_v3 is off (old worker: 13 / 7)
-	check(a._contact_templates.size()==9 and baseline._contact_templates.size()==(1 if baseline.v3 else 7),"modular civilian corpse support cannot contaminate the pooled worker geometry cache")
+	# (one template per skinned surface of the resident's own model: 9 for the W20 fitted civilian, 5 for the W25 NPC base)
+	var res_surfaces:=0
+	for mi:MeshInstance3D in a._model.find_children("*","MeshInstance3D",true,false):
+		if mi.skin!=null:res_surfaces+=mi.mesh.get_surface_count()
+	check(res_surfaces>=4 and a._contact_templates.size()==res_surfaces and baseline._contact_templates.size()==(1 if baseline.v3 else 7),"modular civilian corpse support cannot contaminate the pooled worker geometry cache")
 	check(a._skin.get_bone_count()==45 and baseline._skin.get_bone_count()==(24 if baseline.v3 else 13) and a._finger_frames.size()==30,"modular civilians retain articulated fingers without changing pooled worker rigs")
 	check(a._health_materials.size()==2 and a._health_materials[0]!=life.actors.sam._health_materials[0],"skin deterioration uses private head and hand materials")
 	baseline.queue_free()

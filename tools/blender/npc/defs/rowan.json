@@ -1,0 +1,19 @@
+{
+  "id": "rowan",
+  "role": "town resident - storekeeper, indoors",
+  "runtime": {"seed": 901, "walk_speed": 0.65, "pause_s": 4.0, "scale": 1.0, "idle_arm": 0.07, "idle_elbow": 0.26, "breath": 1.0},
+  "tris": 10500,
+  "frost": 0.0,
+  "body": {"girth": 1.0},
+  "skin": {"tone": [0.60, 0.44, 0.36], "flush": 1.25, "stubble": 0.25},
+  "eyes": {"iris": [0.30, 0.26, 0.14]},
+  "face": {"nose_length": -0.15, "nose_width": 0.3, "brow": 0.3, "cheekbones": 0.15},
+  "outfit": [
+    {"item": "sweater", "colour": [0.20, 0.25, 0.20]},
+    {"item": "apron", "colour": [0.42, 0.35, 0.25]},
+    {"item": "hair", "style": "receding", "colour": [0.28, 0.245, 0.21], "grey": [0.56, 0.54, 0.51]},
+    {"item": "beard", "style": "full", "colour": [0.30, 0.265, 0.23], "grey": [0.56, 0.54, 0.51]},
+    {"item": "brows", "colour": [0.22, 0.19, 0.16], "bushy": 1.6},
+    {"item": "pants", "colour": [0.165, 0.165, 0.175], "push": 0.004}
+  ]
+}

@@ -11,6 +11,7 @@ var talking := false
 var infected := false
 var turn_s := -1.0
 var _pause_s := 2.0
+var _npc: Dictionary = NpcRoster.DEFAULT   # this body's runtime entry (data/npc_roster.json)
 var _pose_clock := 0.0
 var _rest_pitch := 0.0
 var leaving := false
@@ -48,8 +49,9 @@ func _pick_wander() -> void:
 
 func initialize(owner: Node3D, id: String, points: Array[Vector3], saved: Dictionary) -> void:
 	life = owner; resident_id = id; route = points
-	setup(life.world.terrain,life.world.snow,life.world.player,life.world.forest,life.world.colliders,life.world.noise_bus,901 if id=="rowan" else (903 if id=="lin" else 905),"res://assets/resident_presence/"+id+".glb")
-	_base_scale = 1.0; _model.scale = Vector3.ONE
+	_npc = NpcRoster.entry(id)
+	setup(life.world.terrain,life.world.snow,life.world.player,life.world.forest,life.world.colliders,life.world.noise_bus,int(_npc.seed),String(_npc.model))
+	_base_scale = float(_npc.scale); _model.scale = Vector3.ONE * _base_scale
 	remove_from_group("hostile"); add_to_group("resident")
 	global_position = route[0]; rotation.y = life.store.rotation.y+PI/2
 	hp = float(saved.hp); route_index = clampi(int(saved.get("route_index",0)),0,route.size()-1)
@@ -274,12 +276,12 @@ func _process(delta: float) -> void:
 		var goal := route[route_index]
 		if Vector2(goal.x-global_position.x,goal.z-global_position.z).length()<.14:
 			_pause_s -= delta
-			if _pause_s<=0: route_index=(route_index+1)%route.size(); _pause_s=4.0 if resident_id=="rowan" else 2.0
+			if _pause_s<=0: route_index=(route_index+1)%route.size(); _pause_s=float(_npc.pause_s)
 			stopped=true
 		else:
 			# Yield without pushing the player or oscillating contact correction.
 			stopped=Vector2(player.position.x-global_position.x,player.position.z-global_position.z).length()<.85
-			if not stopped: _target=goal; _move(.65 if resident_id=="rowan" else .85,delta)
+			if not stopped: _target=goal; _move(float(_npc.walk_speed),delta)
 	if stopped:
 		speed_now=move_toward(speed_now,0,delta*4); _gait_speed=0
 		if talking: _face(player.position,delta,3)
@@ -287,10 +289,10 @@ func _process(delta: float) -> void:
 	_animate(delta)
 	# Healthy posture: quiet arm swing and a task gesture, not a reaching shambler.
 	# W25: relaxed, not at attention - upper arms a touch forward, elbows soft, a slow breath through the shoulders.
-	var breath:=sin(_pose_clock*1.35+float(_id))
+	var breath:=sin(_pose_clock*1.35+float(_id))*float(_npc.breath)
 	for i in 2:
-		_arms[i].rotation.x=.07+.012*breath-sin(_phase+i*PI)*minf(.14,speed_now*.12)
-		_elbows[i].rotation.x=.26+.015*breath
+		_arms[i].rotation.x=float(_npc.idle_arm)+.012*breath-sin(_phase+i*PI)*minf(.14,speed_now*.12)
+		_elbows[i].rotation.x=float(_npc.idle_elbow)+.015*breath
 	if stopped and resident_id=="rowan" and not talking and phase<TownResidentState.Phase.ILL:
 		_face(life.store.to_global(Vector3(1.65,Store.FLOOR_LOCAL_Y,life.store.to_local(global_position).z)),delta,3)
 		_arms[1].rotation.x=.18+.04*sin(_pose_clock*1.3); _elbows[1].rotation.x=.30

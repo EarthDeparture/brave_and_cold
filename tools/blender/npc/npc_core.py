@@ -1,14 +1,17 @@
-"""W25 town residents in winter clothes (Rowan, Lin, Sam).
+"""NPC core: the universal base every town NPC is built on.
 
-The 45-bone modular_human rig and every runtime feature stay (Head with its Blink morph, Eyes, Hands with the finger
-bones, Boots with the soles the gait reads, the eight zombie_* logical joint empties). What changes is the visible
-surface: the thin fitted jacket / trousers / bare anatomy go, and each resident gets one 'Outer' shell built from
-metaball volumes + pushed copies of the fitted trousers / boots -> voxel union -> quilt / fold displacement ->
-decimate -> weights transferred from the fitted body -> smoothed. Hair, beard and brows are shells grown off the actual
-head surface. The shell is painted per texel in Python (numpy): fabric patterns (down baffles, buffalo check, knit
-rib, fur, hair strands), AO, top light, hem grime, frost on the shoulders - TLD's painterly, low-chroma look.
+One rig, one body, one pipeline. A new NPC is a JSON definition (tools/blender/npc/defs/<id>.json) naming wardrobe
+items (tools/blender/npc/wardrobe.py), skin / eyes / face sliders and budgets - no new pipeline code.
 
-Run: blender -b --factory-startup --python tools/blender/gen_resident_winter.py -- [only=lin] [render=<dir>] [noexport]
+Base (kept for every NPC, from generated/resident_presence/resident_presence.blend):
+  45-bone modular_human rig, Head (+ Blink morph), Eyes, Hands (finger bones), Boots (soles the gait reads), the eight
+  zombie_* logical joint empties the runtime drives.
+Built per NPC: one 'Outer' mesh = wardrobe volumes (metaball ellipsoids / tubes / rings, pushed fitted garments,
+  shells grown off the head) -> voxel union PER PART (body / arm_l / arm_r / pants / head) -> fabric displacement ->
+  decimate -> weights (transfer from the fitted body, re-cut per part, analytic hips) -> numpy texel painter.
+Invariants (each one cost a failed gate - see claude/w25-r1-residents-winter doc):
+  arms / pants / head-rigid pieces are separate closed meshes; parts are classified per mesh island; shoulder blends
+  are re-cut after smoothing; the crotch / hips use the analytic L-R blend; analytic regions fade at both ends.
 Blender coords: +Y forward, +Z up, character's right = +X (bones *_r at +X), feet at z = 0.
 """
 from pathlib import Path
@@ -17,18 +20,15 @@ import numpy as np
 from mathutils import Vector, Matrix, Euler, Quaternion, noise
 from mathutils.bvhtree import BVHTree
 
-R = Path(__file__).resolve().parents[2]
+R = Path(__file__).resolve().parents[3]
 SRC = R / 'tools/blender/generated/resident_presence/resident_presence.blend'
-OUT = R / 'tools/blender/generated/resident_winter'
+OUT = R / 'tools/blender/generated/npc'
 RT = R / 'brave-and-cold/assets/resident_presence'
 OUT.mkdir(parents=True, exist_ok=True)
-ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-ONLY = next((a[5:] for a in ARGS if a.startswith('only=')), None)
-RENDER = next((a[7:] for a in ARGS if a.startswith('render=')), None)
-EXPORT = 'noexport' not in ARGS
+RENDER = None
 VOXEL = 0.0065
 T0 = time.time()
-
+MAX_TRIS, MAX_SURFACES, MAX_STRETCH = 40000, 10, 2.5
 
 def log(*a):
     print('RW %6.1fs' % (time.time() - T0), *a, flush=True)
@@ -130,10 +130,30 @@ class Prim:
 
 
 class Spec:
+    """One NPC being built: its volumes, fabrics (per tag: colour + pattern) and settings from the definition."""
     def __init__(self, name):
         self.name = name
         self.prims = []
         self.ells = []
+        self.palette = {'default': (0.3, 0.3, 0.3)}
+        self.fabric = {}
+        self.girth = 1.0
+        self.hem = 0.75
+        self.frost = 0.10
+        self.tris = 10500
+        self.keep = ['Head', 'Eyes', 'Hands', 'Boots']
+        self.gloves = None
+        self.mitts = False
+        self.skin = {'tone': (0.62, 0.46, 0.38), 'flush': 1.0, 'stubble': 0.0}
+        self.eyes = {}
+        self.face = {}
+        self.export_dir = str(RT)
+
+    def add_fabric(self, tag, colour, pattern='plain', **kw):
+        """Patterns: plain, quilt(period), plaid(dark, period), knit(rib, stripe, band), fur, hair(grey), canvas,
+        denim, corduroy. The painter and the fold displacement both read this."""
+        self.palette[tag] = tuple(colour)
+        self.fabric[tag] = dict(kw, pattern=pattern)
 
     def E(self, c, h, tag, rot=(0, 0, 0), mirror=False, part='body'):
         cs = [c] if not mirror else [c, (-c[0], c[1], c[2])]
@@ -144,7 +164,10 @@ class Spec:
                 pt = 'head'
             elif tag in ('pants', 'felt'):
                 pt = 'pants'
-            p = Prim('ell', tag, cc, h, r, part=pt)
+            hh = h
+            if pt == 'body' and self.girth != 1.0 and cc[2] < 1.47:    # heavy-set .. lean: torso volumes only
+                hh = (h[0] * self.girth, h[1] * self.girth, h[2])
+            p = Prim('ell', tag, cc, hh, r, part=pt)
             self.prims.append(p)
             self.ells.append(p)
 
@@ -360,7 +383,7 @@ def tags_of_part(spec, verts, part):
         if p.kind != 'mesh' or (part is not None and part != p.part):
             continue
         pr = PRIORITY.get(p.tag, 1.0)
-        top = spec.style.get('pants_top', 9.0) if p.tag == 'pants' else 9.0
+        top = 9.0
         for n, co in enumerate(verts):
             if best[n] < 0.75 or co.z > top:   # (the snow pants inside the coat skirt stole the hips' colour)
                 continue
@@ -383,33 +406,37 @@ def frac(x):
     return x - math.floor(x)
 
 
+CLOTH = ('plain', 'quilt', 'plaid', 'knit', 'canvas', 'denim', 'corduroy')
+
+
 def detail(spec, body):
+    """Fabric relief before decimation: soft gravity folds and elbow rings on cloth, knee bunching on trousers, down
+    baffle seams, knit ribs, fur / hair clumps."""
     me = body.data
     me.update()
     vs = [v.co.copy() for v in me.vertices]
     ns = [v.normal.copy() for v in me.vertices]
     tags = tags_of(spec, vs)
-    st = spec.style
     for i, v in enumerate(me.vertices):
         p, n, t = vs[i], ns[i], tags[i]
+        fab = spec.fabric.get(t, {})
+        pat = fab.get('pattern', 'plain')
         d = 0.0
-        # soft cloth folds: big slow noise, stretched down the body (gravity) and ringed round the elbows
-        if t in ('coat', 'sleeve', 'hood', 'pants', 'sweater', 'vest', 'scarf'):
+        if pat in CLOTH and t not in RIGID:
             d += 0.0026 * noise.noise(Vector((p.x * 9, p.y * 9, p.z * 3.5)))
             if abs(p.x) > 0.2 and 1.02 < p.z < 1.24:
                 d += 0.0018 * math.sin(p.z * 210 + noise.noise(p * 20) * 2) * (1 - abs(p.z - 1.13) / 0.11)
-            if t == 'pants' and 0.38 < p.z < 0.62:   # knee bunching
+            if fab.get('knees') and 0.38 < p.z < 0.62:
                 d += 0.002 * math.sin(p.z * 160 + p.x * 40)
-        if st.get('quilt') and t in ('coat', 'sleeve', 'hood'):
-            u = p.z / st['quilt']
-            s = 1.0 - min(frac(u), 1.0 - frac(u)) * 2.0
-            d -= 0.0055 * s ** 6
-        if t in ('scarf', 'cuff', 'toque_cuff') or (t == 'toque' and st.get('knit_toque')):
-            a = math.atan2(p.x, p.y + 0.01)
-            d += 0.0011 * math.sin(a * 70)
-        if t in ('fur', 'pom', 'flap', 'brim'):
+        if pat == 'quilt':
+            u = p.z / fab.get('period', 0.082)
+            sq = 1.0 - min(frac(u), 1.0 - frac(u)) * 2.0
+            d -= 0.0055 * sq ** 6
+        if pat == 'knit':
+            d += 0.0011 * math.sin(math.atan2(p.x, p.y + 0.01) * fab.get('rib', 70))
+        if pat == 'fur':
             d += 0.006 * noise.noise(p * 90) + 0.003 * noise.noise(p * 230)
-        if t in ('hair', 'beard'):
+        if pat == 'hair':
             d += 0.0025 * noise.noise(Vector((p.x * 120, p.y * 120, p.z * 35)))
         v.co = p + n * d
     me.update()
@@ -438,7 +465,7 @@ def decimate(body, tris):
 
 
 # ------------------------------------------------------------------ weights
-def bind(body, tags):
+def bind(spec, body, tags):
     for b in BONES:
         if b not in body.vertex_groups:
             body.vertex_groups.new(name=b)
@@ -461,7 +488,7 @@ def bind(body, tags):
                 body.vertex_groups[gi_].remove([v.index])
             head.add([v.index], 1.0, 'REPLACE')
     # body shell: no arm weights below the shoulder (the hem / pockets never follow a hand); arm shell: no leg / pelvis
-    parts = parts_of(SPEC_NOW, [v.co for v in body.data.vertices], body.data)
+    parts = parts_of(spec, [v.co for v in body.data.vertices], body.data)
     armb = {gi[b] for b in BONES if any(k in b for k in ('arm_', 'elbow', 'wrist', 'index', 'middle', 'ring', 'little', 'thumb'))}
     legb = {gi[b] for b in BONES if any(k in b for k in ('leg_', 'knee', 'ankle', 'pelvis'))}
     pel = body.vertex_groups['pelvis']
@@ -553,6 +580,22 @@ def bind(body, tags):
             for g in list(v.groups):
                 if g.group in armb:
                     g.weight *= k
+    # a mitten is one stiff bag on the wrist: finger / thumb weights transferred from the bare hand under it tore a
+    # 2.9x sliver at the thumb in every collapse. Rigid to the wrist, blending into the sleeve over the cuff.
+    for v in body.data.vertices:
+        if tags[v.index] != 'mitt':
+            continue
+        side = 'r' if v.co.x > 0 else 'l'
+        wr = body.vertex_groups['wrist_' + side]
+        k = 1.0 - sst(0.835, 0.865, v.co.z)
+        cur = {g.group: g.weight for g in v.groups}
+        tot = sum(cur.values()) or 1.0
+        for gid in list(cur):
+            body.vertex_groups[gid].remove([v.index])
+        for gid, w in cur.items():
+            if (1 - k) * w / tot > 1e-4:
+                body.vertex_groups[gid].add([v.index], (1 - k) * w / tot, 'REPLACE')
+        wr.add([v.index], k + (1 - k) * cur.get(wr.index, 0.0) / tot, 'REPLACE')
     bpy.ops.object.vertex_group_clean(group_select_mode='ALL', limit=0.01)
     bpy.ops.object.vertex_group_limit_total(group_select_mode='ALL', limit=4)
     bpy.ops.object.vertex_group_normalize_all(group_select_mode='ALL', lock_active=False)
@@ -561,7 +604,7 @@ def bind(body, tags):
     body.parent = rig
     am = body.modifiers.new('Armature', 'ARMATURE')
     am.object = rig
-    if 'dbg' in ARGS:
+    if False:
         for v in body.data.vertices:
             if v.co.x < -0.205 and 1.18 < v.co.z < 1.24 and abs(v.co.y) < 0.06:
                 print('DBG', tuple(round(c, 3) for c in v.co), parts[v.index], tags[v.index],
@@ -742,63 +785,63 @@ def shade(spec, P, N, A, T, names):
         m = T == k
         if not m.any():
             continue
+        fab = spec.fabric.get(nm, {})
+        pat = fab.get('pattern', 'plain')
         base = np.array(pal.get(nm, pal.get('default', (0.3, 0.3, 0.3))), dtype=np.float64)
         c = np.repeat(base[None, :], m.sum(), 0)
         pm, xm, ym, zm, th = P[m], x[m], y[m], z[m], theta[m]
-        if nm in ('coat', 'sleeve', 'hood', 'pocket') and spec.style.get('plaid'):
-            # buffalo check: wrap the horizontal coordinate round the torso / round each sleeve
-            per = spec.style['plaid']
+        if pat == 'plaid':
+            # buffalo check: the horizontal coordinate wraps round the torso / round each sleeve
+            per = fab.get('period', 0.072)
             sl = np.abs(xm) > 0.215
             hcoord = np.where(sl, np.arctan2(np.abs(xm) - 0.285, ym) * 0.07, th * 0.18)
             a = np.mod(hcoord / per, 1.0) < 0.5
             b = np.mod(zm / per, 1.0) < 0.5
-            dark = np.array(pal['plaid_dark'])
+            dark = np.array(fab.get('dark', (0.065, 0.055, 0.055)))
             mid = base * 0.55 + dark * 0.45
             c = np.where((a & b)[:, None], dark, np.where((a ^ b)[:, None], mid, base))
-            # wool nap: the check's edges are soft
             c *= (0.93 + 0.14 * vnoise(pm, 260.0))[:, None]
-        if nm in ('coat', 'sleeve', 'hood') and spec.style.get('quilt'):
-            u = zm / spec.style['quilt']
-            s = 1.0 - np.minimum(np.mod(u, 1), 1 - np.mod(u, 1)) * 2.0
-            c *= (1.06 - 0.22 * s ** 5)[:, None]          # light on the puff, dark in the stitch line
-            c *= (1.0 + 0.05 * (1 - s))[:, None]
-        if nm in ('scarf', 'cuff', 'toque', 'toque_cuff', 'sweater', 'collar_knit', 'mitt'):
-            rib = 0.5 + 0.5 * np.sin(th * (90 if nm != 'sweater' else 120))
+        elif pat == 'quilt':
+            u = zm / fab.get('period', 0.082)
+            sq = 1.0 - np.minimum(np.mod(u, 1), 1 - np.mod(u, 1)) * 2.0
+            c *= (1.06 - 0.22 * sq ** 5)[:, None]          # light on the puff, dark in the stitch line
+            c *= (1.0 + 0.05 * (1 - sq))[:, None]
+        elif pat == 'knit':
+            rib = 0.5 + 0.5 * np.sin(th * fab.get('rib', 90))
             c *= (0.90 + 0.12 * rib)[:, None]
             c *= (0.94 + 0.1 * vnoise(pm, 300.0))[:, None]
-            if nm == 'scarf' and 'scarf_stripe' in pal:
-                band = np.mod(zm * 22 + th * 0.3, 1.0) < 0.22
-                c = np.where(band[:, None], np.array(pal['scarf_stripe']), c)
-            if nm in ('toque', 'toque_cuff') and 'toque_stripe' in pal:
-                band = (zm > 1.735) & (zm < 1.752)
-                c = np.where(band[:, None], np.array(pal['toque_stripe']), c)
-        if nm in ('fur', 'pom', 'flap', 'brim'):
+            if 'stripe' in fab:
+                if 'band' in fab:      # one band at a height (toque)
+                    sb = (zm > fab['band'][0]) & (zm < fab['band'][1])
+                else:                  # wrapped stripes (scarf)
+                    sb = np.mod(zm * 22 + th * 0.3, 1.0) < 0.22
+                c = np.where(sb[:, None], np.array(fab['stripe']), c)
+        elif pat == 'fur':
             f = fbm(pm, 90.0, 2)
             c *= (0.72 + 0.5 * f)[:, None]
             tip = vnoise(pm, 400.0) > 0.6
             c = np.where(tip[:, None], c * 1.12, c)
-        if nm in ('hair', 'beard', 'brow'):
-            # strands: noise stretched along the fall of the hair
-            st = vnoise(pm * np.array([1, 1, 0.12]), 380.0)
+        elif pat == 'hair':
+            st = vnoise(pm * np.array([1, 1, 0.12]), 380.0)      # strands: stretched along the fall of the hair
             c *= (0.80 + 0.35 * st)[:, None]
-            if 'hair_grey' in pal:   # salt and pepper: fine grey strands, not patches
-                g = np.clip((vnoise(pm * np.array([1, 1, 0.15]), 520.0) - 0.45) * 3.0, 0, 1) * 0.55
-                c = c * (1 - g[:, None]) + np.array(pal['hair_grey']) * g[:, None]
-        if nm in ('pants',):
+            if 'grey' in fab:          # salt and pepper: fine grey strands, not patches
+                g = np.clip((vnoise(pm * np.array([1, 1, 0.15]), 520.0) - 0.45) * 3.0, 0, 1) * fab.get('grey_k', 0.55)
+                c = c * (1 - g[:, None]) + np.array(fab['grey']) * g[:, None]
+        elif pat == 'denim':
             c *= (0.95 + 0.08 * np.sin(zm * 900 + xm * 300) * 0.5 + 0.06 * vnoise(pm, 220.0))[:, None]
-        if nm in ('apron', 'apron_pocket', 'strap'):
+        elif pat == 'canvas':
             c *= (0.86 + 0.25 * fbm(pm, 25.0, 2))[:, None]   # waxed canvas, rubbed lighter / stained darker
-        if nm == 'boot_rubber':
-            c *= (0.9 + 0.1 * fine)[:, None]
+        elif pat == 'corduroy':
+            c *= (0.88 + 0.12 * (0.5 + 0.5 * np.sin(th * 260)))[:, None]
         C[m] = c
     # ---- global painter passes
     C *= (0.88 + 0.24 * big)[:, None]
     C *= (0.93 + 0.07 * fine)[:, None]
     C *= (0.48 + 0.52 * np.clip(A, 0, 1) ** 1.3)[:, None]           # cavities / folds / under-arm
     C *= (0.92 + 0.14 * np.clip(N[:, 2], -1, 1))[:, None]           # top light: shoulders lighter, under-sides darker
-    grime = np.clip((0.22 - z) / 0.22, 0, 1) * 0.35 + np.exp(-((z - spec.style.get('hem', 0.75)) / 0.03) ** 2) * 0.18
+    grime = np.clip((0.22 - z) / 0.22, 0, 1) * 0.35 + np.exp(-((z - spec.hem) / 0.03) ** 2) * 0.18
     C *= (1 - grime * (0.6 + 0.4 * big))[:, None]
-    frost = np.clip((N[:, 2] - 0.55) / 0.3, 0, 1) * (z > 1.25) * (fbm(P, 40.0, 2) > 0.5) * spec.style.get('frost', 0.18)
+    frost = np.clip((N[:, 2] - 0.55) / 0.3, 0, 1) * (z > 1.25) * (fbm(P, 40.0, 2) > 0.5) * spec.frost
     C = C * (1 - frost[:, None]) + np.array([0.80, 0.82, 0.86]) * frost[:, None]
     return np.clip(C, 0, 1)
 
@@ -899,6 +942,9 @@ def beard_balls(spec, top_cheek=1.652, thick=0.011, moustache_only=False, step=0
                 t = thick * (0.75 + 0.5 * noise.noise(loc * 60) * 0.5 + 0.25)
                 if loc.z < 1.585:
                     t *= 1.25
+                mouth = math.hypot(loc.x / 0.042, (loc.z - 1.618) / 0.022)
+                if mouth < 1.6:          # thin round the mouth: lips show, not a hole cut in a balaclava
+                    t *= 0.45 + 0.55 * max(0.0, (mouth - 0.8) / 0.8)
                 c = loc + nn * t * 0.35
                 spec.E(tuple(c), (t, t * 0.8, t * 1.1), 'beard')
                 n += 1
@@ -924,146 +970,6 @@ def brows(spec, lift=0.0, bushy=1.0):
             spec.E(tuple(c), (0.0075 * bushy, 0.0045 * bushy, 0.0035 * bushy), 'brow')
 
 
-# ------------------------------------------------------------------ the three residents
-TRS = bpy.data.objects['Trousers']
-BOOTS = bpy.data.objects['Boots']
-HANDS = bpy.data.objects['Hands']
-
-
-def torso(s, chest=(0.19, 0.145), belly=(0.18, 0.14), hip=(0.19, 0.15), hem_z=0.72, hem=(0.20, 0.155), tag='coat',
-          shoulder=0.085, back=0.13):
-    s.E((0, 0.004, 1.27), (chest[0], chest[1], 0.17), tag)
-    s.E((0, 0.008, 1.10), (belly[0], belly[1], 0.16), tag)
-    s.E((0, 0.0, 0.96), (hip[0], hip[1], 0.12), tag)
-    s.E((0, -0.022, 1.36), (chest[0] * 0.98, back, 0.09), tag)
-    s.E((0.19, -0.004, 1.372), (shoulder, 0.095, 0.06), tag, mirror=True)
-    if hem_z < 0.9:
-        mid = (0.96 + hem_z) / 2
-        s.E((0, 0.0, mid), (hem[0], hem[1], (0.96 - hem_z) / 2 + 0.02), tag)
-        s.E((0, 0.0, hem_z + 0.025), (hem[0] + 0.006, hem[1] + 0.006, 0.04), tag)
-
-
-def sleeves(s, r_up=0.066, r_lo=0.058, cuff_r=0.054, tag='sleeve', cuff_tag='cuff', cuff_z=0.865):
-    s.chain([(0.235, 0.0, 1.395), (0.30, -0.012, 1.12)], (r_up, r_up * 0.95), tag, n=7, mirror=True, part='arm')
-    s.chain([(0.30, -0.012, 1.12), (0.287, 0.006, cuff_z + 0.02)], (r_up * 0.95, r_lo), tag, n=7, mirror=True, part='arm')
-    s.E((0.287, 0.006, cuff_z), (cuff_r, cuff_r, 0.024), cuff_tag, mirror=True, part='arm')
-
-
-def spec_lin():
-    s = Spec('lin')
-    s.style = {'quilt': 0.082, 'hem': 0.70, 'frost': 0.10, 'knit_toque': True, 'pants_top': 0.70}
-    s.palette = {
-        'coat': (0.34, 0.13, 0.12), 'sleeve': (0.34, 0.13, 0.12), 'hood': (0.32, 0.12, 0.11),
-        'fur': (0.52, 0.45, 0.36), 'placket': (0.10, 0.08, 0.08), 'pocket': (0.27, 0.10, 0.09),
-        'cuff': (0.12, 0.11, 0.11), 'scarf': (0.47, 0.38, 0.22), 'scarf_stripe': (0.30, 0.24, 0.15),
-        'toque': (0.22, 0.27, 0.33), 'toque_cuff': (0.21, 0.26, 0.32), 'toque_stripe': (0.58, 0.55, 0.50),
-        'pom': (0.58, 0.55, 0.50), 'pants': (0.15, 0.16, 0.18), 'felt': (0.43, 0.40, 0.36),
-        'mitt': (0.21, 0.20, 0.20), 'hair': (0.085, 0.06, 0.045), 'brow': (0.09, 0.065, 0.05),
-        'default': (0.3, 0.12, 0.11)}
-    torso(s, chest=(0.195, 0.15), belly=(0.19, 0.148), hip=(0.20, 0.155), hem_z=0.70, hem=(0.205, 0.158))
-    sleeves(s, r_up=0.07, r_lo=0.062, cuff_r=0.05)
-    s.E((0, 0.152, 1.10), (0.016, 0.012, 0.36), 'placket')
-    s.E((0.115, 0.15, 0.975), (0.065, 0.01, 0.012), 'pocket', mirror=True, rot=(0, 0, 8))   # welt flap
-    # stand-up collar, hood bunched down the back with a fur ruff
-    s.E((0, 0.0, 1.505), (0.098, 0.094, 0.055), 'coat')
-    s.E((0, -0.095, 1.50), (0.15, 0.07, 0.075), 'hood', rot=(-12, 0, 0))
-    s.chain([(-0.135, -0.02, 1.53), (-0.11, -0.11, 1.585), (0, -0.155, 1.60), (0.11, -0.11, 1.585),
-             (0.135, -0.02, 1.53)], (0.03, 0.03), 'fur', n=12)
-    # scarf: two wraps round the collar, one tail down the front
-    s.ring((0, 0.008, 1.548), 0.088, 0.092, 0.032, 'scarf', n=14, z_back=0.012)
-    s.ring((0, 0.012, 1.512), 0.104, 0.106, 0.03, 'scarf', n=14, z_back=-0.008)
-    s.chain([(0.055, 0.112, 1.50), (0.07, 0.165, 1.36), (0.075, 0.172, 1.25)], (0.03, 0.026), 'scarf', n=7, flat=0.45)
-    # toque with a folded cuff and a pompom, pulled down over the ears
-    s.E((0, -0.012, 1.762), (0.097, 0.11, 0.078), 'toque', rot=(8, 0, 0))
-    s.E((0, -0.006, 1.723), (0.104, 0.116, 0.03), 'toque_cuff', rot=(10, 0, 0))
-    s.E((0, -0.03, 1.848), (0.032, 0.032, 0.03), 'pom')
-    s.E((0.093, -0.012, 1.672), (0.024, 0.045, 0.04), 'toque_cuff', mirror=True)   # over the ears
-    # hair: low at the nape and a little at the temples, tucked under the toque
-    head_shell(s, hair_region(front=1.735, temple=1.705, side=1.66, back=1.585),
-               lambda p: 0.007 + (0.006 if abs(th(p)) > 2.0 else 0.0), 'hair')
-    s.E((0, -0.105, 1.625), (0.04, 0.03, 0.045), 'hair')     # a low knot at the nape
-    brows(s, bushy=1.15)
-    # snow pants and pac-boot felt cuffs; mittens with a thumb
-    s.shell(TRS, 0.013, 'pants')
-    s.E((0.10, -0.005, 0.505), (0.083, 0.085, 0.06), 'pants', mirror=True)
-    s.E((0.10, 0.004, 0.215), (0.084, 0.092, 0.042), 'felt', mirror=True)
-    s.E((0.29, 0.012, 0.77), (0.04, 0.03, 0.075), 'mitt', mirror=True, part='arm')
-    s.chain([(0.254, 0.012, 0.81), (0.238, 0.032, 0.755)], (0.016, 0.014), 'mitt', n=3, mirror=True, part='arm')
-    s.E((0.288, 0.006, 0.842), (0.045, 0.04, 0.028), 'mitt', mirror=True, part='arm')
-    s.tris = 11000
-    s.keep = ['Head', 'Eyes', 'Boots']
-    return s
-
-
-def spec_sam():
-    s = Spec('sam')
-    s.style = {'plaid': 0.072, 'hem': 0.80, 'frost': 0.10, 'pants_top': 0.80}
-    s.palette = {
-        'coat': (0.40, 0.095, 0.075), 'sleeve': (0.40, 0.095, 0.075), 'plaid_dark': (0.065, 0.055, 0.055),
-        'collar': (0.23, 0.16, 0.10), 'pocket': (0.33, 0.08, 0.065), 'cuff': (0.20, 0.15, 0.10),
-        'scarf': (0.17, 0.17, 0.18), 'hat': (0.14, 0.12, 0.10), 'fur': (0.30, 0.25, 0.20), 'flap': (0.30, 0.25, 0.20),
-        'brim': (0.30, 0.25, 0.20), 'pants': (0.30, 0.235, 0.16), 'felt': (0.17, 0.15, 0.13),
-        'hair': (0.13, 0.095, 0.065), 'beard': (0.21, 0.15, 0.10), 'brow': (0.16, 0.115, 0.08),
-        'default': (0.35, 0.09, 0.07)}
-    torso(s, chest=(0.188, 0.142), belly=(0.18, 0.138), hip=(0.19, 0.145), hem_z=0.80, hem=(0.195, 0.15))
-    sleeves(s, r_up=0.063, r_lo=0.056, cuff_r=0.05)
-    s.E((0.09, 0.143, 1.30), (0.05, 0.01, 0.016), 'collar', mirror=True)   # chest pocket flaps (corduroy)
-    s.E((0.12, 0.145, 0.97), (0.065, 0.011, 0.018), 'collar', mirror=True)
-    s.E((0, -0.012, 1.50), (0.10, 0.094, 0.042), 'collar')
-    s.E((0.07, 0.07, 1.475), (0.04, 0.05, 0.02), 'collar', rot=(0, 0, 35), mirror=True)
-    s.ring((0, 0.006, 1.535), 0.082, 0.088, 0.026, 'scarf', n=14, z_back=0.01)
-    # trapper hat: crown, fur front brim turned up, fur ear flaps down over the ears
-    s.E((0, -0.01, 1.768), (0.099, 0.112, 0.07), 'hat', rot=(5, 0, 0))
-    s.E((0, 0.074, 1.748), (0.088, 0.03, 0.034), 'brim', rot=(-25, 0, 0))
-    s.E((0.096, -0.008, 1.645), (0.02, 0.048, 0.08), 'flap', mirror=True, rot=(8, 0, 0))
-    s.E((0, -0.105, 1.69), (0.085, 0.022, 0.05), 'flap')
-    head_shell(s, hair_region(front=1.75, temple=1.72, side=1.665, back=1.6), lambda p: 0.006, 'hair')
-    beard_balls(s, thick=0.0085, moustache_only=True, step=0.0055)
-    brows(s, bushy=1.35)
-    s.shell(TRS, 0.008, 'pants')
-    s.E((0.10, 0.004, 0.20), (0.074, 0.08, 0.028), 'felt', mirror=True)
-    s.tris = 10000
-    s.keep = ['Head', 'Eyes', 'Boots', 'Gloves']
-    return s
-
-
-def spec_rowan():
-    s = Spec('rowan')
-    s.style = {'hem': 0.90, 'frost': 0.0, 'pants_top': 0.90}
-    s.palette = {
-        'sweater': (0.20, 0.25, 0.20), 'sleeve': (0.20, 0.25, 0.20), 'coat': (0.20, 0.25, 0.20),
-        'collar_knit': (0.19, 0.24, 0.19), 'cuff': (0.18, 0.22, 0.18),
-        'apron': (0.42, 0.35, 0.25), 'apron_pocket': (0.36, 0.30, 0.21), 'strap': (0.25, 0.19, 0.12),
-        'pants': (0.165, 0.165, 0.175), 'hair': (0.28, 0.245, 0.21), 'beard': (0.30, 0.265, 0.23),
-        'brow': (0.22, 0.19, 0.16), 'hair_grey': (0.56, 0.54, 0.51), 'default': (0.2, 0.25, 0.2)}
-    torso(s, chest=(0.182, 0.138), belly=(0.178, 0.14), hip=(0.18, 0.14), hem_z=0.92, tag='sweater', shoulder=0.075,
-          back=0.12)
-    s.E((0, 0.0, 0.905), (0.185, 0.143, 0.03), 'cuff')           # ribbed waistband
-    sleeves(s, r_up=0.056, r_lo=0.05, cuff_r=0.045)
-    s.E((0, -0.004, 1.515), (0.075, 0.074, 0.05), 'collar_knit')  # roll neck
-    # canvas shop apron over it: bib, skirt panel to the knee, neck strap, front pocket
-    # canvas is a slab with straight edges: a grid of flat cells, not one oval (that read as a hide / pelt)
-    for zz in np.arange(1.19, 1.36, 0.035):
-        for xx in np.arange(-0.09, 0.091, 0.045):
-            s.E((xx, 0.147, zz), (0.034, 0.012, 0.028), 'apron')
-    for zz in np.arange(0.56, 1.06, 0.04):
-        w = 0.14 + 0.02 * (1.06 - zz)
-        for xx in np.linspace(-w, w, 8):
-            yy = 0.152 - 0.012 * (abs(xx) / w) ** 2 + 0.02 * max(0, 0.95 - zz)
-            s.E((xx, yy, zz), (0.032, 0.012, 0.032), 'apron')
-    s.E((0, 0.168, 0.93), (0.10, 0.006, 0.06), 'apron_pocket')
-    s.chain([(0.10, 0.14, 1.355), (0.085, 0.07, 1.47), (0.04, -0.035, 1.52)], (0.011, 0.011), 'strap', n=6, mirror=True)
-    s.ring((0, 0.0, 1.02), 0.188, 0.148, 0.011, 'strap', n=18)
-    # hair (thinning in front, grey through it) and a full beard
-    head_shell(s, hair_region(front=1.765, temple=1.73, side=1.66, back=1.585), lambda p: 0.0095, 'hair')
-    beard_balls(s, top_cheek=1.655, thick=0.0105)
-    brows(s, bushy=1.6)
-    s.shell(TRS, 0.004, 'pants')
-    s.tris = 10500
-    s.keep = ['Head', 'Eyes', 'Hands', 'Boots']
-    return s
-
-
 # ------------------------------------------------------------------ skin per resident
 def skin_image(name, tone, flush, stubble):
     S = 1024
@@ -1078,16 +984,19 @@ def skin_image(name, tone, flush, stubble):
     blot = (vnoise(np.stack([xx.ravel() * 40, yy.ravel() * 40, np.zeros(S * S)], 1), 1.0).reshape(S, S) - 0.5) * 0.03
     cheek = g(-0.048, 1.652, 0.028, 0.026) + g(0.048, 1.652, 0.028, 0.026)
     nose = g(0, 1.664, 0.012, 0.012)
-    lips = g(0, 1.618, 0.03, 0.009)
+    lips = g(0, 1.618, 0.026, 0.0075)
+    mline = g(0, 1.6185, 0.024, 0.0014)
     socket = g(-0.033, 1.693, 0.026, 0.013) + g(0.033, 1.693, 0.026, 0.013)
-    lash = g(-0.033, 1.699, 0.018, 0.0035) + g(0.033, 1.699, 0.018, 0.0035)
+    lash = g(-0.033, 1.6995, 0.019, 0.0028) + g(0.033, 1.6995, 0.019, 0.0028)
+    lower = g(-0.033, 1.6885, 0.016, 0.0022) + g(0.033, 1.6885, 0.016, 0.0022)
+    crease = g(-0.033, 1.7055, 0.02, 0.0035) + g(0.033, 1.7055, 0.02, 0.0035)
     brows = g(-0.033, 1.712, 0.023, 0.003) + g(0.033, 1.712, 0.023, 0.003)
     beard = np.clip(g(0, 1.60, 0.06, 0.035) + g(-0.05, 1.625, 0.03, 0.03) + g(0.05, 1.625, 0.03, 0.03)
                     + g(0, 1.637, 0.03, 0.006), 0, 1) * (1 - g(0, 1.618, 0.028, 0.007))
     t = np.array(tone)
-    R = t[0] + nz + blot + cheek * flush * 0.10 + nose * flush * 0.09 - lips * 0.01 - socket * 0.05 - lash * 0.10 - brows * 0.12
-    G = t[1] + nz + blot - cheek * flush * 0.035 - nose * flush * 0.03 - lips * 0.05 - socket * 0.055 - lash * 0.1 - brows * 0.10
-    B = t[2] + nz + blot - cheek * flush * 0.03 - nose * flush * 0.03 - lips * 0.035 - socket * 0.045 - lash * 0.09 - brows * 0.08
+    R = t[0] + nz + blot + cheek * flush * 0.10 + nose * flush * 0.09 + lips * 0.02 - mline * 0.16 - socket * 0.05 - lash * 0.20 - lower * 0.05 - crease * 0.05 - brows * 0.12
+    G = t[1] + nz + blot - cheek * flush * 0.035 - nose * flush * 0.03 - lips * 0.085 - mline * 0.15 - socket * 0.055 - lash * 0.21 - lower * 0.06 - crease * 0.06 - brows * 0.10
+    B = t[2] + nz + blot - cheek * flush * 0.03 - nose * flush * 0.03 - lips * 0.06 - mline * 0.13 - socket * 0.045 - lash * 0.20 - lower * 0.055 - crease * 0.055 - brows * 0.08
     st = beard * stubble * (0.6 + 0.4 * (np.sin(PX * 3.7) * np.sin(PY * 4.1) > 0))
     R, G, B = R - st * 0.16, G - st * 0.13, B - st * 0.10
     im = np.stack([R, G, B, np.ones_like(R)], -1).clip(0, 1)
@@ -1100,17 +1009,15 @@ def skin_image(name, tone, flush, stubble):
     return img
 
 
-SKINS = {'rowan': ((0.60, 0.44, 0.36), 1.25, 0.25), 'lin': ((0.66, 0.50, 0.42), 1.0, 0.0),
-         'sam': ((0.55, 0.40, 0.32), 1.1, 0.75)}
 
 
-def gloves():
+def gloves(colour):
     c = dup(HANDS, 'Gloves')
     c.data.materials.clear()
     m = bpy.data.materials.new('HumanGlove')
     m.use_nodes = True
     bs = m.node_tree.nodes.get('Principled BSDF')
-    bs.inputs['Base Color'].default_value = (*srgb2lin((0.36, 0.27, 0.18)), 1)
+    bs.inputs['Base Color'].default_value = (*srgb2lin(tuple(colour)), 1)
     bs.inputs['Roughness'].default_value = 0.8
     c.data.materials.append(m)
     push(c, 0.0028)
@@ -1218,68 +1125,173 @@ def render(tag, objs, views):
         bpy.ops.render.render(write_still=True)
 
 
-# ------------------------------------------------------------------ build + export
-report = []
-for nm, fn in [('rowan', spec_rowan), ('lin', spec_lin), ('sam', spec_sam)]:
-    if ONLY and nm != ONLY:
-        continue
-    s = fn()
-    SPEC_NOW = s
-    body = build_union(s)
-    detail(s, body)
-    decimate(body, s.tris)
-    tags = tags_of(s, [v.co for v in body.data.vertices])
-    bind(body, tags)
-    paint(s, body, tags)
-    extra = []
-    if 'Gloves' in s.keep:
-        extra.append(gloves())
-    for p in s.prims:
+
+# ------------------------------------------------------------------ base objects the wardrobe reads
+TRS = bpy.data.objects['Trousers']
+BOOTS = bpy.data.objects['Boots']
+HANDS = bpy.data.objects['Hands']
+EYES = bpy.data.objects['Eyes']
+EYE_MAT = bpy.data.materials['HumanEye']
+EYE_TEX = next(n for n in EYE_MAT.node_tree.nodes if n.type == 'TEX_IMAGE')
+
+
+def eye_image(name, iris, size=512):
+    """Eyes that read at 1 m: an off-white, lid-shadowed sclera (not paper white), a big iris with a dark limbal ring
+    and radial fibres, a pupil. Same UV layout as the original (radial around the centre)."""
+    u = np.linspace(0, 1, size)
+    U, V = np.meshgrid(u, u)
+    r = np.hypot(U - 0.5, V - 0.5)
+    a = np.arctan2(V - 0.5, U - 0.5)
+    sclera = np.array([0.66, 0.62, 0.57]) * (1 - 0.25 * np.clip((r - 0.24) / 0.2, 0, 1))[..., None]
+    sclera = sclera * (1 - 0.12 * np.clip((V - 0.5) / 0.3, 0, 1))[..., None]   # upper lid shadow
+    ir = np.array(iris)
+    fib = 0.85 + 0.15 * np.sin(a * 67) * np.sin(a * 23 + r * 40)
+    irisc = ir[None, None, :] * fib[..., None] * (0.75 + 0.5 * np.clip((r - 0.075) / 0.1, 0, 1))[..., None]
+    limb = np.clip((r - 0.15) / 0.035, 0, 1)[..., None]
+    irisc = irisc * (1 - 0.6 * limb)
+    col = np.where((r < 0.185)[..., None], irisc, sclera)
+    col = np.where((r < 0.072)[..., None], np.array([0.012, 0.011, 0.012]), col)
+    im = np.concatenate([col, np.ones((size, size, 1))], -1).clip(0, 1)
+    img = bpy.data.images.new(name, size, size, alpha=False)
+    img.pixels.foreach_set(im.astype(np.float32).ravel())
+    img.filepath_raw = str(OUT / (name + '.png'))
+    img.file_format = 'PNG'
+    img.save()
+    img.pack()
+    return img
+
+
+# ------------------------------------------------------------------ face sliders (shape-key safe)
+# name: (centres [(x, z)...], sigma (sx, sz), mode). Values in the definition are centimetres (+ = out / wider).
+# Every delta is applied identically to the Basis, the Blink key and the mesh, so the blink stays exact, and it is
+# masked off round the eyes (the Eyes mesh does not move).
+FACE = {
+    'nose_length': ([(0.0, 1.662)], (0.016, 0.02), 'y'),
+    'nose_bridge': ([(0.0, 1.69)], (0.011, 0.014), 'y'),
+    'nose_width': ([(0.0, 1.655)], (0.022, 0.02), 'xs'),
+    'brow': ([(-0.033, 1.713), (0.033, 1.713)], (0.024, 0.008), 'y'),
+    'cheekbones': ([(-0.056, 1.662), (0.056, 1.662)], (0.02, 0.018), 'yx'),
+    'cheeks_hollow': ([(-0.05, 1.628), (0.05, 1.628)], (0.02, 0.018), 'yx'),
+    'jaw_width': ([(-0.062, 1.575), (0.062, 1.575)], (0.03, 0.028), 'x'),
+    'chin': ([(0.0, 1.583)], (0.022, 0.014), 'y'),
+    'lips': ([(0.0, 1.618)], (0.022, 0.008), 'y'),
+}
+EYE_CENTRES = [(-0.033, 1.694), (0.033, 1.694)]
+
+
+def face_delta(sliders):
+    me = HEAD.data
+    dl = np.zeros((len(me.vertices), 3))
+    co = np.array([v.co[:] for v in me.vertices])
+    x, y, z = co[:, 0], co[:, 1], co[:, 2]
+    front = np.clip((y - 0.0) / 0.04, 0, 1)                    # the face, not the skull
+    eye = np.zeros(len(x))
+    for ex, ez in EYE_CENTRES:
+        eye = np.maximum(eye, np.exp(-((x - ex) / 0.024) ** 2 - ((z - ez) / 0.011) ** 2))
+    mask = front * (1 - eye)
+    for k, val in sliders.items():
+        if k not in FACE or not val:
+            continue
+        cs, (sx, sz), mode = FACE[k]
+        g = sum(np.exp(-((x - cx) / sx) ** 2 - ((z - cz) / sz) ** 2) for cx, cz in cs) * mask * (val * 0.01)
+        if 'y' in mode:
+            dl[:, 1] += g
+        if 'x' in mode:
+            dl[:, 0] += g * np.sign(x) * (0.6 if mode == 'yx' else 1.0)
+        if mode == 'xs':
+            dl[:, 0] += g * np.clip(x / sx, -1, 1)
+    return dl
+
+
+class FaceShape:
+    """with FaceShape(sliders): the shared Head carries this NPC's face for the export, then goes back."""
+    def __init__(self, sliders):
+        self.sl = sliders or {}
+
+    def __enter__(self):
+        me = HEAD.data
+        self.keys = [(kb, np.array([d.co[:] for d in kb.data])) for kb in me.shape_keys.key_blocks]
+        self.base = np.array([v.co[:] for v in me.vertices])
+        dl = face_delta(self.sl)
+        for kb, orig in self.keys:
+            for i, d in enumerate(kb.data):
+                d.co = Vector(orig[i] + dl[i])
+        for i, v in enumerate(me.vertices):
+            v.co = Vector(self.base[i] + dl[i])
+        me.update()
+        self.max = float(np.abs(dl).max()) if len(dl) else 0.0
+        return self
+
+    def __exit__(self, *a):
+        me = HEAD.data
+        for kb, orig in self.keys:
+            for i, d in enumerate(kb.data):
+                d.co = Vector(orig[i])
+        for i, v in enumerate(me.vertices):
+            v.co = Vector(self.base[i])
+        me.update()
+
+
+# ------------------------------------------------------------------ the pipeline
+def build(spec, export=True, views=('front', 'side', 'back34', 'face', 'face34')):
+    """Definition -> glb. Returns the manifest entry. Fails loudly on a budget or deformation gate."""
+    nm = spec.name
+    body = build_union(spec)
+    detail(spec, body)
+    decimate(body, spec.tris)
+    tags = tags_of(spec, [v.co for v in body.data.vertices])
+    bind(spec, body, tags)
+    paint(spec, body, tags)
+    extra = [gloves(spec.gloves)] if spec.gloves else []
+    for p in spec.prims:
         if p.kind == 'mesh':
             bpy.data.objects.remove(p.obj)
-    tone, flush, stub = SKINS[nm]
-    SKIN_TEX.image = skin_image('human_skin_' + nm, tone, flush, stub)
-    vis = [bpy.data.objects[k] for k in s.keep if k in bpy.data.objects and k != 'Gloves'] + [body] + extra
-    rest()
-    render(nm + '_rest', vis, ('front', 'side', 'back34', 'face', 'face34'))
-    pose_reach()
-    w_reach, at = stretch(body)
-    render(nm + '_reach', vis, ('side',))
-    rest()
-    log(nm, 'reach stretch', round(w_reach, 2), at)
-    tris = sum(len(o.data.polygons) if o == body else sum(len(p.vertices) - 2 for p in o.data.polygons) for o in vis)
-    surf = sum(len(o.data.materials) for o in vis)
-    entry = {'id': nm, 'triangles': tris, 'surfaces': surf, 'outer_tris': len(body.data.polygons),
-             'reach_stretch': round(w_reach, 3), 'modules': [o.name for o in vis]}
-    if EXPORT:
-        bpy.ops.object.select_all(action='DESELECT')
-        rig.select_set(True)
-        for o in bpy.context.scene.objects:
-            if o.type == 'EMPTY':
-                o.select_set(True)
-        body.name = 'Outer'
-        for e in extra:
-            if e.name.startswith('Gloves'):   # gloved hands are the hands (finger frames, the hand tests)
-                bpy.data.objects['Hands'].name = 'HandsBare'
+    sk = spec.skin
+    SKIN_TEX.image = skin_image('npc_skin_' + nm, sk['tone'], sk.get('flush', 1.0), sk.get('stubble', 0.0))
+    EYE_TEX.image = eye_image('npc_eye_' + nm, spec.eyes.get('iris', (0.25, 0.17, 0.10)))
+    keep = [k for k in spec.keep if not (k == 'Hands' and (spec.gloves or spec.mitts))]
+    vis = [bpy.data.objects[k] for k in keep] + [body] + extra
+    entry = None
+    with FaceShape(spec.face) as fs:
+        rest()
+        render(nm + '_rest', vis, views)
+        pose_reach()
+        w_reach, at = stretch(body)
+        render(nm + '_reach', vis, ('side',))
+        rest()
+        log(nm, 'reach stretch', round(w_reach, 2), at, 'face max delta', round(fs.max, 4))
+        tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in vis)
+        surf = sum(len(o.data.materials) for o in vis)
+        entry = {'id': nm, 'triangles': tris, 'surfaces': surf, 'outer_tris': len(body.data.polygons),
+                 'reach_stretch': round(w_reach, 3), 'face_max_delta_m': round(fs.max, 4),
+                 'modules': [o.name for o in vis], 'mitts': bool(spec.mitts)}
+        assert tris <= MAX_TRIS and surf <= MAX_SURFACES, entry
+        assert w_reach < MAX_STRETCH * 1.2, ('reach stretch', entry, at)
+        if export:
+            bpy.ops.object.select_all(action='DESELECT')
+            rig.select_set(True)
+            for o in bpy.context.scene.objects:
+                if o.type == 'EMPTY':
+                    o.select_set(True)
+            body.name = 'Outer'
+            bare = None
+            for e in extra:            # gloved hands ARE the hands (finger frames, the hand tests)
+                bare = bpy.data.objects['Hands']
+                bare.name = 'HandsBare'
                 e.name = 'Hands'
-        for o in vis:
-            o.hide_set(False)
-            o.select_set(True)
-        path = RT / (nm + '.glb')
-        bpy.ops.export_scene.gltf(filepath=str(path), export_format='GLB', use_selection=True, export_yup=True,
-                                  export_skins=True, export_morph=True, export_animations=False)
-        assert tris <= 40000 and surf <= 10, entry
-        entry['sha256'] = sha(path)
-    report.append(entry)
-    log('DONE', json.dumps(entry))
+            for o in vis:
+                o.hide_set(False)
+                o.select_set(True)
+            path = Path(spec.export_dir) / (nm + '.glb')
+            bpy.ops.export_scene.gltf(filepath=str(path), export_format='GLB', use_selection=True, export_yup=True,
+                                      export_skins=True, export_morph=True, export_animations=False)
+            entry['sha256'] = sha(path)
+            if bare is not None:
+                for e in extra:
+                    e.name = 'GlovesDone'
+                bare.name = 'Hands'
     bpy.data.objects.remove(body)
     for e in extra:
         bpy.data.objects.remove(e)
-    if 'HandsBare' in bpy.data.objects:
-        bpy.data.objects['HandsBare'].name = 'Hands'
-if EXPORT and not ONLY:
-    (RT / 'manifest.json').write_text(json.dumps({
-        'license': 'Original project human (modular_human rig, modeled eyelid blink); W25 winter outer shells generated '
-                   'by tools/blender/gen_resident_winter.py', 'source_native_sha256': sha(SRC),
-        'generator_sha256': sha(Path(__file__)), 'blender': bpy.app.version_string, 'exports': report}, indent=2) + '\n')
-print('RESIDENT_WINTER', json.dumps(report), flush=True)
+    log('DONE', json.dumps(entry))
+    return entry

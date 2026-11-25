@@ -21,6 +21,7 @@ func run() -> void:
 	w.weather.lock_state(Weather.S.CLOUDY); w.weather.advance(120, 0); w.clock.hour = 12; w.sky_rig.apply_hour(12)
 	var life: TownLife = w.town_life
 	print("RESIDENTS ", life.actors.keys())
+	life.set_process(false); life.set_physics_process(false)   # (its schedule put Rowan back behind the counter)
 	var st: Store = life.store
 	var outside: Vector3 = st.to_global(Vector3(0, 0, Store.HZ + 6.0)); outside.y = w._ground_y(outside.x, outside.z)
 	for id in life.actors.keys():
