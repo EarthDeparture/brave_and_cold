@@ -103,11 +103,12 @@ func apply_hour(h: float) -> void:
 	sun.light_energy = smoothstep(0.0,7.0,elevation)*(1.45-warm*0.55)*(1.0-o*0.93)
 	sun.light_energy *= _dev_sunk
 	sun.visible = sun.light_energy > 0.002
-	moon.light_energy = (1.0-day)*0.18*(1.0-o*0.87)*smoothstep(0.0,8.0,-elevation)
+	# W25: clear moonlit nights read (TLD); overcast nights stay black (1 - 0.87 o). Enemy senses use gameplay_night_factor.
+	moon.light_energy = (1.0-day)*0.26*(1.0-o*0.87)*smoothstep(0.0,8.0,-elevation)
 	moon.visible = moon.light_energy > 0.002
 	# P2: day zenith less saturated (0.12,0.31,0.58 read as a digital-blue sky; TLD is a pale, dusty blue)
 	# W5: TLD's clear zenith is a pale, chalky blue; (0.18,0.33,0.53) read as a deep digital blue looking up
-	var zenith := Color(0.025,0.039,0.090).lerp(Color(0.27,0.38,0.52),day)
+	var zenith := Color(0.034,0.052,0.115).lerp(Color(0.27,0.38,0.52),day)   # W25: night zenith deep blue, not black
 	zenith = zenith.lerp(Color(0.22,0.17,0.34),warm*0.66)
 	var horizon := Color(0.074,0.104,0.175).lerp(Color(0.66,0.79,0.88),day)
 	horizon = horizon.lerp(Color(0.66,0.45,0.46),warm*0.55)
@@ -138,7 +139,7 @@ func apply_hour(h: float) -> void:
 	env.ambient_light_color = Color(0.23,0.31,0.49).lerp(Color(0.60,0.75,0.80),day)
 	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.48,0.45,0.59),warm*0.35)
 	env.ambient_light_color = env.ambient_light_color.lerp(grey,o*0.60)
-	env.ambient_light_energy = lerpf(0.23,0.72,day)+o*day*0.20
+	env.ambient_light_energy = lerpf(0.34,0.72,day)+o*day*0.20   # W25: night 0.23 -> 0.34: walls away from the moon were black slabs
 	# W16: under cloud the fill takes its direction from the sky (zenith-bright, dim ground): see winter_sky
 	env.ambient_light_sky_contribution = 0.12 + 0.58*o*day
 	env.ambient_light_energy *= _dev_ambk
