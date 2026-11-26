@@ -64,10 +64,20 @@ func run() -> void:
 	for ch in z._skin.get_children(): sims += 1 if ch is PhysicalBoneSimulator3D else 0
 	check(sims == 0, "no simulator left on the skeleton %s" % str(left))
 	check(w.find_children("RagdollPatch", "StaticBody3D", true, false).is_empty(), "the world patch was freed")
+	# W25 S15: the corpse then eases most of the way into the dormant lying pose (CORPSE_EASE_S) - measure after it
+	var ease_t0 := Time.get_ticks_msec()
+	while z._corpse_t >= 0.0 and Time.get_ticks_msec() - ease_t0 < 3000: await process_frame
+	check(z._corpse_t < 0.0 and (z.clip == "dormant" or z.clip == "rise_back"), "the corpse eased toward the lying pose (%s)" % z.clip)
 	var hh := row_mid(z, "head")
 	check(hh.y - z._corpse_floor(hh) < 0.55, "the frozen pose lies on the ground (head %.2f m up)" % (hh.y - z._corpse_floor(hh)))
-	var cl := clearance(z)
-	check(cl > -0.05, "the frozen body does not sink into the ground (%.1f cm)" % (cl * 100.0))
+	# W25 S15: the eased corpse lies like a sleeper - the trunk on the snow (hands may sink in, as a sleeper's do), not
+	# in it and not floating over it. (The padded hit capsules dip into the snow under a sleeper too: not the measure.)
+	var core_lo := INF; var core_hi := -INF
+	for nm in ["pelvis", "chest", "head"]:
+		var bi: int = z._skin.find_bone(nm)
+		var bp: Vector3 = z._skin.global_transform * z._skin.get_bone_global_pose(bi).origin
+		core_lo = minf(core_lo, bp.y - z._corpse_floor(bp)); core_hi = maxf(core_hi, bp.y - z._corpse_floor(bp))
+	check(core_lo > Zombie.CORPSE_CORE_H - 0.02 and core_hi < 0.45, "the corpse's trunk lies on the snow (pelvis / chest / head %.2f .. %.2f m up)" % [core_lo, core_hi])
 	var pel := row_mid(z, "pelvis")
 	check(Vector2(pel.x - z.global_position.x, pel.z - z.global_position.z).length() < 0.35, "the node sits on the body (search / prompts)")
 	var moved := Vector2(pel.x, pel.z).distance_to(start_xz)

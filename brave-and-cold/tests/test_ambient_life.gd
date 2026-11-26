@@ -85,6 +85,55 @@ func run() -> void:
 	for b in f.birds: b.pos = cp + Vector3(1, 0.1, 0); b.land = b.pos; b.fold = 1.0
 	w.noise_bus.emit_noise(pp, NoiseBus.RADIUS_GUNSHOT, w.player)
 	check(f.state == "scatter", "a gunshot 80 m away scatters a landed flock")
+	# ---- W25 S15 (Troy: a squawk on every shot): ravens already in the air over the kill climb, silently
+	await secs(0.5)
+	f.state = "circle"; f.ts = 0.0
+	for b in f.birds: b.fold = 0.0; b.legs = 0.0; b.pos = cp + Vector3(10, 25, 0)
+	await frames(2)
+	al.heard.clear()
+	for i in 6: w.noise_bus.emit_noise(pp, NoiseBus.RADIUS_GUNSHOT, w.player); await frames(3)
+	var calls := 0
+	for h in al.heard:
+		if h.kind == "raven" or h.kind == "wings": calls += 1
+	check(f.state == "circle" and calls == 0, "six shots under wheeling ravens: no squawks (%d)" % calls)
+	check(float(f.base_h) >= 42.0, "they climb away from the shooting instead (%.0f m)" % float(f.base_h))
+	# ---- a landed flock far beyond earshot of the shot stays down
+	f.state = "ground"; f.ts = 0.0
+	for b in f.birds: b.pos = cp + Vector3(1, 0.1, 0); b.land = b.pos; b.fold = 1.0
+	var far_p := cp + Vector3(-AmbientLife.SHOT_FLUSH_R - 40.0, 0, 0)
+	al.heard.clear()
+	al._on_noise(far_p, NoiseBus.RADIUS_GUNSHOT * 1.6, w.player)
+	check(f.state == "ground" and al.heard.is_empty(), "a shot %d m from a landed flock does not put it up" % int(AmbientLife.SHOT_FLUSH_R + 40.0))
+	# ---- a body you just dropped draws no ravens out of nowhere
+	var fresh := Node3D.new(); fresh.set_script(load("res://tests/support/dead_t_stub.gd")); w.add_child(fresh)
+	fresh.global_position = cp + Vector3(25, 0, -20); fresh.add_to_group("bodies"); fresh.set("_dead_t", 5.0)
+	al._scan()
+	check(flock_for(fresh).is_empty(), "a body 5 s dead has no ravens over it yet")
+	fresh.set("_dead_t", AmbientLife.BODY_MIN_S + 10.0)
+	al._scan()
+	var fr_f := flock_for(fresh)
+	check(not fr_f.is_empty(), "after a few minutes they come")
+	if not fr_f.is_empty(): al._free_flock(fr_f)
+	fresh.remove_from_group("bodies"); fresh.queue_free()
+	# ---- ravens perched on a road pole: a shot within earshot puts them up, calling from the pole
+	var road = w.road
+	check(road != null and (road.pole_frames as Array).size() > 20, "road poles are known perches (%d)" % (road.pole_frames as Array).size())
+	if road != null and not (road.pole_frames as Array).is_empty():
+		var pb: Transform3D = road.pole_frames[0]
+		var pf: Dictionary = al._new_perch(pb)
+		var top_ok := true
+		for b in pf.birds: top_ok = top_ok and absf(float(b.pos.y) - (pb.origin.y + RoadNet.POLE_H - 0.9 + 0.06 + PERCH_Y_T)) < 0.01
+		check(pf.state == "perch" and top_ok, "%d raven(s) sit on the crossarm" % pf.birds.size())
+		var stand := pb.origin + Vector3(60, 0, 0)
+		al.heard.clear()
+		al._on_noise(pb.origin + Vector3(AmbientLife.SHOT_FLUSH_R + 30.0, 0, 0), NoiseBus.RADIUS_GUNSHOT * 1.6, w.player)
+		check(pf.state == "perch" and al.heard.is_empty(), "a shot well out of earshot: they sit on")
+		al._on_noise(stand, NoiseBus.RADIUS_GUNSHOT, w.player)
+		var from_pole := false
+		for h in al.heard:
+			if h.kind == "raven" and (h.pos as Vector3).distance_to(pf.center) < 1.0: from_pole = true
+		check(pf.state == "leave" and from_pole, "a shot 60 m off puts them up, the call comes from the pole")
+		al._free_flock(pf)
 	# ---- roost at night: hidden, and no new flocks
 	w.clock.hour = 1.0; await secs(0.3)
 	check(not (f.mi as MultiMeshInstance3D).visible, "at night they roost (flock hidden)")

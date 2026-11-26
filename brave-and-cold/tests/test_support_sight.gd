@@ -41,13 +41,16 @@ func run() -> void:
 			if vm._clear_fix != before: hip_ok = false
 	# live (no freeze): the search is spread over frames - the worst frame stays cheap
 	vm.freeze_t = -1.0; p.aim_k = 1.0; vm._clear_key = ""; vm._process(0.0); vm._clear_wait = 1.0
-	var worst_ms := 0.0; var frames := 0
+	var worst_ms := 0.0; var frames := 0; var most := 0
 	while frames < 60:
+		var s0 := vm.sight_clear_steps
 		var t0 := Time.get_ticks_usec(); vm._process(0.0); frames += 1
 		worst_ms = maxf(worst_ms, float(Time.get_ticks_usec() - t0) / 1000.0)
+		most = maxi(most, vm.sight_clear_steps - s0 if vm.sight_clear_steps >= s0 else vm.sight_clear_steps)
 		if vm._clear_done and vm._clear_queue.is_empty(): break
+	# the cost is asserted structurally (tries per frame); the time is reported (it swings with machine load)
 	print("SIGHT_SEARCH worst frame ", snappedf(worst_ms, 0.1), " ms over ", frames, " frames (", vm.sight_clear_steps, " tries)")
-	check("The live search finishes within a second and no frame of it costs more than 6 ms (%.1f)" % worst_ms, vm._clear_done and worst_ms < 6.0)
+	check("The live search finishes within a second, at most %d tries a frame (%d)" % [Viewmodel.CLEAR_TRIES_PER_FRAME, most], vm._clear_done and frames < 60 and most <= Viewmodel.CLEAR_TRIES_PER_FRAME)
 	check("Aimed, the support hand stays out of the sight picture on every long gun (worst %.4f on %s, <= 0.012)" % [worst, worst_id], worst <= 0.012)
 	check("At the hip the sight correction leaves the hand alone; a found fix is kept", hip_ok)
 	print("SIGHT_RESULT ", "PASS" if failures == 0 else "FAIL")

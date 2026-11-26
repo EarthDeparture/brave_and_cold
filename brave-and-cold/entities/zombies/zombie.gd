@@ -182,6 +182,22 @@ static var _contact_models:Dictionary={}
 var _contact_templates:Array=[]
 const COLLAPSE_S:=.85
 var _death_progress:=0.0
+## W25 S15 (Troy: a dead infected should lie like the dormant ones before they get up). Authored death: the death
+## clip's first beat (the hit, the knees going) then the get-up clip run backwards from the kneel - it goes down onto
+## its front and ends in the lying pose a sleeper rises from (the death clip ended on its back, both arms raised stiff).
+## A ragdoll corpse eases most of the way into that lying pose (face down: rise's first frame, face up: rise_back's)
+## once it settles, so it keeps how it fell but loses the stiff / sunk limbs.
+const DEATH_LEAD_S := 0.3         # the death clip's hit reaction before the fall
+const DEATH_FALL_FROM := 0.5      # where in "rise" (fraction) the fall starts: on the knees
+const DEATH_FALL_SPEED := 1.9     # rise is a slow, careful get-up: run back this much faster it is a collapse
+const CORPSE_EASE_S := 0.9
+const CORPSE_LIFT_MAX := 0.3   # most a lying corpse is lifted (a bad floor sample cannot throw it into the air)
+const CORPSE_CORE_H := 0.12    # pelvis / chest / head joints over the snow at least (a sleeper: 0.16 / 0.19)
+const CORPSE_EASE_K := 0.75       # how far a ragdoll corpse's limbs ease toward the lying pose (the trunk: all the way)
+var _fall_on := false
+var _corpse_from := {}; var _corpse_to := {}; var _corpse_t := -1.0; var _corpse_ease_k := CORPSE_EASE_K
+var _corpse_core := {}   # trunk bone ids (eased fully)
+var _corpse_rot0 := Vector3.ZERO; var _corpse_rot1 := Vector3.ZERO   # model tilt: from -> along the ground
 var _death_start_rotation:=Vector3.ZERO
 var _death_start_joints:Array[Vector3]=[]
 var _death_ground_pitch:=0.0
@@ -309,6 +325,7 @@ func activate(p: Vector3, seed_value: int, k: int = 0) -> void:
 	_init_life(seed_value)
 	if _wake_tween!=null and _wake_tween.is_valid():_wake_tween.kill()
 	_dead_t=0;_death_progress=0;_death_start_joints.clear();_death_floor_cache.clear();remove_from_group("bodies")
+	_fall_on=false;_corpse_t=-1.0;_corpse_from.clear();_corpse_to.clear();_corpse_ease_k=CORPSE_EASE_K
 	state = State.IDLE
 	speed_now = 0.0
 	feeding = false; _feed = null; _sated = 0.0; _feed_scan = _rng.randf() * FEED_SCAN_S
@@ -821,6 +838,58 @@ func begin_getup(face_up: bool) -> void:
 	_stagger = anim.get_animation(clip).length
 	_v3_last_yaw = rotation.y; turn_rate = 0.0
 
+## W25 S15: the ragdoll corpse settled (node already turned like a knockdown's): ease from how it lies toward the
+## first frame of the matching get-up clip - the dormant lying pose - most of the way, then hold.
+func settle_corpse_pose(face_up: bool) -> void:
+	if _skin == null or anim == null: return
+	var n := "rise_back" if face_up else "dormant"   # face down: the sleeper's own pose (rise's first frame props it up on its hands)
+	if not anim.has_animation(n): return
+	_corpse_from.clear(); _corpse_to.clear()
+	for b in _skin.get_bone_count():
+		_corpse_from[b] = [_skin.get_bone_pose_position(b), _skin.get_bone_pose_rotation(b)]
+	_skin.reset_bone_poses()
+	anim.play(n, 0.0); anim.seek(0.0, true); anim.advance(0.0)   # manual mixer: the advance writes the pose
+	anim.pause()
+	clip = n
+	for b in _skin.get_bone_count():
+		_corpse_to[b] = [_skin.get_bone_pose_position(b), _skin.get_bone_pose_rotation(b)]
+	# the lying pose is flat to the node: lay it along the ground's slope (head / boots end, and side to side), or on
+	# a slope one end sank into the snow and the other stood off it
+	var fw := -global_basis.z; fw.y = 0.0; fw = fw.normalized()
+	var rt := global_basis.x; rt.y = 0.0; rt = rt.normalized()
+	var p0 := global_position
+	_corpse_rot0 = _model.rotation
+	_corpse_rot1 = Vector3(clampf(atan2(_corpse_floor(p0 + fw * 0.9) - _corpse_floor(p0 - fw * 0.8), 1.7), -0.45, 0.45), 0.0,
+		clampf(atan2(_corpse_floor(p0 + rt * 0.35) - _corpse_floor(p0 - rt * 0.35), 0.7), -0.35, 0.35))
+	_corpse_t = 0.0; _corpse_ease_k = CORPSE_EASE_K
+	_corpse_ease(0.0)
+
+func _corpse_ease(delta: float) -> void:
+	_corpse_t += delta
+	var s := smoothstep(0.0, CORPSE_EASE_S, _corpse_t)
+	if _corpse_core.is_empty():
+		for nm in ["root", "pelvis", "spine1", "spine2", "chest"]: _corpse_core[_skin.find_bone(nm)] = true
+	for b in _corpse_from:
+		# the trunk goes all the way (a part-way root / spine left the body tilted on one end, head or boots in the
+		# air); the limbs and head keep a little of how it fell, so no two bodies lie the same
+		var k := s if _corpse_core.has(b) else s * _corpse_ease_k
+		var f: Array = _corpse_from[b]; var to: Array = _corpse_to[b]
+		_skin.set_bone_pose_position(b, (f[0] as Vector3).lerp(to[0], k))
+		_skin.set_bone_pose_rotation(b, (f[1] as Quaternion).slerp(to[1], k))
+	_model.rotation = _corpse_rot0.lerp(_corpse_rot1, s)
+	# lift only as far as the trunk needs: pelvis, chest and head joints stay CORPSE_CORE_H over the local floor, as in
+	# a sleeper lying on flat snow (16 cm). The skin's extreme-vertex probes and the padded hit capsules both floated
+	# the body 15-45 cm (hands / boot tips / padding under it) - a sleeper sinks its hands into the snow, so may this.
+	_model.position.y = 0.0
+	var need := 0.0
+	for nm in ["pelvis", "chest", "head"]:
+		var bi := _skin.find_bone(nm)
+		if bi < 0: continue
+		var p: Vector3 = _skin.global_transform * _skin.get_bone_global_pose(bi).origin
+		need = maxf(need, CORPSE_CORE_H - (p.y - _corpse_floor(p)))
+	_model.position.y = clampf(need, 0.0, CORPSE_LIFT_MAX) / maxf(0.001, global_basis.get_scale().y)
+	if _corpse_t >= CORPSE_EASE_S: _corpse_t = -1.0; _corpse_from.clear(); _corpse_to.clear()
+
 func _knock_tick(delta: float) -> void:
 	if _ragdoll == null: knocked = false; return
 	if not _ragdoll.step(delta):   # stairs / ledge: no ragdoll here after all
@@ -910,12 +979,24 @@ func _tick(delta: float) -> void:
 				if not _ragdoll.step(delta): _ragdoll = null   # stairs / ledge: the authored clip takes over
 			if _ragdoll != null:
 				_death_progress = 1.0
+				if _corpse_t >= 0.0: _corpse_ease(delta)
 				if _dead_t > CORPSE_LIFE_S: queue_free()
 				return
+		if v3 and not _fall_on and _dead_t >= DEATH_LEAD_S and anim.has_animation("rise") and _death_progress < 1:
+			_fall_on = true   # from the hit into the fall onto its front (rise, backwards from the kneel)
+			var rl := anim.get_animation("rise").length
+			anim.play("rise", 0.35, -DEATH_FALL_SPEED)
+			anim.seek(rl * DEATH_FALL_FROM, true)
+			clip = "rise"
+			_death_progress = 0.0
+		if _corpse_t >= 0.0 and _ragdoll == null: _corpse_ease(delta)
 		if _death_progress<1:
-			_death_progress=minf(1,_death_progress+delta/(1.7 if v3 else COLLAPSE_S))
-			if v3: anim.advance(delta); _settle_corpse()   # the death clip falls; this keeps it on the local floor
+			var dur := (anim.get_animation("rise").length * DEATH_FALL_FROM / DEATH_FALL_SPEED + 0.1) if _fall_on else (1.7 if v3 else COLLAPSE_S)
+			_death_progress=minf(1,_death_progress+delta/dur)
+			if v3: anim.advance(delta); _settle_corpse()   # it falls; this keeps it on the local floor
 			else: _death_pose(_death_progress)
+			if v3 and _fall_on and _death_progress >= 1.0 and anim.has_animation("dormant"):
+				settle_corpse_pose(false); _corpse_ease_k = 1.0   # the last of the fall settles flat, like a sleeper
 		if _dead_t > CORPSE_LIFE_S:
 			queue_free()
 		return
@@ -1559,7 +1640,7 @@ func _corpse_floor(p:Vector3)->float:
 			if not is_nan(floor_h):return floor_h
 	return h
 
-func _settle_corpse()->void:
+func _settle_corpse(max_lift:=INF)->void:
 	if _skin==null:return
 	_prepare_contact_samples()
 	_model.position.y=0
@@ -1572,7 +1653,10 @@ func _settle_corpse()->void:
 			for j in point[1].size():local+=(matrices[point[1][j]]*point[0])*point[2][j]
 			var p:Vector3=_skin.global_transform*local
 			offset=maxf(offset,_support_floor(p)+.04-p.y)
-	if is_finite(offset):_model.position.y=offset/maxf(.001,global_basis.get_scale().y)
+	if is_finite(offset):
+		# a capped (lying-pose) settle only ever lifts: pulling the body down to the probes sank it into the snow
+		if is_finite(max_lift):offset=clampf(offset,0.0,max_lift)
+		_model.position.y=offset/maxf(.001,global_basis.get_scale().y)
 
 ## Static local ground at 10 cm spacing; share the four samples across probes.
 ## Discontinuous floor edges take the higher support instead of interpolating

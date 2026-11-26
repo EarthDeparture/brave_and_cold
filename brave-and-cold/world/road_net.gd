@@ -52,6 +52,7 @@ var _deck: Dictionary = {}   # point index -> deck height (bridge spans)
 var _rail_segments:Array=[]
 var _rail_bounds:Rect2
 var bridges: Array = []      # [i0, i1] inclusive point-index ranges
+var pole_frames: Array[Transform3D] = []   # W25 S15: each road pole's base frame (x along the crossarms) - raven perches
 
 
 ## W15: optional loading-screen slice (a coroutine that yields a frame once ~25 ms of work piled up).
@@ -485,6 +486,7 @@ const POLE_H := 8.6
 func build_props(terrain: Terrain3D) -> void:
 	if points.size() < 4:
 		return
+	pole_frames.clear()
 	var wood := StandardMaterial3D.new()
 	wood.albedo_color = Color(0.20, 0.15, 0.11)
 	wood.roughness = 1.0
@@ -521,6 +523,7 @@ func build_props(terrain: Terrain3D) -> void:
 			for sx in [-1.0, 1.0]:
 				pole_xf["insulator"].append(pb * Transform3D(Basis.IDENTITY, Vector3(sx * (1.05 if top else 0.8), ay + 0.14, 0.0)))
 		pole_tops.append(pb.origin)
+		pole_frames.append(pb)
 	var cm := CylinderMesh.new(); cm.top_radius = 0.10; cm.bottom_radius = 0.16; cm.height = POLE_H; cm.radial_segments = 8; cm.rings = 1
 	var bl := BoxMesh.new(); bl.size = Vector3(2.4, 0.12, 0.12)
 	var bs := BoxMesh.new(); bs.size = Vector3(1.8, 0.12, 0.12)

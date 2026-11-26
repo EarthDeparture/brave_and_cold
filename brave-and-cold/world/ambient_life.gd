@@ -4,6 +4,9 @@ extends Node3D
 ##  * Ravens circle over every carcass / body within 300 m - visible from far, they mark a kill. With nobody near
 ##    for a while they land and peck; the player closing in, or a shot / loud noise near them, scatters them with
 ##    calls and wingbeats. They roost at night. Daytime flyovers of 1-3 birds.
+##    W25 S15 (Troy: a squawk on every shot was maddening): a shot only puts up birds that are DOWN - landed on a kill,
+##    or perched on a pole's crossarm near the road - and only within earshot of the shot; the call comes from where
+##    they are. Ravens already wheeling over a kill climb away silently. A fresh infected body draws none for a while.
 ##  * Aurora: about one clear night in four (deterministic per night), late evening to pre-dawn. Drawn in the sky
 ##    shader (AtmosphereRig.aurora) and tints the moonlight / ambient a little green.
 ##  * Distant voices: wolf howls at night come FROM where real packs are (a lead and 1-2 answers), owls at dusk and
@@ -23,6 +26,11 @@ const PERCH_Y := 0.16          # body centre over the snow when standing
 const SIGNAL_S := 60.0         # a flock over a kill this long is a sign wolves / bears follow (Wolf.raven_kills)
 const PECK_PORTION_H := 2.0    # game hours for 5 ravens to strip one meat portion
 const WOLF_SCARE_R := 12.0
+const SHOT_FLUSH_R := 140.0    # a gunshot puts up landed / perched birds this close to it (no further)
+const BODY_MIN_S := 150.0      # a freshly killed infected draws ravens only after this long (real seconds dead)
+const PERCH_NEAR := 35.0       # perched ravens are placed this far from you at least...
+const PERCH_FAR := 120.0       # ...and at most
+const PERCH_FLUSH_R := 18.0    # walking this close puts them up
 
 const BIRD_SHADER := """
 shader_type spatial;
@@ -89,6 +97,7 @@ var _howl_t := 90.0
 var _owl_t := 45.0
 var _call_t := 80.0
 var _fly_t := 120.0
+var _perch_t := 45.0
 
 
 func setup(w: Node) -> void:
@@ -237,6 +246,7 @@ func _process(delta: float) -> void:
 	if _scan_t <= 0.0:
 		_scan_t = 2.0
 		_scan()
+	_perch_tick(delta)
 	for f in flocks.duplicate():
 		_update_flock(f, delta)
 	if voices_enabled:
@@ -272,6 +282,8 @@ func _scan() -> void:
 			continue
 		if Carcass.age_s(n) < MIN_AGE_S and n.is_in_group("carcasses"):
 			continue
+		if not n.is_in_group("carcasses") and n.get("_dead_t") != null and float(n.get("_dead_t")) < BODY_MIN_S:
+			continue   # a body you just dropped: no ravens out of nowhere a second later
 		var d := Vector2(n.global_position.x - pp.x, n.global_position.z - pp.z).length()
 		if d > FLOCK_R:
 			continue
@@ -371,15 +383,106 @@ func scatter(f: Dictionary, from: Vector3) -> void:
 		_pending.append([_t + rng.randf_range(0.8, 2.0), "raven_%d" % rng.randi_range(0, 3), c + Vector3(rng.randf_range(-8, 8), 6, rng.randf_range(-8, 8)), 0.0, 0.0])
 
 
-func _on_noise(pos: Vector3, radius: float, _source: Object) -> void:
+## W25 S15: by day now and then 1-3 ravens sit on a road pole's crossarm 35-120 m from you - the TLD "something is
+## watching" beat. They sit quiet (turn about, shuffle a wing); you walking up, or a shot within earshot, puts them
+## up with wingbeats and a call FROM the pole. Never at night or in a storm; one perch at a time.
+func _perch_tick(dt: float) -> void:
+	_perch_t -= dt
+	if _perch_t > 0.0: return
+	_perch_t = rng.randf_range(70.0, 200.0)
+	if _night() > 0.3: return
+	var weather: Weather = world.get("weather")
+	if weather != null and (weather.precip > 0.6 or weather.wind > 14.0): return
 	for f in flocks:
+		if f.kind == "perch": return
+	var road = world.get("road")
+	if road == null or not ("pole_frames" in road) or (road.pole_frames as Array).is_empty(): return
+	var pp := _player_pos()
+	var cands: Array = []
+	for pb: Transform3D in road.pole_frames:
+		var d := Vector2(pb.origin.x - pp.x, pb.origin.z - pp.z).length()
+		if d > PERCH_NEAR and d < PERCH_FAR: cands.append(pb)
+	if cands.is_empty(): return
+	_new_perch(cands[rng.randi() % cands.size()])
+
+func _new_perch(pb: Transform3D) -> Dictionary:
+	var count := rng.randi_range(1, 3)
+	var slots := [-0.95, -0.5, 0.45, 0.9]
+	var arm_y := RoadNet.POLE_H - 0.9 + 0.06 + PERCH_Y
+	var f := {"kind": "perch", "state": "perch", "ts": 0.0, "center": pb * Vector3(0, arm_y, 0), "birds": [], "mi": _make_mm(count)}
+	for i in count:
+		var sx: float = slots.pop_at(rng.randi() % slots.size())
+		var face: float = 1.0 if rng.randf() < 0.5 else -1.0
+		f.birds.append({"pos": pb * Vector3(sx, arm_y, 0), "fwd": (pb.basis.z * face).normalized(), "phase": rng.randf() * TAU,
+			"amp": 0.0, "fold": 1.0, "peck": 0.0, "flap_t": 0.0, "bank": 0.0, "legs": 1.0, "pitch": 0.0, "flick": 0.0,
+			"turn_t": rng.randf_range(3.0, 9.0), "vel": Vector3.ZERO, "spd": 10.0})
+	flocks.append(f)
+	_write_mm(f)
+	return f
+
+func flush_perch(f: Dictionary, from: Vector3) -> void:
+	if f.state != "perch": return
+	f.state = "leave"; f.ts = 0.0
+	for b in f.birds:
+		var away: Vector3 = b.pos - from; away.y = 0.0
+		away = away.normalized() if away.length() > 0.1 else Vector3(1, 0, 0)
+		b.vel = (away + Vector3(rng.randf_range(-0.5, 0.5), 0.35, rng.randf_range(-0.5, 0.5))).normalized() * rng.randf_range(7.0, 9.5)
+		b.fold = 0.0; b.amp = 1.0; b.legs = 0.0; b.pitch = 0.3
+	_play("wings_%d" % rng.randi_range(0, 1), f.center, -6.0, 6.0, 90.0)
+	_play("raven_%d" % rng.randi_range(0, 3), f.center, 0.0, 16.0, 380.0, rng.randf_range(0.94, 1.08))
+	if f.birds.size() > 1 and rng.randf() < 0.5:
+		_pending.append([_t + rng.randf_range(0.7, 1.6), "raven_%d" % rng.randi_range(0, 3), f.center + Vector3(rng.randf_range(-6, 6), 4, rng.randf_range(-6, 6)), -2.0, 0.0])
+
+func _update_perch(f: Dictionary, dt: float, pp: Vector3, night: float) -> void:
+	f.ts += dt
+	var pd: float = Vector2(f.center.x - pp.x, f.center.z - pp.z).length()
+	if f.state == "perch":
+		if pd > 260.0 or night > 0.3:
+			_free_flock(f); return   # out of sight / gone to roost
+		if pd < PERCH_FLUSH_R:
+			flush_perch(f, pp)
+		elif f.ts > 360.0:   # had enough: off without a fuss
+			f.state = "leave"; f.ts = 0.0
+			for b in f.birds:
+				b.vel = Vector3(rng.randf_range(-1, 1), 0.3, rng.randf_range(-1, 1)).normalized() * 8.0
+				b.fold = 0.0; b.amp = 0.8; b.legs = 0.0
+		else:
+			for b in f.birds:
+				b.turn_t -= dt
+				if b.turn_t <= 0.0:   # a sitting raven looks about: turns on the arm, now and then shuffles its wings
+					b.turn_t = rng.randf_range(4.0, 12.0)
+					if rng.randf() < 0.6: b.fwd = -(b.fwd as Vector3)
+					else: b.flick = 0.35
+				b.flick = maxf(0.0, float(b.flick) - dt)
+				b.amp = 0.5 if float(b.flick) > 0.0 else 0.0
+				b.fold = 0.5 if float(b.flick) > 0.0 else 1.0
+	if f.state == "leave":
+		for b in f.birds:
+			b.pos += b.vel * dt
+			b.vel.y = move_toward(b.vel.y, 0.6, dt)
+			b.pitch = move_toward(float(b.pitch), 0.0, dt)
+			b.fwd = (b.vel as Vector3).normalized()
+			_flap_cycle(b, dt, 0.4)
+		if f.ts > 14.0:
+			_free_flock(f); return
+	_write_mm(f)
+
+func _on_noise(pos: Vector3, radius: float, _source: Object) -> void:
+	var shot := radius >= 60.0
+	for f in flocks.duplicate():
+		var d: float = Vector2(f.center.x - pos.x, f.center.z - pos.z).length()
+		if f.kind == "perch":
+			if f.state == "perch" and d < (minf(radius, SHOT_FLUSH_R) if shot else radius * 0.5):
+				flush_perch(f, pos)
+			continue
 		if f.kind != "kill":
 			continue
-		var d: float = Vector2(f.center.x - pos.x, f.center.z - pos.z).length()
-		if d < radius + 15.0:
+		if d < (minf(radius, SHOT_FLUSH_R) if shot else radius + 15.0):
 			f.quiet = 0.0
-			if f.state == "ground" or f.state == "land" or radius >= 60.0:
-				scatter(f, pos)
+			if f.state == "ground" or f.state == "land":
+				scatter(f, pos)   # on the kill: up they go, calling
+			elif shot and f.state == "circle":
+				f.base_h = maxf(f.base_h, 44.0)   # already in the air: they only climb, without a sound
 
 
 func _update_flock(f: Dictionary, dt: float) -> void:
@@ -389,6 +492,9 @@ func _update_flock(f: Dictionary, dt: float) -> void:
 	var mi: MultiMeshInstance3D = f.mi
 	if not is_instance_valid(mi):
 		flocks.erase(f)
+		return
+	if f.kind == "perch":
+		_update_perch(f, dt, pp, night)
 		return
 	if f.kind == "fly":
 		for b in f.birds:

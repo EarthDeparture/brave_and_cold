@@ -207,7 +207,7 @@ func freeze() -> void:
 	sim.physical_bones_stop_simulation()
 	(z as Node3D).global_position = Vector3(pel.x, floor_y, pel.z)
 	var face_up := false
-	if knock:
+	if knock or z.has_method("settle_corpse_pose"):   # W25 S15: a corpse eases into the same lying poses
 		# turn the node so the get-up clip's lying body lines up with this one: face down -> forward = toward the head;
 		# face up -> forward = toward the feet (rise_back lies with the head behind the hips)
 		var chest_w: Transform3D = world[ids[3]]
@@ -228,6 +228,7 @@ func freeze() -> void:
 	_dispose_sim()
 	_free_patch()
 	if knock and z.has_method("begin_getup"): z.call("begin_getup", face_up)
+	elif not knock and z.has_method("settle_corpse_pose"): z.call("settle_corpse_pose", face_up)
 
 ## Every bone's world transform as the body lies NOW (the physical bones; the rest follow their parents). While the
 ## simulator runs, Skeleton3D.get_bone_global_pose still returns the last animated pose - shots at a body that is

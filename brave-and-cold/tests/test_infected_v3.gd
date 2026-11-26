@@ -95,7 +95,9 @@ func run() -> void:
 	# death clip, corpse on the floor
 	z.global_position = pp; z.hit(1000.0, w.player.position)
 	for i in 120: z._process(1.0 / 60.0)
-	check(z.is_dead() and z.clip == "death" and z._model.position.is_finite(), "dies through the death clip and settles")
+	# W25 S15: the death clip's hit, then onto its front (rise backwards), then the sleeper's lying pose
+	for i in 120: z._process(1.0 / 60.0)
+	check(z.is_dead() and z.clip == "dormant" and z._corpse_t < 0.0 and z._model.position.is_finite() and z._model.position.y <= Zombie.CORPSE_LIFT_MAX + 0.001, "dies: the hit, a fall onto its front, then lies like a sleeper (%s)" % z.clip)
 	# far crowd: the proxy carries a parka mask (COLOR.a) and the shader re-tints it per instance
 	var pm: Mesh = w.pop._mm.multimesh.mesh
 	var cols: PackedColorArray = pm.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
