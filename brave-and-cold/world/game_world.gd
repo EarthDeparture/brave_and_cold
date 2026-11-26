@@ -518,6 +518,7 @@ func _ready() -> void:
 	await _ls("_place_cabinhome")
 	await _build_hamlet(home)
 	await _ls("_build_hamlethome")
+	_drift_buildings()
 	_build_store()
 	await _ls("_build_store")
 	if opts.get('town', '1') == '1':   # P6: poles + lines, wrecks, oil tank, mailboxes, fence along the road corridor
@@ -1332,6 +1333,15 @@ func _place_cabin(spawn: Vector2) -> void:
 
 ## Point on the road bank (5 m off the centreline) nearest to p.
 func grading_enabled_for_road() -> bool: return road.grading_enabled and terrain != null
+
+## W25 S9: snow banked against every cabin's walls (terrain heights, one map update). `drifts=0` for A/B.
+func _drift_buildings() -> void:
+	if terrain == null or opts_drifts_off(): return
+	var n := 0
+	for cb in cabins: n += cb.drift_snow(terrain)
+	if n > 0: terrain.data.update_maps(Terrain3DRegion.TYPE_HEIGHT, true, false)
+	print("CABIN_DRIFTS vertices ", n)
+func opts_drifts_off() -> bool: return OS.get_cmdline_user_args().has("drifts=0")
 
 func _road_edge_toward(p: Vector2) -> Vector2:
 	var best := p

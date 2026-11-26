@@ -70,7 +70,8 @@ func run() -> void:
 	var fuel0 := sm.fuel_l; var d0 := sm.distance_m
 	await drive(sm, 9.0, 1.0, 0.0, follow)
 	print("SLED road speed %.2f m/s surface %s dist %.0f m crashes %d hit %s at %s" % [sm.speed, sm.last_surface, sm.distance_m - d0, sm.crashes, sm.last_hit, str(sm.global_position)])
-	check(sm.speed > 9.0 and sm.speed <= Snowmobile.MAX_ROAD + 0.01, "on the road it cruises near 12 m/s (%.1f)" % sm.speed)
+	check(sm.speed > 14.0 and sm.speed <= Snowmobile.MAX_ROAD + 0.01, "W25 S8: on the road it runs fast, 14-20 m/s (%.1f)" % sm.speed)
+	check(sm.roost > 0.2 and sm._spray.emitting, "W25 S8: the track throws a snow roost at speed (%.2f)" % sm.roost)
 	check(sm._idle_lo.stream == null or (sm._idle_lo.pitch_scale > idle_pitch + 0.08 and sm._idle_lo.pitch_scale <= Snowmobile.PITCH_MAX + 0.001), "W20f: the revs lift the pitch only a little, close to the recording (%.2f -> %.2f)" % [idle_pitch, sm._idle_lo.pitch_scale])
 	var db_free: float = sm._idle_lo.volume_db
 	w.hud.radio_heading = "PERSONAL WALKIE • FIELD DISPATCH • test"
@@ -89,6 +90,11 @@ func run() -> void:
 	var h0 := sm.heading
 	await drive(sm, 2.0, 0.5, 1.0)
 	check(absf(angle_difference(h0, sm.heading)) > 0.4, "A/D steers (%.2f rad)" % absf(angle_difference(h0, sm.heading)))
+	check(sm.lean > 0.03, "W25 S8: it leans into a left turn (%.2f rad)" % sm.lean)
+	# agility: from 10 m/s, full lock for 1.5 s turns well past a quarter circle (the old sled managed ~0.8 rad)
+	sm.speed = 10.0; sm.lat = 0.0; var h1 := sm.heading
+	await drive(sm, 1.5, 1.0, -1.0)
+	check(absf(angle_difference(h1, sm.heading)) > 1.4, "W25 S8: quick to turn at speed (%.2f rad in 1.5 s)" % absf(angle_difference(h1, sm.heading)))
 	await drive(sm, 6.0, 0.0)
 	# off-road surfaces are slower than the road
 	var off := Vector3(p0.x, 0, p0.y) + Vector3(60, 0, 0)

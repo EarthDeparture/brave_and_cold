@@ -137,7 +137,34 @@ func setup(terrain: Terrain3D, x: float, z: float, yaw_deg: float) -> bool:
 	interior = InteriorLighting.new(); add_child(interior)
 	interior.build(openings, Vector3(0, FLOOR_LOCAL_Y + 1.6, 0), maxf(HX, HZ), fire, STOVE_LOCAL + Vector3(0, FLOOR_LOCAL_Y, 0))
 	_build_dust()
+	_build_snow()
 	return true
+
+
+## W25 S9: the roof cap, eave icicles (CabinSnow). Roof numbers from cabin.glb: top surface 4.48 at the ridge
+## (local z 0), 2.79 at the eaves (z +-3.25), gable overhang x +-3.7; stovepipe at (-2.35, -1.75).
+const ROOF := {"xe": 3.7, "ze": 3.25, "yr": 4.48, "ye": 2.79}
+var snow_cap: MeshInstance3D
+var icicles: MultiMeshInstance3D
+func _lee_local() -> Vector2:
+	var down := global_transform.basis.inverse() * Vector3(0.8, 0.0, 0.6)   # = the terrain shader's prevailing wind_dir
+	return Vector2(down.x, down.z).normalized()
+func _build_snow() -> void:
+	if OS.get_cmdline_user_args().has("roofsnow=0"): return   # A/B
+	var sd := absf(position.x * 0.37 + position.z * 0.91)
+	snow_cap = MeshInstance3D.new(); snow_cap.name = "RoofSnow"
+	snow_cap.mesh = CabinSnow.roof_cap(ROOF.xe, ROOF.ze, ROOF.yr, ROOF.ye, signf(_lee_local().y + 0.001), Vector3(STOVE_LOCAL.x, STOVE_LOCAL.z, 0.13), sd)
+	snow_cap.visibility_range_end = 600.0
+	add_child(snow_cap)
+	icicles = MultiMeshInstance3D.new(); icicles.name = "Icicles"
+	icicles.multimesh = CabinSnow.icicles(ROOF.xe, ROOF.ze, ROOF.ye, int(sd * 100.0))
+	icicles.material_override = CabinSnow.ice_material()
+	icicles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	icicles.visibility_range_end = 70.0
+	add_child(icicles)
+## Snow banked up the walls (terrain heights; the caller updates the maps once for all buildings).
+func drift_snow(terrain: Terrain3D) -> int:
+	return CabinSnow.drift(terrain, self, HX + WALL_T, HZ + WALL_T, Vector2(-DOOR_HALF, DOOR_HALF), _lee_local(), absf(position.x + position.z), floor_y)
 
 
 static var _grain: NoiseTexture2D

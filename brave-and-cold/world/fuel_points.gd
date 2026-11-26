@@ -77,13 +77,20 @@ func _build_drum(p: Vector3, yaw: float) -> void:
 func spawn_crew_sled() -> void:
 	if world.road == null or world.road.points.is_empty() or world.fire_lookout == null: return
 	var t := Vector2(world.fire_lookout.global_position.x, world.fire_lookout.global_position.z)
+	# W25 S7: the junction is where the lookout track leaves the road (its first point), not the road point nearest the
+	# tower - the switchback climb now passes closer to the tower as the crow flies, on the wrong side of the ridge
+	var lp: Variant = world.fire_lookout.site.get("path", {}).get("points_world_xyz", []) if world.fire_lookout.get("site") is Dictionary else []
+	if lp is Array and not (lp as Array).is_empty():
+		var p0: Array = (lp as Array)[0]; t = Vector2(float(p0[0]), float(p0[2]))
 	var best := 0; var bd := INF
 	for i in range(2, world.road.points.size() - 2):
 		var dd: float = (world.road.points[i] as Vector2).distance_squared_to(t)
 		if dd < bd: bd = dd; best = i
 	var a: Vector2 = world.road.points[best - 1]; var b: Vector2 = world.road.points[best + 1]
 	var dir := (b - a).normalized(); var off := Vector2(-dir.y, dir.x)
-	if off.dot(t - world.road.points[best]) < 0.0: off = -off           # the pull-off is on the lookout side
+	var tower := Vector2(world.fire_lookout.global_position.x, world.fire_lookout.global_position.z)
+	var side_to: Vector2 = t if t.distance_to(world.road.points[best]) > 3.0 else tower
+	if off.dot(side_to - world.road.points[best]) < 0.0: off = -off   # the pull-off is on the track's side
 	var p: Vector2 = world.road.points[best] + off * 7.0
 	crew_sled = world.spawn_snowmobile(p.x, p.y, atan2(-dir.x, -dir.y), 3.0)
 	crew_sled.condition = 82.0

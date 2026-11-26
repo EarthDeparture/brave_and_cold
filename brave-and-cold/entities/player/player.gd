@@ -85,6 +85,7 @@ var _since_noise := 0.0
 var _last_pos := Vector3.ZERO
 var _ready_ground := false
 var frozen := false  # set by GameWorld for screenshots
+var cam_roll := 0.0   # W25 S8: the sled leans the rider's view (Snowmobile sets it; 0 on foot)
 var riding: Node3D = null   # W20: seated on a vehicle (Snowmobile places the eye; movement, stamina and steps pause)
 var admin_cursor := false
 signal stepped(tier: int, radius: float)
@@ -284,7 +285,7 @@ func _update_aim(delta: float) -> void:
 	var sw := Vector2(sin(_sway_t * 1.1) + 0.5 * sin(_sway_t * 2.3 + 0.7) + 0.25 * sin(_sway_t * 4.7), cos(_sway_t * 0.9) + 0.5 * sin(_sway_t * 1.9 + 1.0) + 0.25 * cos(_sway_t * 5.3)) * amp
 	if not breath_held: sw.y += sin(_sway_t * TAU * 0.22) * aim_k * 0.0011 * (1.0 + 1.5 * (1.0 - st))  # breathing rise and fall
 	sway = sw
-	cam.rotation = Vector3(pitch + sw.y, yaw + sw.x, 0.0)
+	cam.rotation = Vector3(pitch + sw.y, yaw + sw.x, cam_roll if riding != null else 0.0)
 
 
 func _process(delta: float) -> void:

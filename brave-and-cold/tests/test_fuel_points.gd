@@ -43,7 +43,7 @@ func run() -> void:
 	var t := Vector2(w.fire_lookout.global_position.x, w.fire_lookout.global_position.z)
 	check(not w.road.is_near(cs.global_position.x, cs.global_position.z, 4.0) and w.road.is_near(cs.global_position.x, cs.global_position.z, 12.0), "it sits on the pull-off, off the running surface")
 	w.player.place(cs.global_position.x + 1.0, cs.global_position.z + 1.0); for i in 5: await process_frame
-	check(not cs.can_mount(w.player) and cs.near(w.player), "before 17:10 it cannot be taken")
+	check(not cs.can_mount(w.player) and cs.near(w.player), "before 17:10 it cannot be taken (player %s sled %s)" % [str(w.player.global_position), str(cs.global_position)])
 	w.story_skip_to(1, 17.5)
 	check(not cs.locked() and cs.can_mount(w.player), "after the crew leaves on foot, it is anyone's")
 	# pour the can in

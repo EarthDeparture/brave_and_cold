@@ -2,18 +2,29 @@ class_name Snowmobile
 extends Node3D
 ## W20 V0: a worn utility snowmobile (graybox). Custom kinematic controller on Terrain3D - not VehicleBody3D (wheel
 ## physics fights a tracked sled on a heightfield). Design: claude/w20-snowmobile-fuel-plan-2026-11-18.md.
-## Its value is hauling and safer long trips, not raw speed: roads 12 m/s, powder 7, deep drifts 4 (can bog), slopes
-## and trees limit it, the engine is loud (NoiseBus), and the last climb to the tower stays on foot.
-const MAX_ROAD := 12.0
-const MAX_TRACK := 10.0
-const MAX_POWDER := 7.0
-const MAX_DEEP := 4.0
-const MAX_REVERSE := 2.0
-const ACCEL := 3.2
-const BRAKE := 7.0
-const DRAG := 1.3                # coasting decel, m/s^2 (track and ski drag in snow; plus speed-dependent)
-const STEER_LOW := 1.5           # rad/s at walking speed
-const STEER_HIGH := 0.55         # rad/s at full speed: wide turns
+## W25 S8 (Troy: "feels like a semi truck"): a light, quick mountain sled. Roads 20 m/s (72 km/h), packed 16, powder 13,
+## deep drifts 6 (can bog). Steering is a yaw rate that eases in (~0.2 s), tight at low speed (3.2 m min radius), and
+## the skis' grip caps the lateral force per surface, so a hard turn at speed slides (more on ice) and scrubs speed.
+## The sled leans into turns (the rider's view leans half as much) and the track throws a snow roost behind it.
+const MAX_ROAD := 20.0
+const MAX_TRACK := 16.0
+const MAX_POWDER := 13.0
+const MAX_DEEP := 6.0
+const MAX_REVERSE := 3.0
+const ACCEL := 6.0               # m/s^2 from a standstill, fading toward the surface's top speed
+const BRAKE := 9.0
+const DRAG := 1.4                # coasting decel, m/s^2 (track and ski drag in snow) + DRAG_V2 * v^2
+const DRAG_V2 := 0.012
+const R_MIN := 3.2               # tightest turn (m) at walking pace
+const YAW_LOW := 1.9             # rad/s yaw cap at 5 m/s ...
+const YAW_HIGH := 0.95           # ... and at 20 m/s (R 21 m before the skis let go)
+const STEER_IN := 5.0            # steering eases in / out (1/s): keys are on/off, a sled's bars are not
+const STEER_OUT := 7.0
+const GRIP := {"road": 12.0, "track": 11.0, "powder": 10.0, "deep": 8.0, "ice": 3.5}   # lateral m/s^2 the skis hold (carving skis + a leaning rider: ~1 g on packed snow)
+const OVERSTEER := 1.5          # yaw past the grip-limited turn rate at full lock (the rest is slide)
+const SLIP_MAX := 0.3            # sideways : forward speed cap (~17 deg drift)
+const LEAN_MAX := 0.24           # rad (~14 deg) into the turn
+const CAM_LEAN := 0.5            # the rider's head holds half of it
 const CLIMB_SOFT := 0.30         # grade where uphill speed starts to fall
 const CLIMB_MAX := 0.55          # grade it cannot climb (~29 deg)
 const LEN := 2.9
@@ -53,6 +64,12 @@ var note_read := false
 var _noise_t := 0.0
 var _pitch := 0.0
 var _roll := 0.0
+var lat := 0.0                   # sideways slide (m/s, + = left) - the skis let go past their grip
+var yaw_rate := 0.0
+var lean := 0.0                  # rad, + = left side down
+var _steer_s := 0.0
+var _spray: GPUParticles3D
+var _plume: GPUParticles3D
 var _idle_lo: AudioStreamPlayer3D     # the recorded idle, pitched with the revs
 var _shot: AudioStreamPlayer3D        # start / sputter one-shots
 const ENGINE_DB_IDLE := -15.0
@@ -95,6 +112,8 @@ func setup(w: Node3D, x: float, z: float, yaw: float) -> void:
 	_head.light_color = Color(1.0, 0.94, 0.82); _head.shadow_enabled = true; _head.shadow_bias = 0.08; _head.light_specular = 0.3; _head.visible = false
 	_tail = OmniLight3D.new(); _tail.name = "Taillight"; add_child(_tail); _tail.position = Vector3(0.0, 0.70, 2.25)
 	_tail.omni_range = 3.0; _tail.light_energy = 0.6; _tail.light_color = Color(1.0, 0.08, 0.04); _tail.visible = false
+	_tail.light_cull_mask = 0xFFFFF & ~ROOST_LAYER
+	_build_spray()
 	add_to_group("vehicles")
 
 func _player(path: String, loop: bool) -> AudioStreamPlayer3D:
@@ -200,6 +219,7 @@ func mount(p: Node3D) -> void:
 func dismount() -> void:
 	if rider == null: return
 	var p := rider; rider = null; p.set("riding", null)
+	if "cam_roll" in p: p.set("cam_roll", 0.0)
 	for mi in _mitts: mi.visible = false
 	var side := global_transform.basis.x.normalized()
 	var spot := global_position + side * 1.3
@@ -247,22 +267,40 @@ func _process(delta: float) -> void:
 	var grade := (gf.y - gr.y) / LEN * signf(speed if absf(speed) > 0.1 else 1.0)
 	var vmax := surface_max() * clampf(1.0 - (grade - CLIMB_SOFT) / (CLIMB_MAX - CLIMB_SOFT), 0.0, 1.0) if grade > CLIMB_SOFT else surface_max()
 	vmax *= lerpf(0.55, 1.0, condition / 100.0)
-	# longitudinal
+	# longitudinal: punchy off the line, fading toward the surface's top speed
+	var fade := clampf(1.0 - 0.6 * maxf(speed, 0.0) / maxf(vmax, 0.1), 0.25, 1.0)
 	if throttle > 0.0 and speed < vmax:
-		speed = minf(vmax, speed + ACCEL * throttle * dt * (1.0 if last_surface != "deep" else 0.5))
+		speed = minf(vmax, speed + ACCEL * fade * throttle * dt * (1.0 if last_surface != "deep" else 0.5))
 	elif brake_in > 0.0:
-		speed = speed - BRAKE * dt if speed > 0.0 else maxf(-MAX_REVERSE, speed - 1.2 * dt * float(engine_on))
+		speed = speed - BRAKE * dt if speed > 0.0 else maxf(-MAX_REVERSE, speed - 1.6 * dt * float(engine_on))
 	else:
-		speed = move_toward(speed, 0.0, (DRAG + 0.04 * speed * speed) * dt)
-	if speed > vmax: speed = move_toward(speed, vmax, (BRAKE * 0.6 if grade > CLIMB_SOFT else DRAG * 4.0) * dt)
+		speed = move_toward(speed, 0.0, (DRAG + DRAG_V2 * speed * speed) * dt)
+	if speed > vmax: speed = move_toward(speed, vmax, (BRAKE * 0.6 if grade > CLIMB_SOFT else DRAG * 3.0) * dt)
 	speed -= 9.8 * (gf.y - gr.y) / LEN * 0.35 * dt   # gravity along the slope (slides back off a wall it cannot climb)
-	# steering: tighter at low speed, none when stopped; skis bite less on ice
-	var k := clampf(absf(speed) / 2.0, 0.0, 1.0) * lerpf(STEER_LOW, STEER_HIGH, clampf(absf(speed) / MAX_ROAD, 0.0, 1.0))
-	if last_surface == "ice": k *= 0.6
-	var dyaw := steer_in * k * dt * signf(speed if speed != 0.0 else 1.0)
+	# steering: the bars ease in, the yaw rate follows (tight at low speed, wider when fast, none when stopped)
+	_steer_s = move_toward(_steer_s, steer_in, (STEER_IN if absf(steer_in) > absf(_steer_s) else STEER_OUT) * dt)
+	var v := absf(speed)
+	var cap := lerpf(YAW_LOW, YAW_HIGH, clampf((v - 5.0) / 15.0, 0.0, 1.0))
+	var grip: float = GRIP.get(last_surface, 7.0)
+	cap = minf(cap, OVERSTEER * grip / maxf(v, 0.1))   # full lock may rotate it a little past what the skis hold: a drift
+	var want_yaw := _steer_s * minf(v / R_MIN, cap) * signf(speed if speed != 0.0 else 1.0)
+	yaw_rate = move_toward(yaw_rate, want_yaw, 9.0 * dt)
+	var dyaw := yaw_rate * dt
 	heading += dyaw
+	# the skis hold the travel to the new heading up to their grip; past it the sled slides and scrubs speed
+	lat -= speed * dyaw                          # momentum keeps going the old way: outward (right of a left turn)
+	var hold := minf(absf(lat), grip * dt)
+	lat -= signf(lat) * hold
+	lat = clampf(lat, -SLIP_MAX * absf(speed), SLIP_MAX * absf(speed))   # a slide, never a spin
+	if absf(lat) > 0.05: speed = move_toward(speed, 0.0, absf(lat) * 0.6 * dt)   # sliding sideways bleeds speed
+	lat = move_toward(lat, 0.0, (2.0 + absf(lat)) * dt) if absf(speed) < 1.0 else lat
+	# lean into the turn with the lateral acceleration actually held (+ a little extra while the bars are hard over)
+	var a_lat := clampf(speed * yaw_rate, -grip, grip)
+	var lean_want := clampf(a_lat / 9.8 * 0.55 + _steer_s * 0.06 * clampf(v / 6.0, 0.0, 1.0), -LEAN_MAX, LEAN_MAX)
+	lean = lerpf(lean, lean_want, clampf(dt * 6.0, 0.0, 1.0))
 	# move + collide
-	var step := fwd * speed * dt
+	var right := Vector3(cos(heading), 0.0, -sin(heading))
+	var step := (fwd * speed - right * lat) * dt
 	var p := global_position + step
 	var hit := false
 	if world.forest != null:
@@ -291,6 +329,8 @@ func _process(delta: float) -> void:
 		if _noise_t <= 0.0 and world.noise_bus != null:
 			_noise_t = 0.5; world.noise_bus.emit_noise(global_position, lerpf(NOISE_IDLE, NOISE_FULL, maxf(throttle, absf(speed) / MAX_ROAD)), self)
 	_seat_rider(dyaw)
+	if rider != null and "cam_roll" in rider: rider.set("cam_roll", -(_roll - lean) * CAM_LEAN)
+	_update_spray(grip)
 	_engine(dt)
 	if _bars != null:
 		_bars_ang = lerpf(_bars_ang, steer_in * 0.42, clampf(dt * 8.0, 0.0, 1.0))
@@ -307,6 +347,7 @@ func _impact() -> void:
 			world._say("Thrown from the sled.")
 			dismount()
 	speed = 0.0 if v > 2.0 else speed * 0.3
+	lat = 0.0; yaw_rate *= 0.3
 
 ## Infected in the path: hit hard at speed (they go down, the sled takes it and slows); slow, they can drag you
 ## off - the zombie's own attack handles that, the rider is the player.
@@ -334,7 +375,72 @@ func _settle(dt: float) -> void:
 	var k := 1.0 if dt <= 0.0 else clampf(dt * 10.0, 0.0, 1.0)
 	_pitch = lerpf(_pitch, tp, k); _roll = lerpf(_roll, tr, k)
 	global_position.y = (pts[0] + pts[1] + pts[2] + pts[3]) * 0.25
-	global_basis = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, _pitch) * Basis(Vector3.FORWARD, _roll)
+	global_basis = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, _pitch) * Basis(Vector3.FORWARD, _roll - lean)
+
+# ------------------------------------------------------------------ snow roost
+## The track paddles throw snow up and back: a dense fine spray right off the track and a soft powder plume that hangs
+## behind (world-space particles: the sled drives out of its own cloud). Strength follows speed, throttle, a slide and
+## the surface (deep powder most, packed road little, ice almost none).
+static var _soft_tex: GradientTexture2D
+static func _soft() -> GradientTexture2D:
+	if _soft_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1)); g.set_color(1, Color(1, 1, 1, 0))
+		g.add_point(0.45, Color(1, 1, 1, 0.55))
+		_soft_tex = GradientTexture2D.new(); _soft_tex.gradient = g; _soft_tex.width = 64; _soft_tex.height = 64
+		_soft_tex.fill = GradientTexture2D.FILL_RADIAL; _soft_tex.fill_from = Vector2(0.5, 0.5); _soft_tex.fill_to = Vector2(1.0, 0.5)
+	return _soft_tex
+
+func _roost(nm: String, amount: int, life: float, size: Vector2, alpha: float, spread: float, grow: float) -> GPUParticles3D:
+	var pr := GPUParticles3D.new(); pr.name = nm
+	pr.amount = amount; pr.lifetime = life; pr.local_coords = false; pr.emitting = false
+	pr.position = Vector3(0.0, 0.22, 1.55)   # under the rear of the tunnel (the sled faces -Z)
+	pr.visibility_aabb = AABB(Vector3(-12, -4, -12), Vector3(24, 12, 24))
+	pr.draw_order = GPUParticles3D.DRAW_ORDER_VIEW_DEPTH
+	pr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pr.layers = ROOST_LAYER   # the red taillight skips it (a pink cloud in daylight); sun / sky / headlight still light it
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(0.28, 0.05, 0.1)
+	pm.direction = Vector3(0.0, 0.55, 1.0); pm.spread = spread
+	pm.initial_velocity_min = 2.0; pm.initial_velocity_max = 5.0
+	pm.inherit_velocity_ratio = 1.0
+	pm.gravity = Vector3(0, -5.5, 0); pm.damping_min = 1.5; pm.damping_max = 3.5
+	pm.scale_min = size.x; pm.scale_max = size.y
+	var sc := Curve.new(); sc.add_point(Vector2(0, 0.35)); sc.add_point(Vector2(1, grow))
+	var st := CurveTexture.new(); st.curve = sc; pm.scale_curve = st
+	var ramp := Gradient.new(); ramp.set_color(0, Color(1, 1, 1, alpha)); ramp.set_color(1, Color(1, 1, 1, 0))
+	var rt := GradientTexture1D.new(); rt.gradient = ramp; pm.color_ramp = rt
+	pr.process_material = pm
+	var q := QuadMesh.new(); q.size = Vector2.ONE
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true; m.albedo_color = Color(0.98, 0.99, 1.0); m.albedo_texture = _soft()
+	m.roughness = 1.0; m.metallic_specular = 0.0; m.disable_receive_shadows = true
+	q.material = m; pr.draw_pass_1 = q
+	add_child(pr)
+	return pr
+
+func _build_spray() -> void:
+	_spray = _roost("RoostSpray", 140, 0.7, Vector2(0.18, 0.34), 0.85, 16.0, 1.6)
+	_plume = _roost("RoostPlume", 72, 1.4, Vector2(0.45, 0.85), 0.42, 30.0, 2.3)
+	(_plume.process_material as ParticleProcessMaterial).gravity = Vector3(0, -0.6, 0)
+
+const ROOST_LAYER := 1 << 13
+const ROOST := {"deep": 1.0, "powder": 0.9, "track": 0.6, "road": 0.4, "ice": 0.08}
+var roost := 0.0                 # 0..1 current spray strength (tests / audio)
+func _update_spray(grip: float) -> void:
+	if _spray == null: return
+	var v := absf(speed)
+	var drive_k := clampf(v / 14.0, 0.0, 1.0) * lerpf(0.55, 1.0, throttle) + throttle * 0.25 * clampf(1.0 - v / 6.0, 0.0, 1.0)
+	var slide_k := clampf(absf(lat) / 3.0, 0.0, 1.0) * 0.6
+	roost = clampf((drive_k + slide_k) * float(ROOST.get(last_surface, 0.7)), 0.0, 1.0) if engine_on and v > 0.8 else 0.0
+	for pr: GPUParticles3D in [_spray, _plume]:
+		pr.emitting = roost > 0.03
+		pr.amount_ratio = clampf(roost if pr == _spray else pow(roost, 1.6), 0.05, 1.0)
+		var pm := pr.process_material as ParticleProcessMaterial
+		# the paddles throw snow back at about track speed: near-still in the world, kicked up and out
+		pm.initial_velocity_min = 1.5 + v * 0.55; pm.initial_velocity_max = 3.0 + v * 0.85
+	(_spray.process_material as ParticleProcessMaterial).direction = Vector3(-signf(lat) * 0.35 * slide_k, 0.6, 1.0)
 
 # ------------------------------------------------------------------ engine: start / stop, sound, lights
 ## Chance one pull catches: a warm engine always does; cold, low and worn engines need several (each attempt is loud).
