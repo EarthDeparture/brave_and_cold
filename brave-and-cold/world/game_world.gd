@@ -971,6 +971,7 @@ func _process(delta: float) -> void:
 		if weather != null: terrain.material.set_shader_param("wind_dir", weather.wind_dir)
 		# W8: flat (overcast / dusk) light - the snow relief has to live in albedo, normals read nothing
 		terrain.material.set_shader_param("flat_light", 1.0 - clampf((sun.light_energy if sun != null and sun.visible else 0.0) / 1.1, 0.0, 1.0))
+		WinterPathMaterial.set_flat_light(1.0 - clampf((sun.light_energy if sun != null and sun.visible else 0.0) / 1.1, 0.0, 1.0))
 	_update_optic(delta)
 	if prof_on: _pm('viewmodel')
 	_t += delta

@@ -174,7 +174,7 @@ func apply_hour(h: float) -> void:
 	# Blizzard only (vis < ~90 m): ordinary snowfall keeps the dim grey day (tld_15 / tld_16).
 	var bl := 1.0 - smoothstep(25.0, 260.0, vis)   # snowfall (130 m) ~ .4: its sky read .35, darker than tld_15 (.45)
 	env.fog_light_color = env.fog_light_color.lerp(grey.lightened(0.10), bl)
-	env.fog_light_energy = lerpf(0.8, 1.18, bl * day)
+	env.fog_light_energy = lerpf(0.8, 1.02, bl * day)   # S6: 1.18 put the open whiteout at v .80 (TLD .67-.73) and the white flakes vanished into it
 	var haze := env.fog_light_color.srgb_to_linear()*env.fog_light_energy
 	material.set_shader_parameter("haze_color",Vector3(haze.r,haze.g,haze.b))
 	material.set_shader_parameter("whiteout", 1.0 - smoothstep(90.0, STORM_VIS, vis))

@@ -9,6 +9,8 @@ uniform float half_width = 1.0;
 uniform float route_length = 570.0;
 uniform bool runoff_mode = false;
 uniform float fresh_snow = 0.0;
+uniform float flat_light = 0.0;   // W25 S6: = the terrain's (overcast): the flat, up-facing path took more of the zenith-bright
+                                  // grey sky than the rippled snow beside it and read as a pale yellow-green ribbon
 #include "res://world/shaders/contact_shade.gdshaderinc"
 varying vec2 ground_xz;
 varying vec3 ground_w;
@@ -20,21 +22,23 @@ void fragment(){
  float wander=(field.g-.5)*.23;
  float tread=1.0-smoothstep(.19,.70+(field.r-.5)*.20,abs(UV.x-wander)/half_width);
  float travelled=tread*(.55+.45*breakup.g);
- float gravel=travelled*smoothstep(.30,.77,breakup.r*.65+field.b*.35)*(1.0-fresh_snow*.70);
+ // W25 S6: a TLD winter trail is packed SNOW - a shallow blue-grey trough with soft boot texture, no dirt. Grit only
+ // shows in rare worn spots (it read as a dark dirty smear down every trail, worst in grey light)
+ float gravel=travelled*smoothstep(.62,.90,breakup.r*.65+field.b*.35)*(1.0-fresh_snow*.70)*.35;
  float inset=1.0-smoothstep(.45+(breakup.b-.5)*.15,.92,edge);
  float ends=smoothstep(0.0,4.0,UV.y)*smoothstep(0.0,4.0,route_length-UV.y);
  vec4 snow=texture(powder_albedo,ground_xz*.12);
  vec4 grit=texture(gravel_albedo,UV/.9);
- vec3 packed=snow.rgb*mix(vec3(1.0),vec3(.73,.76,.78),travelled*(1.0-fresh_snow*.60));
+ vec3 packed=snow.rgb*mix(vec3(1.0),vec3(.72,.79,.90),travelled*(1.0-fresh_snow*.60));   // cool trough, not grey
  vec3 colour=mix(packed,grit.rgb*.82,gravel*.45);
  // Broken crosswise boot compression, attenuated before subpixel aliasing.
  float resolved=1.0-smoothstep(.009,.04,length(fwidth(UV)));
  float rib=(1.0-smoothstep(.06,.14,abs(fract((UV.y+UV.x*.26)/.32)-.5)))*travelled*resolved;
- colour*=1.0-rib*.025+(grit.r-.35)*.12*resolved*travelled;
+ colour*=1.0-rib*.05+(grit.r-.35)*.04*resolved*travelled;
  if(runoff_mode) colour=mix(snow.rgb,grit.rgb*.68,travelled*.85);
- ALBEDO=colour*(1.0-.38*contact_shade(ground_w));   // W10
+ ALBEDO=colour*(1.0-.38*contact_shade(ground_w))*mix(1.0,.74,flat_light*inset);   // W10; S6 overcast match
  ALPHA=inset*ends*COLOR.a;
- ROUGHNESS=mix(.97,.76,travelled*(1.0-fresh_snow));
+ ROUGHNESS=mix(.97,.90,travelled*(1.0-fresh_snow));   // S6: .76 caught the grey sky as a yellow-green sheen
  SPECULAR=.16;
  vec3 snow_n=texture(powder_normal,ground_xz*.12).rgb;
  vec3 grit_n=texture(gravel_normal,UV/.9).rgb;
