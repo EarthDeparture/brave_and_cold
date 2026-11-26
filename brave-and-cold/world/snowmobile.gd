@@ -54,6 +54,9 @@ var sim_input := false           # tests drive it without key events
 var sim_throttle := 0.0
 var sim_steer := 0.0
 var sim_brake := 0.0
+var sim_preload := 0.0
+var preload_in := 0.0
+signal landed(hard: float)   # W25 S11: thump + snow puff            # W25 S11: Space - load the suspension, let go at the lip to pop higher
 var distance_m := 0.0
 var crashes := 0
 var last_surface := ""
@@ -262,11 +265,12 @@ func surface_max() -> float:
 
 func _inputs() -> void:
 	if sim_input:
-		throttle = sim_throttle; steer_in = sim_steer; brake_in = sim_brake; return
+		throttle = sim_throttle; steer_in = sim_steer; brake_in = sim_brake; preload_in = sim_preload; return
 	if rider == null or bool(rider.get("ui_open")):
 		throttle = 0.0; steer_in = 0.0; brake_in = 0.0; return
 	throttle = 1.0 if Input.is_key_pressed(KEY_W) else 0.0
 	brake_in = 1.0 if Input.is_key_pressed(KEY_S) else 0.0
+	preload_in = 1.0 if Input.is_key_pressed(KEY_SPACE) else 0.0
 	steer_in = (1.0 if Input.is_key_pressed(KEY_A) else 0.0) - (1.0 if Input.is_key_pressed(KEY_D) else 0.0)
 
 func _process(delta: float) -> void:
@@ -277,8 +281,8 @@ func _process(delta: float) -> void:
 	if not engine_on or fuel_l <= 0.0: throttle = 0.0
 	var fwd := Vector3(-sin(heading), 0.0, -cos(heading))
 	# slope: grade along the heading from the ski tips to the track
-	var gf: Vector3 = world._ground(global_position.x + fwd.x * LEN * 0.5, global_position.z + fwd.z * LEN * 0.5)
-	var gr: Vector3 = world._ground(global_position.x - fwd.x * LEN * 0.5, global_position.z - fwd.z * LEN * 0.5)
+	var gf := Vector3(0, _gnd(global_position.x + fwd.x * LEN * 0.5, global_position.z + fwd.z * LEN * 0.5), 0)
+	var gr := Vector3(0, _gnd(global_position.x - fwd.x * LEN * 0.5, global_position.z - fwd.z * LEN * 0.5), 0)
 	var grade := (gf.y - gr.y) / LEN * signf(speed if absf(speed) > 0.1 else 1.0)
 	var vmax := surface_max() * clampf(1.0 - (grade - CLIMB_SOFT) / (CLIMB_MAX - CLIMB_SOFT), 0.0, 1.0) if grade > CLIMB_SOFT else surface_max()
 	vmax *= lerpf(0.55, 1.0, condition / 100.0)
@@ -381,75 +385,131 @@ func _run_over(p: Vector3, fwd: Vector3) -> void:
 			condition = maxf(0.0, condition - absf(speed) * 0.8)
 			speed *= 0.6
 
-## Hull height and tilt follow the ground under the ski tips and track corners (smoothed).
-## W25 S10 (Troy: "stuck to the ground over hills and jumps"): the hull has its own height and vertical speed. On the
-## snow it rides the ground (the four contact points) and carries the ground's vertical speed; when the ground falls
-## away faster than gravity can pull the sled down (a crest, a lip, a road bank at speed) it leaves it and flies a
-## ballistic arc - nose easing toward the flight path (throttle lifts it, brake drops it), steering only body english -
-## and lands: the suspension soaks a soft landing, a hard or nose-first one damages the sled, hurts or throws the rider.
+## W25 S11: what the skis and track stand on - the lake ice where it is frozen (Troy: the sled sank through the ice
+## sheet: it used the bare terrain, i.e. the lake bed), the road's rendered surface and bridge decks (walk ribbons),
+## else the terrain.
+func _gnd(x: float, z: float) -> float:
+	var h: float = world._ground_y(x, z)
+	var probe: float = (global_position.y if is_finite(global_position.y) else h) + 0.5
+	var ribbons = world.player.get("walk_ribbons") if world.player != null else null
+	if ribbons is Array:
+		for r in ribbons:
+			if r == null or not r.has_method("floor_at_world"): continue
+			var f: float = r.call("floor_at_world", Vector3(x, probe, z), h)
+			if not is_nan(f) and f > h: h = f
+	return h
+
+## W25 S10/S11 (Troy: "stuck to the ground", then "more like the motocross games - weight and air time"): a sprung
+## chassis. The hull is a mass on a spring-damper over the four contact points: approach a kicker and the spring
+## loads up; at the lip the ground drops away and the loaded spring throws the sled up (the MX "pop"), and Space
+## held / let go at the lip pre-loads it for more. Above the contacts there is nothing holding it: a crest at speed,
+## a road bank or a drift lip launches it on a real arc. In the air the sled is a heavy body with pitch inertia -
+## throttle (track torque) lifts the nose, the brake drops it, a little assist settles it toward the flight path -
+## and lands into the same spring: a matched landing is soaked up, a flat-to-a-downslope or nose-first one bottoms
+## the 0.28 m travel and hurts.
 const G := 9.8
-const LAUNCH_K := 0.85         # the suspension soaks a little of the ground's lift at a crest
-const TAKEOFF_G := 1.3         # the ground must fall away faster than this many g (keeps it planted on small bumps)
-const LAND_HARD := 6.5         # m/s relative impact: damage begins
+const K_SPRING := 110.0        # per unit mass: ~1.7 Hz, sag G / K = 9 cm (a third of the travel, like a real sled)
+const C_COMP := 9.0            # compression damping (soft: it swallows bumps)
+const C_REB := 12.0            # rebound damping (~0.55 critical: it pops, it does not pogo)
+const TRAVEL := 0.32           # m of suspension before it bottoms
+const PRELOAD_A := 24.0        # m/s^2 the rider's weight-drop adds while Space is held (~0.3 m: nearly bottomed)
+const AIR_GRACE := 0.08        # s off the snow before it counts as airborne (steering / drive / roost)
+const PITCH_K := 140.0         # ground pitch spring / damper (terrain + weight transfer)
+const PITCH_C := 20.0
+const AIR_PITCH_THROTTLE := 1.1   # rad/s^2 nose-up from the spinning track (held: settles ~0.35 rad above the arc)
+const AIR_PITCH_BRAKE := 2.4      # rad/s^2 nose-down from braking the track
+const AIR_ASSIST := 3.0           # 1/s^2 toward the flight path (game feel: a rider who does nothing lands roughly right)
+const LAND_HARD := 6.5         # m/s relative impact past the suspension: damage begins
 const LAND_HURT := 8.5         # the rider is hurt
 const LAND_THROW := 11.0       # the rider is thrown
-var airborne := false
-var vy := 0.0                  # hull vertical speed, m/s
+var airborne := false          # gameplay: off the snow longer than AIR_GRACE
+var contact := true            # physics: the spring touches the snow
+var vy := 0.0                  # chassis vertical speed, m/s
+var pitch_rate := 0.0
 var air_time := 0.0
 var last_air_s := 0.0          # last flight's duration / height / impact (tests, HUD)
 var last_air_h := 0.0
 var last_impact := 0.0
 var landings_hard := 0
 var flights := 0
-var _hull_y := NAN
+var bottomed := 0
+var _hull_y := NAN             # chassis (sprung mass) height; at rest = ground - sag
 var _g_prev := NAN
 var _vg := 0.0
 var _air_top := 0.0
-var _comp := 0.0               # suspension compression after a landing (m), lowers the body and the rider
+var _off_t := 0.0
+var _comp := 0.0               # visual squat (m): body and rider eye
+var _preload_t := 0.0
+var pops := 0
+const POP_V := 3.4             # m/s up when a full pre-load is let go (a ~0.6 m hop on the flat; more off a lip)
 func _settle(dt: float) -> void:
 	var b := Basis(Vector3.UP, heading)
 	var pts: Array[float] = []
 	for o: Vector2 in [Vector2(-HALF_W, -LEN * 0.5), Vector2(HALF_W, -LEN * 0.5), Vector2(-HALF_W, LEN * 0.45), Vector2(HALF_W, LEN * 0.45)]:
 		var w3: Vector3 = global_position + b * Vector3(o.x, 0, o.y)
-		pts.append(float(world._ground(w3.x, w3.z).y))
+		pts.append(_gnd(w3.x, w3.z))
 	var front := (pts[0] + pts[1]) * 0.5; var back := (pts[2] + pts[3]) * 0.5
 	var left := (pts[0] + pts[2]) * 0.5; var right := (pts[1] + pts[3]) * 0.5
 	var tp := atan2(front - back, LEN * 0.95); var tr := atan2(left - right, HALF_W * 2.0)
 	var g := (pts[0] + pts[1] + pts[2] + pts[3]) * 0.25
-	if dt <= 0.0 or is_nan(_hull_y) or (not airborne and absf(g - _g_prev) > 2.5):   # placed / teleported: no fake fall
-		_hull_y = g; _g_prev = g; vy = 0.0; _vg = 0.0; airborne = false
-		_pitch = tp; _roll = tr
+	var sag := G / K_SPRING
+	if dt <= 0.0 or is_nan(_hull_y) or (contact and absf(g - _g_prev) > 2.5):   # placed / teleported: settle, no fake fall
+		_hull_y = g - sag; _g_prev = g; vy = 0.0; _vg = 0.0; airborne = false; contact = true; _off_t = 0.0
+		_pitch = tp; _roll = tr; pitch_rate = 0.0
 	else:
-		var vg_raw := (g - _g_prev) / dt
+		_vg = (g - _g_prev) / dt
 		_g_prev = g
-		_vg = lerpf(_vg, vg_raw, clampf(dt * 18.0, 0.0, 1.0))
+		var vy0 := vy
+		# pre-load: the rider crouches into the springs (Space), then stands up and unweights at the lip - the MX "pop"
+		if preload_in > 0.5 and contact: _preload_t += dt
+		elif _preload_t > 0.0:
+			if contact and _preload_t > 0.15: vy += POP_V * clampf(_preload_t / 0.45, 0.3, 1.0); pops += 1
+			_preload_t = 0.0
+		var steps := 2
+		var h := dt / steps
+		for _i in steps:
+			var x := g - _hull_y                       # compression (> 0 = the spring touches the snow)
+			var a := -G
+			if x > 0.0:
+				var rel := vy - _vg
+				a += maxf(0.0, K_SPRING * x - (C_REB if rel > 0.0 else C_COMP) * rel)
+				a -= PRELOAD_A * preload_in
+			vy += a * h
+			_hull_y += vy * h
+			if g - _hull_y > TRAVEL:                   # bottomed out: the hull hits the stops
+				if vy < _vg:
+					if _vg - vy > 1.0: bottomed += 1
+					vy = _vg
+				_hull_y = g - TRAVEL
+		var touch_v := maxf(0.0, _vg - vy0)
+		contact = g - _hull_y > 0.0
+		_off_t = 0.0 if contact else _off_t + dt
+		if not airborne and _off_t > AIR_GRACE:
+			airborne = true; air_time = _off_t; _air_top = 0.0; flights += 1
 		if airborne:
-			vy -= G * dt
-			_hull_y += vy * dt
 			air_time += dt
-			_air_top = maxf(_air_top, _hull_y - g)
-			# the nose follows the flight path, slowly; throttle (track inertia) lifts it, the brake drops it
-			var path := atan2(vy, maxf(absf(speed), 1.0))
-			var want := path * 0.75 + 0.18 * throttle - 0.22 * brake_in
-			_pitch = lerpf(_pitch, want, clampf(dt * 1.8, 0.0, 1.0))
-			_roll = lerpf(_roll, 0.0, clampf(dt * 1.0, 0.0, 1.0))
-			if _hull_y <= g:
-				_land(_vg - vy, absf(angle_difference(_pitch, tp)))
-				_hull_y = g; vy = _vg; airborne = false   # back on the snow: it moves with the ground again
+			_air_top = maxf(_air_top, _hull_y + sag - g)
+			if contact:
+				airborne = false
+				_land(touch_v, absf(angle_difference(_pitch, tp)))
+		# pitch: a sprung body on the snow (terrain + squat / dive), a free body with inertia in the air
+		if contact:
+			var weight := 0.05 * throttle * clampf(1.0 - absf(speed) / 18.0, 0.2, 1.0) - 0.06 * brake_in * clampf(absf(speed) / 6.0, 0.0, 1.0)
+			# over a lip / step the front (or back) hangs in the air: the sled pivots slowly on what still touches
+			# instead of snapping to the void below (that nose-dived every big jump into a crash)
+			var step_k := 1.0 if absf(front - back) < 0.5 else 0.2
+			pitch_rate += (PITCH_K * step_k * (tp + weight - _pitch) - PITCH_C * pitch_rate) * dt
+			_roll = lerpf(_roll, tr, clampf(dt * 10.0, 0.0, 1.0))
 		else:
-			# leave the ground when it falls away faster than TAKEOFF_G (a crest / lip at speed); vy = the lift it had
-			var a_g := (_vg - vy) / dt
-			if absf(speed) > 7.0 and a_g < -G * TAKEOFF_G:
-				airborne = true; air_time = 0.0; _air_top = 0.0; flights += 1
-				vy = vy * LAUNCH_K if vy > 0.0 else vy
-				_hull_y += vy * dt
-			else:
-				vy = _vg
-				_hull_y = g
-			var k := clampf(dt * 10.0, 0.0, 1.0)
-			_pitch = lerpf(_pitch, tp, k); _roll = lerpf(_roll, tr, k)
-	_comp = move_toward(_comp, 0.0, (0.9 + _comp * 6.0) * maxf(dt, 0.0))
-	global_position.y = _hull_y
+			var path := atan2(vy, maxf(absf(speed), 1.0))
+			pitch_rate += (AIR_PITCH_THROTTLE * throttle - AIR_PITCH_BRAKE * brake_in + AIR_ASSIST * (path - _pitch) - 1.2 * pitch_rate) * dt
+			_roll = lerpf(_roll, 0.0, clampf(dt * 1.0, 0.0, 1.0))
+		_pitch += pitch_rate * dt
+		_pitch = clampf(_pitch, -1.2, 1.2)
+	# show: skis on the snow while in contact (the body squats on the springs), the whole sled on the arc in the air
+	var x2 := g - _hull_y
+	_comp = clampf((x2 - sag) * 0.8, -0.06, 0.24) if contact else 0.0
+	global_position.y = g if contact else _hull_y + sag
 	global_basis = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, _pitch) * Basis(Vector3.FORWARD, _roll - lean)
 	var body := get_node_or_null("Body") as Node3D
 	if body != null:
@@ -459,9 +519,11 @@ func _settle(dt: float) -> void:
 ## Touchdown: `impact` = how fast the ground came up to meet the hull (m/s), `misalign` = pitch error (rad).
 func _land(impact: float, misalign: float) -> void:
 	last_air_s = air_time; last_air_h = _air_top; last_impact = impact
-	var hard := impact + misalign * 6.0     # landing nose- or tail-first is worse than flat on the down-slope
-	_comp = clampf(impact * 0.035, 0.03, 0.22)
+	# the springs soak ~sqrt(K) * TRAVEL (~4 m/s) of a matched landing; past that it bottoms and the rest is felt
+	var hard := maxf(0.0, impact - sqrt(K_SPRING) * TRAVEL) * 1.3 + maxf(0.0, misalign - 0.2) * 6.0
 	speed *= 1.0 - clampf((hard - 3.0) * 0.03, 0.0, 0.35)
+	landed.emit(hard)
+	_land_fx(impact, hard)
 	if world != null and world.noise_bus != null and impact > 2.5:
 		world.noise_bus.emit_noise(global_position, 40.0 + impact * 8.0, self)
 	if hard < LAND_HARD: return
@@ -476,6 +538,27 @@ func _land(impact: float, misalign: float) -> void:
 		dismount()
 	elif hard >= LAND_HURT:
 		world._say("A bone-jarring landing.")
+
+## Touchdown feedback: a snow-whump (+ a frame thud on a hard one), a burst of powder off the skis and track.
+var _land_snd: AudioStreamPlayer3D
+var _land_puff: GPUParticles3D
+func _land_fx(impact: float, hard: float) -> void:
+	if impact < 1.2 or world == null: return
+	if _land_snd == null:
+		_land_snd = AudioStreamPlayer3D.new(); add_child(_land_snd); _land_snd.unit_size = 6.0; _land_snd.max_distance = 120.0
+	_land_snd.stream = Sfx.get_stream("thud" if hard > 3.0 else "bodyfall_snow")
+	_land_snd.volume_db = clampf(-14.0 + impact * 2.2, -14.0, 2.0)
+	_land_snd.pitch_scale = clampf(1.15 - impact * 0.05, 0.7, 1.1)
+	_land_snd.play()
+	if _land_puff == null:
+		_land_puff = _roost("LandPuff", 90, 1.1, Vector2(0.35, 0.8), 0.5, 75.0, 2.4)
+		_land_puff.one_shot = true; _land_puff.explosiveness = 0.92; _land_puff.position = Vector3(0, 0.15, 0.2)
+		var pm := _land_puff.process_material as ParticleProcessMaterial
+		pm.emission_box_extents = Vector3(0.6, 0.05, 1.3); pm.direction = Vector3(0, 1, 0); pm.gravity = Vector3(0, -3.0, 0)
+	var pm2 := _land_puff.process_material as ParticleProcessMaterial
+	pm2.initial_velocity_min = 0.8 + impact * 0.25; pm2.initial_velocity_max = 1.5 + impact * 0.5
+	_land_puff.amount_ratio = clampf(impact / 7.0, 0.25, 1.0) * float(ROOST.get(last_surface, 0.7)) + 0.1
+	_land_puff.restart(); _land_puff.emitting = true
 
 # ------------------------------------------------------------------ snow roost
 ## The track paddles throw snow up and back: a dense fine spray right off the track and a soft powder plume that hangs

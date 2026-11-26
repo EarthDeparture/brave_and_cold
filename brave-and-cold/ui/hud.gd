@@ -108,6 +108,21 @@ func say(msg: String) -> void:
 
 func place_card(name: String, sub: String) -> void:
 	_place = {"name": name, "sub": sub, "t": 0.0}
+	_stinger()
+
+
+## W25 S11: a short swelling chord under the place card (tools/audio/gen_discovery_stinger.py), on the Music bus so
+## the music slider owns it.
+const STINGER := "res://assets/audio/ui/discovery_stinger.wav"
+var _sting: AudioStreamPlayer
+var stinger_plays := 0
+func _stinger() -> void:
+	if not ResourceLoader.exists(STINGER): return
+	if _sting == null:
+		_sting = AudioStreamPlayer.new(); _sting.stream = load(STINGER); _sting.volume_db = -4.0
+		_sting.bus = "Music" if AudioServer.get_bus_index("Music") >= 0 else "Master"
+		add_child(_sting)
+	_sting.play(); stinger_plays += 1
 
 
 func place_card_name() -> String:

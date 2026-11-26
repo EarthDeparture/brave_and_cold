@@ -152,11 +152,11 @@ static func ice_material() -> StandardMaterial3D:
 ## Snow banked against the walls of a footprint (node-local half extents hx, hz incl. walls), into the terrain heights.
 ## door: local x-range kept shovelled on the +z (front) wall (Vector2(x0, x1)), plus a 3 m path out from it.
 ## Returns the number of terrain vertices raised (call data.update_maps once after all buildings).
-static func drift(terrain: Terrain3D, node: Node3D, hx: float, hz: float, door: Vector2, lee_local: Vector2, seed_f: float, floor_y: float = INF) -> int:
+static func drift(terrain: Terrain3D, node: Node3D, hx: float, hz: float, door: Vector2, lee_local: Vector2, seed_f: float, floor_y: float = INF, size_k: float = 1.0) -> int:
 	var data := terrain.data
 	var xf := node.global_transform
 	var inv := xf.affine_inverse()
-	const REACH := 2.6
+	var REACH := 2.6 * lerpf(0.55, 1.0, size_k)   # a small shed holds a small bank (a cabin-sized one buried the outhouse)
 	var n := 0
 	var c := xf.origin
 	var r := Vector2(hx, hz).length() + REACH + 1.0
@@ -173,7 +173,7 @@ static func drift(terrain: Terrain3D, node: Node3D, hx: float, hz: float, door: 
 			var corner := smoothstep(0.0, 1.0, minf(dx + 1.0, dz + 1.0))   # banks pile deeper in the corners
 			var face := Vector2(signf(lp.x) if dx > dz else 0.0, signf(lp.z) if dz >= dx else 0.0)
 			var lee := 0.5 + 0.5 * face.dot(lee_local)
-			var hgt := (0.34 + 0.44 * lee + 0.18 * corner) * (1.0 + 0.22 * _noise(x * 0.5, z * 0.5, seed_f))
+			var hgt := (0.34 + 0.44 * lee + 0.18 * corner) * (1.0 + 0.22 * _noise(x * 0.5, z * 0.5, seed_f)) * lerpf(0.45, 1.0, size_k)
 			if face.y > 0.5 and dx < -0.4: hgt *= 0.3                       # the porch side is kept trodden (woodpile, step)
 			var prof := 1.0 - smoothstep(0.0, REACH * lerpf(0.65, 1.0, lee), d)
 			prof = prof * prof * (3.0 - 2.0 * prof)

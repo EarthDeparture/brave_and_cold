@@ -69,6 +69,7 @@ func run() -> void:
 	print("SLED follow points %d" % follow.size())
 	var fuel0 := sm.fuel_l; var d0 := sm.distance_m
 	await drive(sm, 9.0, 1.0, 0.0, follow)
+	print("SLED flights on the road ", sm.flights, " bottomed ", sm.bottomed)
 	print("SLED road speed %.2f m/s surface %s dist %.0f m crashes %d hit %s at %s" % [sm.speed, sm.last_surface, sm.distance_m - d0, sm.crashes, sm.last_hit, str(sm.global_position)])
 	check(sm.speed > 14.0 and sm.speed <= Snowmobile.MAX_ROAD + 0.01, "W25 S8: on the road it runs fast, 14-20 m/s (%.1f)" % sm.speed)
 	check(sm.roost > 0.2 and sm._spray.emitting, "W25 S8: the track throws a snow roost at speed (%.2f)" % sm.roost)
@@ -134,7 +135,7 @@ func run() -> void:
 	await drive(sm, 1.0, 0.0)
 	check(not sm.engine_on and not sm._head.visible and not sm._idle_lo.playing, "shutting off: lights out, the idle fades away")
 	# out of fuel
-	w._mount_vehicle(sm); sm.fuel_l = 0.002; sm._warm_s = 1.0; sm.try_start()
+	w._mount_vehicle(sm); sm.fuel_l = 0.0008; sm._warm_s = 1.0; sm.try_start()   # (idle burn alone empties it if the sled sits against the trunk)
 	await drive(sm, 0.5, 0.0)
 	await drive(sm, 3.0, 1.0)
 	check(not sm.engine_on and sm.fuel_l == 0.0 and not sm.try_start(), "running dry stops the engine and it won't restart")

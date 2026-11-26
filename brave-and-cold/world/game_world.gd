@@ -518,7 +518,6 @@ func _ready() -> void:
 	await _ls("_place_cabinhome")
 	await _build_hamlet(home)
 	await _ls("_build_hamlethome")
-	_drift_buildings()
 	_build_store()
 	await _ls("_build_store")
 	if opts.get('town', '1') == '1':   # P6: poles + lines, wrecks, oil tank, mailboxes, fence along the road corridor
@@ -556,6 +555,7 @@ func _ready() -> void:
 		await _ls("outpost.build")
 	await _build_huts()
 	await _ls("_build_huts")
+	_drift_buildings()   # W25 S9/S11: after the huts (the store keeps its yard: its drum and tank sit by the walls)
 	_dress_hamlet_rocks(opts)
 	_build_ice_holes()
 	await _ls("_build_ice_holes")
@@ -1341,6 +1341,14 @@ func _drift_buildings() -> void:
 	if terrain == null or opts_drifts_off(): return
 	var n := 0
 	for cb in cabins: n += cb.drift_snow(terrain)
+	var down := Vector3(0.8, 0.0, 0.6)
+	for h in huts:   # shore / forest huts (ice-camp huts stand on the lake ice: nothing to bank against)
+		if ice != null and not is_nan(ice.ice_at(h.global_position.x, h.global_position.z)): continue
+		var l3: Vector3 = h.global_transform.basis.inverse() * down
+		n += CabinSnow.drift(terrain, h, Hut.HX + 0.15, Hut.HZ + 0.15, Vector2(-Hut.DOOR_HALF, Hut.DOOR_HALF), Vector2(l3.x, l3.z).normalized(), absf(h.global_position.x), h.floor_y, 0.5)
+	for ob in outbuildings:
+		var l4: Vector3 = ob.global_transform.basis.inverse() * down
+		n += CabinSnow.drift(terrain, ob, ob.hx + 0.1, ob.hz + 0.1, Vector2(-ob.hx, ob.hx) if ob.kind == "woodshed" else Vector2(-0.45, 0.45), Vector2(l4.x, l4.z).normalized(), absf(ob.global_position.z), ob.floor_y + 0.05, clampf(minf(ob.hx, ob.hz) / 2.5, 0.0, 1.0))
 	if n > 0: terrain.data.update_maps(Terrain3DRegion.TYPE_HEIGHT, true, false)
 	print("CABIN_DRIFTS vertices ", n)
 func opts_drifts_off() -> bool: return OS.get_cmdline_user_args().has("drifts=0")
@@ -1502,10 +1510,20 @@ func _fish_cands(cands: Array) -> void:
 		var fwd := Vector3(-sin(player.yaw), 0.0, -cos(player.yaw))
 		var hx := pp.x + fwd.x * 1.3
 		var hz := pp.z + fwd.z * 1.3
-		if not is_nan(ice.ice_at(hx, hz)):
+		if not is_nan(ice.ice_at(hx, hz)) and can_chop_hole(hx, hz) and can_chop_hole(pp.x, pp.z):
 			cands.append({"m": 0.3, 'd': 1.3, 'text': 'Chop a fishing hole', 'hold': 12.0, 'kcal': 25.0, 'noise': 32.0, 'act': func() -> void:
 				if _make_hole(hx, hz, false) != null:
 					_say('Hole chopped through the ice')})
+
+
+## W25 S10 (Troy: offered on the road): a hole only in open lake ice - never on or beside the ice road, its bridge
+## decks or a hut, and never from the seat of a sled.
+func can_chop_hole(x: float, z: float) -> bool:
+	if player.riding != null: return false
+	if road != null and road.is_near(x, z, 8.0): return false   # the 6.6 m formation + shoulder
+	for h in huts:
+		if h.global_position.distance_to(Vector3(x, h.global_position.y, z)) < 4.5: return false
+	return true
 
 
 func _fish_at(hole: IceHole) -> void:
@@ -3174,18 +3192,44 @@ func _garrison_present(sv: Dictionary) -> bool:
 ## Twice a second: first arrival at a named place shows its card (only once per save).
 func _tick_discover(delta: float, force: bool = false) -> void:
 	_disc_t -= delta
-	if (_disc_t > 0.0 and not force) or outpost == null or player == null or player.dead:
+	if (_disc_t > 0.0 and not force) or player == null or player.dead:
 		return
 	_disc_t = 0.5
 	var p := Vector2(player.position.x, player.position.z)
-	if not garrison_seeded and p.distance_to(outpost.world_xz(240.0, 70.0)) < GARRISON_SEED_R:
+	if outpost != null and not garrison_seeded and p.distance_to(outpost.world_xz(240.0, 70.0)) < GARRISON_SEED_R:
 		seed_garrison()
-	for lm: Dictionary in outpost.landmarks():
+	var lms: Array = outpost.landmarks() if outpost != null else []
+	lms.append_array(_world_landmarks())
+	for lm: Dictionary in lms:
 		if discovered.has(lm.id) or p.distance_to(lm.pos) > float(lm.r):
 			continue
 		discovered[lm.id] = clock.day if clock != null else 0
 		if hud != null: hud.place_card(String(lm.name), String(lm.sub))
 		break
+
+
+## W25 S11: the valley's own named places (the outpost names its two). First arrival shows the card + stinger.
+var _wl_cache: Array = []
+func _world_landmarks() -> Array:
+	if not _wl_cache.is_empty(): return _wl_cache
+	var out: Array = []
+	if not cabins.is_empty():
+		var c := Vector2.ZERO
+		for cb in cabins: c += Vector2(cb.global_position.x, cb.global_position.z)
+		out.append({"id": "hamlet", "name": "Petit-Cap", "sub": "A hamlet on the road", "pos": c / cabins.size(), "r": 45.0})
+	if not stores.is_empty():
+		out.append({"id": "store", "name": "Gagnon General Store", "sub": "Petit-Cap road", "pos": Vector2(stores[0].global_position.x, stores[0].global_position.z), "r": 30.0})
+	var camp: Array = hut_sites.filter(func(h: Dictionary) -> bool: return h.has("y"))
+	if not camp.is_empty():
+		var c2 := Vector2.ZERO
+		for h: Dictionary in camp: c2 += Vector2(float(h["x"]), float(h["z"]))
+		out.append({"id": "ice_camp", "name": "Lac Noir Ice Camp", "sub": "Fishing huts on the ice", "pos": c2 / camp.size(), "r": 40.0})
+	if road != null and road.points.size() > 1200:
+		out.append({"id": "switchbacks", "name": "The Switchbacks", "sub": "Logging road  •  the climb", "pos": road.points[1105], "r": 70.0})
+	if fire_lookout != null:
+		out.append({"id": "lookout", "name": "Mont Brûlé Lookout", "sub": "Fire tower  •  your post", "pos": Vector2(fire_lookout.global_position.x, fire_lookout.global_position.z), "r": 55.0})
+	_wl_cache = out
+	return out
 
 
 func _tick_draw(delta: float) -> void:
