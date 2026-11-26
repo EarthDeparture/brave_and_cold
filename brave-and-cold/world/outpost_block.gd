@@ -80,6 +80,12 @@ func to_local_xz(x: float, z: float) -> Vector2:
 func contains_xz(_x: float, _z: float) -> bool:
 	return false   # solid graybox: never "inside" (no shelter, no muffling)
 
+## W25 S14: solid to the unseen crowd (Population drag / horde steps): "inside" above means shelter, which this is not,
+## so _blocked_at needs the footprint itself - the crowd walked straight through these.
+func blocks_xz(x: float, z: float) -> bool:
+	var l := to_local_xz(x, z)
+	return absf(l.x) < hx and absf(l.y) < hz
+
 
 ## W19d: a footprint something can stand on top of (the control tower plinth): the player passes once up on it.
 var pass_over: Node3D = null    # OutpostTower

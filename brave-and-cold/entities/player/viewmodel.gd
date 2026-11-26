@@ -33,7 +33,9 @@ const CLAMP_MAX := 10.0           # the clamp is a last resort: more than this a
 const GRIP_PIVOT := Vector3(0.0, -0.032, -0.060)  # centre of the held wood, behind the palm (rig space)
 const ROLLS_R := [-45.0, -30.0, -15.0, 0.0, 15.0, 30.0, 45.0]
 const ROLLS_L := [-45.0, -30.0, -15.0, 0.0, 15.0, 30.0, 45.0]
+const ROLLS_L_ADS := [-45.0, -30.0, -15.0, 0.0, 10.0]
 const SLIDES_L := [0.0, -0.05, -0.10, -0.15]
+const SLIDES_L_ADS := [0.0, -0.05]   # aimed: the support hand stays out on the fore-end (slid back it loomed over the sights)
 const MAG_ROT := Vector3(-45.0, -15.0, 0.0)   # deg (x, y, z) about the palm, magazine hand (swept: 53 -> 21 deg)
 const BOLT_CANT := 12.0            # deg the rifle rolls (bolt side up) while the bolt is worked
 const AXE_SCALE := 1.0             # was 1.2: a 0.62 m hatchet filled a quarter of the frame; 0.52 m is a real camp hatchet
@@ -471,6 +473,7 @@ func _process(delta: float) -> void:
 		_pose_watch(_watch_k)
 	_su_r.visible = _sl_r.visible and _right.visible
 	_su_l.visible = _sl_l.visible and _left.visible
+	if dbg.has("hideL"): _left.visible = false; _sl_l.visible = false; _su_l.visible = false
 	if _push == 0.0 and _right.visible: _tuck_pivot = (base.affine_inverse() * _right.position)
 
 ## Left hand holding the flashlight low and forward, beam toward the view centre; the fist's
@@ -893,12 +896,14 @@ func _pose_rifle(base: Transform3D) -> void:
 		# grip hand turns about the wrist wood; on the bolt it turns about the knob in the fingers (it bent 54 deg)
 		_right.transform = _fit_hand("r", _right.transform, gun_axis, ROLLS_R if reach < .02 else ROLLS_KNOB, [0.0])
 	if left_mix < .02:
-		left = _fit_hand("l", _left.transform, gun_axis, ROLLS_L, SLIDES_L)
+		# W25 S14 (Troy: the support hand blocked the sight on some rifles): rolling the hand up the far side put the
+		# fingers beside the front sight / dot - aimed, it may only roll under the wood, never up toward the line
+		left = _fit_hand("l", _left.transform, gun_axis, ROLLS_L if ak < 0.3 or dbg.has("rollsall") else ROLLS_L_ADS, SLIDES_L if ak < 0.3 else SLIDES_L_ADS)
 	elif left_grip == "PinchReady":   # loading-gate hand turns about its pinch (the gate reach bent 76 deg);
 		# a magazine hand stays exactly on the moving magazine (its authored pose already bends ~25 deg)
 		left = _fit_hand("l", _left.transform, gun_axis, ROLLS_BOLT, [0.0], Vector3.INF, GRIP_PIVOT.lerp(PALM, left_mix))
 	if not fe.is_empty() and left_mix < .02:
-		_wrap(_left, "ForeGrip", fe, ["index", "middle", "ring", "little", "thumb"])
+		_support_wrap_clear(_left, fe, gun_axis, ak, base * Vector3(-.46, -.58, .28))
 	if not wr.is_empty() and reach < .02 and not (_rifle.is_lever_action() and cycle >= 0):
 		_wrap(_right, "Trigger" if _rifle.is_pistol_grip() else "StockGrip", wr, ["middle", "ring", "little", "thumb"])
 	_aim_sleeve(_sl_r,_right.transform,Vector3.ZERO,base*Vector3(.46,-.56,.32))
@@ -1045,13 +1050,129 @@ func _pose_revolver(base: Transform3D) -> void:
 func _model_vm() -> Transform3D:
 	return _rifle.transform * _rifle.model.transform
 
+## W25 S14 (Troy: on some rifles the support hand blocked the sight): aimed, no part of the support hand may stand in
+## the sight picture. The eye looks down the sights, so the picture is the view centre and the band just above it:
+## a disc of SIGHT_R round the centre (peep, post, dot, reflex window) plus anything higher than SIGHT_FLOOR (under the
+## centre) inside the central band. The finger/thumb joints and tips (+ a mitten's bag past them) are measured in eye
+## space; if one stands in the picture the hand rolls about the fore-end (palm turning under the wood, as a shooter
+## does) and/or drops, the fingers are wrapped again for each try, and the smallest change that clears it wins. The
+## found correction is kept per gun (rechecked every 15 frames), so the search does not run every frame.
+const SIGHT_R := 0.065        # tan (~3.7 deg)
+const SIGHT_FLOOR := -0.028   # tan: the band above this line, beside the sights, must stay clear...
+const SIGHT_HALF_W := 0.13    # ...within this half width
+var sight_clear_steps := 0    # tests
+var _clear_key := ""; var _clear_fix := Vector2.ZERO; var _clear_ok := true   # (roll deg, drop m)
+var _clear_sec := {}; var _clear_done := false; var _clear_cur := Vector2.ZERO; var _clear_wait := 0.0; var _clear_t := 0; var _clear_light := false
+func _over_wood(rig: SurvivorHandRig, sec: Dictionary) -> float:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var to_eye := cam.global_transform.affine_inverse() if cam else global_transform.affine_inverse()
+	# a gun whose fore-end rides up at the sight line (a full-length handguard under a big rear sight) hides the
+	# picture's lower edge behind its own wood: a finger no higher than that wood top adds nothing to block
+	var m := global_transform * _model_vm()
+	var top: Vector3 = to_eye * (m * ((sec.c as Vector3) + Vector3(0, float(sec.hh), 0)))
+	var wood_k := top.y / -top.z if top.z < -0.05 else -1.0
+	var floor_k := maxf(SIGHT_FLOOR, wood_k + 0.006)
+	var worst := -1.0
+	var sk := rig.skeleton
+	var to_e := to_eye * sk.global_transform
+	var bag := 0.045 if (rig.mitten != null and rig.mitten.visible) or (rig.trigger_mitt != null and rig.trigger_mitt.visible) else 0.025
+	for f: String in ["index", "middle", "ring", "little", "thumb"]:
+		for bn: String in [f + "_02", f + "_03"]:
+			var b := sk.find_bone(bn)
+			if b < 0: continue
+			var gp := sk.get_bone_global_pose(b)
+			for ext in [0.0, bag]:
+				var p: Vector3 = to_e * (gp * Vector3(0, ext, 0))
+				if p.z > -0.05: continue
+				var x := p.x / -p.z; var y := p.y / -p.z
+				var over := SIGHT_R - Vector2(x, y).length() if y > wood_k + 0.006 else -1.0
+				if absf(x) < SIGHT_HALF_W: over = maxf(over, y - floor_k)
+				if dbg.has("tips"): print("  tip ", bn, " ", ext, " x=", snappedf(x, 0.001), " y=", snappedf(y, 0.001), " over=", snappedf(over, 0.001))
+				worst = maxf(worst, over)
+	return worst
+func _support_fix(base_t: Transform3D, sec: Dictionary, ax: Vector3, roll: float, drop: float, k: float) -> Transform3D:
+	# roll about the real fore-end centre line (nearest point to the palm), then lower; k blends it in with the aim
+	var lo := _model_vm() * (sec.c as Vector3)
+	var pp := base_t * PALM
+	var pivot := lo + ax * ax.dot(pp - lo)
+	var rb := Basis(ax, deg_to_rad(roll * k))
+	var t := Transform3D(rb, pivot - rb * pivot) * base_t
+	t.origin.y -= drop * k
+	return t
+func _support_wrap_clear(rig: SurvivorHandRig, sec: Dictionary, axis: Vector3, ak: float, elbow_l: Vector3) -> void:
+	_clear_sec = sec
+	var base_t := rig.transform
+	var ceil_k := float(dbg.get("ceil", INF))
+	var fingers := ["index", "middle", "ring", "little", "thumb"]
+	var ax := axis.normalized()
+	var key := "%s" % weapon_id
+	if key != _clear_key: _clear_key = key; _clear_fix = Vector2.ZERO; _clear_done = false; _clear_ok = true; _clear_wait = 0.0; _clear_cur = Vector2.ZERO; _clear_light = false; _clear_queue.clear()
+	if dbg.has("noclear"): _clear_fix = Vector2.ZERO; _clear_done = true
+	if dbg.has("roll"): _clear_fix = Vector2(float(dbg.roll), float(dbg.get("drop", 0.0))); _clear_done = true; _clear_ok = true
+	# the search needs the real sight picture: only fully aimed (half-way up the gun is nowhere near the eye)
+	_clear_wait = _clear_wait + get_process_delta_time() if ak > 0.95 else 0.0
+	# after the grip fit has settled (it eases in ~0.3 s): searching on the way up measured a transient pose
+	if ak > 0.95 and (_clear_wait > 0.35 or freeze_t >= 0.0) and not dbg.has("noclear") and not dbg.has("roll"):
+		var recheck := false
+		if _clear_done and _clear_ok and Engine.get_process_frames() % 15 == 0 and Time.get_ticks_msec() - _clear_t > 2000:
+			rig.transform = _support_fix(base_t, sec, ax, _clear_fix.x, _clear_fix.y, 1.0)
+			_wrap(rig, "ForeGrip", sec, fingers, minf(ceil_k, 0.75) if _clear_light else ceil_k)
+			recheck = _over_seen(rig, sec, elbow_l) > 0.004
+		if not _clear_done or recheck or not _clear_queue.is_empty(): _search_clear(rig, base_t, sec, ax, fingers, ceil_k, elbow_l)
+	var k := clampf((ak - 0.25) / 0.6, 0.0, 1.0)
+	# a fresh search result eases in (no pop); the aim blend k scales it, so at the hip nothing of it is left
+	_clear_cur = _clear_fix if freeze_t >= 0.0 else _clear_cur.lerp(_clear_fix, clampf(get_process_delta_time() * 12.0, 0.0, 1.0))
+	rig.transform = _support_fix(base_t, sec, ax, _clear_cur.x, _clear_cur.y, k)
+	_wrap(rig, "ForeGrip", sec, fingers, minf(ceil_k, lerpf(3.0, 0.75, k)) if _clear_light else ceil_k)
+## measured on the hand as it will be drawn: after the wrist clamp in _aim_sleeve (it turns a hand whose wrist would
+## bend too far - measured before it, the search cleared a pose the clamp then turned back into the sights)
+func _over_seen(rig: SurvivorHandRig, sec: Dictionary, elbow_l: Vector3) -> float:
+	_aim_sleeve(_sl_l, rig.transform, Vector3.ZERO, elbow_l)
+	return _over_wood(rig, sec)
+## The search runs a few tries per frame (a full search at once was a 13-18 ms hitch the moment the gun came up)
+const CLEAR_TRIES_PER_FRAME := 2
+var _clear_queue: Array[Vector3] = []
+var _clear_best := Vector3.ZERO; var _clear_best_cost := INF; var _clear_best_v := INF
+func _search_clear(rig: SurvivorHandRig, base_t: Transform3D, sec: Dictionary, ax: Vector3, fingers: Array, ceil_k: float, elbow_l: Vector3) -> void:
+	if _clear_queue.is_empty():   # start: z 0 = fingers close freely; 1 = they stop at the top of the wood's far side
+		_clear_done = false       # (a lighter grip) - only when turning and lowering the hand cannot clear the picture
+		_clear_t = Time.get_ticks_msec()
+		_clear_best = Vector3.ZERO; _clear_best_cost = INF; _clear_best_v = INF
+		sight_clear_steps = 0
+		for cz: float in [0.0, 1.0]:
+			for drop: float in [0.0, 0.012, 0.024, 0.036, 0.048]:
+				for step in range(0, 5):
+					for sgn in ([1.0, -1.0] if step > 0 else [1.0]):
+						_clear_queue.append(Vector3(15.0 * step * sgn, drop, cz))
+	var n := 1000 if freeze_t >= 0.0 else CLEAR_TRIES_PER_FRAME
+	while n > 0 and not _clear_queue.is_empty():
+		var c: Vector3 = _clear_queue.pop_front()
+		n -= 1
+		rig.transform = _support_fix(base_t, sec, ax, c.x, c.y, 1.0)
+		_wrap(rig, "ForeGrip", sec, fingers, ceil_k if c.z == 0.0 else minf(ceil_k, 0.75))
+		var v := _over_seen(rig, sec, elbow_l)
+		sight_clear_steps += 1
+		# clear beats not clear; among clear (or among not) the smallest change, then the least intrusion
+		var cost := (0.0 if v <= 0.0 else 100.0 + v * 1000.0) + absf(c.x) / 15.0 + c.y / 0.012 + c.z * 2.0
+		# a turn that clears the sights by cranking the wrist is no answer (H1: holds stay under 35 deg): a wrist past
+		# 33 deg loses to a hand a little in the picture
+		var bend := float((ik.get("l", {}) as Dictionary).get("bend", 0.0))
+		if bend > 33.0: cost += 300.0 + (bend - 33.0) * 20.0
+		if cost < _clear_best_cost: _clear_best_cost = cost; _clear_best = c; _clear_best_v = v
+		# a (grip, drop) level finished with a clear picture: no bigger change is needed
+		var nxt: Vector3 = _clear_queue[0] if not _clear_queue.is_empty() else Vector3(0, -1, -1)
+		if _clear_best_v <= 0.0 and (nxt.y != c.y or nxt.z != c.z): _clear_queue.clear()
+	if _clear_queue.is_empty():
+		_clear_done = true
+		_clear_fix = Vector2(_clear_best.x, _clear_best.y); _clear_light = _clear_best.z > 0.5; _clear_ok = _clear_best_v <= 0.0
+
 ## Support hand on a fore-end section (model space): palm against the lower-left of the wood, turned
 ## ~38 deg up toward the gun, fingers pointing across under it and a little forward (they wrap the far side),
 ## thumb along the near side. Returns the hand transform in model space.
-const SUPPORT_PHI := 38.0
+const SUPPORT_PHI := 38.0   # palm on the lower-left of the wood; aimed, _support_wrap_clear keeps the fingers out of the sights
 const SUPPORT_YAW := 24.0
 func _support_on(sec: Dictionary) -> Transform3D:
-	var phi := deg_to_rad(SUPPORT_PHI); var psi := deg_to_rad(SUPPORT_YAW)
+	var phi := deg_to_rad(float(dbg.get("phi", SUPPORT_PHI))); var psi := deg_to_rad(float(dbg.get("psi", SUPPORT_YAW)))
 	var c: Vector3 = sec.c; var hw: float = sec.hw; var hh: float = sec.hh
 	var n_out := Vector3(-sin(phi) * hh, -cos(phi) * hw, 0).normalized()   # ellipse normal at the contact
 	var p := c + Vector3(-hw * sin(phi), -hh * cos(phi), 0)
@@ -1072,9 +1193,9 @@ func _wrap_handle(rig: SurvivorHandRig, grip: String, tool: Transform3D, r: floa
 	rig.wrap(grip, g * c, g.basis * ax, g.basis * up, r, r)
 
 
-func _wrap(rig: SurvivorHandRig, grip: String, sec: Dictionary, fingers: Array) -> void:
+func _wrap(rig: SurvivorHandRig, grip: String, sec: Dictionary, fingers: Array, ceil_k := INF) -> void:
 	var m := global_transform * _model_vm()
-	rig.wrap(grip, m * (sec.c as Vector3), m.basis * Vector3.FORWARD, m.basis * Vector3.UP, float(sec.hw), float(sec.hh), fingers)
+	rig.wrap(grip, m * (sec.c as Vector3), m.basis * Vector3.FORWARD, m.basis * Vector3.UP, float(sec.hw), float(sec.hh), fingers, 1.35, ceil_k)
 
 func _pose_fists(base: Transform3D) -> void:
 	var jab := 0.0

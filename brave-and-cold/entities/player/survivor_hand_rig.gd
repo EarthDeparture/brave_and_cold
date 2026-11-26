@@ -142,7 +142,9 @@ const FINGERS := {"index": ["index_01", "index_02", "index_03"], "middle": ["mid
 	"ring": ["ring_01", "ring_02", "ring_03"], "little": ["little_01", "little_02", "little_03"], "thumb": ["thumb_01", "thumb_02", "thumb_03"]}
 const PAD := 0.0085          # finger half-thickness (glove adds a little)
 var last_wrap: Dictionary = {}   # finger -> curl t used (debug / tests)
-func wrap(grip: String, centre: Vector3, axis: Vector3, up: Vector3, hw: float, hh: float, fingers: Array = ["index", "middle", "ring", "little", "thumb"], max_t := 1.35) -> void:
+## ceil_k (W25 S14): a finger stops closing once a joint / tip would rise above ceil_k x hh over the centre (a support
+## hand under a fore-end keeps its fingertips on the far side's lower half - they curled up over it beside the sights).
+func wrap(grip: String, centre: Vector3, axis: Vector3, up: Vector3, hw: float, hh: float, fingers: Array = ["index", "middle", "ring", "little", "thumb"], max_t := 1.35, ceil_k := INF) -> void:
 	var inv := skeleton.global_transform.affine_inverse()
 	var c := inv * centre; var a := (inv.basis * axis).normalized(); var u := (inv.basis * up).normalized()
 	u = (u - a * a.dot(u)).normalized(); var r := a.cross(u).normalized()
@@ -168,7 +170,9 @@ func wrap(grip: String, centre: Vector3, axis: Vector3, up: Vector3, hw: float, 
 				var q := (open[b] as Quaternion) * Quaternion((logs[k] as Quaternion).x * t, (logs[k] as Quaternion).y * t, (logs[k] as Quaternion).z * t, 0.0).exp()
 				x = x * Transform3D(Basis(q), rest_positions[b])
 				if k > 0 and _inside(x.origin, c, r, u, hw + pad, hh + pad): hit = true
+				if k > 0 and f != "thumb" and (x.origin - c).dot(u) > ceil_k * hh: hit = true
 			var tip := x * tip_off
+			if not hit and f != "thumb" and (tip - c).dot(u) > ceil_k * hh: hit = true
 			if hit or _inside(tip, c, r, u, hw + pad, hh + pad):
 				# touching before the finger has really closed = it starts inside the section (a tall
 				# pistol grip): keep the authored grip curl rather than leaving it straight

@@ -396,6 +396,17 @@ func _materialize_inner(v: Vector3, from_horde: Horde = null, kind: int = -1) ->
 			z.on_noise(Vector3(float(ev[0]), v.y, float(ev[1])), float(ev[2]), null)
 			break
 
+## W25 S14 (Troy: infected walked through the airfield's walls): the unseen dead - and their far proxies, which ARE
+## seen - were dragged by noise and carried by hordes in straight lines through buildings. A step into a building
+## turns off along the wall (+-50 / +-95 deg, either axis) or waits.
+func _free_step(from: Vector2, mv: Vector2) -> Vector2:
+	var to := from + mv
+	if not blocked_at.is_valid() or not bool(blocked_at.call(to.x, to.y)): return to
+	for a in [0.87, -0.87, 1.66, -1.66]:
+		var t := from + mv.rotated(a)
+		if not bool(blocked_at.call(t.x, t.y)): return t
+	return from
+
 ## Outside every building: the spot itself, else the nearest free one on rings 1.5..12 m round it (ground height).
 func _unblock(v: Vector3) -> Vector3:
 	if not blocked_at.is_valid() or not bool(blocked_at.call(v.x, v.z)): return v
@@ -532,9 +543,9 @@ func _drag_step(dt: float) -> void:
 					if d > r or d < 6.0:
 						continue
 					var step := minf(DRAG_SPEED * dt, d - 5.0)
-					var nx := v.x + to.x / d * step
-					var nz := v.z + to.y / d * step
-					moves.append([k, v, Vector3(nx, 0.0, nz)])
+					var nxz := _free_step(Vector2(v.x, v.z), to / d * step)
+					if nxz == Vector2(v.x, v.z): continue
+					moves.append([k, v, Vector3(nxz.x, 0.0, nxz.y)])
 	for m in moves:
 		var k: int = m[0]
 		if not cells.has(k):
@@ -881,10 +892,9 @@ func _horde_step(dt: float) -> void:
 			h.vel = mv / maxf(dt, 0.001)
 			for i in h.pts.size():
 				var v := h.pts[i]
-				var nx := v.x + mv.x
-				var nz := v.z + mv.y
-				var hy: float = _ground(nx, nz)
-				h.pts[i] = Vector3(nx, v.y if is_nan(hy) else hy, nz)
+				var nxz := _free_step(Vector2(v.x, v.z), mv)
+				var hy: float = _ground(nxz.x, nxz.y)
+				h.pts[i] = Vector3(nxz.x, v.y if is_nan(hy) else hy, nxz.y)
 		# strays within 20 m join (snowball), up to HORDE_MAX
 		h.abs_t += dt
 		if h.abs_t >= 2.0 and h.pts.size() < HORDE_MAX:

@@ -3451,7 +3451,7 @@ func _blocked_at(x: float, z: float) -> bool:
 	var cell: Variant = _bgrid.get(Vector2i(int(floorf(x / 32.0)), int(floorf(z / 32.0))))
 	if cell == null: return false
 	for b in (cell as Array):
-		if is_instance_valid(b) and b.contains_xz(x, z): return true
+		if is_instance_valid(b) and (b.contains_xz(x, z) or (b.has_method("blocks_xz") and b.blocks_xz(x, z))): return true
 	return false
 
 

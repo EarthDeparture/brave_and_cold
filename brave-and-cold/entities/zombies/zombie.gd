@@ -222,6 +222,24 @@ var _vault_from := Vector3.ZERO
 var _vault_to := Vector3.ZERO
 
 
+## Half-size (m) of a building collider's footprint: its own hx / hz (outpost interiors, outbuildings), a tile's
+## size (outpost blocks), else a cabin's ~4 m. Cached per instance.
+static var _bounds := {}
+static func bound_of(cb: Node) -> float:
+	var id := cb.get_instance_id()
+	if _bounds.has(id): return _bounds[id]
+	var r := 4.0
+	for k in ["hx", "hz", "half_x", "half_z"]:
+		var v = cb.get(k)
+		if v is float or v is int: r = maxf(r, float(v))
+	var sz = cb.get("size")
+	if sz is Vector2: r = maxf(r, maxf(sz.x, sz.y) * 0.5)
+	elif sz is Vector3: r = maxf(r, maxf(sz.x, sz.z) * 0.5)
+	if cb.has_method("bound_radius"): r = maxf(r, float(cb.call("bound_radius")))
+	_bounds[id] = r
+	return r
+
+
 func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, cbs: Array, bus: NoiseBus, seed_value: int, model_path: String = MODEL) -> void:
 	terrain = t
 	snow = s
@@ -1185,7 +1203,9 @@ func _move(want: float, delta: float) -> void:
 		_mcache = snow.zombie_speed_mult(pos.x, pos.z)
 		_near_cabins.clear()
 		for cbn in cabins:
-			if absf(cbn.position.x - pos.x) < 9.6 and absf(cbn.position.z - pos.z) < 9.6:
+			var rb := bound_of(cbn) + 5.6   # W25 S14: by the building's own size (the airfield's hangar / HQ / barracks
+			var gp: Vector3 = cbn.global_position  # run 14-20 m from their centre: walls past 9.6 m were walked through)
+			if absf(gp.x - pos.x) < rb and absf(gp.z - pos.z) < rb:
 				_near_cabins.append(cbn)
 	var mult := _mcache * _cold_mult() * (0.35 if crawling else (0.65 if legs_broken == 1 else 1.0)) * (0.9 if kind == Kind.HEAVY else 1.0)
 	_climb = null
@@ -1223,7 +1243,8 @@ func _move(want: float, delta: float) -> void:
 			np.x = qc.x
 			np.z = qc.y
 		for cb in _near_cabins:
-			if absf(cb.position.x - np.x) > 9.0 or absf(cb.position.z - np.z) > 9.0:
+			var rb2 := bound_of(cb) + 5.0
+			if absf(cb.global_position.x - np.x) > rb2 or absf(cb.global_position.z - np.z) > rb2:
 				continue
 			if _climb != null and cb.get("pass_over") == _climb and _climb.foot_up(pos):
 				continue   # up on the tower: the plinth tile is below it
@@ -1239,7 +1260,8 @@ func _move(want: float, delta: float) -> void:
 		if not is_nan(hc): h = hc
 	for cb2 in _near_cabins:
 		if _climb != null and not is_nan(h) and h > _hcache + 0.6: break
-		if absf(cb2.position.x - pos.x) < 9.0 and absf(cb2.position.z - pos.z) < 9.0:
+		var rb3 := bound_of(cb2) + 5.0
+		if absf(cb2.global_position.x - pos.x) < rb3 and absf(cb2.global_position.z - pos.z) < rb3:
 			var fh: float = cb2.floor_at(pos.x, pos.z, _hcache)
 			if not is_nan(fh):
 				h = fh

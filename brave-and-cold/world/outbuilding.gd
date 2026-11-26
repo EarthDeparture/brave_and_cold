@@ -80,6 +80,12 @@ func to_local_xz(x: float, z: float) -> Vector2:
 func contains_xz(_x: float, _z: float) -> bool:
 	return false   # never "inside": no shelter, no muffling
 
+## W25 S14: solid to the unseen crowd (Population drag / horde steps): "inside" above means shelter, which this is not,
+## so _blocked_at needs the footprint itself - the crowd walked straight through these.
+func blocks_xz(x: float, z: float) -> bool:
+	var l := to_local_xz(x, z)
+	return absf(l.x) < hx and absf(l.y) < hz
+
 
 func resolve(x: float, z: float, r: float) -> Vector2:
 	var l := to_local_xz(x, z)

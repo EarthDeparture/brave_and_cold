@@ -26,6 +26,14 @@ static var stealth_eye := true     # A5 awareness eye above the crosshair    # T
 const AA := ["preset", "msaa4", "msaa2", "smaa", "taa", "fsr_native", "fsr"]
 const AA_NAMES := {"preset": "From preset", "msaa4": "MSAA 4x", "msaa2": "MSAA 2x", "smaa": "SMAA", "taa": "TAA", "fsr_native": "FSR 2 (native)", "fsr": "FSR 2 (quality)"}
 static var aa := "preset"
+## W25 S14 (Troy: a 4K screen; "if I can select 1080p that should give serious fps"): the 3D world renders at a chosen
+## height and is upscaled to the window (FSR 1 - edge-adaptive with sharpening, far better than bilinear; FSR 2 when
+## that is the anti-aliasing); the HUD and menus stay at native resolution, so text is never blurred. On 4K, 1080p is
+## a quarter of the pixels: the fill-rate-bound parts (crowns, shadows, fog, post) drop roughly 3-4x.
+const RENDER_RES := ["native", "2160", "1440", "1080", "900", "720"]
+const RENDER_RES_NAMES := {"native": "Native", "2160": "3840 x 2160", "1440": "2560 x 1440", "1080": "1920 x 1080", "900": "1600 x 900", "720": "1280 x 720"}
+static var render_res := "native"
+static var fsr_sharpness := 0.25   # FSR 1 sharpening (0 = sharpest in Godot's scale, 2 = soft)
 static var show_fps := false   # Options: FPS / frame-time counter in the HUD corner
 static var _loaded := false
 
@@ -48,6 +56,8 @@ static func load_all() -> void:
 		show_fps = bool(c.get_value("video", "show_fps", show_fps))
 		aa = String(c.get_value("video", "aa", aa))
 		if not AA.has(aa): aa = "preset"
+		render_res = String(c.get_value("video", "render_res", render_res))
+		if not RENDER_RES.has(render_res): render_res = "native"
 	for a: String in OS.get_cmdline_user_args():   # explicit override for probes / reviews
 		if a.begins_with("graphics="): graphics = a.substr(9)
 	if first_run and not SaveGame.is_test_run(): graphics = recommended_graphics(RenderingServer.get_video_adapter_name())
@@ -71,6 +81,7 @@ static func save_all() -> void:
 	c.set_value("gameplay", "stealth_eye", stealth_eye)
 	c.set_value("video", "show_fps", show_fps)
 	c.set_value("video", "aa", aa)
+	c.set_value("video", "render_res", render_res)
 	c.save(path())
 
 
@@ -110,6 +121,13 @@ static func apply_graphics(vp: Viewport) -> void:
 		for arg: String in OS.get_cmdline_user_args():   # W19f: AA look-dev / perf A/B
 			if arg.begins_with("aa="): mode = arg.substr(3)
 		apply_aa(vp, mode)
+		apply_render_scale(vp)
+		if not vp.has_meta("res_hook"):   # a fullscreen / window resize re-derives the scale from the new height
+			vp.set_meta("res_hook", true)
+			var wr: WeakRef = weakref(vp)
+			vp.size_changed.connect(func() -> void:
+				var v: Viewport = wr.get_ref()
+				if v != null: apply_render_scale(v))
 
 
 ## W19f: one AA mode over whatever the preset set ("preset" leaves it).
@@ -117,6 +135,7 @@ static func apply_aa(vp: Viewport, mode: String) -> void:
 	vp.use_taa = false
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	vp.scaling_3d_scale = 1.0
+	vp.texture_mipmap_bias = 0.0
 	if mode == "preset" or not AA.has(mode) and not mode.begins_with("taa"): return
 	vp.msaa_3d = {"msaa4": Viewport.MSAA_4X, "msaa2": Viewport.MSAA_2X}.get(mode, Viewport.MSAA_DISABLED)
 	vp.screen_space_aa = {"fxaa": Viewport.SCREEN_SPACE_AA_FXAA, "smaa": Viewport.SCREEN_SPACE_AA_SMAA, "taa_smaa": Viewport.SCREEN_SPACE_AA_SMAA}.get(mode, Viewport.SCREEN_SPACE_AA_DISABLED)
@@ -124,6 +143,28 @@ static func apply_aa(vp: Viewport, mode: String) -> void:
 	if mode.begins_with("fsr"):   # FSR 2 brings its own temporal AA; quality = 0.67 render scale, native = AA only
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
 		vp.scaling_3d_scale = 1.0 if mode == "fsr_native" else 0.67
+
+
+## The 3D render height over the window's height (1.0 = native or a target at / above the window).
+static func render_scale_for(window_h: float, res: String = "") -> float:
+	var r := render_res if res == "" else res
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("render_res="): r = arg.substr(11)
+	if r == "native" or not r.is_valid_int() or window_h <= 0.0: return 1.0
+	return clampf(float(r.to_int()) / window_h, 0.25, 1.0)
+
+static func apply_render_scale(vp: Viewport) -> void:
+	if vp == null or not is_instance_valid(vp) or not vp.is_inside_tree(): return
+	var h := float(vp.get_visible_rect().size.y)
+	if vp is Window: h = float((vp as Window).size.y)
+	var k := render_scale_for(h)
+	if k >= 0.999:
+		return   # native: apply_aa's choice stands (FSR 2 quality keeps its 0.67)
+	var fsr2 := vp.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR2
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if fsr2 else Viewport.SCALING_3D_MODE_FSR
+	vp.scaling_3d_scale = minf(k, vp.scaling_3d_scale) if fsr2 else k
+	vp.fsr_sharpness = fsr_sharpness
+	vp.texture_mipmap_bias = log(k) / log(2.0) * 0.5   # keep texture detail: a lower render height must not also blur the mips
 
 
 static func ssao_enabled() -> bool:

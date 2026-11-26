@@ -97,6 +97,18 @@ func _build_video() -> void:
 		Settings.aa = Settings.AA[i]
 		Settings.apply_graphics(get_viewport()))
 	grid.add_child(aab)
+	grid.add_child(_label("Render resolution"))   # W25 S14
+	var rr := _pick()
+	var wh := float(DisplayServer.window_get_size().y)   # (built before it is in the tree: no viewport yet)
+	for r: String in Settings.RENDER_RES:
+		var k := Settings.render_scale_for(wh, r)
+		rr.add_item("%s  (%d %%)" % [Settings.RENDER_RES_NAMES[r], int(round(k * 100.0))] if r != "native" else "Native  (%d p)" % int(wh))
+	rr.selected = maxi(Settings.RENDER_RES.find(Settings.render_res), 0)
+	rr.tooltip_text = "Renders the 3D world at this resolution and upscales it to your screen with AMD FSR (the HUD and menus stay sharp). On a 4K screen 1920 x 1080 draws a quarter of the pixels: a large frame-rate gain for a slightly softer image."
+	rr.item_selected.connect(func(i: int) -> void:
+		Settings.render_res = Settings.RENDER_RES[i]
+		Settings.apply_graphics(get_viewport()))
+	grid.add_child(rr)
 	grid.add_child(_label("Show FPS"))
 	grid.add_child(_check("frame rate and frame time in the corner", Settings.show_fps, func(v: bool) -> void: Settings.show_fps = v))
 	_foot(p, "Graphics changes to shadows and ambient occlusion apply on the next load.")

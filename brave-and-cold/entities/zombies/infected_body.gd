@@ -363,7 +363,8 @@ static func world_grids(z: Node3D, center: Vector3) -> Array:
 	var data := PackedFloat32Array(); data.resize(n * n)
 	var near: Array = []
 	for cb in z.get("cabins"):
-		if absf(cb.position.x - center.x) < 9.0 + PATCH_HALF + 0.5 and absf(cb.position.z - center.z) < 9.0 + PATCH_HALF + 0.5: near.append(cb)
+		var rb := Zombie.bound_of(cb) + 5.0 + PATCH_HALF + 0.5
+		if absf(cb.global_position.x - center.x) < rb and absf(cb.global_position.z - center.z) < rb: near.append(cb)
 	var road: PackedFloat32Array = PackedFloat32Array()
 	if is_instance_valid(RoadNet.current): road = RoadNet.current.walk_surface.raster(o.x, o.y, PATCH_STEP, n, foot)
 	for iz in n:
