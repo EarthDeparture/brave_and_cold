@@ -576,10 +576,14 @@ func set_night(f: float) -> void:
 
 func _apply_glow() -> void:
 	var lit := 1.0 if stove_fuel_s > 0.0 else 0.0
-	glass_mat.emission_energy_multiplier = 0.1 + 1.4 * _night + 1.1 * lit
-	light.light_energy = 0.05 + 0.25 * _night + 0.45 * lit  # room bounce now comes from InteriorLighting; this only feeds the glow
+	# W25 S6b (Troy): only a cabin with a fire lit inside glows - TLD's abandoned cabins are dark at night. (Every cabin
+	# used to glow 0.1 + 1.4 night, lit or not: a hamlet of empty cabins read as an inhabited village.)
+	var g := (0.1 + 1.4 * _night + 1.1) * lit
+	glass_mat.emission_energy_multiplier = g
+	light.light_energy = (0.05 + 0.25 * _night + 0.45) * lit  # room bounce comes from InteriorLighting; this only feeds the glow
+	light.visible = lit > 0.0
 	for o in openings:
-		o.set_glow(0.1 + 1.4 * _night + 1.1 * lit)
+		o.set_glow(g)
 
 
 func to_local_xz(x: float, z: float) -> Vector2:

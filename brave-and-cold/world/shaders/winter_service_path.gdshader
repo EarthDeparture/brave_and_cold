@@ -34,8 +34,11 @@ void fragment(){
  // Broken crosswise boot compression, attenuated before subpixel aliasing.
  float resolved=1.0-smoothstep(.009,.04,length(fwidth(UV)));
  float rib=(1.0-smoothstep(.06,.14,abs(fract((UV.y+UV.x*.26)/.32)-.5)))*travelled*resolved;
- colour*=1.0-rib*.05+(grit.r-.35)*.04*resolved*travelled;
+ colour*=1.0-rib*mix(.12,.05,flat_light)+(grit.r-.35)*.04*resolved*travelled;
  if(runoff_mode) colour=mix(snow.rgb,grit.rgb*.68,travelled*.85);
+ // S6b: in sun the trough walls throw a soft blue shade along the edges (TLD); without it the trail vanished in sun
+ float wall=smoothstep(.40,.66,edge)*(1.0-smoothstep(.72,.96,edge))*(.7+.6*breakup.b);
+ colour*=mix(vec3(1.0),vec3(.66,.75,.90),wall*(1.0-flat_light)*(1.0-fresh_snow*.5));
  ALBEDO=colour*(1.0-.38*contact_shade(ground_w))*mix(1.0,.74,flat_light*inset);   // W10; S6 overcast match
  ALPHA=inset*ends*COLOR.a;
  ROUGHNESS=mix(.97,.90,travelled*(1.0-fresh_snow));   // S6: .76 caught the grey sky as a yellow-green sheen

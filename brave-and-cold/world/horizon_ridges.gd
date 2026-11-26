@@ -243,5 +243,6 @@ func _process(_dt: float) -> void:
 	for m: ShaderMaterial in ([_mat, _peak_mat] if _peak_mat != null else [_mat]):
 		m.set_shader_parameter("haze_color", Vector3(c.r, c.g, c.b))
 		m.set_shader_parameter("haze_density", env.fog_density * HAZE_SCALE)
+		_mat.set_shader_parameter("haze_cap", lerpf(0.42, 0.72, clampf((c.r - c.b) * 3.0, 0.0, 1.0)))   # dusk: warm haze swallows the blue snow (tld_20 peaks read tan)
 		m.set_shader_parameter("night", 1.0 - smoothstep(0.30, 0.60, env.ambient_light_energy))
 		m.set_shader_parameter("haze_floor", 1.0 - exp(-env.fog_density * 2400.0) if env.fog_density > 0.004 else 0.0)   # storms still bury them

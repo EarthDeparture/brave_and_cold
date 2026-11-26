@@ -4,7 +4,8 @@ render_mode cull_disabled;
 uniform vec3 haze_color = vec3(0.7, 0.78, 0.86);
 uniform float haze_density = 0.0001;
 uniform float haze_floor = 0.0;
-uniform float night = 0.0;   // far moonlit snow read brighter than the night sky: dim it and sink it into the haze
+uniform float night = 0.0;
+uniform float haze_cap = 0.42;   // W25 S6b: clear-air haze ceiling; raised at dusk so the ranges take the warm sky (tld_20)   // far moonlit snow read brighter than the night sky: dim it and sink it into the haze
 const float FRINGE_FOOT = 6.0 / 28.0;   // FRINGE_DOWN / (DOWN + UP)
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) {
@@ -72,7 +73,7 @@ void fragment() {
 	float d = length(VERTEX);
 	// W25 S5: clear-air haze capped (.42): the 10-14 km backdrop peaks washed to white paper; TLD's far ranges keep
 	// their rock / snow value pattern under a blue veil (tld_11 / 12). Storms (haze_floor) and night still bury them.
-	float k = max(max(min(1.0 - exp(-d * haze_density), 0.42), haze_floor), 0.45 * night);
+	float k = max(max(min(1.0 - exp(-d * haze_density), haze_cap), haze_floor), 0.45 * night);
 	FOG = vec4(haze_color, k);
 	}
 }

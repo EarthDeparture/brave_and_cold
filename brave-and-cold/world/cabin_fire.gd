@@ -117,6 +117,7 @@ func _update(force: bool) -> void:
 			if cabin.light != null:
 				cabin.light.light_color = Color(1.0, 0.45, 0.15)
 				cabin.light.light_energy = (1.5 + 4.0 * ik) * fl
+				cabin.light.visible = true   # (Cabin hides it when the stove is cold, W25 S6b)
 			_eave_smoke.amount_ratio = 0.3 + 0.7 * ik
 		"blaze":
 			if not collapsed and k >= COLLAPSE_K: _collapse()
