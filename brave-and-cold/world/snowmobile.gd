@@ -20,9 +20,15 @@ const YAW_LOW := 1.9             # rad/s yaw cap at 5 m/s ...
 const YAW_HIGH := 0.95           # ... and at 20 m/s (R 21 m before the skis let go)
 const STEER_IN := 5.0            # steering eases in / out (1/s): keys are on/off, a sled's bars are not
 const STEER_OUT := 7.0
-const GRIP := {"road": 12.0, "track": 11.0, "powder": 10.0, "deep": 8.0, "ice": 3.5}   # lateral m/s^2 the skis hold (carving skis + a leaning rider: ~1 g on packed snow)
+const GRIP := {"road": 12.0, "track": 11.0, "powder": 10.0, "deep": 8.0, "ice": 2.2}   # lateral m/s^2 the skis hold (carving skis + a leaning rider: ~1 g on packed snow)
 const OVERSTEER := 1.5          # yaw past the grip-limited turn rate at full lock (the rest is slide)
 const SLIP_MAX := 0.3            # sideways : forward speed cap (~17 deg drift)
+## W25 S12 (Troy: "on ice it should be much more slippery, carry momentum when stopping"): glare lake ice
+const ICE_ACCEL := 0.45          # drive: the track spins
+const ICE_BRAKE := 0.25          # the brake locks the track and it skates on
+const ICE_DRAG := 0.3            # coasting: little to slow it
+const ICE_YAW := 0.7             # the ski keels barely bite
+const ICE_SLIP_MAX := 0.9        # it slides wide (up to ~40 deg) and keeps sliding as it stops
 const SHIELD_K := 0.5            # share of the ride-speed wind that gets past the windshield (GameWorld wind chill)
 const LEAN_MAX := 0.24           # rad (~14 deg) into the turn
 const CAM_LEAN := 0.5            # the rider's head holds half of it
@@ -288,14 +294,16 @@ func _process(delta: float) -> void:
 	vmax *= lerpf(0.55, 1.0, condition / 100.0)
 	# longitudinal: punchy off the line, fading toward the surface's top speed
 	var fade := clampf(1.0 - 0.6 * maxf(speed, 0.0) / maxf(vmax, 0.1), 0.25, 1.0)
+	var on_ice := last_surface == "ice" and not airborne
+	if on_ice: fade *= ICE_ACCEL                    # the track spins on glare ice
 	if airborne:   # the track spins in the air: no drive, no brake bite, only air drag
 		speed = move_toward(speed, 0.0, (0.25 + 0.004 * speed * speed) * dt)
 	elif throttle > 0.0 and speed < vmax:
 		speed = minf(vmax, speed + ACCEL * fade * throttle * dt * (1.0 if last_surface != "deep" else 0.5))
 	elif brake_in > 0.0:
-		speed = speed - BRAKE * dt if speed > 0.0 else maxf(-MAX_REVERSE, speed - 1.6 * dt * float(engine_on))
+		speed = speed - BRAKE * (ICE_BRAKE if on_ice else 1.0) * dt if speed > 0.0 else maxf(-MAX_REVERSE, speed - 1.6 * dt * float(engine_on))
 	else:
-		speed = move_toward(speed, 0.0, (DRAG + DRAG_V2 * speed * speed) * dt)
+		speed = move_toward(speed, 0.0, (DRAG + DRAG_V2 * speed * speed) * (ICE_DRAG if on_ice else 1.0) * dt)
 	if not airborne:
 		if speed > vmax: speed = move_toward(speed, vmax, (BRAKE * 0.6 if grade > CLIMB_SOFT else DRAG * 3.0) * dt)
 		speed -= 9.8 * (gf.y - gr.y) / LEN * 0.35 * dt   # gravity along the slope (slides back off a wall it cannot climb)
@@ -307,16 +315,22 @@ func _process(delta: float) -> void:
 	cap = minf(cap, OVERSTEER * grip / maxf(v, 0.1))   # full lock may rotate it a little past what the skis hold: a drift
 	var want_yaw := _steer_s * minf(v / R_MIN, cap) * signf(speed if speed != 0.0 else 1.0)
 	if airborne: want_yaw = _steer_s * 0.25   # body english only
+	elif on_ice: want_yaw *= ICE_YAW              # the ski keels barely bite
 	yaw_rate = move_toward(yaw_rate, want_yaw, 9.0 * dt)
 	var dyaw := yaw_rate * dt
 	heading += dyaw
 	# the skis hold the travel to the new heading up to their grip; past it the sled slides and scrubs speed
-	lat -= speed * dyaw                          # momentum keeps going the old way: outward (right of a left turn)
+	var f0 := speed
+	speed += lat * dyaw                          # the velocity keeps its direction while the frame turns under it ...
+	lat -= f0 * dyaw                             # ... momentum keeps going the old way: outward (right of a left turn)
 	var hold := minf(absf(lat), grip * dt)
 	lat -= signf(lat) * hold
-	lat = clampf(lat, -SLIP_MAX * absf(speed), SLIP_MAX * absf(speed))   # a slide, never a spin
-	if absf(lat) > 0.05: speed = move_toward(speed, 0.0, absf(lat) * 0.6 * dt)   # sliding sideways bleeds speed
-	lat = move_toward(lat, 0.0, (2.0 + absf(lat)) * dt) if absf(speed) < 1.0 else lat
+	var slip_max := ICE_SLIP_MAX if on_ice else SLIP_MAX
+	var cap_l := slip_max * absf(speed)
+	if on_ice: cap_l = maxf(cap_l, absf(lat))   # on ice a sideways skate outlives the forward speed
+	lat = clampf(lat, -cap_l, cap_l)   # a slide, never a spin
+	if absf(lat) > 0.05: speed = move_toward(speed, 0.0, absf(lat) * (0.15 if on_ice else 0.6) * dt)   # sliding sideways bleeds speed
+	lat = move_toward(lat, 0.0, ((0.9 + 0.3 * absf(lat)) if on_ice else (2.0 + absf(lat))) * dt) if absf(speed) < 1.0 else lat
 	# lean into the turn with the lateral acceleration actually held (+ a little extra while the bars are hard over)
 	var a_lat := clampf(speed * yaw_rate, -grip, grip)
 	var lean_want := clampf(a_lat / 9.8 * 0.55 + _steer_s * 0.06 * clampf(v / 6.0, 0.0, 1.0), -LEAN_MAX, LEAN_MAX) if not airborne else _steer_s * 0.08
@@ -416,7 +430,10 @@ const PRELOAD_A := 24.0        # m/s^2 the rider's weight-drop adds while Space 
 const AIR_GRACE := 0.08        # s off the snow before it counts as airborne (steering / drive / roost)
 const PITCH_K := 140.0         # ground pitch spring / damper (terrain + weight transfer)
 const PITCH_C := 20.0
-const AIR_PITCH_THROTTLE := 1.1   # rad/s^2 nose-up from the spinning track (held: settles ~0.35 rad above the arc)
+const AIR_PITCH_THROTTLE := 0.75  # rad/s^2 nose-up from the spinning track (held: settles a little above the arc)
+const AIR_CHOP := 0.6             # rad/s^2 nose-down off the gas (the track slows)
+const NOSE_BIAS := 0.12           # rad: the engine up front - left alone it flies a touch nose-down of the arc
+const NOSE_TIP := 4.8             # rad/s^2 tipping about the rear contact once the skis are off a lip (CG ~0.35 m ahead of centre)
 const AIR_PITCH_BRAKE := 2.4      # rad/s^2 nose-down from braking the track
 const AIR_ASSIST := 3.0           # 1/s^2 toward the flight path (game feel: a rider who does nothing lands roughly right)
 const LAND_HARD := 6.5         # m/s relative impact past the suspension: damage begins
@@ -499,10 +516,16 @@ func _settle(dt: float) -> void:
 			# instead of snapping to the void below (that nose-dived every big jump into a crash)
 			var step_k := 1.0 if absf(front - back) < 0.5 else 0.2
 			pitch_rate += (PITCH_K * step_k * (tp + weight - _pitch) - PITCH_C * pitch_rate) * dt
+			# W25 S12 (Troy: "it feels back heavy - the engine is up front"): when the skis run off a lip before the
+			# track does, the forward CG tips the sled about its last contact (the rear) - the nose goes down before
+			# it ever leaves, which is what lets a fast, front-heavy sled fly level and land on the down-slope
+			var over := clampf((back - front - 0.25) / 0.5, 0.0, 1.0)
+			pitch_rate -= NOSE_TIP * over * dt
 			_roll = lerpf(_roll, tr, clampf(dt * 10.0, 0.0, 1.0))
 		else:
 			var path := atan2(vy, maxf(absf(speed), 1.0))
-			pitch_rate += (AIR_PITCH_THROTTLE * throttle - AIR_PITCH_BRAKE * brake_in + AIR_ASSIST * (path - _pitch) - 1.2 * pitch_rate) * dt
+			var chop := AIR_CHOP if engine_on and throttle < 0.1 and brake_in < 0.1 else 0.0   # off the gas the track slows: nose dips
+			pitch_rate += (AIR_PITCH_THROTTLE * throttle - AIR_PITCH_BRAKE * brake_in - chop + AIR_ASSIST * (path - NOSE_BIAS - _pitch) - 1.2 * pitch_rate) * dt
 			_roll = lerpf(_roll, 0.0, clampf(dt * 1.0, 0.0, 1.0))
 		_pitch += pitch_rate * dt
 		_pitch = clampf(_pitch, -1.2, 1.2)

@@ -11,8 +11,12 @@ const CORRIDOR_HW := 12.0
 const WAYPOINTS: Array[Vector2] = [Vector2(-760, 420), Vector2(-420, 330), Vector2(-90, 205), Vector2(260, 40), Vector2(640, -240)]
 
 # cross-section: lateral offset, vertex colour, lift above terrain
+# W25 S12: the plough's windrows - a ~0.4 m bank of thrown snow just off each shoulder (TLD's roads are cut through
+# snow, not painted on it; ours read as a grey smear with no edge from the air)
 const XS: Array = [
 	[-6.5, Color(0.74, 0.79, 0.90), 0.02],
+	[-5.3, Color(0.80, 0.84, 0.93), 0.20],
+	[-4.3, Color(0.82, 0.86, 0.94), 0.42],
 	[-3.3, Color(0.80, 0.84, 0.93), 0.16],
 	[-2.5, Color(0.50, 0.53, 0.60), 0.07],
 	[-1.25, Color(0.15, 0.16, 0.20), 0.05],
@@ -20,8 +24,11 @@ const XS: Array = [
 	[1.25, Color(0.15, 0.16, 0.20), 0.05],
 	[2.5, Color(0.50, 0.53, 0.60), 0.07],
 	[3.3, Color(0.80, 0.84, 0.93), 0.16],
+	[4.3, Color(0.82, 0.86, 0.94), 0.42],
+	[5.3, Color(0.80, 0.84, 0.93), 0.20],
 	[6.5, Color(0.74, 0.79, 0.90), 0.02],
 ]
+const WINDROW := 3.6   # columns past this offset are the bank: off on bridge decks, broken at the road's ends
 
 static var current: RoadNet
 
@@ -186,7 +193,23 @@ func grade_terrain(terrain: Terrain3D) -> void:
 		data.set_height(Vector3(v.x, 0, v.y), h)
 		benched += 1
 	data.update_maps(Terrain3DRegion.TYPE_HEIGHT, true, false)
+	_paint_road_mask(terrain, best)
 	print("ROAD_BENCH vertices ", benched, " cut max %.1f m fill max %.1f m" % [bench_cut_max, bench_fill_max])
+
+
+## W25 S12: the terrain shader's road mask (1 px / m over the 2048 m map): the bench and its batters, so the
+## steep-rock band leaves them snow-covered.
+var road_mask: Image
+func _paint_road_mask(terrain: Terrain3D, best: Dictionary) -> void:
+	var n := half * 2
+	road_mask = Image.create(n, n, false, Image.FORMAT_L8)
+	for v: Vector2i in best.keys():
+		var e: Vector3 = best[v]
+		var px := v.x + half; var py := v.y + half
+		if px < 0 or py < 0 or px >= n or py >= n: continue
+		road_mask.set_pixel(px, py, Color(1.0 - smoothstep(BENCH_REACH - 1.5, BENCH_REACH + 0.5, e.x), 0, 0))
+	if terrain.material != null:
+		terrain.material.set_shader_param("road_mask", ImageTexture.create_from_image(road_mask))
 
 
 func _make_grid(limit: float, slope: Image, canopy: Image, water: Image, n: int, size_m: int) -> AStarGrid2D:
@@ -330,6 +353,9 @@ func build_mesh(terrain: Terrain3D) -> void:
 			if _deck.has(i):
 				h = float(_deck[i])
 			var lift:float=xs[2]
+			if absf(float(xs[0])) > WINDROW:
+				if _deck.has(i): lift = 0.0
+				else: lift *= 0.65 + 0.35 * sin(distances[i] * 0.071 + float(xs[0])) * sin(distances[i] * 0.023 + 1.3) + 0.25 * sin(distances[i] * 0.31)
 			if grading_enabled:
 				var edge:=smoothstep(3.3,6.5,absf(offset))
 				var ends:=smoothstep(0.0,12.0,minf(distances[i],distances[-1]-distances[i]))

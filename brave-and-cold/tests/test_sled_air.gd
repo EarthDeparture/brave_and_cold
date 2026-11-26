@@ -119,6 +119,17 @@ func run() -> void:
 			if not is_nan(w.ice.ice_at(sm.global_position.x, sm.global_position.z)):
 				worst = maxf(worst, gx - sm.global_position.y); on_ice += int(sm.last_surface == "ice")
 		check(worst < 0.12 and on_ice > 30, "the sled rides on top of the ice (deepest %.2f m below it, %d frames on ice)" % [worst, on_ice])
+		# W25 S12: ice is glare-slick - braking from 12 m/s it skates on far longer than on snow
+		var brake_run := func(at: Vector2) -> float:
+			sm.global_position = Vector3(at.x, w._ground_y(at.x, at.y), at.y); sm.speed = 12.0; sm.lat = 0.0; sm._settle(0.0)
+			sm.sim_throttle = 0.0; sm.sim_brake = 1.0
+			var d0 := sm.distance_m
+			for f in 60: sm._process(1.0 / 60.0)
+			sm.sim_brake = 0.0
+			return sm.speed
+		var v_ice: float = brake_run.call(lake)
+		var v_snow: float = brake_run.call(spot + Vector2(-40.0, 0.0))
+		check(v_ice > 7.0 and v_snow < 4.0, "W25 S12: 1 s on the brakes from 12 m/s: ice %.1f m/s left, snow %.1f" % [v_ice, v_snow])
 		# 6 no fishing hole on the road, even where the road runs over the ice
 		var ri := -1
 		for i in range(0, w.road.points.size(), 3):

@@ -68,6 +68,7 @@ uniform highp sampler2DArray _texture_array_normal : hint_normal, filter_linear_
 
 // Public uniforms
 uniform sampler2D canopy_map : filter_linear, repeat_disable;
+uniform sampler2D road_mask : filter_linear, repeat_disable, hint_default_black;   // W25 S12: road bench & cut (1 = drifted-over batter)
 uniform float map_half = 1024.0;
 uniform float forest_mass : hint_range(0., 1.) = 1.0;
 uniform float fm_near = 500.0;
@@ -697,6 +698,9 @@ void fragment() {
 	// clinging spruce. Rock strata follow height; ledges keep their snow; sparse dark specks for clinging trees.
 	{
 		float steep = 1.0 - smoothstep(0.80, 0.93, w_normal.y);
+		// W25 S12: the road's cut and fill batters are fresh-snow slopes (the plough throws snow onto them), not the
+		// valley walls' bare rock bands - from the air they read as a grey smear along every switchback
+		steep *= 1.0 - 0.9 * texture(road_mask, (v_vertex.xz + vec2(map_half)) / (2.0 * map_half)).r;
 		float near_k = smoothstep(12.0, 40.0, v_vertex_xz_dist);
 		if (steep * near_k > 0.001) {
 			vec2 xz = v_vertex.xz;

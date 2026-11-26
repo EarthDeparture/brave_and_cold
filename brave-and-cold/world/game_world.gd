@@ -3192,7 +3192,9 @@ func _garrison_present(sv: Dictionary) -> bool:
 ## Twice a second: first arrival at a named place shows its card (only once per save).
 func _tick_discover(delta: float, force: bool = false) -> void:
 	_disc_t -= delta
-	if (_disc_t > 0.0 and not force) or player == null or player.dead:
+	_disc_hold -= delta
+	# W25 S11/S12: not in the first seconds of a session (the start fade and the opening's own title come first)
+	if (not force and (_disc_t > 0.0 or _disc_hold > 0.0)) or player == null or player.dead:
 		return
 	_disc_t = 0.5
 	var p := Vector2(player.position.x, player.position.z)
@@ -3210,6 +3212,7 @@ func _tick_discover(delta: float, force: bool = false) -> void:
 
 ## W25 S11: the valley's own named places (the outpost names its two). First arrival shows the card + stinger.
 var _wl_cache: Array = []
+var _disc_hold := 9.0
 func _world_landmarks() -> Array:
 	if not _wl_cache.is_empty(): return _wl_cache
 	var out: Array = []
@@ -5070,7 +5073,7 @@ func spawn_snowmobile(x: float, z: float, yaw: float, fuel := 8.0) -> Snowmobile
 func _mount_vehicle(sm: Snowmobile) -> void:
 	if rifle_up: rifle_up = false
 	sm.mount(player)
-	_say("On the snowmobile • F start / stop engine, W/S throttle and brake, A/D steer, L headlight, E get off" + ("" if sm.engine_on else "  •  engine off"))
+	_say("On the snowmobile • F start / stop engine, W/S throttle and brake, A/D steer, hold Space and let go to pop, L headlight, E get off" + ("" if sm.engine_on else "  •  engine off"))
 
 func story_skip_to(day: int, hour: float) -> bool:
 	if opening_state == null or not opening_state.enabled: return false
