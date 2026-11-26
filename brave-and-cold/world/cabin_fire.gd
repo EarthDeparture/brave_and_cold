@@ -119,8 +119,15 @@ func _update(force: bool) -> void:
 				cabin.light.light_energy = (1.5 + 4.0 * ik) * fl
 				cabin.light.visible = true   # (Cabin hides it when the stove is cold, W25 S6b)
 			_eave_smoke.amount_ratio = 0.3 + 0.7 * ik
+			# W25 S12: the heat through the roof: icicles drop, the cap sags and slides off as the blaze takes
+			if cabin.icicles != null: cabin.icicles.visible = ik < 0.5
+			if cabin.snow_cap != null: cabin.snow_cap.position.y = -0.12 * ik
 		"blaze":
 			if not collapsed and k >= COLLAPSE_K: _collapse()
+			if cabin.snow_cap != null:
+				cabin.snow_cap.position.y = -0.12 - 0.5 * smoothstep(0.0, 0.2, k)
+				cabin.snow_cap.visible = k < 0.2
+			if cabin.icicles != null: cabin.icicles.visible = false
 			var grow := smoothstep(0.0, 0.12, k) * (1.0 - smoothstep(0.75, 1.0, k) * 0.6)
 			_flames.amount_ratio = 0.35 + 0.65 * grow
 			_flames.position.y = (4.0 if not collapsed else 1.6)
