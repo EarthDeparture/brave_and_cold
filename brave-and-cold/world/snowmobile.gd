@@ -111,7 +111,7 @@ func setup(w: Node3D, x: float, z: float, yaw: float) -> void:
 	_head.spot_range = HEAD_RANGE; _head.spot_angle = 28.0; _head.spot_angle_attenuation = 1.2; _head.light_energy = 12.0
 	_head.light_color = Color(1.0, 0.94, 0.82); _head.shadow_enabled = true; _head.shadow_bias = 0.08; _head.light_specular = 0.3; _head.visible = false
 	_tail = OmniLight3D.new(); _tail.name = "Taillight"; add_child(_tail); _tail.position = Vector3(0.0, 0.70, 2.25)
-	_tail.omni_range = 3.0; _tail.light_energy = 0.6; _tail.light_color = Color(1.0, 0.08, 0.04); _tail.visible = false
+	_tail.omni_range = 3.0; _tail.light_energy = 0.25; _tail.light_color = Color(1.0, 0.08, 0.04); _tail.visible = false
 	_tail.light_cull_mask = 0xFFFFF & ~ROOST_LAYER
 	_build_spray()
 	add_to_group("vehicles")
