@@ -37,6 +37,9 @@ var beacon: MeshInstance3D
 var beacon_force := false   # captures: hold the obstruction light on
 var _beacon_t := 0.0
 var ribbons: Array[Node3D] = []   # WalkRibbon3D per track run
+var road_near: Callable   # W25 S7: (x, z, margin) -> bool; where a track meets the main road the road wins (its bench, its surface)
+const ROAD_KEEP := 5.5      # track grading leaves the road formation alone inside this; the track's profile is pinned to it
+const ROAD_GAP := 7.5       # the track ribbon stops this close to the road centreline (past the road's batter)
 var _mats: Dictionary = {}
 
 
@@ -307,14 +310,23 @@ func grade_tracks(terrain: Terrain3D, water: Image, slice: Callable = Callable()
 				sw += wt
 				sy += wt * raw[j]
 			prof.append(sy / sw if sw > 0.0 else raw[i])
+		# W25 S7: where the track meets the main road it takes the road's (already benched) height and ramps away
+		var pin: Array[bool] = []
+		for i in smp.size():
+			var on_road: bool = road_near.is_valid() and bool(road_near.call(smp[i].x, smp[i].y, ROAD_KEEP))
+			pin.append(on_road and not is_nan(raw[i]))
+			if pin[i]: prof[i] = raw[i]
 		# then hold a drivable grade (14 deg) both ways: the bench cuts the creek banks rather than stepping over them
 		var gmax := tan(deg_to_rad(14.0))
-		for i in range(1, prof.size()):
-			var dsf := smp[i].distance_to(smp[i - 1]) * gmax
-			prof[i] = clampf(prof[i], prof[i - 1] - dsf, prof[i - 1] + dsf)
-		for i in range(prof.size() - 2, -1, -1):
-			var dsb := smp[i].distance_to(smp[i + 1]) * gmax
-			prof[i] = clampf(prof[i], prof[i + 1] - dsb, prof[i + 1] + dsb)
+		for _pass in 2:
+			for i in range(1, prof.size()):
+				if pin[i]: continue
+				var dsf := smp[i].distance_to(smp[i - 1]) * gmax
+				prof[i] = clampf(prof[i], prof[i - 1] - dsf, prof[i - 1] + dsf)
+			for i in range(prof.size() - 2, -1, -1):
+				if pin[i]: continue
+				var dsb := smp[i].distance_to(smp[i + 1]) * gmax
+				prof[i] = clampf(prof[i], prof[i + 1] - dsb, prof[i + 1] + dsb)
 		for i in range(smp.size() - 1):
 			var a := smp[i]
 			var b := smp[i + 1]
@@ -327,6 +339,8 @@ func grade_tracks(terrain: Terrain3D, water: Image, slice: Callable = Callable()
 					if dist > reach:
 						continue
 					var v := Vector2i(x, z)
+					if road_near.is_valid() and road_near.call(float(x), float(z), ROAD_KEEP):
+						continue
 					var cur: Vector3 = best.get(v, Vector3(INF, 0.0, 0.0))
 					if dist < cur.x:
 						best[v] = Vector3(dist, lerpf(prof[i], prof[i + 1], u), 1.0 if (river[i] or river[i + 1]) else 0.0)
@@ -1286,6 +1300,9 @@ func _build_tracks(terrain: Terrain3D, water: Image) -> void:
 			var long := samples[i0].distance_to(samples[i1 - 1]) > 12.0
 			for k in range(maxi(0, i0 - (2 if long else 0)), mini(samples.size(), i1 + (2 if long else 0))): keep[k] = not long
 			i0 = i1
+		if road_near.is_valid():   # the road is the track where they meet / share a stretch
+			for k in samples.size():
+				if road_near.call(samples[k].x, samples[k].y, ROAD_GAP): keep[k] = false
 		var run: Array[Vector2] = []
 		for k in samples.size():
 			var p := samples[k]

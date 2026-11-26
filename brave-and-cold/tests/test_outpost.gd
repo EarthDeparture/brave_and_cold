@@ -114,6 +114,7 @@ func run() -> void:
 				var f := o.frame(p.x, p.y)
 				if f.x > 0.0 and f.x < 420.0 and absf(f.y) < 18.0: on_strip += 1
 				if Outpost._wet(tw, p, 4.0): continue   # the river banks under the ice crossing
+				if o.road_near.is_valid() and bool(o.road_near.call(p.x, p.y, Outpost.ROAD_GAP)): continue   # W25 S7: the main road owns a crossing
 				if f.x > 108.0 and f.x < 376.0 and f.y > 22.0 and f.y < 134.0: in_fence += 1
 				var q := pts[i].lerp(pts[i + 1], float(k + 1) / float(n))
 				var dh := absf(float(t.data.get_height(Vector3(q.x, 0, q.y))) - float(t.data.get_height(Vector3(p.x, 0, p.y))))

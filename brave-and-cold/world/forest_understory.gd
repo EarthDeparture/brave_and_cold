@@ -181,6 +181,7 @@ const OUTCROP_CHUNK := 128.0   # few instances: bigger buckets (64 m gave ~540 d
 var ice: IceField
 var outcrops_placed := 0
 var outcrops_hand := 0
+var outcrop_sites := PackedVector2Array()   # scattered outcrop centres (tests: a headless MultiMesh reads back zero)
 var _outcrop_mat: ShaderMaterial
 var _outcrop_meshes := {}
 ## S3c: a hand-placed outcrop (POI dressing, e.g. the hamlet field the noise pass leaves bare). Same footprint rules
@@ -257,6 +258,7 @@ func build_outcrops(t: Terrain3D, half: float, seed_value: int = 6151) -> void:
 				if not buckets.has(key): buckets[key] = {}
 				if not buckets[key].has(kind): buckets[key][kind] = []
 				buckets[key][kind].append(xf)
+				outcrop_sites.append(Vector2(px, pz))
 				outcrops_placed += 1
 	for key in buckets:
 		for kind in buckets[key]:

@@ -278,6 +278,8 @@ func _ready() -> void:
 	if opts.get('road', '1') == '1':
 		road.slice = _load_slice
 		await road.plan()
+		if opts.get("roadbench", "1") == "1" and grading_enabled_for_road():
+			await road.grade_terrain(terrain)   # W25 S7: bench the drivable profile in before anything samples heights
 		road.slice = Callable()
 		await _ls("road.plan")
 	ice = IceField.new()
@@ -319,6 +321,7 @@ func _ready() -> void:
 			for hp3 in hamlet_plan: avoid.append(Vector2(float(hp3['x']), float(hp3['z'])))
 			for he3 in hamlet_extra: avoid.append(Vector2(float(he3['x']), float(he3['z'])))
 			outpost.set_track_trim(avoid, 14.0)
+			if road != null and road.points.size() > 2: outpost.road_near = road.is_near
 			var tw := MapIO.load_png('res://data/maps/valley_b/water_mask.png')
 			tw.convert(Image.FORMAT_L8)
 			await outpost.grade_tracks(terrain, tw, _load_slice)
@@ -343,6 +346,7 @@ func _ready() -> void:
 		if opts.get("occl", "1") == "1" and not OS.get_cmdline_user_args().has("occl=0"):
 			var to := TerrainOccluder.build(terrain, 2048.0)
 			if to != null: add_child(to)
+		ice.activate_shoreline()   # W25 S7: before the outcrops (they test the shoreline ice, not the summer water line)
 		if environment_detail_enabled and opts.get("understory", "1") == "1":
 			understory = ForestUnderstory.new()
 			await _ls("understoryForestUnderstor")
@@ -368,7 +372,7 @@ func _ready() -> void:
 			plants.progress = Callable()
 			await _ls("plants.progressCallable")
 	await _stage(0.48, "Freezing the lakes")
-	ice.activate_shoreline()
+	if not ice.shoreline_active: ice.activate_shoreline()
 	await _ls("ice.activate_shoreline")
 	if plants != null: print("PLANTS under ice suppressed=", plants.suppress_under_ice(ice))
 	await _stage(0.49, "Ploughing the roads")
@@ -1327,6 +1331,8 @@ func _place_cabin(spawn: Vector2) -> void:
 
 
 ## Point on the road bank (5 m off the centreline) nearest to p.
+func grading_enabled_for_road() -> bool: return road.grading_enabled and terrain != null
+
 func _road_edge_toward(p: Vector2) -> Vector2:
 	var best := p
 	var bd := 1e18

@@ -22,18 +22,21 @@ func run() -> void:
 	# W25: the open / hillside rock outcrops: placed, solid, and kept off roads, buildings and ice
 	check(u.outcrops_placed > 300, "rock outcrops placed in the open (%d)" % u.outcrops_placed)
 	var bad := 0; var solid := 0; var n_out := 0
+	var n_inst := 0
 	for c in u.get_children():
 		var mmi := c as MultiMeshInstance3D
 		if mmi == null or not (mmi.material_override is ShaderMaterial): continue
 		var ns = (mmi.material_override as ShaderMaterial).get_shader_parameter("normal_snow")
 		if ns == null or float(ns) < 0.5: continue
-		for k in mmi.multimesh.instance_count:
-			var oc := mmi.multimesh.get_instance_transform(k).origin; n_out += 1
-			if w.forest.exclude.is_valid() and bool(w.forest.exclude.call(oc.x, oc.z)): bad += 1
-			if w.ice != null and not is_nan(w.ice.ice_at(oc.x, oc.z)): bad += 1
-			var q: Vector2 = w.forest.resolve_trunks(oc.x, oc.z, 0.35)
-			if q.distance_to(Vector2(oc.x, oc.z)) > 0.5: solid += 1
-	check(n_out == u.outcrops_placed and bad == 0, "outcrops drawn %d, none on roads / buildings / ice (%d bad)" % [n_out, bad])
+		n_inst += mmi.multimesh.instance_count
+	# centres from the placement record (a headless MultiMesh reads its transforms back as zero)
+	for oc: Vector2 in u.outcrop_sites:
+		n_out += 1
+		if w.forest.exclude.is_valid() and bool(w.forest.exclude.call(oc.x, oc.y)): bad += 1; print("BAD outcrop excluded at ", oc)
+		if w.ice != null and not is_nan(w.ice.ice_at(oc.x, oc.y)): bad += 1; print("BAD outcrop on ice at ", oc)
+		var q: Vector2 = w.forest.resolve_trunks(oc.x, oc.y, 0.35)
+		if q.distance_to(oc) > 0.5: solid += 1
+	check(n_out == u.outcrops_placed and n_inst == u.outcrops_placed and bad == 0, "outcrops drawn %d, none on roads / buildings / ice (%d bad)" % [n_out, bad])
 	check(solid == n_out, "every outcrop blocks walkers (%d / %d)" % [solid, n_out])
 	check(w.forest.clearing_skipped > 5000 and w.forest.grove_added > 5000, "stands broken by clearings (%d) and tight groves (%d)" % [w.forest.clearing_skipped, w.forest.grove_added])
 	# a solid: walking into it pushes you out; it is not a tree to chop and does not block sight

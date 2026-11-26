@@ -61,6 +61,23 @@ func plan(dir: String = "res://data/maps/valley_b") -> void:
 	canopy.convert(Image.FORMAT_L8)
 	water.convert(Image.FORMAT_L8)
 	_water = water
+	# W25 S7: the baked drivable route (tools/plan_road.py: heading-lattice A*, grade <= ~12 %, arcs >= 15 m radius,
+	# switchbacks on the hill). The grid planner below is the fallback for maps without one: it routed by terrain
+	# slope per cell and ran the road straight up the hill at 30-59 % with 9 m-radius kinks.
+	var baked := map_dir + "/road_route.json"
+	if FileAccess.file_exists(baked) and not OS.get_cmdline_user_args().has("road=grid"):
+		var rd = JSON.parse_string(FileAccess.get_file_as_string(baked))
+		if rd is Dictionary and (rd["points"] as Array).size() > 2:
+			var bp: Array[Vector2] = []
+			for q in rd["points"]: bp.append(Vector2(float(q[0]), float(q[1])))
+			_resample(bp)
+			for p in points:
+				var key := Vector2i(int(floor(p.x / 16.0)), int(floor(p.y / 16.0)))
+				if not _hash.has(key): _hash[key] = []
+				(_hash[key] as Array).append(p)
+			_find_bridges()
+			print("ROAD_PLAN baked points ", points.size(), " length_m ", int(length_m), " bridges ", bridges)
+			return
 	var n := size_m / CELL
 	if slice.is_valid(): await slice.call()
 	var grid := _make_grid(16.0, slope, canopy, water, n, size_m)
@@ -100,6 +117,76 @@ func plan(dir: String = "res://data/maps/valley_b") -> void:
 		(_hash[key] as Array).append(p)
 	_find_bridges()
 	print("ROAD_PLAN points ", points.size(), " length_m ", int(length_m), " bridges ", bridges)
+
+
+## W25 S7: bench the road into the ground - cut and fill to a smooth drivable profile (grade <= GRADE_MAX, eased over
+## ~25 m), so the formation is level across and the hillside legs / hairpin landings are terraces, not a ribbon
+## draped over 30-60 % lidar. Bridges and the river (wet runs) are left alone. Runs before anything samples heights.
+const GRADE_MAX := 0.11
+const BENCH_HW := 5.2        # level formation half width (lanes + shoulders)
+const BENCH_REACH := 11.0    # embankment / cut batter blends out to here
+const BENCH_DEPTH := 5.0     # max cut / fill at the centreline
+var benched := 0
+var bench_cut_max := 0.0
+var bench_fill_max := 0.0
+func grade_terrain(terrain: Terrain3D) -> void:
+	if points.size() < 4 or terrain == null: return
+	var data := terrain.data
+	var n := points.size()
+	var raw: Array[float] = []; var wet: Array[bool] = []
+	for q in points:
+		raw.append(float(data.get_height(Vector3(q.x, 0, q.y))))
+		wet.append(_is_wet(q.x, q.y))
+	for br in bridges:
+		for k in range(int(br[0]), int(br[1]) + 1): wet[k] = true
+	var prof: Array[float] = []
+	for i in n:   # ease over ~25 m (sigma 10 samples)
+		var sw := 0.0; var sy := 0.0
+		for j in range(maxi(0, i - 20), mini(n, i + 21)):
+			if is_nan(raw[j]) or wet[j]: continue
+			var wt := exp(-0.5 * pow(float(j - i) / 5.0, 2.0))
+			sw += wt; sy += wt * raw[j]
+		prof.append(sy / sw if sw > 0.0 else raw[i])
+	for _pass in 2:   # hold the grade both ways
+		for i in range(1, n):
+			var ds := points[i].distance_to(points[i - 1]) * GRADE_MAX
+			prof[i] = clampf(prof[i], prof[i - 1] - ds, prof[i - 1] + ds)
+		for i in range(n - 2, -1, -1):
+			var ds2 := points[i].distance_to(points[i + 1]) * GRADE_MAX
+			prof[i] = clampf(prof[i], prof[i + 1] - ds2, prof[i + 1] + ds2)
+	# never a trench or a causeway: cut / fill held to BENCH_DEPTH (a short steeper ramp beats a 12 m notch), then eased
+	for i in n:
+		if not is_nan(raw[i]): prof[i] = clampf(prof[i], raw[i] - BENCH_DEPTH, raw[i] + BENCH_DEPTH)
+	var eased := prof.duplicate()
+	for i in range(2, n - 2):
+		eased[i] = (prof[i - 2] + 2.0 * prof[i - 1] + 3.0 * prof[i] + 2.0 * prof[i + 1] + prof[i + 2]) / 9.0
+	prof = eased
+	var best := {}   # Vector2i -> Vector3(dist, target, 0)
+	for i in range(n - 1):
+		if wet[i] or wet[i + 1]: continue
+		var a := points[i]; var b := points[i + 1]; var ab := b - a
+		for z in range(floori(minf(a.y, b.y) - BENCH_REACH), ceili(maxf(a.y, b.y) + BENCH_REACH) + 1):
+			for x in range(floori(minf(a.x, b.x) - BENCH_REACH), ceili(maxf(a.x, b.x) + BENCH_REACH) + 1):
+				var pv := Vector2(x, z)
+				var u := clampf((pv - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+				var dist := pv.distance_to(a + ab * u)
+				if dist > BENCH_REACH: continue
+				var v := Vector2i(x, z)
+				var cur: Vector3 = best.get(v, Vector3(INF, 0, 0))
+				if dist < cur.x: best[v] = Vector3(dist, lerpf(prof[i], prof[i + 1], u), 0.0)
+		if slice.is_valid() and i % 200 == 0: await slice.call()
+	for v: Vector2i in best.keys():
+		var e: Vector3 = best[v]
+		var h0: float = data.get_height(Vector3(v.x, 0, v.y))
+		if is_nan(h0): continue
+		var w := 1.0 - smoothstep(BENCH_HW, BENCH_REACH, e.x)
+		var h := lerpf(h0, e.y, w)
+		if e.x <= BENCH_HW:
+			bench_cut_max = maxf(bench_cut_max, h0 - h); bench_fill_max = maxf(bench_fill_max, h - h0)
+		data.set_height(Vector3(v.x, 0, v.y), h)
+		benched += 1
+	data.update_maps(Terrain3DRegion.TYPE_HEIGHT, true, false)
+	print("ROAD_BENCH vertices ", benched, " cut max %.1f m fill max %.1f m" % [bench_cut_max, bench_fill_max])
 
 
 func _make_grid(limit: float, slope: Image, canopy: Image, water: Image, n: int, size_m: int) -> AStarGrid2D:
@@ -385,6 +472,7 @@ func build_props(terrain: Terrain3D) -> void:
 	wire_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	# ---- poles
 	var pole_tops: Array[Vector3] = []
+	var pole_xf := {"shaft": [], "arm_long": [], "arm_short": [], "insulator": []}
 	var dist := 0.0
 	var next_pole := 20.0
 	for i in range(1, points.size() - 1):
@@ -398,42 +486,27 @@ func build_props(terrain: Terrain3D) -> void:
 		var h: float = terrain.data.get_height(Vector3(q.x, 0.0, q.y))
 		if is_nan(h):
 			continue
-		var pole := Node3D.new()
-		pole.position = Vector3(q.x, h, q.y)
-		pole.rotation.y = atan2(-t.x, -t.y)
-		add_child(pole)
-		var shaft := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.10
-		cm.bottom_radius = 0.16
-		cm.height = POLE_H
-		cm.radial_segments = 8
-		cm.rings = 1
-		shaft.mesh = cm
-		shaft.position.y = POLE_H * 0.5 - 0.3
-		shaft.material_override = wood
-		pole.add_child(shaft)
+		# W25 S7: one transform per part into shared MultiMeshes (126 poles x 7 MeshInstances was ~900 draws + shadows)
+		var pb := Transform3D(Basis(Vector3.UP, atan2(-t.x, -t.y)), Vector3(q.x, h, q.y))
+		pole_xf["shaft"].append(pb * Transform3D(Basis.IDENTITY, Vector3(0, POLE_H * 0.5 - 0.3, 0)))
 		for ay in [POLE_H - 0.9, POLE_H - 2.0]:
-			var arm := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(2.4 if ay > POLE_H - 1.5 else 1.8, 0.12, 0.12)
-			arm.mesh = bm
-			arm.position.y = ay
-			arm.material_override = wood
-			pole.add_child(arm)
+			var top: bool = ay > POLE_H - 1.5
+			pole_xf["arm_long" if top else "arm_short"].append(pb * Transform3D(Basis.IDENTITY, Vector3(0, ay, 0)))
 			for sx in [-1.0, 1.0]:
-				var ins := MeshInstance3D.new()
-				var im := CylinderMesh.new()
-				im.top_radius = 0.04
-				im.bottom_radius = 0.07
-				im.height = 0.18
-				im.radial_segments = 6
-				ins.mesh = im
-				ins.position = Vector3(sx * (1.05 if ay > POLE_H - 1.5 else 0.8), ay + 0.14, 0.0)
-				ins.material_override = steel
-				pole.add_child(ins)
-		pole_tops.append(pole.position)
-		pole.set_meta("rot", pole.rotation.y)
+				pole_xf["insulator"].append(pb * Transform3D(Basis.IDENTITY, Vector3(sx * (1.05 if top else 0.8), ay + 0.14, 0.0)))
+		pole_tops.append(pb.origin)
+	var cm := CylinderMesh.new(); cm.top_radius = 0.10; cm.bottom_radius = 0.16; cm.height = POLE_H; cm.radial_segments = 8; cm.rings = 1
+	var bl := BoxMesh.new(); bl.size = Vector3(2.4, 0.12, 0.12)
+	var bs := BoxMesh.new(); bs.size = Vector3(1.8, 0.12, 0.12)
+	var im := CylinderMesh.new(); im.top_radius = 0.04; im.bottom_radius = 0.07; im.height = 0.18; im.radial_segments = 6; im.rings = 1
+	for part: Array in [["shaft", cm, wood], ["arm_long", bl, wood], ["arm_short", bs, wood], ["insulator", im, steel]]:
+		var xs: Array = pole_xf[part[0]]
+		if xs.is_empty(): continue
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = part[1]; mm.instance_count = xs.size()
+		for k in xs.size(): mm.set_instance_transform(k, xs[k])
+		var mmi := MultiMeshInstance3D.new(); mmi.name = "Poles_" + String(part[0]); mmi.multimesh = mm; mmi.material_override = part[2]
+		if part[0] == "insulator": mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mmi)
 	# ---- wires: catenary between consecutive poles, 3 conductors
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
