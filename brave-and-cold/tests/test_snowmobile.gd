@@ -83,11 +83,13 @@ func run() -> void:
 	for i in 120: sm._process(1.0 / 60.0)
 	check(w.player.position.distance_to(sm.to_global(Snowmobile.SEAT_EYE)) < 0.05, "the rider travels with the sled")
 	var used := fuel0 - sm.fuel_l; var km := (sm.distance_m - d0) / 1000.0
-	check(used > 0.0 and used < 0.1, "fuel burns gently: %.3f L over %.2f km" % [used, km])
+	check(used > 0.0 and used / maxf(km, 0.01) < 0.6, "fuel burns gently: %.3f L over %.2f km" % [used, km])
 	# coast to a stop
 	await drive(sm, 8.0, 0.0)
 	check(absf(sm.speed) < 0.5, "it coasts to a stop with no throttle (%.2f)" % sm.speed)
 	# steering
+	sm.global_position = w._ground(p0.x, p0.y); sm.heading = atan2(-(p1.x - p0.x), -(p1.y - p0.y)); sm._settle(0.0)   # back on the open road (the coast-down may end by the trees)
+	sm.speed = 0.0; sm.lat = 0.0
 	var h0 := sm.heading
 	await drive(sm, 2.0, 0.5, 1.0)
 	check(absf(angle_difference(h0, sm.heading)) > 0.4, "A/D steers (%.2f rad)" % absf(angle_difference(h0, sm.heading)))
@@ -95,7 +97,7 @@ func run() -> void:
 	# agility: from 10 m/s, full lock for 1.5 s turns well past a quarter circle (the old sled managed ~0.8 rad)
 	sm.speed = 10.0; sm.lat = 0.0; var h1 := sm.heading
 	await drive(sm, 1.5, 1.0, -1.0)
-	check(absf(angle_difference(h1, sm.heading)) > 1.4, "W25 S8: quick to turn at speed (%.2f rad in 1.5 s)" % absf(angle_difference(h1, sm.heading)))
+	check(absf(angle_difference(h1, sm.heading)) > 1.4, "W25 S8: quick to turn at speed (%.2f rad in 1.5 s on %s, air %s, %.1f m/s)" % [absf(angle_difference(h1, sm.heading)), sm.last_surface, str(sm.airborne), sm.speed])
 	await drive(sm, 6.0, 0.0)
 	# off-road surfaces are slower than the road
 	var off := Vector3(p0.x, 0, p0.y) + Vector3(60, 0, 0)

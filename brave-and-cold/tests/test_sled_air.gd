@@ -19,13 +19,16 @@ func kicker(o: Vector2, h: float, ramp: float) -> void:
 	d.update_maps(Terrain3DRegion.TYPE_HEIGHT, true, false)
 func ride(sm: Snowmobile, frames: int, thr: float) -> Dictionary:
 	sm.sim_input = true; sm.sim_throttle = thr; sm.sim_steer = 0.0
-	var flew := false; var top := 0.0; var was := false
+	var flew := false; var top := 0.0; var was := false; var landed_f := -1
 	for f in frames:
 		sm._process(1.0 / 60.0)
 		if sm.airborne: flew = true
+		if flew and not sm.airborne and landed_f < 0: landed_f = f
+		if landed_f >= 0 and f - landed_f > 25: break   # landed and rode on: stop before the tree line
 		if sm.airborne != was or (sm.airborne and f % 10 == 0): print("  air %s pitch %.2f rate %.2f vy %.2f thr %.1f" % [str(sm.airborne), sm._pitch, sm.pitch_rate, sm.vy, sm.throttle])
 		was = sm.airborne
 		if f % 20 == 0: await process_frame
+	sm.sim_brake = 0.0
 	return {"flew": flew}
 func run() -> void:
 	create_timer(240).timeout.connect(func() -> void: print("FAIL timeout"); quit(2))
@@ -77,7 +80,7 @@ func run() -> void:
 				DirAccess.make_dir_recursive_absolute("res://shots/review/sled")
 				root.get_texture().get_image().save_png("res://shots/review/sled/06_jump_apex.png"); shot = true
 		cam.queue_free(); w.player.cam.make_current()
-	print("AIR1 t %.2f s  h %.2f m  impact %.1f m/s  riding %s  cond %.0f" % [sm.last_air_s, sm.last_air_h, sm.last_impact, str(w.player.riding != null), sm.condition])
+	print("AIR1 t %.2f s  h %.2f m  impact %.1f m/s  riding %s  cond %.0f  crashes %d hit %s  hard %d" % [sm.last_air_s, sm.last_air_h, sm.last_impact, str(w.player.riding != null), sm.condition, sm.crashes, sm.last_hit, sm.landings_hard])
 	check(r1.flew and sm.last_air_s > 0.35 and sm.last_air_h > 0.3, "it gets air off a lip at speed (%.2f s, %.2f m)" % [sm.last_air_s, sm.last_air_h])
 	check(w.player.riding == sm and not sm.airborne, "a modest jump lands and rides on")
 	check(w.player.position.distance_to(sm.to_global(Snowmobile.SEAT_EYE)) < 0.3, "the rider flies with the sled")
@@ -130,6 +133,19 @@ func run() -> void:
 		var v_ice: float = brake_run.call(lake)
 		var v_snow: float = brake_run.call(spot + Vector2(-40.0, 0.0))
 		check(v_ice > 7.0 and v_snow < 4.0, "W25 S12: 1 s on the brakes from 12 m/s: ice %.1f m/s left, snow %.1f" % [v_ice, v_snow])
+		# W25 S13: full throttle + full lock on ice spins it round (the tail kicks out), the travel lags behind
+		sm.global_position = Vector3(lake.x, w._ground_y(lake.x, lake.y), lake.y); sm.speed = 10.0; sm.lat = 0.0; sm.yaw_rate = 0.0; sm._settle(0.0)
+		var h0 := sm.heading; var p0 := sm.global_position
+		sm.sim_throttle = 1.0; sm.sim_steer = 1.0
+		var on_i := 0
+		for f in 90:
+			sm._process(1.0 / 60.0); on_i += int(sm.last_surface == "ice")
+		sm.sim_steer = 0.0
+		var travel := Vector2(sm.global_position.x - p0.x, sm.global_position.z - p0.z)
+		var turned := absf(angle_difference(h0, sm.heading))
+		print("ICE_SPIN turned %.2f rad, lat %.1f, speed %.1f, frames on ice %d" % [turned, sm.lat, sm.speed, on_i])
+		check(turned > 2.4 and on_i > 60, "W25 S13: full throttle + lock on ice spins it round (%.2f rad in 1.5 s)" % turned)
+		check(absf(sm.lat) > 2.0, "and it slides while it spins (lat %.1f m/s)" % sm.lat)
 		# 6 no fishing hole on the road, even where the road runs over the ice
 		var ri := -1
 		for i in range(0, w.road.points.size(), 3):

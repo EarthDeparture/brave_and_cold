@@ -85,6 +85,7 @@ var _since_noise := 0.0
 var _last_pos := Vector3.ZERO
 var _ready_ground := false
 var frozen := false  # set by GameWorld for screenshots
+var fov_kick := 0.0   # W25 S13: the sled widens the view with speed (Snowmobile sets it; 0 on foot)
 var cam_roll := 0.0   # W25 S8: the sled leans the rider's view (Snowmobile sets it; 0 on foot)
 var riding: Node3D = null   # W20: seated on a vehicle (Snowmobile places the eye; movement, stamina and steps pause)
 var admin_cursor := false
@@ -257,7 +258,7 @@ func _update_aim(delta: float) -> void:
 	var want := aim_req and not dead and not sleeping and not struggling and not sprinting and not airborne
 	aim_k = move_toward(aim_k, 1.0 if want else 0.0, delta * 5.0)
 	_aim_fov = move_toward(_aim_fov, float(aim_fovs[mini(zoom_i, aim_fovs.size() - 1)]), delta * 90.0)
-	cam.fov = lerpf(HIP_FOV, _aim_fov, aim_k * aim_k * (3.0 - 2.0 * aim_k))
+	cam.fov = lerpf(HIP_FOV, _aim_fov, aim_k * aim_k * (3.0 - 2.0 * aim_k)) + fov_kick
 	_sway_t += delta
 	var shift := Input.is_key_pressed(KEY_SHIFT)
 	if not shift:

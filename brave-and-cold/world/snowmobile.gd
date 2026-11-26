@@ -6,12 +6,12 @@ extends Node3D
 ## deep drifts 6 (can bog). Steering is a yaw rate that eases in (~0.2 s), tight at low speed (3.2 m min radius), and
 ## the skis' grip caps the lateral force per surface, so a hard turn at speed slides (more on ice) and scrubs speed.
 ## The sled leans into turns (the rider's view leans half as much) and the track throws a snow roost behind it.
-const MAX_ROAD := 20.0
-const MAX_TRACK := 16.0
-const MAX_POWDER := 13.0
-const MAX_DEEP := 6.0
+const MAX_ROAD := 26.0            # W25 S13 (Troy: "a bit higher"): ~94 km/h on the ploughed road
+const MAX_TRACK := 21.0
+const MAX_POWDER := 16.0
+const MAX_DEEP := 7.5
 const MAX_REVERSE := 3.0
-const ACCEL := 6.0               # m/s^2 from a standstill, fading toward the surface's top speed
+const ACCEL := 7.0               # m/s^2 from a standstill, fading toward the surface's top speed
 const BRAKE := 9.0
 const DRAG := 1.4                # coasting decel, m/s^2 (track and ski drag in snow) + DRAG_V2 * v^2
 const DRAG_V2 := 0.012
@@ -28,6 +28,9 @@ const ICE_ACCEL := 0.45          # drive: the track spins
 const ICE_BRAKE := 0.25          # the brake locks the track and it skates on
 const ICE_DRAG := 0.3            # coasting: little to slow it
 const ICE_YAW := 0.7             # the ski keels barely bite
+const ICE_SPIN_BASE := 0.5      # rad/s the bars alone turn it on ice (at speed)
+const ICE_SPIN_POWER := 2.3     # rad/s more with the throttle pinned (the track kicks the tail round)
+const ICE_SPIN_MAX := 3.2       # rad/s: a full 360 in ~2 s
 const ICE_SLIP_MAX := 0.9        # it slides wide (up to ~40 deg) and keeps sliding as it stops
 const SHIELD_K := 0.5            # share of the ride-speed wind that gets past the windshield (GameWorld wind chill)
 const LEAN_MAX := 0.24           # rad (~14 deg) into the turn
@@ -244,6 +247,7 @@ func dismount() -> void:
 	if rider == null: return
 	var p := rider; rider = null; p.set("riding", null)
 	if "cam_roll" in p: p.set("cam_roll", 0.0)
+	if "fov_kick" in p: p.set("fov_kick", 0.0)
 	for mi in _mitts: mi.visible = false
 	var side := global_transform.basis.x.normalized()
 	var spot := global_position + side * 1.3
@@ -301,7 +305,9 @@ func _process(delta: float) -> void:
 	elif throttle > 0.0 and speed < vmax:
 		speed = minf(vmax, speed + ACCEL * fade * throttle * dt * (1.0 if last_surface != "deep" else 0.5))
 	elif brake_in > 0.0:
-		speed = speed - BRAKE * (ICE_BRAKE if on_ice else 1.0) * dt if speed > 0.0 else maxf(-MAX_REVERSE, speed - 1.6 * dt * float(engine_on))
+		if speed > 0.0: speed -= BRAKE * (ICE_BRAKE if on_ice else 1.0) * dt
+		elif speed < -MAX_REVERSE: speed = move_toward(speed, 0.0, BRAKE * (ICE_BRAKE if on_ice else 1.0) * dt)   # spun round, skating backwards
+		else: speed = maxf(-MAX_REVERSE, speed - 1.6 * dt * float(engine_on))
 	else:
 		speed = move_toward(speed, 0.0, (DRAG + DRAG_V2 * speed * speed) * (ICE_DRAG if on_ice else 1.0) * dt)
 	if not airborne:
@@ -312,11 +318,19 @@ func _process(delta: float) -> void:
 	var v := absf(speed)
 	var cap := lerpf(YAW_LOW, YAW_HIGH, clampf((v - 5.0) / 15.0, 0.0, 1.0))
 	var grip: float = GRIP.get(last_surface, 7.0) if not airborne else 0.4   # in the air the skis hold nothing
-	cap = minf(cap, OVERSTEER * grip / maxf(v, 0.1))   # full lock may rotate it a little past what the skis hold: a drift
+	if not on_ice: cap = minf(cap, OVERSTEER * grip / maxf(v, 0.1))   # full lock may rotate it a little past what the skis hold: a drift
 	var want_yaw := _steer_s * minf(v / R_MIN, cap) * signf(speed if speed != 0.0 else 1.0)
 	if airborne: want_yaw = _steer_s * 0.25   # body english only
-	elif on_ice: want_yaw *= ICE_YAW              # the ski keels barely bite
-	yaw_rate = move_toward(yaw_rate, want_yaw, 9.0 * dt)
+	elif on_ice:
+		# W25 S13 (Troy: "not so locked - full throttle hard turn, spin it round like real life"): on glare ice the
+		# skis barely bite but nothing holds the sled straight either. Steering yaws it (less than on snow) and the
+		# track, driven while turned, kicks the tail out: a power spin. The travel lags (the slide), so you rotate
+		# freely and then power out along the new heading.
+		var spin := ICE_SPIN_BASE + ICE_SPIN_POWER * throttle
+		want_yaw = _steer_s * minf(v / R_MIN * ICE_YAW + spin * clampf(v / 4.0, 0.0, 1.0), ICE_SPIN_MAX) * (signf(speed) if absf(speed) > 0.5 else 1.0)
+	var yaw_acc := 9.0
+	if on_ice: yaw_acc = 6.0 if absf(want_yaw) > absf(yaw_rate) else 2.2   # a spin carries on after the bars come back
+	yaw_rate = move_toward(yaw_rate, want_yaw, yaw_acc * dt)
 	var dyaw := yaw_rate * dt
 	heading += dyaw
 	# the skis hold the travel to the new heading up to their grip; past it the sled slides and scrubs speed
@@ -367,6 +381,8 @@ func _process(delta: float) -> void:
 			_noise_t = 0.5; world.noise_bus.emit_noise(global_position, lerpf(NOISE_IDLE, NOISE_FULL, maxf(throttle, absf(speed) / MAX_ROAD)), self)
 	_seat_rider(dyaw)
 	if rider != null and "cam_roll" in rider: rider.set("cam_roll", -(_roll - lean) * CAM_LEAN)
+	if rider != null and "fov_kick" in rider:   # speed reads in the frame: up to +9 deg at the top of the road
+		rider.set("fov_kick", lerpf(float(rider.get("fov_kick")), 9.0 * clampf((absf(speed) - 8.0) / (MAX_ROAD - 8.0), 0.0, 1.0), clampf(dt * 2.0, 0.0, 1.0)))
 	_update_spray(grip)
 	_engine(dt)
 	if _bars != null:
