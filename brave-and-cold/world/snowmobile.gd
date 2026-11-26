@@ -23,6 +23,7 @@ const STEER_OUT := 7.0
 const GRIP := {"road": 12.0, "track": 11.0, "powder": 10.0, "deep": 8.0, "ice": 3.5}   # lateral m/s^2 the skis hold (carving skis + a leaning rider: ~1 g on packed snow)
 const OVERSTEER := 1.5          # yaw past the grip-limited turn rate at full lock (the rest is slide)
 const SLIP_MAX := 0.3            # sideways : forward speed cap (~17 deg drift)
+const SHIELD_K := 0.5            # share of the ride-speed wind that gets past the windshield (GameWorld wind chill)
 const LEAN_MAX := 0.24           # rad (~14 deg) into the turn
 const CAM_LEAN := 0.5            # the rider's head holds half of it
 const CLIMB_SOFT := 0.30         # grade where uphill speed starts to fall
@@ -156,7 +157,7 @@ func _load_model() -> bool:
 		mi.visibility_range_end = 300.0
 		if mi.name.ends_with("Lamp"): mi.material_override = _lamp_mat
 		elif mi.name.ends_with("Glass"):   # a tinted, see-through shield (the kit's car glass is near-opaque grime)
-			var g := StandardMaterial3D.new(); g.albedo_color = Color(0.10, 0.11, 0.12, 0.45); g.roughness = 0.08; g.metallic_specular = 0.8
+			var g := StandardMaterial3D.new(); g.albedo_color = Color(0.14, 0.16, 0.18, 0.26); g.roughness = 0.05; g.metallic_specular = 0.9
 			g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; g.cull_mode = BaseMaterial3D.CULL_DISABLED; mi.material_override = g
 		elif mi.name.ends_with("Bars"):
 			mi.material_override = dark
@@ -167,6 +168,20 @@ func _load_model() -> bool:
 			for i in mi.mesh.get_surface_count():
 				mi.set_surface_override_material(i, VehicleKit._mat_for("snowmobile", mi.mesh.surface_get_material(i)))
 	return true
+
+## W25 S10: a grip's world frame for the rider's hands: origin on the grip centre, x along the bar outward,
+## y up, z toward the rider (follows the steering column).
+func grip_world(side: float) -> Transform3D:
+	var o := Vector3(0.50, 1.235, 0.36 * side) - BARS_PIVOT
+	if _bars == null: return global_transform * Transform3D(Basis.IDENTITY, Vector3(0.36 * side, 1.05, -0.55))
+	var gb := _bars.global_transform
+	var out := (gb.basis * Vector3(0, 0, side)).normalized()
+	var fwd := (gb.basis * Vector3(1, 0, 0)).normalized()
+	var up := out.cross(fwd).normalized() * side
+	if up.dot(global_basis.y) < 0.0: up = -up
+	var back := out.cross(up).normalized()
+	if back.dot(fwd) > 0.0: back = -back
+	return Transform3D(Basis(out, up, back), gb * o)
 
 ## The rider's mitts on the grips (the first-person hands rig is not posed for bars yet): shown only while seated.
 var _mitts: Array[MeshInstance3D] = []
@@ -214,7 +229,7 @@ func near(p: Node3D) -> bool:
 func mount(p: Node3D) -> void:
 	if rider != null: return
 	rider = p; p.set("riding", self)
-	for mi in _mitts: mi.visible = true
+	for mi in _mitts: mi.visible = false   # W25 S10: the viewmodel's own hands and arms hold the bars
 	_seat_rider(0.0)
 func dismount() -> void:
 	if rider == null: return
@@ -233,7 +248,7 @@ func dismount() -> void:
 func _seat_rider(dyaw: float) -> void:
 	if rider == null: return
 	rider.set("yaw", float(rider.get("yaw")) + dyaw)
-	rider.position = to_global(SEAT_EYE)
+	rider.position = to_global(SEAT_EYE - Vector3(0.0, _comp * 0.7, 0.0))
 
 # ------------------------------------------------------------------ driving
 func surface_max() -> float:
@@ -269,21 +284,25 @@ func _process(delta: float) -> void:
 	vmax *= lerpf(0.55, 1.0, condition / 100.0)
 	# longitudinal: punchy off the line, fading toward the surface's top speed
 	var fade := clampf(1.0 - 0.6 * maxf(speed, 0.0) / maxf(vmax, 0.1), 0.25, 1.0)
-	if throttle > 0.0 and speed < vmax:
+	if airborne:   # the track spins in the air: no drive, no brake bite, only air drag
+		speed = move_toward(speed, 0.0, (0.25 + 0.004 * speed * speed) * dt)
+	elif throttle > 0.0 and speed < vmax:
 		speed = minf(vmax, speed + ACCEL * fade * throttle * dt * (1.0 if last_surface != "deep" else 0.5))
 	elif brake_in > 0.0:
 		speed = speed - BRAKE * dt if speed > 0.0 else maxf(-MAX_REVERSE, speed - 1.6 * dt * float(engine_on))
 	else:
 		speed = move_toward(speed, 0.0, (DRAG + DRAG_V2 * speed * speed) * dt)
-	if speed > vmax: speed = move_toward(speed, vmax, (BRAKE * 0.6 if grade > CLIMB_SOFT else DRAG * 3.0) * dt)
-	speed -= 9.8 * (gf.y - gr.y) / LEN * 0.35 * dt   # gravity along the slope (slides back off a wall it cannot climb)
+	if not airborne:
+		if speed > vmax: speed = move_toward(speed, vmax, (BRAKE * 0.6 if grade > CLIMB_SOFT else DRAG * 3.0) * dt)
+		speed -= 9.8 * (gf.y - gr.y) / LEN * 0.35 * dt   # gravity along the slope (slides back off a wall it cannot climb)
 	# steering: the bars ease in, the yaw rate follows (tight at low speed, wider when fast, none when stopped)
 	_steer_s = move_toward(_steer_s, steer_in, (STEER_IN if absf(steer_in) > absf(_steer_s) else STEER_OUT) * dt)
 	var v := absf(speed)
 	var cap := lerpf(YAW_LOW, YAW_HIGH, clampf((v - 5.0) / 15.0, 0.0, 1.0))
-	var grip: float = GRIP.get(last_surface, 7.0)
+	var grip: float = GRIP.get(last_surface, 7.0) if not airborne else 0.4   # in the air the skis hold nothing
 	cap = minf(cap, OVERSTEER * grip / maxf(v, 0.1))   # full lock may rotate it a little past what the skis hold: a drift
 	var want_yaw := _steer_s * minf(v / R_MIN, cap) * signf(speed if speed != 0.0 else 1.0)
+	if airborne: want_yaw = _steer_s * 0.25   # body english only
 	yaw_rate = move_toward(yaw_rate, want_yaw, 9.0 * dt)
 	var dyaw := yaw_rate * dt
 	heading += dyaw
@@ -296,7 +315,7 @@ func _process(delta: float) -> void:
 	lat = move_toward(lat, 0.0, (2.0 + absf(lat)) * dt) if absf(speed) < 1.0 else lat
 	# lean into the turn with the lateral acceleration actually held (+ a little extra while the bars are hard over)
 	var a_lat := clampf(speed * yaw_rate, -grip, grip)
-	var lean_want := clampf(a_lat / 9.8 * 0.55 + _steer_s * 0.06 * clampf(v / 6.0, 0.0, 1.0), -LEAN_MAX, LEAN_MAX)
+	var lean_want := clampf(a_lat / 9.8 * 0.55 + _steer_s * 0.06 * clampf(v / 6.0, 0.0, 1.0), -LEAN_MAX, LEAN_MAX) if not airborne else _steer_s * 0.08
 	lean = lerpf(lean, lean_want, clampf(dt * 6.0, 0.0, 1.0))
 	# move + collide
 	var right := Vector3(cos(heading), 0.0, -sin(heading))
@@ -324,7 +343,7 @@ func _process(delta: float) -> void:
 		if fuel_l <= 0.0:
 			stop_engine()
 			if rider != null: world._say("The engine coughs and dies. Out of fuel.")
-		if world.snow != null: world.snow.trample(p.x, p.z, 0.6)
+		if world.snow != null and not airborne: world.snow.trample(p.x, p.z, 0.6)
 		_noise_t -= dt
 		if _noise_t <= 0.0 and world.noise_bus != null:
 			_noise_t = 0.5; world.noise_bus.emit_noise(global_position, lerpf(NOISE_IDLE, NOISE_FULL, maxf(throttle, absf(speed) / MAX_ROAD)), self)
@@ -363,6 +382,30 @@ func _run_over(p: Vector3, fwd: Vector3) -> void:
 			speed *= 0.6
 
 ## Hull height and tilt follow the ground under the ski tips and track corners (smoothed).
+## W25 S10 (Troy: "stuck to the ground over hills and jumps"): the hull has its own height and vertical speed. On the
+## snow it rides the ground (the four contact points) and carries the ground's vertical speed; when the ground falls
+## away faster than gravity can pull the sled down (a crest, a lip, a road bank at speed) it leaves it and flies a
+## ballistic arc - nose easing toward the flight path (throttle lifts it, brake drops it), steering only body english -
+## and lands: the suspension soaks a soft landing, a hard or nose-first one damages the sled, hurts or throws the rider.
+const G := 9.8
+const LAUNCH_K := 0.85         # the suspension soaks a little of the ground's lift at a crest
+const TAKEOFF_G := 1.3         # the ground must fall away faster than this many g (keeps it planted on small bumps)
+const LAND_HARD := 6.5         # m/s relative impact: damage begins
+const LAND_HURT := 8.5         # the rider is hurt
+const LAND_THROW := 11.0       # the rider is thrown
+var airborne := false
+var vy := 0.0                  # hull vertical speed, m/s
+var air_time := 0.0
+var last_air_s := 0.0          # last flight's duration / height / impact (tests, HUD)
+var last_air_h := 0.0
+var last_impact := 0.0
+var landings_hard := 0
+var flights := 0
+var _hull_y := NAN
+var _g_prev := NAN
+var _vg := 0.0
+var _air_top := 0.0
+var _comp := 0.0               # suspension compression after a landing (m), lowers the body and the rider
 func _settle(dt: float) -> void:
 	var b := Basis(Vector3.UP, heading)
 	var pts: Array[float] = []
@@ -372,10 +415,67 @@ func _settle(dt: float) -> void:
 	var front := (pts[0] + pts[1]) * 0.5; var back := (pts[2] + pts[3]) * 0.5
 	var left := (pts[0] + pts[2]) * 0.5; var right := (pts[1] + pts[3]) * 0.5
 	var tp := atan2(front - back, LEN * 0.95); var tr := atan2(left - right, HALF_W * 2.0)
-	var k := 1.0 if dt <= 0.0 else clampf(dt * 10.0, 0.0, 1.0)
-	_pitch = lerpf(_pitch, tp, k); _roll = lerpf(_roll, tr, k)
-	global_position.y = (pts[0] + pts[1] + pts[2] + pts[3]) * 0.25
+	var g := (pts[0] + pts[1] + pts[2] + pts[3]) * 0.25
+	if dt <= 0.0 or is_nan(_hull_y) or (not airborne and absf(g - _g_prev) > 2.5):   # placed / teleported: no fake fall
+		_hull_y = g; _g_prev = g; vy = 0.0; _vg = 0.0; airborne = false
+		_pitch = tp; _roll = tr
+	else:
+		var vg_raw := (g - _g_prev) / dt
+		_g_prev = g
+		_vg = lerpf(_vg, vg_raw, clampf(dt * 18.0, 0.0, 1.0))
+		if airborne:
+			vy -= G * dt
+			_hull_y += vy * dt
+			air_time += dt
+			_air_top = maxf(_air_top, _hull_y - g)
+			# the nose follows the flight path, slowly; throttle (track inertia) lifts it, the brake drops it
+			var path := atan2(vy, maxf(absf(speed), 1.0))
+			var want := path * 0.75 + 0.18 * throttle - 0.22 * brake_in
+			_pitch = lerpf(_pitch, want, clampf(dt * 1.8, 0.0, 1.0))
+			_roll = lerpf(_roll, 0.0, clampf(dt * 1.0, 0.0, 1.0))
+			if _hull_y <= g:
+				_land(_vg - vy, absf(angle_difference(_pitch, tp)))
+				_hull_y = g; vy = _vg; airborne = false   # back on the snow: it moves with the ground again
+		else:
+			# leave the ground when it falls away faster than TAKEOFF_G (a crest / lip at speed); vy = the lift it had
+			var a_g := (_vg - vy) / dt
+			if absf(speed) > 7.0 and a_g < -G * TAKEOFF_G:
+				airborne = true; air_time = 0.0; _air_top = 0.0; flights += 1
+				vy = vy * LAUNCH_K if vy > 0.0 else vy
+				_hull_y += vy * dt
+			else:
+				vy = _vg
+				_hull_y = g
+			var k := clampf(dt * 10.0, 0.0, 1.0)
+			_pitch = lerpf(_pitch, tp, k); _roll = lerpf(_roll, tr, k)
+	_comp = move_toward(_comp, 0.0, (0.9 + _comp * 6.0) * maxf(dt, 0.0))
+	global_position.y = _hull_y
 	global_basis = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, _pitch) * Basis(Vector3.FORWARD, _roll - lean)
+	var body := get_node_or_null("Body") as Node3D
+	if body != null:
+		if not body.has_meta("y0"): body.set_meta("y0", body.position.y)
+		body.position.y = float(body.get_meta("y0")) - _comp
+
+## Touchdown: `impact` = how fast the ground came up to meet the hull (m/s), `misalign` = pitch error (rad).
+func _land(impact: float, misalign: float) -> void:
+	last_air_s = air_time; last_air_h = _air_top; last_impact = impact
+	var hard := impact + misalign * 6.0     # landing nose- or tail-first is worse than flat on the down-slope
+	_comp = clampf(impact * 0.035, 0.03, 0.22)
+	speed *= 1.0 - clampf((hard - 3.0) * 0.03, 0.0, 0.35)
+	if world != null and world.noise_bus != null and impact > 2.5:
+		world.noise_bus.emit_noise(global_position, 40.0 + impact * 8.0, self)
+	if hard < LAND_HARD: return
+	landings_hard += 1
+	condition = maxf(0.0, condition - (hard - LAND_HARD) * 4.0)
+	if rider == null: return
+	if hard >= LAND_HURT and rider.has_method("hurt"):
+		rider.call("hurt", (hard - LAND_HURT) * 4.0, "Thrown from a snowmobile")
+	if hard >= LAND_THROW:
+		crashes += 1
+		world._say("Thrown off on landing.")
+		dismount()
+	elif hard >= LAND_HURT:
+		world._say("A bone-jarring landing.")
 
 # ------------------------------------------------------------------ snow roost
 ## The track paddles throw snow up and back: a dense fine spray right off the track and a soft powder plume that hangs
@@ -433,7 +533,7 @@ func _update_spray(grip: float) -> void:
 	var v := absf(speed)
 	var drive_k := clampf(v / 14.0, 0.0, 1.0) * lerpf(0.55, 1.0, throttle) + throttle * 0.25 * clampf(1.0 - v / 6.0, 0.0, 1.0)
 	var slide_k := clampf(absf(lat) / 3.0, 0.0, 1.0) * 0.6
-	roost = clampf((drive_k + slide_k) * float(ROOST.get(last_surface, 0.7)), 0.0, 1.0) if engine_on and v > 0.8 else 0.0
+	roost = clampf((drive_k + slide_k) * float(ROOST.get(last_surface, 0.7)), 0.0, 1.0) if engine_on and v > 0.8 and not airborne else 0.0
 	for pr: GPUParticles3D in [_spray, _plume]:
 		pr.emitting = roost > 0.03
 		pr.amount_ratio = clampf(roost if pr == _spray else pow(roost, 1.6), 0.05, 1.0)
@@ -490,7 +590,7 @@ func _engine(dt: float) -> void:
 	else: _warm_s = maxf(0.0, _warm_s - dt)
 	# revs: idle -> throttle, plus road load; rise faster than they fall
 	var want := 0.0
-	if engine_on: want = clampf(throttle * 0.65 + absf(speed) / MAX_ROAD * 0.40, 0.0, 1.0)
+	if engine_on: want = clampf(throttle * (0.95 if airborne else 0.65) + absf(speed) / MAX_ROAD * 0.40, 0.0, 1.0)   # unloaded in the air: it screams
 	_rpm = move_toward(_rpm, want, dt * (1.6 if want > _rpm else 0.9))
 	var vol_target := 1.0 if engine_on else 0.0
 	_vol = move_toward(_vol, vol_target, dt * (0.6 if engine_on else 1.8))

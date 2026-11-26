@@ -1126,7 +1126,9 @@ func _process(delta: float) -> void:
 		fw = maxf(fw, cf.heat_at(player.position.x, player.position.z))
 	body.metabolism_mult = needs.metabolism_mult()
 	# W20: riding a sled, the air speed adds to the weather wind (wind chill: clothing / windproofing matter)
-	var felt_wind: float = wind + (absf((player.riding as Snowmobile).speed) * 0.85 if player.riding is Snowmobile else 0.0)
+	# W25 S10: the touring shield takes the blast off the chest and arms - about half the air speed still reaches
+	# the rider (head, legs, round the sides): 20 m/s adds ~8 m/s of felt wind, not 17
+	var felt_wind: float = wind + (absf((player.riding as Snowmobile).speed) * 0.85 * Snowmobile.SHIELD_K if player.riding is Snowmobile else 0.0)
 	body.update(gs, air_c(), felt_wind, player.is_sheltered(), fw, player.activity, 0.0 if player.is_sheltered() else weather.precip * 0.05, false)
 	needs.resting=_sl_on and int(_sl.get("phase",0))==1
 	needs.rest_quality=_sleep_quality() if needs.resting else 1.0
@@ -2774,6 +2776,7 @@ var _act_t := 0.0
 var _act_hold := 0.0
 var _act_pos := Vector3.ZERO
 var _act_hp := 100.0
+const ACT_HIT_HP := 0.75   # hp lost in one frame that counts as a hit
 var _work_cues := 0
 
 
@@ -2824,7 +2827,11 @@ func _act_update(delta: float, held: bool) -> void:
 	if not held and not bool(_act.get("auto",false)):
 		_act_cancel("Hold E to finish")
 		return
-	if moved or player.airborne or player.dead or player.struggling or player.ui_open or player.health < _act_hp - 0.01:
+	# W25 S10: a HIT interrupts (a sudden drop in one frame), not a slow drain - starving, thirst, bleeding, infection
+	# or the cold took hp every frame, so every hold failed "Interrupted" (Troy: could not start or mount a sled)
+	var hit := _act_hp - player.health > ACT_HIT_HP
+	_act_hp = player.health
+	if moved or player.airborne or player.dead or player.struggling or player.ui_open or hit:
 		_act_cancel("Interrupted")
 		return
 	var work := String(_act.get("work", ""))
@@ -5107,6 +5114,15 @@ func _track_hint(in_cabin: bool) -> String:
 	return animal_tracks.read_at(p)
 
 
+## Where the player stands in a save: seated on a sled they wake beside it (on the seat they overlapped its hull).
+func _save_pos() -> Vector2:
+	if player.riding is Snowmobile:
+		var sm := player.riding as Snowmobile
+		var side := sm.global_transform.basis.x.normalized() * 1.3
+		return Vector2(sm.global_position.x + side.x, sm.global_position.z + side.z)
+	return Vector2(player.position.x, player.position.z)
+
+
 func _save_data() -> Dictionary:
 	var cabs: Array = []
 	for cb in cabins:
@@ -5119,7 +5135,7 @@ func _save_data() -> Dictionary:
 		'weather': weather.to_dict(),
 		'route_snow_cover':road.snow_cover,
 		'atmosphere': (sky_rig as AtmosphereRig).to_dict() if sky_rig is AtmosphereRig else {},
-		'player': {'x': player.position.x, 'z': player.position.z, 'yaw': player.yaw, 'pitch': player.pitch, 'hp': player.health, 'stam': player.stamina},
+		'player': {'x': _save_pos().x, 'z': _save_pos().y, 'yaw': player.yaw, 'pitch': player.pitch, 'hp': player.health, 'stam': player.stamina},
 		'body': {'core': body.core, 'wet': body.wetness},
 		'needs': {'cal': needs.calories, 'water': needs.water,'fatigue':needs.fatigue},
 		'inv': {'counts': inv.counts, 'worn': inv.jacket(), 'extra': inv.extra, 'rifle_up': rifle_up, 'cond': inv.cond, 'age': inv.age, 'loaded': inv.loaded, 'active_rifle': inv.active_rifle, 'fitted': inv.fitted, 'light_on': inv.light_on, 'zero': inv.zero, 'light_charge': inv.light_charge, 'torch_on': inv.torch_on, 'torch_h': inv.torch_h, 'spares': inv.spares, 'holstered_sidearm': inv.sidearm_id(), 'revolver_cylinder': inv.revolver_cylinder},

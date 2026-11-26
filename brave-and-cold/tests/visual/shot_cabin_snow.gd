@@ -32,6 +32,16 @@ func run() -> void:
 	look(gp(cb, 2.0, 5.6, 1.7), cb.to_global(Vector3(1.5, 2.6, 3.25))); await grab("03_eave_icicles")
 	look(gp(cb, -6.5, -6.0, 1.7), cb.to_global(Vector3(-3.3, 0.2, -2.8))); await grab("04_back_corner_drift")
 	look(gp(cb, 16.0, -14.0, 9.0), cb.to_global(Vector3(0, 3.0, 0))); await grab("05_roof_from_above")
+	# W25 S10: the other buildings' baked caps
+	var others: Array = []
+	if not w.stores.is_empty(): others.append(["08_store", w.stores[0], 14.0])
+	if not w.huts.is_empty(): others.append(["09_hut", w.huts[0], 10.0])
+	for ob in w.outbuildings: others.append(["10_" + str(ob.kind if "kind" in ob else "shed"), ob, 7.0])
+	for o in others:
+		var n3: Node3D = o[1]; var dist: float = o[2]
+		look(gp(n3, dist * 0.7, dist, 1.7), n3.to_global(Vector3(0, 2.2, 0))); await grab(o[0])
+	var lk: Node3D = w.fire_lookout
+	look(lk.to_global(Vector3(18.0, 16.0, 22.0)), lk.to_global(Vector3(0, 7.0, 0))); await grab("11_lookout")
 	w.weather.lock_state(Weather.S.CLEAR); w.weather.advance(240, 0); w.clock.hour = 15.5; w.sky_rig.apply_hour(15.5)
 	look(gp(cb, 9.0, 12.0, 1.7), cb.to_global(Vector3(0, 2.6, 0))); await grab("06_front_clear_sun")
 	w.clock.hour = 22.5; w.sky_rig.apply_hour(22.5)

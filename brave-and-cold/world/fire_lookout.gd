@@ -72,6 +72,7 @@ func build(site_data: Dictionary, with_model: bool = true) -> void:
 		if packed != null:
 			model = packed.instantiate() as Node3D
 			add_child(model)
+			CabinSnow.attach_roof(self, "fire_lookout", 5151, 90.0)   # W25 S10
 			_enable_model_vertex_colors()
 	elif with_model:
 		push_error("FireLookout: missing imported model at " + MODEL_PATH)

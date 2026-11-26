@@ -51,6 +51,7 @@ func setup(terrain: Terrain3D, x: float, z: float, yaw_deg: float) -> bool:
 	floor_y = position.y + FLOOR_LOCAL_Y
 	var model := (load("res://assets/route_detail/store_shell.glb" if detail_enabled else MODEL) as PackedScene).instantiate()
 	add_child(model)
+	if detail_enabled: CabinSnow.attach_roof(self, "store_shell", int(absf(x * 3.1 + z * 7.7)))   # W25 S10
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.95

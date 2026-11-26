@@ -110,6 +110,7 @@ func setup(terrain: Terrain3D, x: float, z: float, yaw_deg: float, base_y: float
 	var scene := load(MODEL) as PackedScene
 	var model := scene.instantiate()
 	add_child(model)
+	CabinSnow.attach_roof(self, "hut", int(absf(x * 3.1 + z * 7.7)))   # W25 S10
 	var mat := Cabin.wood_material(Color.WHITE)   # W1: procedural boards; the hut floor is one slab, the shader draws the boards
 	mat.set_shader_parameter("floor_top", FLOOR_LOCAL_Y)
 	mat.set_shader_parameter("floor_along_x", false)

@@ -431,12 +431,15 @@ func _process(delta: float) -> void:
 	base.origin.y-=_watch_k*.52
 	# P1: "none" = empty view (TLD shows no hands until something is used)
 	var shown := work_kind if working else (_cur if _equip > 0.0 and _cur != "none" else "")
+	# W25 S10: seated on a sled both hands hold the bars (the arms solve to the grips every frame, steering included)
+	var sled := player.riding as Snowmobile if player.riding is Snowmobile else null
+	if sled != null and not player.ui_open and not working: shown = "bars"
 	_hammer.visible = shown == "hammer"
 	_axe.visible = shown in ["axe", "split", "chop"]
 	_rifle.visible = shown == "rifle"
 	# Bolt and magazines remain children of the complete animated weapon.
 	_right.visible = shown != ""
-	_left.visible = shown in ["rifle", "fists"]
+	_left.visible = shown in ["rifle", "fists", "bars"]
 	_sl_r.visible = shown != ""
 	_sl_l.visible = shown != "" and shown != "axe"
 	# Looking through optics: the HUD draws the scope picture, the model and hands step aside.
@@ -456,6 +459,8 @@ func _process(delta: float) -> void:
 		_pose_rifle(base)
 	elif shown == "fists":
 		_pose_fists(base)
+	elif shown == "bars":
+		_pose_bars(sled)
 
 	var holding_torch := torch_on and shown != "rifle" and not working and _watch_k < .01 and not player.ui_open
 	if _torch != null: _torch.visible = holding_torch
@@ -1089,6 +1094,49 @@ func _pose_fists(base: Transform3D) -> void:
 	_left.pose("Relaxed","Fist",guard)
 	_aim_sleeve(_sl_r, tr, Vector3.ZERO, base * er)
 	_aim_sleeve(_sl_l, tl, Vector3.ZERO, base * el)
+
+## W25 S10: both hands on the snowmobile's grips. Each grip is a tool frame like the hatchet handle (tool +Y = along
+## the bar toward the middle, the thumb side; tool -X = forward, where the fingers wrap), so the authored power grip
+## ("ToolGrip") and its wrist offset seat the palm on the bar; the fingers then close onto the real grip section and
+## the two-bone arms solve from the shoulders. BAR_ROLL / BAR_TWIST: palm-over-the-bar tuning (deg).
+const BAR_ROLL := 35.0
+const BAR_TWIST := 0.0
+const BAR_R := 0.0165          # grip radius (m) the fingers close on
+var bars_dbg := {}             # tests: grip -> palm distance per side
+func _pose_bars(sled: Snowmobile) -> void:
+	var inv := global_transform.affine_inverse()
+	var gr := inv * sled.grip_world(1.0)
+	var gl := inv * sled.grip_world(-1.0)
+	# the left hand is the right hand's recipe on the left grip seen in a mirror (the left rig is the mirrored mesh)
+	var mp := (gr.origin + gl.origin) * 0.5
+	var mn := (gr.origin - gl.origin).normalized()
+	for side in [1.0, -1.0]:
+		var g := gr if side > 0.0 else _mirror(gl, mp, mn)
+		var inward := (-g.basis.x).normalized() if side > 0.0 else (g.basis.x).normalized()
+		var back := g.basis.z.normalized()
+		back = (back - inward * inward.dot(back)).normalized()
+		var tz := back.cross(inward).normalized()             # right-handed tool frame (x = back, y = inward, z)
+		var tool := Transform3D(Basis(back, inward, tz), g.origin)
+		tool = tool * Transform3D(Basis(Vector3.UP, deg_to_rad(BAR_ROLL)) * Basis(Vector3.RIGHT, deg_to_rad(BAR_TWIST)), Vector3.ZERO)
+		var hand := tool * Transform3D(Basis(Vector3.DOWN, Vector3.FORWARD, Vector3.RIGHT), AXE_WRIST)
+		if side < 0.0: hand = _mirror(hand, mp, mn)
+		var rig := _right if side > 0.0 else _left
+		rig.transform = hand
+		rig.pose("ToolGrip")
+		var gc := gr if side > 0.0 else gl
+		if not dbg.has("nowrap"):
+			var gg := global_transform
+			rig.wrap("ToolGrip", gg * gc.origin, gg.basis * gc.basis.x.normalized(), gg.basis * gc.basis.y.normalized(), BAR_R, BAR_R)
+		bars_dbg[side] = (rig.transform * PALM).distance_to(gc.origin)
+		var el := Vector3(0.46 * side, -0.62, 0.22)
+		_aim_sleeve(_sl_r if side > 0.0 else _sl_l, rig.transform, Vector3.ZERO, el)
+
+## Reflect a frame across the plane (point p, unit normal n), keeping it right-handed (its local X flips).
+static func _mirror(t: Transform3D, p: Vector3, n: Vector3) -> Transform3D:
+	var m := Basis(Vector3(1, 0, 0) - 2.0 * n * n.x, Vector3(0, 1, 0) - 2.0 * n * n.y, Vector3(0, 0, 1) - 2.0 * n * n.z)
+	var b := m * t.basis
+	b.x = -b.x
+	return Transform3D(b, t.origin - 2.0 * n * n.dot(t.origin - p))
 
 ## Action-owned presentation: no timers or gameplay resource mutations here.
 func begin_work(kind: String, duration: float, repeating := false) -> void:

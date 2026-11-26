@@ -44,6 +44,7 @@ func setup(terrain: Terrain3D, k: String, x: float, z: float, yaw_deg: float) ->
 	wood_left = 5 if k == "woodshed" else 0
 	var model := (load(String(d["model"])) as PackedScene).instantiate()
 	add_child(model)
+	CabinSnow.attach_roof(self, k, int(absf(x * 3.1 + z * 7.7)))   # W25 S10
 	# W25: the cabins' wood (grain, inverted-face normal fix, exterior lift). The plain vertex-colour material left the
 	# outhouse front a black slab: inverted winding under CULL_DISABLED lit it as facing away.
 	var mat := Cabin.wood_material(Color.WHITE)

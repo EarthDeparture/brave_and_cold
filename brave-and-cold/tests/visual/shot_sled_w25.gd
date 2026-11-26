@@ -34,6 +34,16 @@ func run() -> void:
 	sm = w.spawn_snowmobile(p0.x, p0.y, atan2(-(p1.x - p0.x), -(p1.y - p0.y)), 15.0)
 	w._mount_vehicle(sm); sm._warm_s = 1.0; sm.try_start()
 	for f in 30: await process_frame
+	w.player.yaw = sm.heading; w.player.pitch = -0.15
+	sm.sim_input = true; sm.sim_steer = 0.0
+	for f in 20: await process_frame
+	await grab("00_rider_bars_rest")
+	sm.sim_steer = 1.0
+	for f in 30: await process_frame
+	w.player.yaw = sm.heading; w.player.pitch = -0.15
+	await grab("00b_rider_bars_left_lock")
+	sm.sim_steer = 0.0
+	print("BARS ", w.viewmodel.bars_dbg)
 	cam = Camera3D.new(); cam.fov = 60.0; cam.far = 4000.0; root.add_child(cam); cam.make_current()
 	# 1 road, full throttle along the road (follow the centreline)
 	var follow := func() -> void:

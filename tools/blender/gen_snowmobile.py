@@ -78,8 +78,28 @@ def build():
             x = 0.62 + k * 0.10
             box("vent%d%d" % (s, k), x, x + 0.06, 0.428 * s - 0.008, 0.428 * s + 0.008, 0.80 - k * 0.04, 0.95 - k * 0.05, (0.01, 0.01, 0.012), 0.0)
     mirror(side)
-    # tinted shield, steep
-    quad("shield", [(1.02, 0.27, 0.99), (1.02, -0.27, 0.99), (0.80, -0.22, 1.30), (0.80, 0.22, 1.30)], (0.05, 0.06, 0.07), 0.0, "Glass", 0.008)
+    # W25 S10: a utility touring shield (the rider looks over its top edge, it takes the wind off the chest):
+    # three facets wrapping back at the sides, raked steeply, on a black mounting rim
+    SH = [(0.93, 0.30, 0.99), (1.03, 0.16, 1.01), (1.03, -0.16, 1.01), (0.93, -0.30, 0.99)]
+    ST = [(0.66, 0.27, 1.45), (0.77, 0.14, 1.49), (0.77, -0.14, 1.49), (0.66, -0.27, 1.45)]
+    for i in range(3):
+        quad("shield%d" % i, [SH[i], SH[i + 1], ST[i + 1], ST[i]], (0.05, 0.06, 0.07), 0.0, "Glass", 0.006)
+    for i in range(3):
+        strut("shieldrim%d" % i, SH[i], SH[i + 1], 0.012, BLK, 0.0, 6)
+    # gauge pod on the bar riser: a black cowl, a pale dial facing the rider, a red needle, two idiot lamps
+    hull("pod", [(0.72, 0.10, 1.02), (0.72, -0.10, 1.02), (0.86, 0.12, 1.00), (0.86, -0.12, 1.00),
+                 (0.70, 0.09, 1.12), (0.70, -0.09, 1.12), (0.82, 0.11, 1.16), (0.82, -0.11, 1.16)], BLK, 0.0, 0.01)
+    quad("dial", [(0.705, 0.065, 1.055), (0.705, -0.065, 1.055), (0.745, -0.065, 1.13), (0.745, 0.065, 1.13)][::-1], (0.62, 0.62, 0.58), 0.0, "Body", 0.003)
+    box("needle", 0.712, 0.722, -0.004, 0.004, 1.08, 1.12, (0.55, 0.05, 0.03), 1.0)
+    for s_ in (1, -1):
+        box("idiot%d" % s_, 0.70, 0.71, 0.08 * s_ - 0.008, 0.08 * s_ + 0.008, 1.06, 1.075, (0.15, 0.28, 0.08) if s_ > 0 else (0.35, 0.18, 0.02), 1.0)
+    # hood vents: two black louvred inserts either side of the spine
+    for s_ in (1, -1):
+        hull("hoodvent%d" % s_, [(1.30, 0.10 * s_, 1.035), (1.30, 0.24 * s_, 1.005), (1.04, 0.12 * s_, 1.085), (1.04, 0.27 * s_, 1.06),
+                                 (1.30, 0.10 * s_, 1.045), (1.30, 0.24 * s_, 1.015), (1.04, 0.12 * s_, 1.095), (1.04, 0.27 * s_, 1.07)], (0.012, 0.012, 0.014), 0.0)
+        for k in range(4):
+            x = 1.08 + k * 0.055
+            box("louvre%d%d" % (s_, k), x, x + 0.012, (0.115 if s_ > 0 else -0.255), (0.255 if s_ > 0 else -0.115), 1.04 + (1.30 - x) * 0.12, 1.052 + (1.30 - x) * 0.12, BLK, 0.0)
     # ---- bars (steer as one part): riser, bar, grips, hand guards, throttle block
     strut("riser", (0.62, 0.0, 0.96), (0.50, 0.0, 1.20), 0.022, BLK, 0.0, 10).__setitem__("slot", "Bars")
     for o in [strut("bar", (0.50, -0.44, 1.22), (0.50, 0.44, 1.22), 0.014, STL, 0.5, 10)]: o["slot"] = "Bars"
@@ -89,6 +109,12 @@ def build():
                                   (0.54, 0.30 * s, 1.20), (0.54, 0.46 * s, 1.22), (0.58, 0.44 * s, 1.29), (0.58, 0.32 * s, 1.29)], BLK, 0.0, 0.006)
         hg["slot"] = "Bars"
     tb = box("throttle", 0.47, 0.53, -0.32, -0.27, 1.20, 1.25, BLK, 0.0, 0.006); tb["slot"] = "Bars"
+    # thumb throttle paddle (right), brake lever + master cylinder (left), crossbar pad, kill switch
+    th = box("thumbpaddle", 0.42, 0.47, -0.31, -0.29, 1.215, 1.235, BLK, 0.0, 0.004); th["slot"] = "Bars"
+    bl = strut("brakelever", (0.53, 0.29, 1.23), (0.55, 0.43, 1.24), 0.008, STL, 0.5, 6); bl["slot"] = "Bars"
+    mc = box("mastercyl", 0.47, 0.53, 0.26, 0.31, 1.22, 1.27, BLK, 0.0, 0.006); mc["slot"] = "Bars"
+    bp = box("barpad", 0.47, 0.53, -0.12, 0.12, 1.20, 1.255, (0.05, 0.05, 0.055), 0.0, 0.015); bp["slot"] = "Bars"
+    ks = box("killsw", 0.48, 0.51, 0.17, 0.20, 1.235, 1.27, (0.40, 0.04, 0.03), 1.0, 0.004); ks["slot"] = "Bars"
     # ---- seat (two-tone), tunnel, running boards, rear bumper, flap
     hull("seat", [(-0.80, 0.19, 0.62), (-0.80, -0.19, 0.62), (0.40, 0.22, 0.66), (0.40, -0.22, 0.66),
                   (-0.78, 0.17, 0.84), (-0.78, -0.17, 0.84), (0.20, 0.20, 0.90), (0.20, -0.20, 0.90), (0.46, 0.14, 0.86), (0.46, -0.14, 0.86)], BLK, 0.0, 0.05, 4)

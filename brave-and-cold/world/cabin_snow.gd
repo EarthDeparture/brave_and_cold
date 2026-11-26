@@ -191,3 +191,58 @@ static func drift(terrain: Terrain3D, node: Node3D, hx: float, hz: float, door: 
 			data.set_height(Vector3(x, 0, z), h1)
 			n += 1
 	return n
+
+
+## W25 S10: the baked snow cap of another building model (tools/blender/gen_roof_snow.py), dropped on the node that
+## holds the model, plus icicles off its lowest lip edge (the eaves - not the gable rakes or a chimney top).
+static var _roof_mat: StandardMaterial3D
+static var _ice_cache := {}   # name -> PackedVector3Array of eave lip points (model space)
+static func attach_roof(node: Node3D, name: String, seed_i: int, ice_range := 70.0) -> MeshInstance3D:
+	var path := "res://assets/models/buildings/snow/%s_snow.glb" % name
+	if OS.get_cmdline_user_args().has("roofsnow=0") or not ResourceLoader.exists(path): return null
+	var src := (load(path) as PackedScene).instantiate()
+	var found := src.find_children("*", "MeshInstance3D", true, false)
+	if found.is_empty(): src.free(); return null
+	var mesh: Mesh = (found[0] as MeshInstance3D).mesh
+	var xf: Transform3D = (found[0] as MeshInstance3D).transform
+	src.free()
+	if _roof_mat == null:
+		_roof_mat = snow_material().duplicate(); _roof_mat.vertex_color_use_as_albedo = false
+	var mi := MeshInstance3D.new(); mi.name = "RoofSnow"; mi.mesh = mesh; mi.transform = xf
+	mi.material_override = _roof_mat; mi.visibility_range_end = 600.0
+	node.add_child(mi)
+	if not _ice_cache.has(name):
+		var arr := mesh.surface_get_arrays(0)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var cs: PackedColorArray = arr[Mesh.ARRAY_COLOR] if arr[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+		var lip := PackedVector3Array()
+		var lo := INF
+		for i in vs.size():
+			if i < cs.size() and cs[i].r < 0.5: lip.append(xf * vs[i]); lo = minf(lo, (xf * vs[i]).y)
+		var eave := PackedVector3Array()
+		for v in lip:
+			if v.y < lo + 0.35: eave.append(v)
+		_ice_cache[name] = eave
+	var pts: PackedVector3Array = _ice_cache[name]
+	if pts.is_empty(): return mi
+	var rng := RandomNumberGenerator.new(); rng.seed = seed_i
+	if _icicle_mesh == null: icicles(1.0, 1.0, 1.0, 1)   # builds the shared cone
+	var xfs: Array[Transform3D] = []
+	var taken: Array[Vector3] = []
+	for v: Vector3 in pts:
+		if rng.randf() > 0.22: continue
+		var near := false
+		for t in taken:
+			if t.distance_to(v) < 0.10: near = true; break
+		if near: continue
+		taken.append(v)
+		var len_m := 0.05 + pow(rng.randf(), 2.6) * 0.45
+		var w := rng.randf_range(0.7, 1.3) * clampf(len_m / 0.25, 0.6, 1.4)
+		xfs.append(Transform3D(Basis().scaled(Vector3(w, len_m, w)), v - Vector3(0, 0.03 + len_m * 0.5, 0)))
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _icicle_mesh
+	mm.instance_count = xfs.size()
+	for i in xfs.size(): mm.set_instance_transform(i, xfs[i])
+	var ic := MultiMeshInstance3D.new(); ic.name = "Icicles"; ic.multimesh = mm; ic.material_override = ice_material()
+	ic.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ic.visibility_range_end = ice_range
+	node.add_child(ic)
+	return mi
