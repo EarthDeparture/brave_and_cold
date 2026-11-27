@@ -119,6 +119,7 @@ var _load_mode := "cam"
 var _load_cam: Camera3D      # "cam" mode: a 4 m camera draws the (empty) view from the first stage
 var _load_dim := false       # so each piece of the world pays its first-draw cost as it is added
 var _load_far0 := 0.0
+var _reach_hold := false     # the load ramp owns the camera's far plane
 var _load_sss: MeshInstance3D
 func _load_begin() -> void:
 	if LoadingOverlay.current == null: return
@@ -142,7 +143,7 @@ func _load_sss_on() -> void:
 ## After player.setup took the view: keep its far clip at 4 m until the warm-up ramp.
 func _load_player_cam(cam: Camera3D) -> void:
 	if not _load_dim or cam == null: return
-	_load_far0 = cam.far; cam.far = 4.0
+	_load_far0 = cam.far; cam.far = 4.0; _reach_hold = true
 	if _load_sss != null: _load_sss.reparent(cam, false)
 	if _load_cam != null: _load_cam.queue_free(); _load_cam = null
 
@@ -173,6 +174,7 @@ func _load_warm() -> void:
 	_load_dim = false
 	var cam := get_viewport().get_camera_3d()
 	if cam == null: return
+	_reach_hold = true
 	var far0 := _load_far0 if _load_far0 > 0.0 else cam.far
 	var sh0 := sun.directional_shadow_max_distance if sun != null else 0.0
 	var shadows0 := sun.shadow_enabled if sun != null else false
@@ -190,6 +192,21 @@ func _load_warm() -> void:
 		sun.directional_shadow_max_distance = sh0
 		await _yield_frame()
 	cam.far = far0
+	_reach_hold = false
+
+## W25 S16 (Troy): the far plane follows the fog. In falling snow / a storm (~2/3 of the game's weather: visibility
+## 18-420 m) everything was still drawn out to 16 km behind a wall of fog - forest chunks, outpost, backdrop peaks,
+## terrain rings. The far plane sits where the fog is 99.5 % closed, so nothing that can be seen is cut; clear and
+## cloudy days keep the full view. `reach=0` turns it off (A/B).
+const FAR_FULL := 16000.0
+const FAR_MIN := 60.0
+var view_reach_enabled := true
+var view_far := FAR_FULL   # tests / debug: the far plane this frame
+func _apply_view_reach(reach: float) -> void:
+	if player == null or player.cam == null or _reach_hold: return
+	if not view_reach_enabled or OS.get_cmdline_user_args().has("reach=0"): reach = INF
+	view_far = clampf(reach + 5.0, FAR_MIN, FAR_FULL) if is_finite(reach) else FAR_FULL
+	if absf(player.cam.far - view_far) > 0.5: player.cam.far = view_far
 
 func _stage(f: float, text: String) -> void:
 	if f >= _load_3d_at and (_load_3d_off or _load_dim): await _load_warm()
@@ -1051,6 +1068,7 @@ func _process(delta: float) -> void:
 		(sky_rig as AtmosphereRig).world_room_haze = _room_haze
 		(sky_rig as AtmosphereRig).room_clear_m = _room_clear_m
 		(sky_rig as AtmosphereRig).apply_shelter(_indoor_k)
+		_apply_view_reach((sky_rig as AtmosphereRig).view_reach())
 	elif _indoor_k > 0.0:
 		env.fog_density *= lerpf(1.0, INDOOR_FOG_MULT, _indoor_k)
 		# a cold dark cabin must still read: lift ambient and warm it a touch (stove / window light adds on top)

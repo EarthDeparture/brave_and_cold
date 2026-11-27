@@ -114,7 +114,11 @@ func run() -> void:
 			var keep := a2.substr(6).split(",")
 			for k: String in views.keys():
 				if not keep.has(k): views.erase(k)
-	w.clock.hour = 12.0; w.weather.lock_state(Weather.S.SNOW if _args().has("snow") else Weather.S.CLEAR); w.weather.advance(240, 0); w.sky_rig.apply_hour(12.0)
+	var wx := Weather.S.SNOW if _args().has("snow") else Weather.S.CLEAR
+	for a3: String in _args():
+		if a3.begins_with("wx="): wx = int(a3.substr(3))   # W25 S16: 0 clear .. 4 blizzard
+		if a3.begins_with("view_cap="): AtmosphereRig.view_cap_m = float(a3.substr(9))
+	w.clock.hour = 12.0; w.weather.lock_state(wx); w.weather.advance(240, 0); w.sky_rig.apply_hour(12.0)
 	for vn: String in views:
 		var e: Vector3 = views[vn][0]; var t: Vector3 = views[vn][1]
 		var night: bool = vn.ends_with("night")
@@ -131,18 +135,20 @@ func run() -> void:
 		if _args().has("ab") or _args().has("budget"): variants0 = ["base"] if _args().has("budget") else ["base", "base2", "base3"]
 		if _args().has("air"): variants0 = ["base", "no_forest", "forest_near_only", "no_backdrop", "no_snowfall", "sun_shadow_off", "no_outpost", "no_understory", "res_067"]
 		if _args().has("occl"): variants0 = ["base", "no_occl", "base2", "no_occl2"]
+		if _args().has("reach"): variants0 = ["base", "reach_off", "base2"]
 		if _args().has("tiers"): variants0 = ["base", "no_big", "no_mid", "forest_near_only", "no_proxy", "sun_shadow_off", "no_forest"]
 		if _args().has("farlod"): variants0 = ["base", "far_noshadow", "far_unshaded_test", "forest_near_only", "base2"]
 		if _args().has("pfcheck"): variants0 = ["base", "crown_tri", "no_crown"]
-		if _args().has("pfshot") and not _args().has("air") and not _args().has("farlod") and not _args().has("occl"): variants0 = ["base", "crown_tri"]
+		if _args().has("pfshot") and not _args().has("air") and not _args().has("farlod") and not _args().has("occl") and not _args().has("reach"): variants0 = ["base", "crown_tri"]
 		if _args().has("crown_steps"): variants0 = ["base", "crown_tri", "crown_min", "c1_lodalpha", "c2_fades", "c3_a2c", "c4_full_tri"]
-		var variants := variants0 if (kinds or _args().has("air") or _args().has("ab") or _args().has("budget") or _args().has("tiers") or _args().has("farlod") or _args().has("occl")) else ["base", "no_moon_shadow", "no_local_shadows", "no_forest", "no_forest_shadow", "forest_flat", "forest_near_only", "res_067"] if split else ["msaa4", "msaa2", "fxaa", "smaa", "taa", "taa_smaa", "fsr_native", "fsr"] if aa_sweep else ["base", "no_ssao", "sun_shadow_off"] if _args().has("quick") else ["base", "msaa2", "msaa0", "no_ssao", "sun_shadow_off", "shadow_1024", "shadow_dist_150", "no_fog_vol"]
+		var variants := variants0 if (kinds or _args().has("air") or _args().has("ab") or _args().has("budget") or _args().has("tiers") or _args().has("farlod") or _args().has("occl") or _args().has("reach")) else ["base", "no_moon_shadow", "no_local_shadows", "no_forest", "no_forest_shadow", "forest_flat", "forest_near_only", "res_067"] if split else ["msaa4", "msaa2", "fxaa", "smaa", "taa", "taa_smaa", "fsr_native", "fsr"] if aa_sweep else ["base", "no_ssao", "sun_shadow_off"] if _args().has("quick") else ["base", "msaa2", "msaa0", "no_ssao", "sun_shadow_off", "shadow_1024", "shadow_dist_150", "no_fog_vol"]
 		for v: String in variants:
 			root.msaa_3d = Viewport.MSAA_4X; env.ssao_enabled = true; sun.shadow_enabled = true
 			RenderingServer.directional_shadow_atlas_set_size(2048, true); sun.directional_shadow_max_distance = 300.0
 			root.use_taa = false; root.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 			root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; root.scaling_3d_scale = 1.0
 			root.use_occlusion_culling = not v.begins_with("no_occl")   # W19o PF4
+			w.view_reach_enabled = v != "reach_off"   # W25 S16
 			if _args().has("base_aa=smaa"):   # W19l: the shipped Quality default
 				root.msaa_3d = Viewport.MSAA_DISABLED; root.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
 			if aa_sweep:   # W19f: AA modes at the shipped SSAO state
@@ -195,8 +201,8 @@ func run() -> void:
 					if a1.begins_with("tag="): tag = a1.substr(4)
 				DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://shots/review/pf1"))
 				root.get_texture().get_image().save_png("res://shots/review/pf1/%s_%s%s.png" % [vn, v, tag])
-			print("PERFGPU %s %s gpu_ms=%.2f cpu_ms=%.2f draws=%d prims=%d" % [vn, v, r[0], r[1],
-				int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))])
+			print("PERFGPU %s %s gpu_ms=%.2f cpu_ms=%.2f draws=%d prims=%d far=%.0f" % [vn, v, r[0], r[1],
+				int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), w.player.cam.far])
 			if _args().has("budget") and BUDGET.has(vn):
 				var lim: Array = BUDGET[vn]
 				var dc := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))

@@ -166,6 +166,7 @@ func apply_hour(h: float) -> void:
 	var vis := weather.visibility if weather != null else 6000.0
 	# aerial haze, or the storm: exponential fog reaching ~95 % at the weather's visibility (3 / vis)
 	env.fog_density = maxf((0.00022 + warm*0.00012)*(1.0+o*2.2), 3.0/maxf(vis,1.0))   # P4: thinner clear-day haze (layered ridges)
+	if view_cap_m < INF: env.fog_density = maxf(env.fog_density, REACH_FOG / view_cap_m)   # W25 S16: a shorter view, closed by haze
 	# in falling snow the sky is hidden by the same fog (fog_sky_affect 0 kept a blue sky above a blizzard)
 	env.fog_sky_affect = 1.0-smoothstep(60.0,900.0,vis)
 	env.fog_light_energy = 0.8
@@ -191,6 +192,18 @@ func apply_hour(h: float) -> void:
 	_base_fog = env.fog_density
 	_base_ambient = env.ambient_light_energy
 	_base_ambient_color = env.ambient_light_color
+
+## W25 S16 (Troy: draw only as far as the fog lets you see). The distance at which the fog has swallowed everything
+## (99.5 %): exponential fog -ln(0.005) / density; depth fog (storm / room) its end when it closes fully. INF when the
+## fog never closes (clear air reaches past the far ridges; the outpost hall thins the storm fog). GameWorld puts the
+## camera's far plane here - in snow and storms (~2/3 of the weather) nothing past it is drawn, culled, or shadowed.
+const REACH_FOG := 5.3   # -ln(1 - 0.995)
+static var view_cap_m := INF   # Settings "View distance": the haze closes by this (INF = the weather alone decides)
+func view_reach() -> float:
+	if not env.fog_enabled: return INF
+	if env.fog_mode == Environment.FOG_MODE_DEPTH:
+		return env.fog_depth_end if env.fog_density >= 0.999 else INF
+	return REACH_FOG / maxf(env.fog_density, 1e-7)
 
 var hall_fog_mult := 1.0
 const STORM_VIS := 600.0   # W25 S4c: depth-mode (hard far wall) fog below this visibility
