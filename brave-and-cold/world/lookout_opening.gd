@@ -177,7 +177,7 @@ func _process(delta:float) -> void:
 	var door:=drying_rack.find_child("RackDoor",true,false) as Node3D
 	if door==null:return
 	var label:=String(world._act.get("text",""))
-	var handling:=label.begins_with("Load cooked meat") or label.begins_with("Collect rack food")
+	var handling:=label.begins_with("Load cooked meat") or label.begins_with("Add cooked meat") or label.begins_with("Collect rack food")
 	door.rotation.y=move_toward(door.rotation.y,-1.55 if handling else 0,delta*3.8)
 func starting_gear(baseline_pace := false) -> void:
 	# The departing crew left a working fire. Stored logs remain finite and unchanged.
@@ -387,7 +387,7 @@ func toggle_walkie_dock() -> void:
 	update_presentation();_radio_update()
 	world._say("Walkie taken • dispatch and public monitoring • %d%% battery"%state.walkie_percent() if state.walkie_carried else "Walkie placed in charger. It needs local mains or backup power to recharge.")
 func _action(pos: Vector3, text: String, act: Callable, hold: float = 0, bias: float = 0, work: String = "reach") -> Dictionary:
-	return {"pos":pos,"r":2.1,"tol":.8,"text":text,"hold":hold,"dbias":bias,"act":act,"work":work}
+	return {"pos":pos,"r":2.1,"tol":.65,"text":text,"hold":hold,"dbias":bias,"act":act,"work":work}   # W25 S17: .8 -> .65 m off the crosshair
 func actions() -> Array:
 	var out: Array = []
 	# PF6: the cabin, compound gate, relay cabinet and parts case all lie within ~40 m of the lookout: away from it
@@ -407,7 +407,8 @@ func actions() -> Array:
 	out.append(_action(panel+Vector3(0,-.12,0),"Read power status • "+power_status(),read_power_status,0,.04))
 	if state.repair_stage == 3:
 		out.append(_action(panel, "Automatic transfer: %s" % ("ARMED" if state.auto_transfer_on else "DISABLED"), toggle_auto_transfer, 0, .02))
-	out.append(_action(panel, "Switch desk lamp off" if state.lamp_on else "Switch desk lamp on", toggle_lamp, 0, .01))
+	# W25 S17: the switch is on the lamp you look at (it sat on the power panel 2 m away, out of reach from the desk)
+	out.append(_action(world.fire_lookout.to_global(Vector3(0.68, FireLookout.DECK_Y + 1.12, -1.50)), "Switch desk lamp off" if state.lamp_on else "Switch desk lamp on", toggle_lamp, 0, .01))
 	out.append(_action(pantry.global_position, "Open lookout provisions", func() -> void: world.gear.open_chest(pantry)))
 	var stove: Vector3 = world.fire_lookout.to_global(stove_point(Vector3(0,.55,.301)))
 	var dry_point:=home_point(Vector3(-1.94,.65,.35))
@@ -561,7 +562,7 @@ func take_cooked() -> void:
 	if cooking.collect(world.inv) > 0: update_presentation()
 	else: world._say("Pack full. Food remains on the stove and continues to age.")
 func dry_food() -> void:
-	if not preservation.portions.is_empty():world._say(preservation.status());return
+	if preservation.portions.size()>=FoodPreservation.CAP:world._say(preservation.status());return
 	if fuel_s<=0:world._say("Light the stove before starting the drying rack");return
 	world._say(preservation.begin(world.inv));update_presentation()
 func take_dried() -> void:

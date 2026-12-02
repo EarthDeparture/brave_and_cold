@@ -99,6 +99,7 @@ var _owl_t := 45.0
 var _call_t := 80.0
 var _fly_t := 120.0
 var _perch_t := 45.0
+var aurora_seen := 0.0   # W25 S17: aurora x how much of its light the weather lets through (night darkness, AI)
 
 
 func setup(w: Node) -> void:
@@ -115,8 +116,11 @@ func setup(w: Node) -> void:
 
 
 # ------------------------------------------------------------------ aurora schedule
+## W25 S17 (Troy): about every second night, and always the first night of a run (day 1's evening) - the
+## opening's set piece. Deterministic per night (saves / tests agree).
 static func aurora_night(d: int) -> bool:
-	return posmod(hash(d * 7919 + 31), 4) == 0
+	if d <= 1: return true
+	return posmod(hash(d * 7919 + 31), 2) == 0
 
 
 func aurora_target() -> float:
@@ -130,11 +134,9 @@ func aurora_target() -> float:
 	var nd := clock.day if h >= 12.0 else clock.day - 1
 	if not aurora_night(nd):
 		return 0.0
-	var win := smoothstep(20.0, 22.5, h) if h >= 12.0 else 1.0 - smoothstep(3.0, 5.5, h)
-	var clear := 1.0
-	if weather != null:
-		clear = (1.0 - smoothstep(0.12, 0.4, weather.overcast)) * (1.0 - smoothstep(0.05, 0.3, weather.precip))
-	return win * clear
+	# W25 S17: the weather no longer switches it off (it is far above the cloud): the sky and light veil it instead
+	# (AtmosphereRig.aurora_veil). `aurora` is its own strength - what the electrics feel; `aurora_seen` the light.
+	return smoothstep(20.0, 22.5, h) if h >= 12.0 else 1.0 - smoothstep(3.0, 5.5, h)
 
 
 ## Darkness from the sun's elevation (same sun path as AtmosphereRig): 0 day .. 1 full night. The legacy
@@ -233,6 +235,7 @@ func _process(delta: float) -> void:
 	var target := aurora_target()
 	aurora = move_toward(aurora, target, delta * (4.0 if force_aurora >= 0.0 else 1.0 / 60.0))
 	var sr = world.get("sky_rig")
+	aurora_seen = aurora * ((sr as AtmosphereRig).aurora_veil() if sr is AtmosphereRig else 1.0)
 	if sr is AtmosphereRig:
 		(sr as AtmosphereRig).aurora = aurora
 		(sr as AtmosphereRig).material.set_shader_parameter("aurora_time", _t)
@@ -857,10 +860,11 @@ func _listener_inside_bunker() -> bool:
 
 
 func _fade_outdoor_voices(delta: float, muted: bool) -> void:
-	for p: AudioStreamPlayer3D in _outdoor_voices.duplicate():
-		if not is_instance_valid(p):
-			_outdoor_voices.erase(p)
+	for v in _outdoor_voices.duplicate():   # untyped: a typed loop variable errors on a freed player before the check
+		if not is_instance_valid(v):
+			_outdoor_voices.erase(v)
 			continue
+		var p := v as AudioStreamPlayer3D
 		if not p.playing:
 			_outdoor_voices.erase(p)
 			continue

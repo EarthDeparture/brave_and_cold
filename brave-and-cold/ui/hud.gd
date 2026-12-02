@@ -13,6 +13,7 @@ uniform float sat = 1.0;
 uniform float dark = 0.0;
 uniform float cold = 0.0;
 uniform float flash = 0.0;
+uniform float freeze = 0.0;   // W25 S17: 0 .. 1 as the core falls toward freezing to death
 void fragment() {
 	vec3 c = texture(screen_tex, SCREEN_UV).rgb;
 	float g = dot(c, vec3(0.299, 0.587, 0.114));
@@ -21,6 +22,12 @@ void fragment() {
 	float v = smoothstep(0.22, 0.80, length(q));
 	c = mix(c, vec3(0.0), v * dark);
 	c = mix(c, vec3(0.62, 0.78, 0.98), v * cold * 0.55);
+	// W25 S17 (Troy: freezing gave little warning). Past the cold vignette the whole picture drains to a pale, washed-
+	// out blue as death nears: colour leaches out, the image lifts toward ice-white, frost closes from the edges.
+	float lum = dot(c, vec3(0.299, 0.587, 0.114));
+	c = mix(c, vec3(lum), freeze * 0.85);
+	c = mix(c, vec3(0.70, 0.82, 0.95) * (0.62 + 0.55 * lum), freeze * 0.72);
+	c = mix(c, vec3(0.86, 0.93, 1.0), smoothstep(0.30, 0.85, length(q)) * freeze * 0.75);
 	c = mix(c, vec3(0.55, 0.0, 0.0), flash * (0.2 + 0.7 * v));
 	COLOR = vec4(c, 1.0);
 }
@@ -69,6 +76,14 @@ var _place := {}          # W18 O6: {name, sub, t} the location card on first en
 const PLACE_LIFE := 6.5
 var _flash := 0.0
 var _last_hp := 100.0
+## W25 S17: seconds until death from each cause at the current trend (real seconds; INF = not dying). Icons only
+## flash - red - inside DEATH_WARN_S; the freeze wash deepens with the core temperature itself.
+const DEATH_WARN_S := 15.0
+var death_eta := {"blood": INF, "food": INF, "water": INF, "temp": INF}
+var _core_rate := 0.0
+var _hp_rate := 0.0
+var _last_core := NAN
+var _last_hp_t := NAN
 var _t := 0.0
 var _redraw_t := 1.0
 var scoped := false   # aimed through a rifle optic (viewmodel hides the rifle)
@@ -161,7 +176,9 @@ func _process(delta: float) -> void:
 	var h := clampf(player.health / 100.0, 0.0, 1.0)
 	_fx_mat.set_shader_parameter("sat", lerpf(0.25, 1.0, smoothstep(0.0, 0.65, h)))
 	_fx_mat.set_shader_parameter("dark", (1.0 - smoothstep(0.0, 0.7, h)) * 0.85)
-	_fx_mat.set_shader_parameter("cold", clampf((36.0 - body.core) / 3.0, 0.0, 1.0))
+	_fx_mat.set_shader_parameter("cold", clampf((36.0 - body.core) / 2.0, 0.0, 1.0))
+	_fx_mat.set_shader_parameter("freeze", freeze_k())
+	_death_trend(delta)
 	_fx_mat.set_shader_parameter("flash", _flash)
 	aim_k = player.aim_k if player != null else 0.0
 	# Text layout is the costly part (~1.5 ms/frame measured). Redraw at 30 Hz unless something
@@ -188,8 +205,29 @@ func _frac_water() -> float:
 	return clampf(needs.water / 70.0, 0.0, 1.0) if needs != null else 1.0
 
 
+## W25 S17: the whole way to freezing to death (28 C), not just to severe hypothermia (32): the icon went red and
+## flashed with 4 C (minutes) still to go.
 func _frac_temp() -> float:
-	return clampf((body.core - 32.0) / 4.5, 0.0, 1.0)
+	return clampf((body.core - BodyTemperature.FATAL) / (36.5 - BodyTemperature.FATAL), 0.0, 1.0)
+
+## 0 above 34 C .. 1 at the edge of freezing to death
+func freeze_k() -> float:
+	return pow(clampf((34.0 - body.core) / (34.0 - (BodyTemperature.FATAL + 0.15)), 0.0, 1.0), 1.15)
+
+func _death_trend(delta: float) -> void:
+	if delta <= 0.0: return
+	if not is_nan(_last_core):
+		_core_rate = lerpf(_core_rate, (body.core - _last_core) / delta, clampf(delta * 0.8, 0.0, 1.0))
+	_last_core = body.core
+	if not is_nan(_last_hp_t):
+		# a single hit is not a trend: clamp the instant rate (bleeding out runs well under 5 HP/s)
+		_hp_rate = lerpf(_hp_rate, clampf((player.health - _last_hp_t) / delta, -5.0, 5.0), clampf(delta * 0.8, 0.0, 1.0))
+	_last_hp_t = player.health
+	death_eta.temp = (body.core - BodyTemperature.FATAL) / -_core_rate if _core_rate < -1e-5 else INF
+	var hp_eta: float = player.health / -_hp_rate if _hp_rate < -1e-4 else INF
+	death_eta.blood = hp_eta
+	death_eta.food = hp_eta if needs != null and needs.calories <= 0.0 else INF
+	death_eta.water = hp_eta if needs != null and needs.water <= 0.0 else INF
 
 
 func _draw_ui() -> void:
@@ -232,8 +270,9 @@ func _draw_status(sz: Vector2, k: float) -> void:
 	var y := sz.y - 28.0 * k - s
 	for i in 4:
 		var col := DZ.status_color(fr[i])
-		if fr[i] < 0.3:
-			col.a = 0.55 + 0.45 * absf(sin(_t * (3.0 + (0.3 - fr[i]) * 12.0)))
+		# W25 S17 (Troy): steady colour while there is time; a fast red flash only in the last ~15 s before death
+		if float(death_eta[kinds[i]]) <= DEATH_WARN_S:
+			col = Color(0.92, 0.12, 0.10, 0.40 + 0.60 * absf(sin(_t * 6.0)))
 		if i == 0 and player.injury.bleeding():
 			col = Color(0.85, 0.14, 0.12, 0.65 + 0.35 * absf(sin(_t * 4.0)))   # bleeding: red pulse
 		DZ.status_icon(_ui, kinds[i], Rect2(x0 + i * (s + gap), y, s, s), col)

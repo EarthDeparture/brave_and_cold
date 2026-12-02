@@ -52,6 +52,8 @@ var _last_click_key := ""
 var _prev_mouse_mode := Input.MOUSE_MODE_CAPTURED
 var _time := 0.0
 var _craft_mode := false
+var _tasks_mode := false   # W25 S17: the TASKS tab
+var _task_scroll := 0
 var _craft_page := 0
 var _firearms := false
 var _recipe_id := ""
@@ -112,6 +114,7 @@ func open() -> void:
 	_dragging = false
 	_gscroll = 0
 	_craft_mode = false
+	_tasks_mode = false
 	_tab = "ground"
 	_chest = _find_chest()
 	_mouse = _to_v(_c.get_local_mouse_position())
@@ -498,13 +501,15 @@ func _on_gui(e: InputEvent) -> void:
 	_mouse = _to_v(e.position)
 	if e.button_index == MOUSE_BUTTON_LEFT:
 		if not e.pressed and _pack_bar_dragging: _pack_bar_dragging = false; return
-		if e.pressed and not _craft_mode and inv.capacity() > 24 and Rect2(1059,199,12,416).has_point(_mouse):
+		if e.pressed and not _craft_mode and not _tasks_mode and inv.capacity() > 24 and Rect2(1059,199,12,416).has_point(_mouse):
 			_pack_bar_dragging = true; _press = {}; _menu = {}
 			_pscroll = clampi(roundi((_mouse.y - 199) / 416 * ceili(inv.capacity() / float(COLS))) - 2,0,ceili(inv.capacity() / float(COLS)) - 4)
 			_c.queue_redraw(); return
 	if e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		var step := 1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1
-		if _craft_mode:
+		if _tasks_mode:
+			_task_scroll = maxi(0, _task_scroll + step)
+		elif _craft_mode:
 			if _firearms and CRAFT_DETAIL_R.has_point(_mouse): _part_page += step
 			elif not _firearms and CRAFT_LIST_R.has_point(_mouse): _craft_page += step
 		elif PACK_R.has_point(_mouse):
@@ -601,7 +606,13 @@ func _icon(id: String, rect: Rect2) -> void:
 	DZ.gear_icon(_c, id, rect)
 
 
+func _set_tasks() -> void:
+	_set_crafting(false)
+	_tasks_mode = true
+	_task_scroll = 0
+
 func _set_crafting(enabled: bool) -> void:
+	_tasks_mode = false
 	_craft_mode = enabled
 	_sel = {}
 	_menu = {}
@@ -620,7 +631,9 @@ func _draw_all() -> void:
 	_panel(LOADOUT_R)
 	_draw_equipment()
 	_draw_condition()
-	if _craft_mode:
+	if _tasks_mode:
+		_draw_tasks()
+	elif _craft_mode:
 		_panel(CRAFT_LIST_R)
 		_panel(CRAFT_DETAIL_R)
 		_button(Rect2(410, 96, 162, 47), "Recipes", func() -> void: _firearms = false, not _firearms)
@@ -633,6 +646,8 @@ func _draw_all() -> void:
 		_draw_info()
 	if _time < _notice_until:
 		_label(_notice, Vector2(32, 882), 19, AMBER, 920)
+	elif _tasks_mode:
+		_label("Ticks itself off as you work  ·  Mouse wheel to scroll  ·  Full text: the work order on the lookout desk", Vector2(32, 882), 19, MUTED)
 	elif not _craft_mode:
 		_label("Double-click to use  ·  Right-click for options  ·  Drag to transfer", Vector2(32, 882), 19, MUTED)
 	_right("Tab / Esc  Close", 1574, 882, 20)
@@ -647,13 +662,114 @@ func _draw_all() -> void:
 
 func _draw_header() -> void:
 	_panel(Rect2(26, 20, 1548, 62))
-	_button(Rect2(38, 28, 136, 46), "GEAR", _set_crafting.bind(false), not _craft_mode)
-	_button(Rect2(182, 28, 156, 46), "CRAFTING", _set_crafting.bind(true), _craft_mode)
+	_button(Rect2(38, 28, 136, 46), "GEAR", _set_crafting.bind(false), not _craft_mode and not _tasks_mode)
+	_button(Rect2(182, 28, 156, 46), "CRAFTING", _set_crafting.bind(true), _craft_mode and not _tasks_mode)
+	var open_n := tasks_open()
+	_button(Rect2(346, 28, 156, 46), "TASKS" + ("  %d" % open_n if open_n > 0 else ""), _set_tasks, _tasks_mode)
 	_right(watch_text(), 1556, 47, 21)
 	if world.opening != null:
 		var state: LookoutAssignment = world.opening.state
 		_right(state.walkie_status(), 1556, 70, 17, MUTED if state.walkie_ready() else WARN)
 
+
+# ------------------------------------------------------------ W25 S17 tasks tab
+## Troy: a TASKS tab beside GEAR and CRAFTING - see what is still to do and keep on track. One list from the
+## systems that already track the work: the day's work order (ShiftTasks: carried-over items, timed windows,
+## the suspended / secure list) and the optional winter fieldwork. Ticks itself off; nothing to manage by hand.
+const TASKS_R := Rect2(410, 96, 1164, 758)
+const DONE_C := Color(0.55, 0.80, 0.52)
+
+## [{title, detail, done, tag, next}] for one section; tags: "carried over", "until 10:30", "missed" ...
+func task_rows() -> Array:
+	var out: Array = []
+	var op = world.get("opening")
+	if op == null or op.get("shift") == null: return out
+	var sw: ShiftWork = op.shift
+	var st: ShiftTasks = sw.tasks
+	var suspended: bool = sw._suspended()
+	var list: Array = st.secure_list() if suspended else st.order_for(clock.day)
+	var first_open := true
+	for t: Dictionary in list:
+		var done := st.is_done(String(t.id))
+		var tag := ""
+		if bool(t.get("carried", false)): tag = "carried over"
+		if t.has("window") and not done:
+			var w: Array = t.window
+			if clock.hour < float(w[0]): tag = "from %s" % _hhmm(float(w[0]))
+			elif clock.hour <= float(w[1]): tag = "until %s" % _hhmm(float(w[1]))
+			else: tag = "missed"
+		var nxt := not done and tag != "missed" and first_open
+		if nxt: first_open = false
+		out.append({"title": String(t.get("title", "")), "detail": String(t.get("detail", "")), "done": done, "tag": tag, "next": nxt})
+	return out
+
+func optional_rows() -> Array:
+	var out: Array = []
+	var op = world.get("opening")
+	if op == null or op.get("electrical") == null: return out
+	var sv: ElectricalService = op.electrical.service
+	out.append({"title": "Collect the crew reserve packet", "detail": "Fuse and connector pair, on the logging track.", "done": sv.packet_claimed})
+	out.append({"title": "Collect the winter controller", "detail": "In its fitted case at the North Ridge Supply counter.", "done": sv.controller_claimed})
+	out.append({"title": "Recover the test lead at the crew-spur cabinet", "detail": "Isolate the crew feeder first.", "done": sv.cable_claimed})
+	return out
+
+func tasks_open() -> int:
+	var n := 0
+	for r: Dictionary in task_rows():
+		if not bool(r.done) and String(r.tag) != "missed": n += 1
+	return n
+
+func _hhmm(h: float) -> String:
+	return "%02d:%02d" % [int(h), int(round(fmod(h, 1.0) * 60.0)) % 60]
+
+func _draw_tasks() -> void:
+	_panel(TASKS_R)
+	var op = world.get("opening")
+	var rows := task_rows()
+	var opt := optional_rows()
+	var x := TASKS_R.position.x + 26.0
+	var w := TASKS_R.size.x - 52.0
+	if op == null or op.get("shift") == null:
+		_label("No tasks", Vector2(x, 160), 28)
+		return
+	var sw: ShiftWork = op.shift
+	var suspended: bool = sw._suspended()
+	_label("SECURE THE LOOKOUT" if suspended else "WORK ORDER • " + sw.tasks.day_name(clock.day).to_upper(), Vector2(x, 140), 28)
+	if suspended: _label("Dispatch suspended the day's list. Stay at your post; this is what still matters.", Vector2(x, 170), 19, WARN, w)
+	var done_n := 0
+	for r: Dictionary in rows: done_n += 1 if bool(r.done) else 0
+	_right("%d / %d done" % [done_n, rows.size()], x + w, 140, 22, DONE_C if done_n == rows.size() and rows.size() > 0 else TEXT)
+	var bar := Rect2(x, 184 if not suspended else 184, w, 6)
+	_c.draw_rect(bar, Color(0, 0, 0, 0.45))
+	if rows.size() > 0: _c.draw_rect(Rect2(bar.position, Vector2(w * done_n / rows.size(), 6)), DONE_C)
+	# rows: the work order, then the optional fieldwork, scrolled together
+	var all: Array = []
+	for r: Dictionary in rows: all.append(r)
+	if not opt.is_empty():
+		all.append({"header": "OPTIONAL • WINTER FIELDWORK"})
+		for r: Dictionary in opt: all.append(r)
+	var row_h := 80.0
+	var visible_n := int((TASKS_R.end.y - 214.0 - 10.0) / row_h)
+	_task_scroll = clampi(_task_scroll, 0, maxi(0, all.size() - visible_n))
+	var y := 214.0
+	for i in range(_task_scroll, mini(all.size(), _task_scroll + visible_n)):
+		var r: Dictionary = all[i]
+		if r.has("header"):
+			_line(x, y + 20.0, x + w); _label(String(r.header), Vector2(x, y + 52.0), 20, MUTED); y += row_h; continue
+		var done := bool(r.done)
+		var box := Rect2(x, y + 10.0, 30, 30)
+		_panel(box, TILE, DONE_C if done else (AMBER if bool(r.get("next", false)) else LINE))
+		if done:
+			_c.draw_polyline(PackedVector2Array([box.position + Vector2(6, 16), box.position + Vector2(13, 23), box.position + Vector2(25, 8)]), DONE_C, 3.0)
+		var tc := MUTED if done else (AMBER if bool(r.get("next", false)) else TEXT)
+		_label(String(r.title), Vector2(x + 46.0, y + 33.0), 24, tc, w - 300.0)
+		_paragraph(String(r.detail), Vector2(x + 46.0, y + 60.0), w - 60.0, 18, 1, MUTED.darkened(0.15) if done else MUTED)
+		var tag := String(r.get("tag", ""))
+		if done: tag = "done"
+		if tag != "": _right(tag, x + w, y + 33.0, 19, DONE_C if done else (WARN if tag == "missed" else MUTED))
+		y += row_h
+	if all.size() > visible_n:
+		_right("%d-%d of %d" % [_task_scroll + 1, mini(all.size(), _task_scroll + visible_n), all.size()], x + w, TASKS_R.end.y - 14.0, 17, MUTED)
 
 func _draw_craft() -> void:
 	var recipes := RecipeDB.all()

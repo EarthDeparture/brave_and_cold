@@ -330,6 +330,7 @@ func _ready() -> void:
 			var hp := Vector2(float(hs['x']), float(hs['z']))
 			var hyaw := deg_to_rad(float(hs['yaw']))
 			trailnet.add_trail(_road_edge_toward(hp), hp + Vector2(sin(hyaw), cos(hyaw)) * 1.8, 11)
+	_plan_lookout_garden(opts)
 	await _stage(0.17, "Growing the timber")
 	if opts.get("trees", "1") == "1":
 		forest = ForestScatter.new()
@@ -350,7 +351,7 @@ func _ready() -> void:
 			tw.convert(Image.FORMAT_L8)
 			await outpost.grade_tracks(terrain, tw, _load_slice)
 			forest.clear_zone = outpost.is_cleared
-		forest.clear_zone = func(x:float,z:float)->bool: return (outpost != null and outpost.is_cleared(x,z)) or medical_center.is_cleared(x,z) or southridge_bunker.is_cleared(x,z)
+		forest.clear_zone = func(x:float,z:float)->bool: return (outpost != null and outpost.is_cleared(x,z)) or medical_center.is_cleared(x,z) or southridge_bunker.is_cleared(x,z) or LookoutGarden.clears(lookout_garden_plan, x, z)
 		forest.exclude = func(x: float, z: float) -> bool:
 			for hs in hut_sites:
 				if absf(x - float(hs['x'])) < 7.0 and absf(z - float(hs['z'])) < 7.0:
@@ -383,6 +384,9 @@ func _ready() -> void:
 				understory.ice = ice
 				await understory.build_outcrops(terrain, float(forest._half))
 			understory.slice = Callable()
+			if not lookout_garden_plan.is_empty():   # W25 S17: no brush through the tutorial greenhouse
+				var gx: float = lookout_garden_plan.x; var gz: float = lookout_garden_plan.z
+				understory.prune_polyline([[gx - 2.0, 0.0, gz], [gx + 2.0, 0.0, gz]], 4.5)
 			await _ls("understory.buildforestter")
 		if opts.get('plants', '1') == '1':
 			await _stage(0.41, "Scattering brush")
@@ -543,6 +547,7 @@ func _ready() -> void:
 	await _ls("_place_cabinhome")
 	await _build_hamlet(home)
 	await _ls("_build_hamlethome")
+	_build_lookout_garden()
 	_build_store()
 	await _ls("_build_store")
 	if opts.get('town', '1') == '1':   # P6: poles + lines, wrecks, oil tank, mailboxes, fence along the road corridor
@@ -1816,6 +1821,33 @@ func _plan_extras(c: Vector2, nrm: Vector2, d: Vector2, rp: Vector2, spots: Arra
 	return out
 
 
+## W25 S17 (Troy): the tutorial greenhouse beside the lookout access path, a little below the compound gate.
+var lookout_garden_plan := {}
+var lookout_garden: LookoutGarden
+func _plan_lookout_garden(opts: Dictionary) -> void:
+	if String(opts.get("lookout", "1")) == "0" or String(opts.get("garden", "1")) == "0": return
+	if not FileAccess.file_exists(FireLookout.SITE_PATH): return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(FireLookout.SITE_PATH))
+	if not parsed is Dictionary: return
+	var path: Array = (parsed as Dictionary).get("path", {}).get("points_world_xyz", (parsed as Dictionary).get("path", {}).get("points", []))
+	var water := MapIO.load_png('res://data/maps/valley_b/water_mask.png'); water.convert(Image.FORMAT_L8)
+	lookout_garden_plan = LookoutGarden.plan(path, terrain, water, road.is_near if road != null else Callable())
+	print("LOOKOUT_GARDEN plan ", lookout_garden_plan)
+
+func _build_lookout_garden() -> void:
+	if lookout_garden_plan.is_empty(): return
+	var gh := Greenhouse.new(); add_child(gh)
+	if not gh.setup(terrain, float(lookout_garden_plan.x), float(lookout_garden_plan.z), float(lookout_garden_plan.yaw)):
+		gh.queue_free(); print("LOOKOUT_GARDEN setup refused"); return
+	gh.name = "LookoutGreenhouse"
+	greenhouses.append(gh)
+	lookout_garden = LookoutGarden.new()
+	lookout_garden.build(self, gh, {})
+	if trailnet != null:   # a short trodden spur from the path to its door
+		var door: Vector3 = gh.to_global(Vector3(0, 0, Greenhouse.HZ + 0.9))
+		var pp: Array = lookout_garden_plan.path
+		trailnet.add_trail(Vector2(float(pp[0]), float(pp[1])), Vector2(door.x, door.z), 7)
+
 func _flat_ok(x: float, z: float, water: Image) -> bool:
 	var hs: Array[float] = []
 	for ox in [-5.0, 0.0, 5.0]:
@@ -2398,6 +2430,42 @@ func _rank_cands(cands: Array) -> Array:
 
 
 const PROMPT_NEAR := 30.0   # PF6: owners (cabins) further than this cannot offer an action (reach <= 2.6 m)
+## W25 S17 (Troy: with food cooking the scroll menu jumped back to the top every tick). The highlighted entry is
+## remembered by a key that ignores counts and timers ("Cooking venison • 12 min left" == "... 11 min left"), so
+## a ticking label, a changing count or a re-sorted list no longer loses your place. A candidate can give its own
+## "key" when two entries differ only by numbers.
+var _key_digits := RegEx.create_from_string("[0-9]+([.,][0-9]+)?")
+var _aim_key := ""   # the entry the crosshair was nearest last scan (selection follows it when it changes)
+
+## W25 S17 (Troy: the lookout desk alone listed every note, letter, log and order - scrolling forever past them to
+## the lamp). Every "Read ..." in reach folds into ONE entry that opens a reader with the papers as pages (each
+## paper's own read action runs only when its page is shown). One paper alone stays as it was.
+func _bundle_papers(cands: Array) -> Array:
+	var papers: Array = []
+	for c in cands:
+		if String(c.get("text", "")).begins_with("Read ") and not c.get("solo", false): papers.append(c)
+	if papers.size() < 2: return cands
+	var pages: Array = []
+	var best_m := INF; var best_d := INF
+	for c in papers:
+		var label := String(c.text).trim_prefix("Read ").split(" • ")[0]
+		pages.append([label.left(1).to_upper() + label.substr(1), c.act])
+		best_m = minf(best_m, float(c.get("m", 1.0))); best_d = minf(best_d, float(c.get("d", 1.0)))
+	var out: Array = []
+	var placed := false
+	for c in cands:
+		if papers.has(c):
+			if not placed:
+				placed = true
+				out.append({"m": best_m, "d": best_d, "key": "Read papers", "text": "Read papers (%d)" % pages.size(), "act": func() -> void:
+					reading.open_pages(pages, player, hud)})
+			continue
+		out.append(c)
+	return out
+func _cand_key(c: Dictionary) -> String:
+	if c.has("key"): return String(c["key"])
+	return _key_digits.sub(String(c.get("text", "")).split(" (")[0], "#", true)
+
 func _update_prompt() -> void:
 	if _sl_on:
 		hud.actions = []
@@ -2592,6 +2660,10 @@ func _update_prompt() -> void:
 		for it: Dictionary in g.actions(inv, _say):
 			if _aim_ok(it.pos, float(it.r), float(it.tol)):
 				it["m"] = _lm; it["d"] = (it.pos as Vector3).distance_to(player.position); cands.append(it)
+	if lookout_garden != null and lookout_garden.greenhouse.global_position.distance_to(player.position) < 7.0:
+		for it: Dictionary in lookout_garden.actions(inv):
+			if _aim_ok(it.pos, float(it.r), float(it.tol)):
+				it["m"] = _lm; it["d"] = (it.pos as Vector3).distance_to(player.position); cands.append(it)
 	if prof_on: _pm('p_green')   # PF6 prompt attribution
 	_opening_cands(cands, fwd)
 	if prof_on: _pm('p_opening2')   # PF6 prompt attribution
@@ -2684,12 +2756,27 @@ func _update_prompt() -> void:
 				cands.append({"m": _lm, "d": ld + 0.2, "text": "Log (needs a hatchet equipped)", "act": func() -> void: _say('Need a hatchet to split this')})
 	if prof_on: _pm('p_logs')   # PF6 prompt attribution
 	cands = _rank_cands(cands)
+	cands = _bundle_papers(cands)
 	if cands.size() > 40:
 		cands.resize(40)
 	var texts: Array = []
 	for c in cands:
-		texts.append(String(c["text"]).split(" (")[0])
+		texts.append(_cand_key(c))
 	_n_actions = cands.size()
+	# W25 S17 (Troy: looking at the lamp should let you just press E). The highlight follows your eye: whenever the
+	# entry nearest the crosshair changes, it is selected. Scrolling still picks anything in the list, and stays
+	# picked until you look at something else.
+	var aimed := -1; var am := INF
+	for i in cands.size():
+		var mi := float(cands[i].get("m", INF))
+		if mi < am - 0.01: am = mi; aimed = i
+	if aimed >= 0:
+		var ak := String(texts[aimed])
+		if ak != _aim_key:
+			_aim_key = ak
+			_sel_text = ak
+	else:
+		_aim_key = ""
 	_sel_idx = texts.find(_sel_text)
 	if _sel_idx < 0:
 		_sel_idx = 0
@@ -3232,8 +3319,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			var stepv := -1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1
 			_sel_idx = posmod(_sel_idx + stepv, _n_actions)
 			hud.action_sel = _sel_idx
-			_sel_text = String(hud.actions[_sel_idx]).split(" (")[0]
 			_cur = _cands_cache[_sel_idx]
+			_sel_text = _cand_key(_cur)
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and _mouse_ok():
 		_lmb_held = true
@@ -5281,7 +5368,7 @@ func _update_stealth(delta: float) -> void:
 	if weather != null: v *= 1.0 - 0.35 * clampf(weather.precip, 0.0, 1.0)
 	Zombie.player_vis = v if stealth_vis_override < 0.0 else stealth_vis_override
 	Zombie.fire_lit = _firelit_at(player.global_position, 8.0)
-	Zombie.aurora = ambient_life.aurora if ambient_life != null else 0.0
+	Zombie.aurora = ambient_life.aurora_seen if ambient_life != null else 0.0   # W25 S17: the light that gets through
 	var dark_room := room_at(player.position) != null
 	if dark_room:
 		for cb in cabins:
@@ -5373,6 +5460,7 @@ func _save_data() -> Dictionary:
 		'cellar': root_cellar.to_dict() if root_cellar != null else {},
 		'stores': stores.map(func(s: Store) -> Dictionary: return s.state_dict()),
 		'greenhouses': greenhouses.map(func(g: Greenhouse) -> Dictionary: return g.state_dict()),
+		'lookout_garden': lookout_garden.to_dict() if lookout_garden != null else {},
 		'frostbite': frostbite.to_dict(),
 		'snares': snares.filter(func(s: Snare) -> bool: return is_instance_valid(s)).map(func(s: Snare) -> Dictionary: return s.to_dict()),
 		'sheds': outbuildings.map(func(o: Outbuilding) -> int: return o.wood_left),
@@ -5626,6 +5714,7 @@ func _apply_save(sv: Dictionary, launch_options: Dictionary = {}) -> void:
 	var gsv: Array = sv.get('greenhouses', [])
 	for gi in range(mini(gsv.size(), greenhouses.size())):
 		greenhouses[gi].restore_state(gsv[gi])
+	if lookout_garden != null: lookout_garden.restore(sv.get('lookout_garden', {}))
 	var ssv: Array = sv.get('stores', [])
 	for sj in range(mini(ssv.size(), stores.size())):
 		stores[sj].restore_state(ssv[sj])
@@ -5806,18 +5895,25 @@ func fire_actions(src: FireSource, point: Vector3, refresh: Callable = Callable(
 	if src.rack != null:
 		var rp: Vector3 = rack_point if rack_point != null else point
 		var rack := src.rack
-		var hold := 4.0 if rack.portions.is_empty() else (1.0 if rack.ready_count() > 0 else 0.0)
-		out.append(_fire_entry(rp, r, tol, "rack", rack.status(), hold, 0.02, func() -> void:
-			if rack.ready_count() > 0:
+		# W25 S17: collect what is done and load free shelves as separate entries - one portion on the rack no longer
+		# hides the other three shelves (each portion keeps its own drying clock)
+		var n0 := out.size()
+		if rack.ready_count() > 0:
+			out.append(_fire_entry(rp, r, tol, "rack", rack.status(), 1.0, 0.02, func() -> void:
 				var n := rack.collect(inv)
 				_say("Collected %d rack portions" % n if n > 0 else "Pack full. Rack food remains in place and continues to age.")
-			elif not rack.portions.is_empty():
+				after.call()))
+		if rack.portions.size() < FoodPreservation.CAP and (rack.portions.is_empty() or rack.reason(inv) == ""):
+			out.append(_fire_entry(rp, r, tol, "rack_load", rack.load_text(), 4.0, 0.025, func() -> void:
+				if not src.is_lit():
+					_say("Light the %s before starting the drying rack" % lbl)
+				else:
+					_say(rack.begin(inv))
+				after.call()))
+		if out.size() == n0:
+			out.append(_fire_entry(rp, r, tol, "rack", rack.status(), 0.0, 0.02, func() -> void:
 				_say(rack.status())
-			elif not src.is_lit():
-				_say("Light the %s before starting the drying rack" % lbl)
-			else:
-				_say(rack.begin(inv))
-			after.call()))
+				after.call()))
 	return out
 
 

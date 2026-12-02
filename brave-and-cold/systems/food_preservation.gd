@@ -7,7 +7,9 @@ const RECIPES:={"venison_cooked":"venison_dried","wolf_meat_cooked":"wolf_meat_d
 var portions:Array=[]
 
 func reason(inv:Inventory) -> String:
-	if not portions.is_empty():return "Empty the drying rack before loading it again"
+	# W25 S17 (Troy: one portion on the rack locked the other three shelves): top up any free shelf; every portion
+	# keeps its own drying clock, so a later one simply finishes later
+	if portions.size()>=CAP:return "The drying rack is full (%d portions)"%CAP
 	if inv.count("knife")==0 or inv.condition("knife")<.04:return "Bring a hunting knife with at least 4% condition"
 	for id:String in RECIPES:
 		if inv.count(id)>0 and inv.freshness(id)>0:return ""
@@ -16,6 +18,7 @@ func reason(inv:Inventory) -> String:
 func begin(inv:Inventory) -> String:
 	var why:=reason(inv)
 	if why!="":return why
+	var before:=portions.size()
 	var ids:Array=RECIPES.keys()
 	ids.sort_custom(func(a,b)->bool:return inv.freshness(a)<inv.freshness(b) if not is_equal_approx(inv.freshness(a),inv.freshness(b)) else String(a)<String(b))
 	for id:String in ids:
@@ -23,8 +26,9 @@ func begin(inv:Inventory) -> String:
 			var age:=float(inv.age.get(id,0))
 			if not inv.remove(id):break
 			portions.append(FoodPortion.create(id,RECIPES[id],DRY_S,age))
-	inv.wear("knife",.01*portions.size())
-	return "Sliced %d portions. Drying needs two hours of stove burn; unheated food still spoils."%portions.size()
+	var added:=portions.size()-before
+	inv.wear("knife",.01*added)
+	return "Sliced %d portion%s • %d/%d on the rack. Each dries over two hours of stove burn; unheated food still spoils."%[added,"" if added==1 else "s",portions.size(),CAP]
 
 ## Rack model: one strip per uncollected, unspoiled portion (Portion0..3 nodes).
 static func sync_model(model:Node3D,pres:FoodPreservation) -> void:
@@ -55,7 +59,12 @@ func status() -> String:
 		if p.id=="rotten_meat":spoiled+=1
 		remaining=maxf(remaining,float(p.remaining_s))
 	if ready_count()>0:return "Collect rack food (%d ready%s)"%[ready_count()," • %d spoiled"%spoiled if spoiled else ""]
-	return "Drying %d portions • %d min of stove burn left"%[portions.size(),int(ceil(remaining/60))]
+	return "Drying %d/%d portions • %d min of stove burn left"%[portions.size(),CAP,int(ceil(remaining/60))]
+
+## The load prompt: an empty rack, or the free shelves of a part-loaded one
+func load_text() -> String:
+	if portions.is_empty():return status()
+	return "Add cooked meat or fish to the rack • %d/%d shelves used"%[portions.size(),CAP]
 
 func to_dict() -> Dictionary:return {"portions":portions.duplicate(true)}
 func restore(saved:Dictionary) -> void:

@@ -173,6 +173,16 @@ vec3 aurora_light(vec3 d, float jitter) {
 	}
 	return acc * horizon * pulse * 3.2 + corona * pulse;
 }
+// W25 S17: the aurora is ~100 km up, far above any weather - cloud and falling snow veil it, never switch it off.
+// A broad glow (the arc's light scattered in the deck / the snow-laden air): a soft band where the curtains are.
+vec3 aurora_glow(vec3 d) {
+	float up = smoothstep(-0.02, 0.35, d.y);
+	vec2 q = d.xz / (max(d.y, 0.0) + 0.08) * 1.4 * 5.0 + vec2(4.0, 0.0);
+	float a1 = (q.y - aurora_arc) / 16.0;
+	float band = exp(-a1 * a1) * 0.8 + 0.2;
+	float drift = 0.75 + 0.25 * noise2(vec2(q.x * 0.03 + aurora_time * 0.004, 2.0));
+	return vec3(0.012, 0.050, 0.034) * band * drift * up;
+}
 void sky() {
 	vec3 d = normalize(EYEDIR);
 	if (AT_HALF_RES_PASS) {
@@ -194,7 +204,8 @@ void sky() {
 			COLOR = mix(COLOR, haze_color * vec3(0.78, 0.86, 1.0) * 0.46, smoothstep(0.0, -0.25, d.y) * overcast * daylight);
 		}
 		// The aurora lights the snow a little green (cheap: no curtains in the radiance pass).
-		COLOR += vec3(0.01, 0.05, 0.03) * aurora * (1.0-daylight) * (1.0-overcast) * smoothstep(0.0, 0.6, d.y);
+		// W25 S17: under cloud the deck itself glows green and still lights the snow (was 0 under overcast).
+		COLOR += vec3(0.015, 0.07, 0.045) * aurora * (1.0-daylight) * (1.0-0.5*overcast) * smoothstep(0.0, 0.6, d.y);
 	} else {
 		vec3 base = atmosphere(d);
 		float sun_dot = dot(d,sun_direction);
@@ -208,11 +219,22 @@ void sky() {
 		// G0: stars only where the sky itself is dark: they showed over the bright orange dusk glow
 		float sky_l = dot(base, vec3(0.30, 0.59, 0.11));
 		base += vec3(0.62,0.74,0.98) * stars(d) * (1.0-daylight) * (1.0-overcast) * 0.65 * (1.0 - smoothstep(0.018, 0.07, sky_l)) * (1.0 - daylight);
-		if (aurora > 0.001) {
+		vec3 aur = vec3(0.0);
+		vec3 glow = vec3(0.0);
+		float night_a = aurora * (1.0 - daylight);
+		if (night_a > 0.001) {
 			float jit = hash21(FRAGCOORD.xy);
-			base += aurora_light(d, jit) * aurora * (1.0-daylight) * (1.0-overcast);
+			aur = aurora_light(d, jit) * night_a;
+			glow = aurora_glow(d) * night_a;
+			base += aur;
 		}
 		COLOR = mix(base,HALF_RES_COLOR.rgb,HALF_RES_COLOR.a);
+		// W25 S17 (Troy: cloudy / snowy nights hid the aurora completely). The curtains show through the deck at
+		// part strength (thin cloud lets the brightest folds through) and the deck takes the arc's green glow.
+		// (scattered cloud on a clear night stays a dark silhouette: only a closed deck glows)
+		COLOR += (aur * 0.42 + glow * smoothstep(0.5, 0.9, overcast)) * HALF_RES_COLOR.a;
 		COLOR = mix(COLOR, haze_color, whiteout);
+		// ...and in falling snow the whole dome is the storm haze: the glow and the faint ghost of the folds stay.
+		COLOR += (aur * 0.18 + glow * 0.7) * whiteout;
 	}
 }

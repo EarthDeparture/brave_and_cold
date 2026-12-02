@@ -160,13 +160,17 @@ func run() -> void:
 		if AmbientLife.aurora_night(d):
 			nights += 1
 			if first < 0: first = d
-	check(nights > 70 and nights < 130, "about one night in four has an aurora (%d / 400)" % nights)
+	# W25 S17 (Troy): about every second night, always the first night of a run
+	check(nights > 170 and nights < 230, "about every second night has an aurora (%d / 400)" % nights)
+	check(AmbientLife.aurora_night(1) and first == 1, "the first night always has one")
 	var other := first + 1
 	while AmbientLife.aurora_night(other): other += 1
 	w.clock.day = first; w.clock.hour = 23.0; w.weather.overcast = 0.0; w.weather.precip = 0.0
 	check(al.aurora_target() > 0.9, "aurora night %d, clear, 23:00 -> full aurora" % first)
-	w.weather.overcast = 0.8
-	check(al.aurora_target() < 0.01, "overcast hides it")
+	w.weather.overcast = 0.92; w.weather.precip = 0.65
+	var veil: float = (w.sky_rig as AtmosphereRig).aurora_veil()
+	check(al.aurora_target() > 0.9 and veil > 0.3 and veil < 0.55, "snowfall veils it but does not switch it off (light through: %.2f)" % veil)
+	w.weather.precip = 0.0
 	w.weather.overcast = 0.0; w.clock.hour = 14.0
 	check(al.aurora_target() < 0.01, "never by day")
 	w.clock.day = other; w.clock.hour = 23.0

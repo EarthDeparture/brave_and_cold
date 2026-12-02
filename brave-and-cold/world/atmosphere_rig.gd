@@ -176,15 +176,23 @@ func apply_hour(h: float) -> void:
 	var bl := 1.0 - smoothstep(25.0, 260.0, vis)   # snowfall (130 m) ~ .4: its sky read .35, darker than tld_15 (.45)
 	env.fog_light_color = env.fog_light_color.lerp(grey.lightened(0.10), bl)
 	env.fog_light_energy = lerpf(0.8, 1.02, bl * day)   # S6: 1.18 put the open whiteout at v .80 (TLD .67-.73) and the white flakes vanished into it
+	# W25 S17: an aurora night lights the air itself - the haze / storm fog takes the arc's green (it is what you see
+	# in snowfall: the folds above are veiled, the snow-laden air glows). Sky and fog stay one colour.
+	var av := aurora * (1.0 - day)
+	if av > 0.0:
+		env.fog_light_color = env.fog_light_color.lerp(Color(0.20, 0.46, 0.38), 0.22 * av * (0.5 + 0.5 * (1.0 - aurora_veil())))
 	var haze := env.fog_light_color.srgb_to_linear()*env.fog_light_energy
 	material.set_shader_parameter("haze_color",Vector3(haze.r,haze.g,haze.b))
 	material.set_shader_parameter("whiteout", 1.0 - smoothstep(90.0, STORM_VIS, vis))
 	if aurora > 0.0:
-		var a := aurora*(1.0-day)*(1.0-o)
-		env.ambient_light_color = env.ambient_light_color.lerp(Color(0.30,0.64,0.50),0.2*a)
-		env.ambient_light_energy += 0.05*a
-		moon.light_color = MOON_COLOR.lerp(Color(0.46,0.86,0.64),0.32*a)
-		moon.light_energy += 0.025*a
+		# W25 S17: the aurora's light reaches the ground through cloud and snow too, veiled (aurora_veil: clear 1 ..
+		# blizzard .3) - was cut to 0 by any overcast. TLD aurora nights are bright enough to work by and wash the
+		# snow mint-teal: a stronger, greener fill and a green cast on the moonlight.
+		var a := aurora*(1.0-day)*aurora_veil()
+		env.ambient_light_color = env.ambient_light_color.lerp(Color(0.30,0.68,0.56),0.40*a)
+		env.ambient_light_energy += 0.09*a
+		moon.light_color = MOON_COLOR.lerp(Color(0.46,0.86,0.66),0.45*a)
+		moon.light_energy += 0.035*a
 		moon.visible = moon.light_energy > 0.002
 	else:
 		moon.light_color = MOON_COLOR
@@ -279,10 +287,17 @@ func from_dict(data: Dictionary) -> void:
 	if phase.size() == 2:
 		set_cloud_offset(Vector2(float(phase[0]),float(phase[1])))
 
+## W25 S17: how much of the aurora's light gets through the weather (it is far above it): clear 1, cloudy ~.64,
+## light snow ~.53, snowfall ~.42, blizzard ~.30.
+func aurora_veil() -> float:
+	var o := weather.overcast if weather != null else 0.0
+	var p := weather.precip if weather != null else 0.0
+	return (1.0 - 0.45 * o) * (1.0 - 0.45 * p)
+
 var sky_gloom := 0.0   # W25 S4b: 0..~0.7 day dimming from cloud + snowfall (the sky dims with it)
 
 func snow_tint() -> Color:
 	var day := smoothstep(-7.0,9.0,sin(PI*(_hour-6.0)/12.0)*42.0)
 	var o := weather.overcast if weather != null else 0.0
 	var tint := Color(0.18,0.26,0.40).lerp(Color(0.92,0.95,1.0).lerp(Color(0.68,0.75,0.83),o),day)
-	return tint.lerp(Color(0.20,0.42,0.34),0.16*aurora*(1.0-day))
+	return tint.lerp(Color(0.20,0.46,0.36),0.24*aurora*(1.0-day)*aurora_veil())
