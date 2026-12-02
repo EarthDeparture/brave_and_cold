@@ -63,8 +63,7 @@ func toggle_gate()->void:
 			var who:=to_local((actors[0] as Dictionary).pos)   # [0] = the player
 			if who.y<5 and who.y>-2:gate_dir=-1.0 if who.z>7.0 else 1.0
 	_start_motion()
-	gate_sound.emit("gate_latch",gate_point())
-	gate_sound.emit("gate_hinge",gate_point())
+	gate_sound.emit("gate_hinge" if gate_open else "door_swing",gate_point())
 func _start_motion()->void:
 	_gate_from=gate_k;_gate_time=0;gate_blocked=false
 	_gate_duration=GATE_SWING_S*absf(_target()-gate_k)

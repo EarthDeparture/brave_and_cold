@@ -1,0 +1,25 @@
+{
+  "reference": {
+    "file": "reference_photo.png",
+    "source": "User attachment codex-clipboard-2824abe3-3032-45bf-b561-9c3afed68ef0.png",
+    "use": "CS screen and tiny monitor badge directly sampled through UVs; original photo is preserved"
+  },
+  "posters": [
+    {
+      "file": "poster_half_life.png",
+      "title": "Half-Life",
+      "source": "User-supplied promotional art attachment codex-clipboard-5200f8ce-a5dc-449d-9637-a954ef9d9cfd.png",
+      "processing": "Unmodified original image bytes",
+      "sha256": "267731e4ef6f6ce78bd8fdadebca5e85b50b40fe20fcfdc95253088afd75d443"
+    },
+    {
+      "file": "poster_counter_strike.png",
+      "title": "Half-Life: Counter-Strike",
+      "source": "User-supplied promotional art attachment codex-clipboard-88c88ae5-dfa1-4a62-b1c3-ed5fc56e7e73.png",
+      "processing": "Unmodified original image bytes",
+      "sha256": "c20d39a689b03bc7d1ec4c498df10ebafa67faf111461436675c0415abc5bf1e"
+    }
+  ],
+  "method": "User-provided promotional poster images; no generated wall artwork. Original Blender model and keyboard typography remain.",
+  "rights_note": "Promotional artwork supplied by the user; original publisher artwork/marks, no publisher authorization represented."
+}

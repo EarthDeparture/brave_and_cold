@@ -1,0 +1,10 @@
+{
+  "bounds": [
+    -1024.0,
+    -1024.0,
+    2048.0,
+    2048.0
+  ],
+  "attribution": "Contains information licensed under the Open Government Licence - Canada (NRCan HRDEM).",
+  "contour_interval_m": 20
+}

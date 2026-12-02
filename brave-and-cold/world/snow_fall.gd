@@ -206,11 +206,22 @@ func _update_shelter_masks() -> void:
 			nearby.append(b)
 	nearby.sort_custom(func(a:Node3D,b:Node3D)->bool: return a.global_position.distance_squared_to(follow.global_position)<b.global_position.distance_squared_to(follow.global_position))
 	for b in nearby.slice(0,16):
+		if _shelter_frames.size()>=16:break
+		if b is SouthRidgeBunker:
+			for volume:AABB in b.voids:
+				if _shelter_frames.size()>=16:break
+				var center:Vector3=b.to_global(volume.get_center())
+				var angle:float=b.global_rotation.y
+				_shelter_frames.append(Vector4(center.x,center.z,cos(angle),sin(angle)))
+				_shelter_bounds.append(Vector4(volume.size.x*.5,volume.size.z*.5,b.global_position.y+volume.position.y-.1,b.global_position.y+volume.end.y))
+			continue
 		var width := 0.0
 		var depth := 0.0
 		var floor_height: float = b.global_position.y
 		var roof_height: float = floor_height+3.5
-		if b is FireLookout:
+		if b is HillsideMedical:
+			width=15.0;depth=10.0;roof_height=floor_height+13.3
+		elif b is FireLookout:
 			width = FireLookout.ROOM.size.x*0.5
 			depth = FireLookout.ROOM.size.y*0.5
 			floor_height += FireLookout.DECK_Y

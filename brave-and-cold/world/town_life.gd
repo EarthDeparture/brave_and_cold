@@ -239,7 +239,18 @@ func observed(a: TownResident) -> bool:
 	var start: Vector3=world.player.cam.global_position;var d:=point-start
 	return HitZones.building_block(world._building_list(),start,d.normalized(),d.length())>=d.length()-.15
 
+func treat_rowan() -> String:
+	var actor: TownResident = actors.get("rowan")
+	if not is_instance_valid(actor) or actor.is_dead() or actor.phase != TownResidentState.Phase.ILL: return "Too late or no active illness to treat"
+	if world.inv.count("outbreak_treatment") < 1: return "No outbreak treatment left"
+	if not world.inv.remove("outbreak_treatment"): return "No outbreak treatment left"
+	history.record("rowan")["outbreak_treated"] = true
+	actor.set_phase(TownResidentState.Phase.WORRIED)
+	return "Rowan takes the treatment. The fever begins to ease. He still needs rest."
+
 func line_for(a: TownResident, topic: String) -> String:
+	if a.resident_id == "rowan" and bool(history.record("rowan").get("outbreak_treated",false)) and topic == "greeting":
+		return "The fever is easing. Thank you. I need to rest, but your marked cases are still here."
 	var entry: Dictionary=dialogue[a.resident_id]
 	var key: String="ill" if a.phase==TownResidentState.Phase.ILL else ("worried" if a.phase==TownResidentState.Phase.WORRIED else "ordinary")
 	if a.resident_id=="rowan" and topic=="delivery" and a.phase==TownResidentState.Phase.WORRIED and _lday()==2 and _lhour()>=14:

@@ -1,0 +1,17 @@
+{
+  "name": "Southridge bunker corridor wall kit",
+  "dimensions_m": [
+    12.6,
+    2,
+    2.81
+  ],
+  "triangles_per_level": 2886,
+  "material_roles": [
+    "ConcretePanel",
+    "CeilingConcrete",
+    "JointRecess",
+    "DarkSteel",
+    "Fastener"
+  ],
+  "collision": "Existing Godot structural walls only"
+}

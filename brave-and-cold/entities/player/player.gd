@@ -9,7 +9,7 @@ const CROUCH := 1.6
 const EYE := 1.7
 const EYE_CROUCH := 1.05
 const MAX_SLOPE := 1.0
-const STAMINA_DRAIN := 12.0
+const STAMINA_DRAIN := 4.8  # 2.5x the former sprint duration; snow and fatigue still apply.
 const STAMINA_REGEN := 8.0
 const TRAMPLE_STEP := 0.6
 ## W20: audible foot contacts have their own stride (snow trampling / prints stay dense at 0.6 m). At 0.6 m the
@@ -215,13 +215,31 @@ func ground_at(x: float, z: float) -> float:
 	return th
 
 
-func is_sheltered() -> bool:
+## Roof cover is separate from wind shelter: trees reduce wind but cannot make
+## a severe storm harmless. Elevated structures provide their own 3D predicate.
+func is_under_roof() -> bool:
 	for structure in spatial_structures:
 		if bool(structure.call("is_sheltered_at", position)):
 			return true
 	for cb in cabins:
-		if cb.contains_xz(position.x, position.z):
+		if "burned" in cb and bool(cb.get("burned")): continue
+		if not cb.contains_xz(position.x, position.z): continue
+		var floor_height: float = float(cb.get("floor_y"))
+		var roof_height: float = cb.global_position.y + 3.5
+		if cb is Cabin: roof_height = cb.global_position.y + float(Cabin.ROOF.yr)
+		elif cb is Hut: roof_height = floor_height + 2.9
+		elif cb is OutpostHQ: roof_height = cb.global_position.y + 5.0
+		if position.y >= floor_height - 0.1 and position.y < roof_height:
 			return true
+	return false
+
+func is_sheltered() -> bool:
+	# Wind shelter also includes canopy and roofless walls; keep it independent
+	# from the precipitation check above.
+	for structure in spatial_structures:
+		if bool(structure.call("is_sheltered_at", position)): return true
+	for cb in cabins:
+		if cb.contains_xz(position.x, position.z): return true
 	return snow.canopy_height_at(position.x, position.z) >= 10.0
 
 
@@ -394,7 +412,7 @@ func _move(delta: float) -> void:
 			position.z += step.y
 			var ax := position.x
 			var az := position.z
-			if forest != null:
+			if forest != null and not SouthRidgeBunker.point_in_void(prior_foot+Vector3.UP*.5):
 				var q := forest.resolve_trunks(position.x, position.z, 0.35)
 				position.x = q.x
 				position.z = q.y
@@ -440,6 +458,12 @@ func _move(delta: float) -> void:
 	if airborne:
 		position.y = old_feet + eye_h
 	var g: float = ground_at(position.x, position.z)
+	# A terrain cut can expose an authored lower floor. Leaving its upper bank
+	# must start a fall; otherwise grounded movement keeps the last Y forever.
+	if not airborne and is_nan(g):
+		airborne = true
+		_vertical_speed = 0.0
+		_air_support_y = position.y - eye_h
 	_jump_cooldown = maxf(0.0, _jump_cooldown - delta)
 	if airborne:
 		_ground_offset*=exp(-delta*10.0);_cam_prev_target=NAN
@@ -609,8 +633,9 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _surface_probe_y() -> float:
-	# Probe the supporting stair/deck level, never the elevated feet at the apex.
-	return _air_support_y if airborne else position.y - eye_h
+	# On ascent retain the launch floor. During a fall, follow the descending
+	# feet so a lower deck/path becomes discoverable inside a terrain hole.
+	return minf(_air_support_y, position.y - eye_h) if airborne else position.y - eye_h
 
 
 func reset_jump() -> void:

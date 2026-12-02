@@ -81,8 +81,25 @@ static func bundled() -> bool:
 ## Cormorant has a small x-height next to Constantia; SemiBold keeps the strokes from
 ## going hairline at 54 px over a bright sky.
 static func title_font() -> Font: return font(TITLE_FILE, ["Constantia", "Georgia", "serif"], 600, 8)
-static func item_font() -> Font: return font(ITEM_FILE, ["Bahnschrift", "Segoe UI", "Arial", "sans-serif"], 400, 3)
+static func item_font() -> Font: return font(ITEM_FILE, ["Bahnschrift", "Segoe UI", "Arial", "sans-serif"], 400, 1)
 static func body_font() -> Font: return font(BODY_FILE, ["Bahnschrift", "Segoe UI", "Arial", "sans-serif"], 300, 1)
+
+## Menu sizes are authored at 1080p. Account for the viewport's existing canvas
+## stretch so menus scale once, independently of the game's HUD and render scale.
+static func ui_scale(viewport: Viewport) -> float:
+	var logical := viewport.get_visible_rect().size
+	var pixels := Vector2((viewport as Window).size) if viewport is Window else logical
+	var canvas_scale := pixels.y / maxf(logical.y, 1.0)
+	return maxf(0.75, minf(pixels.y / 1080.0, pixels.x / 1120.0)) / canvas_scale
+
+static func place_column(column: Control) -> void:
+	var viewport := column.get_viewport()
+	var view := viewport.get_visible_rect().size
+	var factor := ui_scale(viewport)
+	column.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	column.scale = Vector2.ONE * factor
+	column.position = Vector2(view.x * 0.0625, view.y * 0.16)
+	column.size.x = minf(760.0, view.x * 0.875 / factor)
 
 static func text(s: String, f: Font, size: int, col: Color) -> Label:
 	var l := Label.new(); l.text = s
@@ -101,9 +118,9 @@ static func rule(width: float) -> ColorRect:
 	return r
 
 ## Plain text menu item; an ochre tick slides in on hover / keyboard focus.
-static func item(s: String, act: Callable, size: int = 26) -> Button:
+static func item(s: String, act: Callable, size: int = 22) -> Button:
 	var b := Button.new(); b.text = s.to_upper(); b.flat = true; b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(420, size + 18)
+	b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(0, maxf(44, size + 16))
 	b.add_theme_font_override("font", item_font()); b.add_theme_font_size_override("font_size", size)
 	for k in ["font_color", "font_focus_color"]: b.add_theme_color_override(k, TEXT)
 	for k in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color"]: b.add_theme_color_override(k, BRIGHT)

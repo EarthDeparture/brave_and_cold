@@ -17,8 +17,12 @@ var understory: ForestUnderstory
 var outpost: Outpost   # W18 O1: remote airfield outpost (graybox)
 var backdrop: OutpostBackdrop   # W18 R1
 var discovered := {}   # W18 O6: landmark id -> day first reached (location card shows once)
+var field_map: FieldMap
 ## W18 O6: Camp Northwind's garrison joins the population the first time the player comes within GARRISON_SEED_R,
 ## not at new game: the town's first-week waves stay the only infected at the start, and nothing far away costs a slot.
+var medical_seeded := false
+var medical_center: HillsideMedical
+var southridge_bunker: SouthRidgeBunker
 var garrison_seeded := true
 const GARRISON_SEED_R := 650.0
 var _disc_t := 0.0
@@ -299,6 +303,9 @@ func _ready() -> void:
 			await road.grade_terrain(terrain)   # W25 S7: bench the drivable profile in before anything samples heights
 		road.slice = Callable()
 		await _ls("road.plan")
+	medical_center = HillsideMedical.new(); add_child(medical_center)
+	medical_center.configure(terrain,road)
+	southridge_bunker=SouthRidgeBunker.new();add_child(southridge_bunker);southridge_bunker.configure(terrain)
 	ice = IceField.new()
 	await _ls("iceIceField.new")
 	ice.load_map()
@@ -343,6 +350,7 @@ func _ready() -> void:
 			tw.convert(Image.FORMAT_L8)
 			await outpost.grade_tracks(terrain, tw, _load_slice)
 			forest.clear_zone = outpost.is_cleared
+		forest.clear_zone = func(x:float,z:float)->bool: return (outpost != null and outpost.is_cleared(x,z)) or medical_center.is_cleared(x,z) or southridge_bunker.is_cleared(x,z)
 		forest.exclude = func(x: float, z: float) -> bool:
 			for hs in hut_sites:
 				if absf(x - float(hs['x'])) < 7.0 and absf(z - float(hs['z'])) < 7.0:
@@ -383,7 +391,7 @@ func _ready() -> void:
 			add_child(plants)
 			await _ls("add_childplants")
 			plants.progress = _sub_progress(0.41, 0.48, "Scattering brush")
-			if outpost != null: plants.clear_zone = outpost.is_cleared
+			plants.clear_zone = func(x:float,z:float)->bool:return (outpost != null and outpost.is_cleared(x,z)) or medical_center.is_cleared(x,z) or southridge_bunker.is_cleared(x,z)
 			await _ls("plants.progress_sub_progr")
 			await plants.build(terrain, forest.exclude)
 			plants.progress = Callable()
@@ -566,10 +574,13 @@ func _ready() -> void:
 			backdrop.build(hrn as HorizonRidges, tms, forest.tree_mat() if forest != null else null)
 			await _ls("outpost.backdrop")
 		if loading:
-			discovered = (sv.get("discovered", {}) as Dictionary).duplicate()
 			# saves from before the flag: the O5a build seeded the garrison at new game; look for its sleepers
 			garrison_seeded = bool(sv["garrison_seeded"]) if sv.has("garrison_seeded") else _garrison_present(sv)
 		await _ls("outpost.build")
+	medical_center.build(self,sv.get("medical_center",{}) if loading else {})
+	player.spatial_structures.append(medical_center); player.walk_ribbons.push_front(medical_center.drive); Zombie.climbers.append(medical_center)
+	southridge_bunker.build(self,sv.get("southridge_bunker",{}) if loading else {})
+	player.spatial_structures.push_front(southridge_bunker);Zombie.climbers.append(southridge_bunker)
 	await _build_huts()
 	await _ls("_build_huts")
 	_drift_buildings()   # W25 S9/S11: after the huts (the store keeps its yard: its drum and tank sit by the walls)
@@ -589,7 +600,7 @@ func _ready() -> void:
 	if opts.get("grass", "1") == "1" and not OS.get_cmdline_user_args().has("grass=0") and forest != null:
 		grass = GrassTufts.new(); add_child(grass)
 		grass.density = 0.6 if Settings.graphics == "performance" else 1.0
-		grass.setup(terrain, forest.exclude, ice, forest, player)
+		grass.setup(terrain, func(x:float,z:float)->bool:return forest.exclude.call(x,z) or medical_center.is_cleared(x,z) or southridge_bunker.is_cleared(x,z), ice, forest, player)
 		grass.warm(player.global_position)
 		await _ls("grass.warm")
 	await _stage(0.86, "Waking the dead")
@@ -606,6 +617,7 @@ func _ready() -> void:
 	pop.bus = noise_bus
 	pop.make_zombie = Callable(self, "_new_zombie")
 	pop.blocked_at = Callable(self, "_blocked_at")
+	pop.spawn_clear = Callable(self,"_infected_spawn_clear")
 	if outpost != null: pop.outfit_at = outpost.outfit_at   # W18 O5: the garrison wears uniforms
 	# W23: the whole actor pool is built behind the loading screen. Built on demand, a fresh infected cost 7-62 ms
 	# (8 of the first 11 on the town road were new nodes: the stutter); the opening's 1-per-50 ms reserve did the
@@ -622,7 +634,9 @@ func _ready() -> void:
 		pop.road_pts = road.points
 	if not opts.has("wolftest") and not opts.has("zombietest") and not opts.has("deertest"):
 		if loading:
+			pop.restore_lifecycle(sv.get("population_lifecycle",{}))
 			_restore_creatures(sv)
+			if not sv.has("population_lifecycle"):_recover_depleted_garrison()
 			await _ls("_restore_creaturessv")
 		else:
 			_spawn_wolves(int(round(float(opts.get("wolves", 3)) * Difficulty.k("wolves"))), home, 70.0, 140.0)
@@ -655,6 +669,13 @@ func _ready() -> void:
 			else:
 				_spawn_deer(int(opts.get("deer", 6)), home)
 				await _ls("_spawn_deerintopts.getde")
+	medical_seeded = bool(sv.get("medical_seeded",false)) if loading else false
+	if not medical_seeded and int(opts.get("zombies",250)) > 0:
+		for point:Vector3 in [Vector3(-5.5,3.2,7.4),Vector3(8.8,3.2,-6),Vector3(2.5,6.4,3.4),Vector3(-4,0,6)]:
+			var p:Vector3=medical_center.to_global(point)
+			pop.profiles[pop._profile_key(p)] = MilitaryLoot.profile(p,"")
+			pop.add_special(p)
+		medical_seeded = true
 	player.cabins = colliders
 	if opts.has('hutpos') and not huts.is_empty():
 		var hu0: Hut = huts[clampi(int(opts['hutpos']), 0, huts.size() - 1)]
@@ -845,6 +866,11 @@ func _ready() -> void:
 	dev.setup(self)
 	await _ls("dev.setupself")
 	pause_menu.save_requested.connect(func() -> void: pause_menu.save_status(save_game()))
+	field_map = FieldMap.new()
+	add_child(field_map)
+	var map_state: Variant = sv.get("field_map", {})
+	field_map.setup(self, map_state if map_state is Dictionary else {})
+	if loading: discovered = (sv.get("discovered", {}) as Dictionary).duplicate()
 	out_path = String(opts.get("out", ""))
 	_selftest = opts.has("selftest")
 	_wolftest = opts.has("wolftest")
@@ -1057,6 +1083,8 @@ func _process(delta: float) -> void:
 				break
 	if collapse!=null and collapse.clinic!=null and collapse.clinic.contains_xz(player.position.x,player.position.z):in_cabin=true;room=collapse.clinic
 	if outpost!=null and _outpost_interior_at(player.position)!=null:in_cabin=true;room=_outpost_interior_at(player.position)
+	if medical_center!=null and medical_center.contains_room(player.position):in_cabin=true;room=medical_center
+	if southridge_bunker!=null and southridge_bunker.contains_room(player.position):in_cabin=true;room=southridge_bunker
 	_place_room_haze(room)
 	_indoor_k = move_toward(_indoor_k, 1.0 if in_cabin else 0.0, delta * 2.0)
 	_track_hint_t -= delta
@@ -1068,6 +1096,19 @@ func _process(delta: float) -> void:
 		(sky_rig as AtmosphereRig).world_room_haze = _room_haze
 		(sky_rig as AtmosphereRig).room_clear_m = _room_clear_m
 		(sky_rig as AtmosphereRig).apply_shelter(_indoor_k)
+		# This sealed concrete bunker has no windows. Its local fixtures carry the
+		# scene lighting; reduce broad SSAO corner darkening and lift neutral ambient
+		# fill here only, restoring the game's interior grade everywhere else.
+		if room == southridge_bunker:
+			env.ssao_radius = 0.65
+			env.ssao_power = 1.15
+			env.ssao_intensity = 0.38
+			env.ssao_light_affect = 0.05
+			env.ambient_light_energy = maxf(env.ambient_light_energy, 0.92)
+			env.ambient_light_color = env.ambient_light_color.lerp(Color(0.68, 0.69, 0.62), 0.25)
+		else:
+			env.ssao_radius = 1.2
+			env.ssao_power = 1.4
 		_apply_view_reach((sky_rig as AtmosphereRig).view_reach())
 	elif _indoor_k > 0.0:
 		env.fog_density *= lerpf(1.0, INDOOR_FOG_MULT, _indoor_k)
@@ -1125,7 +1166,9 @@ func _process(delta: float) -> void:
 		for cf in campfires:
 			cf.fire.cue(noise_bus, cf.global_position, night, 1.0, cf)
 		for sb: Node in _stove_buildings():
-			(sb.get("stove") as Stove).fire.cue(noise_bus, (sb as Node3D).global_position, night, 0.6 * float(sb.call("noise_leak")), sb)
+			var stove:Stove=sb.get("stove") as Stove
+			var cue_pos:Vector3=stove.smoke.global_position if sb==southridge_bunker else (sb as Node3D).global_position
+			stove.fire.cue(noise_bus,cue_pos,night,0.6*float(sb.call("noise_leak")),sb)
 		for g: Greenhouse in greenhouses: g.lantern_cue(noise_bus, night)
 		if opening != null:
 			opening.fire.cue(noise_bus, opening.chimney_world(), night, LookoutOpening.LIGHT_LEAK, opening)
@@ -1142,12 +1185,16 @@ func _process(delta: float) -> void:
 	for cf in campfires:
 		cf.advance(gs, 2.0 if weather.precip > 0.2 else 1.0)
 		fw = maxf(fw, cf.heat_at(player.position.x, player.position.z))
+	if southridge_bunker!=null and southridge_bunker.stove!=null:
+		var bunker_stove:Stove=southridge_bunker.stove
+		var stove_distance:=bunker_stove.top_world().distance_to(player.position)
+		if stove_distance<2.0:fw=maxf(fw,bunker_stove.fire.heat_at(stove_distance,true))
 	body.metabolism_mult = needs.metabolism_mult()
 	# W20: riding a sled, the air speed adds to the weather wind (wind chill: clothing / windproofing matter)
 	# W25 S10: the touring shield takes the blast off the chest and arms - about half the air speed still reaches
 	# the rider (head, legs, round the sides): 20 m/s adds ~8 m/s of felt wind, not 17
 	var felt_wind: float = wind + (absf((player.riding as Snowmobile).speed) * 0.85 * Snowmobile.SHIELD_K if player.riding is Snowmobile else 0.0)
-	body.update(gs, air_c(), felt_wind, player.is_sheltered(), fw, player.activity, 0.0 if player.is_sheltered() else weather.precip * 0.05, false)
+	body.update(gs, air_c(), felt_wind, player.is_sheltered(), fw, player.activity, clothing_precipitation(), false)
 	needs.resting=_sl_on and int(_sl.get("phase",0))==1
 	needs.rest_quality=_sleep_quality() if needs.resting else 1.0
 	needs.update(gs, player.activity, body.core)
@@ -1511,6 +1558,10 @@ func _fish_cands(cands: Array) -> void:
 	if inv == null or ice == null:
 		return
 	var pp := player.position
+	# XZ-only ice lookups must not offer fishing from a room below a frozen lake.
+	var surface_y := ice.ice_at(pp.x, pp.z)
+	if is_nan(surface_y) or absf(pp.y - surface_y) > 1.4:
+		return
 	var hole := _hole_near(pp.x, pp.z, 2.3)
 	if hole != null:
 		var hd := Vector2(hole.position.x - pp.x, hole.position.z - pp.z).length()
@@ -1545,6 +1596,8 @@ func can_chop_hole(x: float, z: float) -> bool:
 
 
 func _fish_at(hole: IceHole) -> void:
+	if hole == null or hole.global_position.distance_to(player.position) > 2.8 or absf(player.position.y - hole.global_position.y) > 1.4:
+		return
 	var cond := inv.condition('tackle')
 	var spooked := clock.total_game_s < hole.spooked_until
 	var p := Fishing.bite_chance(clock.hour, cond, 0, spooked)
@@ -1662,7 +1715,7 @@ func _loot_store(st: Store, i: int) -> void:
 	rng.seed = int(absf(st.position.x) * 13.0 + absf(st.position.z) * 7.0) + i * 101
 	var tables := [
 		[['beans', 3, 30], ['matches', 3, 20], ['flare', 1, 8], ['rag', 2, 10], ['bandage', 1, 8]],
-		[['ammo', 8, 25], ['bandage', 2, 16], ['antiseptic', 1, 12], ['antibiotics', 1, 8], ['matches', 2, 14], ['knife', 1, 5], ['tackle', 1, 10], ['compact_patrol_rifle', 1, 2], ['frontier_vented_rifle', 1, 2],
+		[['ammo', 8, 25], ['bandage', 2, 16], ['antiseptic', 1, 12], ['antibiotics', 1, 8], ['fever_tablets', 1, 12], ['matches', 2, 14], ['knife', 1, 5], ['tackle', 1, 10], ['compact_patrol_rifle', 1, 2], ['frontier_vented_rifle', 1, 2],
 		 ['cell_batteries', 2, 10], ['flashlight', 1, 5], ['reflex_micro', 1, 2], ['scope_3_9x', 1, 1], ['light_clamp', 1, 2], ['muzzle_moderator', 1, 1]],
 		[['sweater', 1, 12], ['toque', 1, 12], ['hammer', 1, 8], ['nails', 30, 14], ['plank', 6, 14], ['rag', 3, 12], ['axe', 1, 3],
 		 ['duct_tape', 2, 10], ['screwdriver', 1, 6], ['scout_mount_clamp', 1, 2], ['cell_batteries', 2, 6]],
@@ -1823,7 +1876,7 @@ func _loot_hamlet_crate(cb: Cabin) -> void:
 	cb.crate_looted = true
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(absf(cb.position.x) * 31.0 + absf(cb.position.z) * 17.0)
-	var table := [['matches', 3, 22], ['beans', 2, 20], ['ammo', 5, 12], ['bandage', 1, 14], ['rag', 2, 14], ['antiseptic', 1, 8], ['antibiotics', 1, 5], ['nails', 20, 9], ['plank', 3, 8], ['flare', 1, 7], ['sweater', 1, 4], ['toque', 1, 4], ['knife', 1, 3], ['hammer', 1, 3], ['cooking_pot', 1, 5], ['carrot_seeds', 3, 6], ['kale_seeds', 3, 6], ['potato', 2, 6],
+	var table := [['matches', 3, 22], ['beans', 2, 20], ['ammo', 5, 12], ['bandage', 1, 14], ['rag', 2, 14], ['antiseptic', 1, 8], ['antibiotics', 1, 5], ['fever_tablets', 1, 10], ['nails', 20, 9], ['plank', 3, 8], ['flare', 1, 7], ['sweater', 1, 4], ['toque', 1, 4], ['knife', 1, 3], ['hammer', 1, 3], ['cooking_pot', 1, 5], ['carrot_seeds', 3, 6], ['kale_seeds', 3, 6], ['potato', 2, 6],
 				 ['cell_batteries', 2, 6], ['flashlight', 1, 4], ['duct_tape', 1, 5], ['screwdriver', 1, 3]]
 	var total := 0
 	for e in table:
@@ -1910,7 +1963,7 @@ func gear_use(id: String) -> void:
 		_throw_flare()
 		return
 	# Treat the current player even after a load or injury-object replacement.
-	if Inventory.kind_of(id)=="med":Inventory.injury=player.injury
+	Inventory.injury=player.injury
 	var before:=inv.count(id)
 	_say(inv.use(id))
 	if inv.count(id)<before and viewmodel!=null:
@@ -1928,10 +1981,18 @@ func gear_hands(rifle: bool) -> void:
 
 
 func drop_item(id: String, n: int) -> void:
-	if inv == null or inv.count(id) < 1:
+	if inv == null or inv.count(id) < 1 or n <= 0:
 		return
 	n = mini(n, inv.count(id))
-	if inv.is_worn(id) and n >= inv.count(id):
+	if id == "military_backpack" and inv.backpack_removal_reason(n) != "":
+		_say(inv.backpack_removal_reason(n)); return
+	var placement := find_item_drop(id, n)
+	if placement.is_empty():
+		_say("No clear place to put that down. Move away from the wall or crowded ground.")
+		return
+	if id != "military_backpack" and inv.is_worn(id) and n >= inv.count(id):
+		var reason := inv.equipment_change_reason(id)
+		if reason != "": _say(reason); return
 		inv.use(id)
 	var nm := inv.name_of(id)
 	var cd := inv.condition(id)
@@ -1941,19 +2002,46 @@ func drop_item(id: String, n: int) -> void:
 	if not inv.remove(id, n):
 		return
 	if lower: rifle_up = false
-	var fwd := Vector3(-sin(player.yaw), 0.0, -cos(player.yaw))
-	var p := player.position + fwd * 1.3
-	var h: float = player.ground_at(p.x, p.z)
-	if is_nan(h):
-		h = player.position.y - player.eye_h
 	var st: Array = inv.last_removed_states.duplicate(true) if Inventory.is_firearm(id) else []
 	for s in st:   # a scoped rifle dropped in the snow can knock its sight
 		if s is Dictionary and String((s.get('fit', {}) as Dictionary).get('optic', '')) != '': s['zero'] = _knocked(s.get('zero', [0.0, 0.0]), randf_range(0.2, 0.8))
-	var dropped := ItemPickup.spawn(self, id, n, Vector3(p.x, h, p.z), cd if cd < 0.999 else -1.0,food_age, st)
+	var resting: Transform3D = placement.transform
+	var dropped := ItemPickup.spawn(self, id, n, resting.origin, cd if cd < 0.999 else -1.0,food_age, st)
+	resting.basis *= Basis(Vector3.UP, dropped.rotation.y)
+	dropped.global_transform = resting
+	dropped.settle_from(resting.origin + Vector3.UP * .55)
 	_say('Dropped %s%s' % [nm, ' x%d' % n if n > 1 else ''])
+
+func find_item_drop(id: String, amount: int) -> Dictionary:
+	var occupied: Array = []
+	for pickup: Node in get_tree().get_nodes_in_group("pickups"):
+		if pickup is ItemPickup and not pickup.is_queued_for_deletion():
+			occupied.append({"position": pickup.global_position, "radius": GroundItemArt.radius(pickup.id, pickup.n)})
+	var feet := player.position - Vector3.UP * player.eye_h
+	return ItemDropPlacement.find(feet, player.yaw, GroundItemArt.radius(id, amount), occupied, player.ground_at, _item_drop_clear)
+
+func _item_drop_clear(feet: Vector3, target: Vector3, radius: float) -> bool:
+	var move := target - feet
+	var length := move.length()
+	if length < .01: return false
+	var buildings := _building_list()
+	var side := Vector3(-move.z, 0, move.x).normalized() * radius
+	for offset in [Vector3.ZERO, side, -side]:
+		if HitZones.building_block(buildings, feet + Vector3.UP * .35 + offset, move / length, length) != INF: return false
+	for building: Node3D in colliders:
+		if Vector2(building.global_position.x - target.x, building.global_position.z - target.z).length() > 40: continue
+		var resolved: Vector2 = building.call("resolve", target.x, target.z, radius)
+		if resolved.distance_to(Vector2(target.x, target.z)) > .015: return false
+	for structure: Node3D in player.spatial_structures:
+		var resolved: Vector2 = structure.call("resolve_at", target, feet, radius)
+		if resolved.distance_to(Vector2(target.x, target.z)) > .015: return false
+	if forest != null and not SouthRidgeBunker.point_in_void(target+Vector3.UP*.5):
+		if forest.resolve_trunks(target.x, target.z, radius).distance_to(Vector2(target.x, target.z)) > .015: return false
+	return true
 
 
 func take_pickup(node: Node) -> void:
+	if node is CorpseLootItem: node.take_from_corpse(self); return
 	var p := node as ItemPickup
 	if p == null or inv == null or p.is_queued_for_deletion():
 		return
@@ -2181,7 +2269,14 @@ var _plant_aimed := func(p: Dictionary) -> bool:
 
 func _trunk_aimed(tv: Vector3) -> bool:
 	var eye := player.position
+	if SouthRidgeBunker.point_in_void(eye):
+		return false
 	var to := Vector2(tv.x - eye.x, tv.y - eye.z)
+	var gy := _ground_y(tv.x, tv.y)
+	# ForestScatter uses XZ for its fast local search. Enforce the tree's surface
+	# height here so it cannot be chopped through a basement or bunker ceiling.
+	if eye.y < gy - 0.3 or eye.y > gy + 5.0:
+		return false
 	if to.length() < tv.z + 0.9:
 		_lm = 0.2
 		return true
@@ -2193,7 +2288,6 @@ func _trunk_aimed(tv: Vector3) -> bool:
 	if t <= 0.0:
 		return false
 	var pt := eye + v * t
-	var gy := _ground_y(tv.x, tv.y)
 	if pt.y < gy - 0.3 or pt.y > gy + 5.0:
 		return false
 	var miss := Vector2(pt.x - tv.x, pt.z - tv.y).length() - tv.z
@@ -2440,6 +2534,16 @@ func _update_prompt() -> void:
 			var pt3:Vector3=it.pos
 			if _aim_ok(pt3,float(it.get("r",2.1)),float(it.get("tol",.8))):it["m"]=_lm;it["d"]=pt3.distance_to(player.position)+float(it.get("dbias",0));cands.append(it)
 	if prof_on: _pm('p_interiors')   # PF6 prompt attribution
+	if medical_center!=null:
+		for it:Dictionary in medical_center.actions():
+			var p:Vector3=it.pos
+			if _aim_ok(p,2.1,.8) and medical_center.ray_t(player.position,(p-player.position).normalized(),player.position.distance_to(p),str(it.get("medical_door_id","")))>=player.position.distance_to(p)-.25:
+				it["m"]=_lm;it["d"]=p.distance_to(player.position);cands.append(it)
+	if southridge_bunker!=null:
+		for it:Dictionary in southridge_bunker.actions():
+			var p:Vector3=it.pos
+			if _aim_ok(p,float(it.get("r",2.1)),float(it.get("tol",.8))) and southridge_bunker.ray_t(player.position,(p-player.position).normalized(),player.position.distance_to(p),str(it.get("bunker_door_id","")))>=player.position.distance_to(p)-.25:
+				it["m"]=_lm;it["d"]=p.distance_to(player.position);cands.append(it)
 	if collapse!=null:
 		for it:Dictionary in collapse.actions():
 			var pt:Vector3=it.pos
@@ -3050,18 +3154,24 @@ func _cabin_food_actions(cb:Cabin) -> Array:
 
 
 func _search_body(bz: Node3D) -> void:
-	if bz == null or bz.get_meta("searched", false):
-		return
-	bz.set_meta("searched", true)
-	var loot := Carcass.body_loot(int(bz.global_position.x * 7.0) * 31 + int(bz.global_position.z * 13.0))
-	if loot.is_empty():
-		_say('Nothing on the body')
-		return
-	var parts: Array = []
-	for id in loot.keys():
-		_give_or_drop(String(id), int(loot[id]), bz.global_position)
-		parts.append('%d %s' % [int(loot[id]), inv.name_of(String(id))])
-	_say('Found: ' + ', '.join(parts))
+	var body := bz as Zombie
+	if not is_instance_valid(body) or not body.is_dead() or not CorpseLoot.in_reach(player,body): return
+	var loot := CorpseLoot.contents(body)
+	if loot.is_empty(): _say("Nothing on the body"); return
+	# Quick loot retains the existing hold-E behavior, including overflow drops.
+	var ids:Array=loot.keys()
+	if ids.has("military_backpack"):
+		ids.erase("military_backpack");ids.push_front("military_backpack")
+	for id: String in ids:
+		if id == "military_backpack" and inv.capacity() < 48:
+			var proxy := CorpseLootItem.new(); proxy.corpse = body; proxy.id = id; proxy.n = int(loot[id]); body.add_child(proxy)
+			proxy.take_from_corpse(self,true)
+			if loot.has(id): proxy.queue_free()
+			continue
+		_give_or_drop(id,int(loot[id]),body.global_position)
+		loot.erase(id)
+	CorpseLoot.changed(body)
+	_say("Body looted" if loot.is_empty() else "Some items remain on the body")
 
 
 func _carcass_list() -> Array:
@@ -3166,8 +3276,6 @@ func _unhandled_input(e: InputEvent) -> void:
 		_act_cancel()
 		rifle_up = not rifle_up
 		_say('%s raised' % inv.name_of(inv.firearm_id()) if rifle_up else 'Lowered weapon')
-	elif e.keycode == KEY_F:
-		_attack()
 
 
 ## W18: 1 long gun, 2 sidearm, 3 hands / hatchet. Switching while a weapon is up lowers it first and raises the
@@ -3198,6 +3306,18 @@ func seed_garrison() -> void:
 	for q: Vector3 in gs0.sleepers: pop.add_special(q)
 	for q: Vector3 in gs0.wanderers: pop.add_virtual(q)
 
+
+func _recover_depleted_garrison()->void:
+	# One-time migration: older saves permanently erased kills and had no renewal data.
+	if outpost==null or not garrison_seeded:return
+	var count:=pop.count_around(outpost.world_xz(240,70),300)
+	if count>=8:return
+	var spots:Dictionary=outpost.garrison_spots()
+	var candidates:Array=[];candidates.append_array(spots.wanderers);candidates.append_array(spots.sleepers)
+	var needed:=mini(16-count,candidates.size())
+	for i in needed:
+		var point:Vector3=candidates[i*candidates.size()/needed]
+		pop.schedule_replacement(point,MilitaryLoot.profile(point,outpost.outfit_at(point.x,point.z)),0,Zombie.Kind.SLEEPER if spots.sleepers.has(point) else Zombie.Kind.SHAMBLER)
 
 func _garrison_present(sv: Dictionary) -> bool:
 	if outpost == null: return true
@@ -3234,6 +3354,7 @@ var _disc_hold := 9.0
 func _world_landmarks() -> Array:
 	if not _wl_cache.is_empty(): return _wl_cache
 	var out: Array = []
+	if medical_center != null:out.append({"id":"hillside_medical","name":"Hillside Medical Centre","sub":"Regional referral centre","pos":HillsideMedical.CENTER,"r":38.0})
 	if not cabins.is_empty():
 		var c := Vector2.ZERO
 		for cb in cabins: c += Vector2(cb.global_position.x, cb.global_position.z)
@@ -3455,7 +3576,22 @@ const FIST_DAMAGE := 10.0
 ## keeps the open map at one dictionary lookup (the population drift asks this thousands of times).
 var _bgrid := {}
 var _bgrid_n := -1
+func _infected_spawn_clear(from:Vector3,to:Vector3)->bool:
+	var distance:=from.distance_to(to)
+	var steps:=maxi(1,ceili(distance/.3))
+	for i in range(1,steps+1):
+		var p:=from.lerp(to,float(i)/steps)
+		var floor_y:=RoadNet.lift(terrain.data.get_height(p),p.x,p.z)
+		if not is_finite(floor_y) or absf(floor_y-p.y)>.55:return false
+		if _blocked_at(p.x,p.z):return false
+		if forest!=null:
+			var resolved:=forest.resolve_trunks(p.x,p.z,.4)
+			if resolved.distance_to(Vector2(p.x,p.z))>.01:return false
+	return true
+
 func _blocked_at(x: float, z: float) -> bool:
+	if southridge_bunker!=null and southridge_bunker.is_cleared(x,z):return true
+	if medical_center!=null and medical_center.contains_xz(x,z):return true
 	if _bgrid_n != noise_bus.buildings.size():
 		_bgrid.clear(); _bgrid_n = noise_bus.buildings.size()
 		for b in noise_bus.buildings:
@@ -3631,6 +3767,10 @@ func _place_room_haze(room: Node3D) -> void:
 	if room == fire_lookout:
 		size = Vector3(FireLookout.ROOM.size.x, 2.5, FireLookout.ROOM.size.y)
 		centre = Vector3(FireLookout.ROOM.get_center().x, FireLookout.DECK_Y + 1.35, FireLookout.ROOM.get_center().y)
+	elif room is HillsideMedical:
+		size=Vector3(29.5,9.0,19.5);centre=Vector3(0,4.8,0)
+	elif room is SouthRidgeBunker:
+		size=Vector3(20,15,24);centre=Vector3(0,-4.5,20)
 	elif "hx" in room and "hz" in room:   # outpost interiors
 		size = Vector3(float(room.get("hx")) * 2.0 - 0.3, 3.4, float(room.get("hz")) * 2.0 - 0.3)
 		centre = Vector3(0, float(room.get("floor_y")) - room.global_position.y + 1.8, 0) if "floor_y" in room else centre
@@ -3652,6 +3792,8 @@ func _outpost_interior_at(p: Vector3) -> OutpostHQ:
 
 func _building_list() -> Array:
 	var out: Array = []
+	if medical_center != null: out.append(medical_center)
+	if southridge_bunker != null:out.append(southridge_bunker)
 	out.append_array(cabins)
 	if fire_lookout != null:
 		out.append(fire_lookout)
@@ -4685,8 +4827,12 @@ func _near_fire() -> bool:
 		if cb.is_lit() and cb.contains_xz(player.position.x, player.position.z):
 			return true
 	for sb: Node in _stove_buildings():
-		if (sb.get("stove") as Stove).fire.is_lit() and bool(sb.call("contains_xz", player.position.x, player.position.z)):
-			return true
+		var stove:Stove=sb.get("stove") as Stove
+		if not stove.fire.is_lit():continue
+		if sb==southridge_bunker:
+			if stove.top_world().distance_to(player.position)<2.3:return true
+			continue
+		if bool(sb.call("contains_xz", player.position.x, player.position.z)):return true
 	return false
 
 
@@ -4698,6 +4844,7 @@ func _stove_buildings() -> Array:
 	for s in stores:
 		if s.get("stove") != null: out.append(s)
 	out.append_array(greenhouses)
+	if southridge_bunker != null and southridge_bunker.stove != null: out.append(southridge_bunker)
 	if outpost != null:
 		for bi: OutpostHQ in outpost.interiors:
 			if bi.stove != null: out.append(bi)
@@ -4822,11 +4969,16 @@ func _build_rooms(saved: Array) -> void:
 		var g: Greenhouse = gb
 		var gc := RoomClimate.new(2.0, g.stove.fire, 30.0); gc.solar_c = 12.0; g.room = gc
 		rooms.append({"climate": gc, "building": g, "inside": func(p: Vector3) -> bool: return g.contains_xz(p.x, p.z)})
+	if medical_center != null:
+		rooms.append({"climate":RoomClimate.new(5.0),"building":medical_center,"inside":func(p:Vector3)->bool:return medical_center.contains_room(p)})
 	if opening != null and fire_lookout != null:
 		rooms.append({"climate": RoomClimate.new(4.0, opening.fire, 32.0), "building": fire_lookout, "inside": func(p: Vector3) -> bool: return fire_lookout.contains_room(p)})
+	if southridge_bunker!=null:
+		var bunker_fire:FireSource=southridge_bunker.stove.fire if southridge_bunker.stove!=null else null
+		rooms.append({"climate":RoomClimate.new(18.0,bunker_fire,42.0),"building":southridge_bunker,"inside":func(p:Vector3)->bool:return southridge_bunker.contains_room(p)})
 	_rooms_unsettled.clear()
 	for i in rooms.size():
-		if saved.size() == rooms.size() and saved[i] is float or (saved.size() == rooms.size() and saved[i] is int):
+		if saved.size()<=rooms.size() and i<saved.size() and (saved[i] is float or saved[i] is int):
 			(rooms[i].climate as RoomClimate).room_c = float(saved[i])
 		else:
 			_rooms_unsettled.append(rooms[i].climate)  # settle on the first frame, after fires restore
@@ -4845,6 +4997,9 @@ func _advance_rooms(gs: float) -> void:
 		c.advance(gs, outside)
 	for g: Greenhouse in greenhouses:
 		g.advance(gs, g.room.room_c if g.room != null else outside)
+	if southridge_bunker!=null:
+		var bunker_room:=room_at(southridge_bunker.room_world_pos(Vector3(1.0,-11.5,29.5)))
+		southridge_bunker.advance_farming(gs,bunker_room.room_c if bunker_room!=null else outside)
 
 func room_at(p: Vector3) -> RoomClimate:
 	for r: Dictionary in rooms:
@@ -4859,6 +5014,11 @@ func air_at(p: Vector3) -> float:
 func air_c() -> float:
 	var r := room_at(player.position)
 	return r.room_c if r != null else clock.ambient_c()
+
+## Roof cover stops precipitation independently of stove distance or room warmth.
+func clothing_precipitation() -> float:
+	if weather == null or player.is_under_roof(): return 0.0
+	return weather.clothing_precipitation()
 
 
 func _sleep_block_reason() -> String:
@@ -5221,6 +5381,7 @@ func _save_data() -> Dictionary:
 		'pickups': _pickup_list(),
 		'bears': _alive_list(bears),
 		'zombies': pop.all_alive(),
+		'population_lifecycle':pop.lifecycle_dict(),
 		'hordes': pop.horde_list(),
 		'sleepers': pop.sleeper_list(),
 		'injury': player.injury.to_dict(),
@@ -5247,11 +5408,26 @@ func _save_data() -> Dictionary:
 		for bi: OutpostHQ in outpost.interiors: oi[bi.building_id] = bi.state_dict()
 		d["outpost_interiors"] = oi
 		if outpost.tower != null: d["outpost_tower"] = outpost.tower.state_dict()
-		d["discovered"] = discovered.duplicate()
 		d["garrison_seeded"] = garrison_seeded
+	if field_map != null: d["field_map"] = field_map.to_dict()
+	d["discovered"] = discovered.duplicate()
 	if town_life!=null:d["town_life"]=town_life.to_dict()
 	d["rooms"]=rooms.map(func(r:Dictionary)->float:return (r.climate as RoomClimate).room_c)
 	d["forage"]=forage.map(func(f:ForageNode)->bool:return f.harvested)
+	if medical_center != null: d["medical_center"] = medical_center.state_dict()
+	if southridge_bunker!=null:
+		d["southridge_bunker"]=southridge_bunker.state_dict()
+		d["bunker_location"]=southridge_bunker.saved_location(player.position,player.eye_h)
+	d["medical_seeded"] = medical_seeded
+	d["military_corpses"] = []
+	var corpse_ids := {}
+	for zombie: Zombie in zombies:
+		if not is_instance_valid(zombie) or not zombie.is_dead(): continue
+		if corpse_ids.has(zombie.get_instance_id()): continue
+		corpse_ids[zombie.get_instance_id()] = true
+		var profile: Dictionary = zombie.get_meta("military_profile",{})
+		if zombie is TownResident: continue
+		(d.military_corpses as Array).append({"x":zombie.position.x,"y":zombie.position.y,"z":zombie.position.z,"yaw":zombie.rotation.y,"profile":profile,"searched":zombie.get_meta("searched",false),"age":zombie._dead_t,"away":zombie.get_meta("corpse_away_s",0.0),"renewal_id":zombie.get_meta("renewal_id",0),"from_pop":zombie.from_pop,"loot":CorpseLoot.contents(zombie).duplicate(true)})
 	return d
 
 
@@ -5260,7 +5436,7 @@ func _pickup_list() -> Array:
 	for pk in get_tree().get_nodes_in_group('pickups'):
 		var ip := pk as ItemPickup
 		if ip != null and not ip.is_queued_for_deletion():
-			out.append({'id': ip.id, 'n': ip.n, 'x': ip.global_position.x, 'y': ip.global_position.y, 'z': ip.global_position.z, 'c': ip.cond,'age_s':ip.age_s,'support':ip.support,'rs':ip.states})
+			out.append({'id': ip.id, 'n': ip.n, 'x': ip.global_position.x, 'y': ip.global_position.y, 'z': ip.global_position.z, 'rot': [ip.rotation.x, ip.rotation.y, ip.rotation.z], 'c': ip.cond,'age_s':ip.age_s,'support':ip.support,'rs':ip.states})
 	return out
 
 
@@ -5308,6 +5484,7 @@ func _restore_creatures(sv: Dictionary) -> void:
 			var pickup_pos := _ground(float(e['x']), float(e['z']))
 			if e.has('y'): pickup_pos.y = float(e['y'])
 			var pickup:=ItemPickup.spawn(self, String(e['id']), int(e['n']), pickup_pos, float(e.get('c', -1.0)),float(e.get('age_s',0)), e.get('rs', []) if e.get('rs', []) is Array else [])
+			pickup.restore_rotation(e.get("rot", []))
 			if pickup.id=="north_service_rifle" and not stores.is_empty():
 				var shop:=stores[0] as Store
 				if e.get('support',"")=="store_rifle" or shop.is_legacy_rifle_cache(pickup):shop.support_rifle(pickup)
@@ -5326,8 +5503,28 @@ func _restore_creatures(sv: Dictionary) -> void:
 	pop.restore_hordes(sv.get('hordes', []))
 	pop.restore_sleepers(sv.get('sleepers', []))
 	for e in sv.get('zombies', []):
-		pop.add_virtual(_ground(float(e['x']), float(e['z'])))   # materialises by distance within a few ticks
+		# Older saves wrote each active sleeper into both collections.
+		var duplicate_sleeper:=false
+		for sleeping:Array in sv.get("sleepers",[]):
+			if Vector2(float(sleeping[0])-float(e.x),float(sleeping[2])-float(e.z)).length()<.05:duplicate_sleeper=true;break
+		if duplicate_sleeper:continue
+		var point := _ground(float(e['x']), float(e['z']))
+		if e.has("y") and is_finite(float(e.y)):point.y=float(e.y)
+		if e.get('profile',{}) is Dictionary and not e.get('profile',{}).is_empty(): pop.profiles[pop._profile_key(point)] = e.profile
+		pop.add_virtual(point)
 		i += 1
+	for corpse: Dictionary in sv.get("military_corpses",[]):
+		var point := Vector3(float(corpse.x),float(corpse.y),float(corpse.z))
+		pop.profiles[pop._profile_key(point)] = corpse.get("profile",{})
+		var zombie := pop.acquire(point)
+		zombie.hp = 0; zombie._die(); zombie._dead_t = float(corpse.get("age",0))
+		zombie.rotation.y = float(corpse.get("yaw",0)); zombie.set_meta("searched",corpse.get("searched",false))
+		if corpse.has("loot"): zombie.set_meta("corpse_loot",corpse.loot)
+		zombie.from_pop=bool(corpse.get("from_pop",true))
+		zombie.set_meta("corpse_away_s",float(corpse.get("away",0)))
+		if int(corpse.get("renewal_id",0))>0:zombie.set_meta("renewal_id",int(corpse.renewal_id))
+		zombie.refresh_military_pack()
+		if not zombies.has(zombie): zombies.append(zombie)
 	i = 0
 	for e in sv.get('deer', []):
 		var dr := _add_deer(_ground(float(e['x']), float(e['z'])), i)
@@ -5366,6 +5563,18 @@ func _apply_save(sv: Dictionary, launch_options: Dictionary = {}) -> void:
 		player.position.y = float(sv["admin_ground_y"]) + player.eye_h
 		player._ready_ground = true
 		player.reset_jump()
+	if medical_center!=null and int(sv.get("medical_center",{}).get("layout_version",1))<HillsideMedical.LAYOUT_VERSION:
+		var feet:=player.position-Vector3.UP*player.eye_h
+		var safe:=medical_center.safe_legacy_foot(feet)
+		if safe.distance_to(feet)>.01:player.position=safe+Vector3.UP*player.eye_h;player.reset_jump()
+		for actor:Zombie in zombies:
+			if is_instance_valid(actor):
+				var old:=actor.position;var next:=medical_center.safe_legacy_foot(old)
+				if old.distance_to(next)>.01:actor.position=next;actor._death_floor_cache.clear();actor._hx=1e9
+		for i in pop.specials.size():
+			var old:Vector3=pop.specials[i];var next:=medical_center.safe_legacy_foot(old)
+			if old.distance_to(next)>.01:pop._move_profile(old,next);pop.specials[i]=next
+	if southridge_bunker!=null:southridge_bunker.restore_location(player,sv.get("bunker_location",{}))
 	body.core = float(sv['body']['core'])
 	body.wetness = float(sv['body']['wet'])
 	needs.fatigue=clampf(float(sv['needs'].get('fatigue',0)),0,100)

@@ -49,10 +49,34 @@ static func write(data: Dictionary) -> bool:
 static func read() -> Dictionary:
 	if not exists():
 		return {}
-	var v = JSON.parse_string(FileAccess.get_file_as_string(path()))
-	if typeof(v) != TYPE_DICTIONARY or int(v.get("v", 0)) != VERSION:
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path())) != OK:
+		return {}
+	var v: Variant = json.data
+	if not v is Dictionary:
+		return {}
+	var version: Variant = v.get("v")
+	if not (version is float or version is int) or int(version) != VERSION:
 		return {}
 	return v
+
+
+## A file can exist after corruption or after saving a dead player. Only a
+## readable world with a living player is a resumable run.
+static func can_continue(data: Dictionary) -> bool:
+	var player_data: Variant = data.get("player")
+	var clock_data: Variant = data.get("clock")
+	if not player_data is Dictionary or not clock_data is Dictionary:
+		return false
+	for key: String in ["day", "hour"]:
+		var value: Variant = clock_data.get(key)
+		if not (value is float or value is int) or not is_finite(float(value)):
+			return false
+	for key: String in ["x", "z", "yaw", "pitch", "hp", "stam"]:
+		var value: Variant = player_data.get(key)
+		if not (value is float or value is int) or not is_finite(float(value)):
+			return false
+	return float(player_data.hp) > 0.0
 
 
 ## W24 permadeath: the save and its one-step-back copy.

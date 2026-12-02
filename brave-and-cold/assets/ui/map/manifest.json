@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "seed": 27112026,
+  "bounds": [
+    -1024.0,
+    -1024.0,
+    2048.0,
+    2048.0
+  ],
+  "orientation": "Raster column +X, row +Z; north is -Z. Same origin as build_terrain.gd.",
+  "contour_interval_m": 20,
+  "attribution": "Contains information licensed under the Open Government Licence - Canada (NRCan HRDEM).",
+  "sources": {
+    "meta.json": "3c46a1d48aa7c731adb5571bc20fdaef0c29ee376fc48d953c978347c2ed4d15",
+    "height.r16": "374467df4742c6358f8a2b11a3120b7481a9c477fc8835e4973fcd359f0bcc5b",
+    "canopy.png": "ac684af14f69a3508d7dfce9b5befcbe79fcca6580c8b032400f124bdecc48aa",
+    "water_mask.png": "5616fc303ab5a764e76e22bc2b4aa74e390b5cbce443eb6ea8a361dbf3c18e5e"
+  },
+  "generator": {
+    "path": "tools/terrain/generate_field_map.py",
+    "sha256": "4fbb92aaacd6f9cf1a7b457ee042cd5340eebcae060349bdabd322015658c60a"
+  },
+  "image_sha256": "f29360d791dc4d7df176f85c3437e068b683865c302919e7dca280202bf96b64"
+}

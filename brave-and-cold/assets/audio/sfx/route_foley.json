@@ -1,25 +1,67 @@
 {
-  "source": "Original deterministic local synthesis; no external recordings",
-  "seed": 71007,
-  "generator_sha256": "e229ca60a7fb7d3f261134ec2b3585cc196b08eaf94bb6a38958e131e5c2e18b",
+  "source": "Edited recorded Sonniss GDC 2026 mechanical door/latch sources; replaces the former oscillator-based gate foley",
+  "generator": "tools/audio/import_recorded_doors.py",
   "clips": {
-    "gate_latch": {
-      "seconds": 0.26,
-      "sha256": "ea41aa9752bbf1f9f03d1f0aa23278eceb6b3ea9cfe544ff6d7a38e2ff25b982",
-      "peak": 0.1937939112120261,
-      "rms": 0.017187503931665005
-    },
     "gate_hinge": {
-      "seconds": 1.0,
-      "sha256": "499b4eae7998538eb885d5c4ff7afaa4aaaa74f59f60da4939fab0b3eb8d05cc",
-      "peak": 0.22,
-      "rms": 0.07594210088192042
+      "source": {
+        "bundle": "Sonniss.com-GDC2026-GameAudioBundle3of5.zip",
+        "member": "InMotionAudio - USA Hotel/DOORMetl_StairWellDoor01_InMotionAudio_USAHotel.wav",
+        "source_pcm_sha256": "bae9ef7c66bc95bce850914b96432d371caee6de59d196a0714163e9e436dcbb",
+        "license": "Sonniss GDC 2026 Game Audio Bundle; existing project library, License - GDC Game Audio.pdf in bundle"
+      },
+      "source_slices_s": [
+        [
+          0.105,
+          0.45
+        ],
+        [
+          0.78,
+          1.11
+        ]
+      ],
+      "duration_s": 0.6500226757369615,
+      "peak_dbfs": -6.000000000000001,
+      "rms_dbfs": -30.17301941596002,
+      "sha256": "85cec6bbf15ea1eaaed4cf9966489f788371508b5511f878a880bd0c7474dde1",
+      "processing": "Mono, 44.1kHz PCM16, DC removal, restrained 65Hz-10.5kHz filtering, short edge fades, -6dBFS peak; original pitch retained"
+    },
+    "gate_latch": {
+      "source": {
+        "bundle": "Sonniss.com-GDC2026-GameAudioBundle2of5.zip",
+        "member": "Epic Stock Media - HD Lock And Mechanism Sound Design Kit/MECHLtch_Click Deep Mechanism Latch Button Nearfield Thunk 02_ESM_HDLM.wav",
+        "source_pcm_sha256": "ad651cef6d52c33f7680c54251ec8746a9a199921c016b5e507a3185da64c801",
+        "license": "Sonniss GDC 2026 Game Audio Bundle; existing project library, License - GDC Game Audio.pdf in bundle"
+      },
+      "source_slices_s": [
+        [
+          0.025,
+          0.32
+        ]
+      ],
+      "duration_s": 0.2950113378684807,
+      "peak_dbfs": -6.000000000000001,
+      "rms_dbfs": -22.11170962017906,
+      "sha256": "75e440ed9ee094911352bdce8c822239252b15fd7630b2f31f779b57e7173e70",
+      "processing": "Mono, 44.1kHz PCM16, DC removal, restrained 65Hz-10.5kHz filtering, short edge fades, -6dBFS peak; original pitch retained"
     },
     "gate_stop": {
-      "seconds": 0.2,
-      "sha256": "90912d66394736c18dd1ed9a39bdd9f1c7c6a0ebe7c3f10bd9348fc7a1ae0877",
-      "peak": 0.20251921858273164,
-      "rms": 0.01880950302217044
+      "source": {
+        "bundle": "Sonniss.com-GDC2026-GameAudioBundle3of5.zip",
+        "member": "InMotionAudio - USA Hotel/DOORMetl_StairWellDoor01_InMotionAudio_USAHotel.wav",
+        "source_pcm_sha256": "bae9ef7c66bc95bce850914b96432d371caee6de59d196a0714163e9e436dcbb",
+        "license": "Sonniss GDC 2026 Game Audio Bundle; existing project library, License - GDC Game Audio.pdf in bundle"
+      },
+      "source_slices_s": [
+        [
+          5.12,
+          5.59
+        ]
+      ],
+      "duration_s": 0.47,
+      "peak_dbfs": -6.000000000000001,
+      "rms_dbfs": -29.587443529304238,
+      "sha256": "7d8d1c78d1b8db48be384604a525a0c58a6f10ada45bea98cfbefccf5972d583",
+      "processing": "Mono, 44.1kHz PCM16, DC removal, restrained 65Hz-10.5kHz filtering, short edge fades, -6dBFS peak; original pitch retained"
     }
   }
 }

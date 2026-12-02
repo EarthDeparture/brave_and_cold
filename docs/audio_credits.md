@@ -27,6 +27,31 @@ Do not re-distribute the raw packs; only the processed clips in `brave-and-cold/
 The rifle report kit in `assets/audio/weapons/` combines synthesized reports and reflections with edited Sonniss
 mechanism recordings. `tools/audio/gen_gunshots.py` builds that kit. Some other effects still use `systems/sfx.gd`.
 
+## Recorded door and gate mechanisms
+
+`tools/audio/import_recorded_doors.py` now replaces the former oscillator-based gate foley and supplies
+`door_open`, `door_swing`, `door_shut`, `gate_hinge`, `gate_latch` and `gate_stop`.
+The source recordings are from the same project-owned Sonniss GDC 2026 library:
+
+- InMotionAudio — USA Hotel: `DOORMetl_StairWellDoor01_InMotionAudio_USAHotel.wav`.
+- Epic Stock Media — HD Lock And Mechanism Sound Design Kit:
+  `MECHLtch_Click Deep Mechanism Latch Button Nearfield Thunk 02_ESM_HDLM.wav`.
+
+Edits retain the original pitch, fold to mono, resample to 44.1 kHz PCM16, remove DC, apply a restrained
+65 Hz–10.5 kHz band limit and short edge fades, and cap the peak at −6 dBFS. Source slices and hashes are
+recorded in `assets/audio/sfx/recorded_doors.json`. Opening handling lasts 0.65 s to match the paired-door
+animation. The final impact is a separate event emitted only when the closed leaf reaches its frame.
+`gen_route_foley.py` remains a compatibility entry point for the recorded-source importer.
+
+## Bunker computer music
+
+The computer in B2 Sleeping A plays the user-supplied `C:/Users/parst/Development/dnb_theme.wav`.
+The source is preserved unchanged as `assets/audio/music/bunker_dnb_theme.wav`: 138.94 seconds,
+48 kHz stereo PCM16. No composer or additional license is inferred from the supplied filename.
+`bunker_dnb_theme.json` records its SHA-256 and source. Godot imports it with QOA compression;
+one looping positional source between the speakers preserves the original pitch and timing.
+Music-volume settings, world hearing effects, doorway attenuation and room/floor isolation apply.
+
 | Supplied recording | Project asset | Use and processing |
 |---|---|---|
 | `Silencer Rifle.wav` | `brave-and-cold/assets/audio/weapons/suppressed/rifle.wav` | Complete firing report for the Ridge Varmint Rifle with a fitted moderator. Kept 0.235–1.190 s of the source, folded to mono, resampled to 44.1 kHz PCM 16-bit, faded over 2 ms in and 25 ms out, and peak matched to −1 dBFS. |

@@ -14,14 +14,14 @@ func run() -> void:
 	var m: Control = (load("res://ui/main_menu.tscn") as PackedScene).instantiate()
 	root.add_child(m)
 	for i in 5: await process_frame
-	check(m._layers.size() == 3 and m._layers.filter(func(l: TextureRect) -> bool: return l.modulate.a > 0.99).size() == 1, "three backdrops, one showing")
+	check(m._layers.size() == 6 and m._layers.filter(func(l: TextureRect) -> bool: return l.modulate.a > 0.99).size() == 1, "six current landscape backdrops, one showing")
 	var before: int = m._cur
-	m._show_backdrop((before + 1) % 3)
-	check(m._cur == (before + 1) % 3 and m._layers[(before + 1) % 3].modulate.a == 1.0, "backdrops crossfade to the next scene")
+	m._show_backdrop((before + 1) % m._layers.size())
+	check(m._cur == (before + 1) % m._layers.size() and m._layers[(before + 1) % m._layers.size()].modulate.a == 1.0, "backdrops crossfade to the next scene")
 	var labels: Array = m._items.map(func(b: Button) -> String: return b.text)
-	check(labels.has("PLAY") and labels.has("ARE YOU DEAD YET?") and labels.has("OPTIONS") and labels.has("CONTROLS") and labels.has("QUIT") and not labels.has("NEW GAME"), "menu items: %s" % str(labels))   # W24
-	check(labels.has("CONTINUE") == SaveGame.exists(), "Continue only when a save exists")
-	if SaveGame.exists():
+	check(labels.has("PLAY") and not labels.has("ARE YOU DEAD YET?") and labels.has("OPTIONS") and labels.has("CONTROLS") and labels.has("QUIT"), "main menu shows navigation, difficulty lives under Play: %s" % str(labels))
+	check(labels.has("CONTINUE") == SaveGame.can_continue(SaveGame.read()), "Continue only when a living run can be resumed")
+	if SaveGame.can_continue(SaveGame.read()):
 		var note_found := false
 		for c in m._main.get_children():
 			if c is MarginContainer: note_found = true
@@ -92,10 +92,97 @@ func run() -> void:
 	check((m._controls as MenuPage).back_arrow.text == "‹  MAIN MENU" and vis.encloses((m._controls as MenuPage).back_arrow.get_global_rect()), "Controls page has a '‹ MAIN MENU' arrow")
 	(m._controls as MenuPage).back_arrow.pressed.emit()
 	check(m._main.visible and not m._controls.visible, "and it returns")
+	m._show_play()
+	await process_frame
+	check(m._play.visible and not m._main.visible and not m._starting, "Play opens the mode page without starting a game")
+	check(m._mode_buttons.map(func(b: Button) -> String: return b.text) == ["STANDARD", "ARE YOU DEAD YET?"], "both modes are available on the Play page")
+	m._play.back_arrow.pressed.emit()
+	check(m._main.visible and get_root().gui_get_focus_owner().text == "PLAY", "Play back arrow returns focus to Play")
 	if SaveGame.exists():
 		m._new_game()
 		check(m._confirm.visible and not m._starting, "New Game with a save asks first, starts nothing")
 		m._show_main()
 		check(not m._confirm.visible and m._main.visible, "Back from the confirm keeps the save")
 	m.queue_free(); await process_frame
+	await _run_states_and_resolutions()
+	await _pause_navigation()
 	print("MAIN_MENU_TEST checks=", checks, " failures=", failures); quit(1 if failures else 0)
+
+func _run_states_and_resolutions() -> void:
+	# --script uses test_save.json. Preserve any earlier diagnostic fixture as well.
+	var destination := SaveGame.path()
+	var existed := FileAccess.file_exists(destination)
+	var original := FileAccess.get_file_as_bytes(destination) if existed else PackedByteArray()
+	var fixture := {"v": SaveGame.VERSION, "clock": {"day": 2, "hour": 7.5}, "player": {"x": 1.0, "z": 2.0, "yaw": 0.0, "pitch": 0.0, "hp": 80.0, "stam": 60.0}, "difficulty": Difficulty.HARDCORE}
+	for state: String in ["missing", "corrupt", "dead", "alive"]:
+		if state == "missing":
+			SaveGame.delete()
+		else:
+			fixture.player.hp = 0.0 if state == "dead" else 80.0
+			var file := FileAccess.open(destination, FileAccess.WRITE)
+			file.store_string("broken json" if state == "corrupt" else JSON.stringify(fixture))
+			file.close()
+		var menu: Control = load("res://ui/main_menu.tscn").instantiate()
+		root.add_child(menu)
+		for frame in 4: await process_frame
+		var has_continue: bool = menu._items.any(func(button: Button) -> bool: return button.text == "CONTINUE")
+		check(has_continue == (state == "alive"), "Continue visibility for %s save" % state)
+		if state == "alive":
+			menu._show_play()
+			menu._mode_buttons[1].pressed.emit()
+			check(Difficulty.chosen == Difficulty.HARDCORE and menu._confirm.visible and not menu._starting, "hardcore choice shows replacement confirmation")
+			menu._confirm.back_arrow.pressed.emit()
+			await process_frame
+			check(menu._play.visible and root.gui_get_focus_owner() == menu._mode_buttons[1], "confirmation back preserves the selected mode and focus")
+			menu._mode_buttons[0].pressed.emit()
+			check(Difficulty.chosen == Difficulty.NORMAL and menu._confirm.visible, "standard choice selects the standard run")
+			menu._show_main()
+			for dimensions: Vector2i in [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3440, 1440), Vector2i(3840, 2160), Vector2i(1024, 768)]:
+				root.size = dimensions
+				for frame in 4: await process_frame
+				var bounds := Rect2(Vector2.ZERO, root.get_visible_rect().size)
+				var contained := bounds.encloses(menu._main.get_global_rect())
+				contained = contained and is_equal_approx(menu._main.scale.x, MenuStyle.ui_scale(root))
+				menu._show_play()
+				await process_frame
+				contained = contained and bounds.encloses(menu._play.get_global_rect())
+				menu._show_main(); menu._show_controls()
+				await process_frame
+				contained = contained and bounds.encloses(menu._controls.get_global_rect())
+				menu._show_main(); menu._show_options()
+				for key: String in ["video", "audio", "controls", "gameplay"]:
+					menu._options.open_page(key)
+					await process_frame
+					var page: MenuPage = menu._options.current()
+					contained = contained and bounds.encloses(page.get_global_rect())
+					contained = contained and page.body.get_combined_minimum_size().x <= page.scroll.size.x + 1.0
+					menu._options._back()
+				var picker: OptionButton = menu._options._resolution_picker
+				check(picker.get_popup().get_theme_font_size("font_size") == picker.get_theme_font_size("font_size") and picker.get_item_text(0) == "Native (%d p)" % root.size.y, "dropdown text and resolution update at %s" % str(dimensions))
+				menu._show_main()
+				check(contained, "menus and settings fit after resizing to %s" % str(dimensions))
+		menu.queue_free(); await process_frame
+	if existed:
+		var file := FileAccess.open(destination, FileAccess.WRITE)
+		file.store_buffer(original); file.close()
+	else:
+		SaveGame.delete()
+
+func _pause_navigation() -> void:
+	var pause_menu := PauseMenu.new()
+	root.add_child(pause_menu)
+	await process_frame
+	pause_menu.open()
+	await process_frame
+	check(root.gui_get_focus_owner() == pause_menu._resume_btn, "pause opens with Resume focused")
+	pause_menu._show_options()
+	await process_frame
+	check(pause_menu._options.current().back_arrow.text == "‹  PAUSED", "paused options identify their parent")
+	pause_menu._options.open_page("controls")
+	await process_frame
+	pause_menu._options._back()
+	pause_menu._options._back()
+	check(pause_menu._box.visible and root.gui_get_focus_owner() == pause_menu._opt_btn, "paused options return focus to Options")
+	pause_menu.resume()
+	check(not paused and not pause_menu.visible, "Resume unpauses the game")
+	pause_menu.queue_free(); await process_frame

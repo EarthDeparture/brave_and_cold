@@ -1,0 +1,50 @@
+{
+  "date": "2026-11-28",
+  "status": "Concepts only; no runtime admission or implementation",
+  "mockup_method": "Built-in image_gen.imagegen; one call per option",
+  "map_method": "Matplotlib from repository height/water/road rasters and authored existing sites",
+  "terrain_attribution": "Contains information licensed under the Open Government Licence - Canada (NRCan HRDEM).",
+  "survey_method": "Read-only headless build of assembled game world; probe script in shots/military/probe_bunker_sites.gd",
+  "files": [
+    {
+      "file": "A-lake-ridge.png",
+      "sha256": "34949adf4371f6e726556d6777426f96ff96d0837c789a4e12ee4584b7ec1b4a",
+      "size_px": [
+        1672,
+        941
+      ]
+    },
+    {
+      "file": "B-north-saddle.png",
+      "sha256": "f2a72e7b21612e589d1ad988fc43f092625a0d8c315257be0320f5b380d71ae6",
+      "size_px": [
+        1752,
+        897
+      ]
+    },
+    {
+      "file": "C-south-ridge.png",
+      "sha256": "8746e8d6e4464c044b23389e45b53a59ca2d9835fa00d7296ba4fcea8392551f",
+      "size_px": [
+        1672,
+        941
+      ]
+    },
+    {
+      "file": "bunker-site-study.png",
+      "sha256": "c1c198c97db14b9ca97bf29def8c05b6c527dc4761d68670cf16c7a3aaebaf03",
+      "size_px": [
+        1598,
+        1796
+      ]
+    },
+    {
+      "file": "prompts.json",
+      "sha256": "0f1b0f1785a4dbc735d3ad7b7a48c9ba42dd1702b433a869e03b257d00b43912"
+    },
+    {
+      "file": "site-survey.json",
+      "sha256": "703c604a5857af37227cfb9689eff4e13370242c6ab52f98ca6295dc4050eec7"
+    }
+  ]
+}

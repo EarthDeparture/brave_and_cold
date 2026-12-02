@@ -82,6 +82,7 @@ var aurora_arc := -30.0        # see winter_sky.gdshader: -30 low in the north .
 var radio_static := Vector2.ZERO   # (desk, walkie) static levels 0..1 (tests / debug)
 var _static_desk: AudioStreamPlayer3D
 var _static_walkie: AudioStreamPlayer
+var _outdoor_voices: Array[AudioStreamPlayer3D] = []
 var _static_said_night := -999
 const STATIC_MIN := 0.3        # aurora strength at which dead receivers start to hiss
 var voices_enabled := true
@@ -249,7 +250,11 @@ func _process(delta: float) -> void:
 	_perch_tick(delta)
 	for f in flocks.duplicate():
 		_update_flock(f, delta)
-	if voices_enabled:
+	var inside_bunker := _listener_inside_bunker()
+	if inside_bunker:
+		_pending.clear() # outside calls must not queue up and play after leaving
+	_fade_outdoor_voices(delta, inside_bunker)
+	if voices_enabled and not inside_bunker:
 		_voices(delta)
 	_aurora_radio(delta)
 	_flush_pending()
@@ -845,7 +850,30 @@ func _stream(name: String) -> AudioStream:
 	return _streams[name]
 
 
+func _listener_inside_bunker() -> bool:
+	if world == null: return false
+	var bunker = world.get("southridge_bunker")
+	return bunker != null and bunker.has_method("contains_room") and bool(bunker.call("contains_room", _player_pos()))
+
+
+func _fade_outdoor_voices(delta: float, muted: bool) -> void:
+	for p: AudioStreamPlayer3D in _outdoor_voices.duplicate():
+		if not is_instance_valid(p):
+			_outdoor_voices.erase(p)
+			continue
+		if not p.playing:
+			_outdoor_voices.erase(p)
+			continue
+		if muted:
+			p.volume_db = move_toward(p.volume_db, -80.0, delta * 180.0)
+			if p.volume_db <= -70.0:
+				p.stop()
+				p.queue_free()
+				_outdoor_voices.erase(p)
+
+
 func _play(name: String, pos: Vector3, db: float, unit: float, maxd: float, pitch := 1.0) -> void:
+	if _listener_inside_bunker(): return
 	var p := AudioStreamPlayer3D.new()
 	p.stream = _stream(name)
 	p.volume_db = db
@@ -854,6 +882,7 @@ func _play(name: String, pos: Vector3, db: float, unit: float, maxd: float, pitc
 	p.pitch_scale = pitch
 	p.finished.connect(p.queue_free)
 	add_child(p)
+	_outdoor_voices.append(p)
 	p.global_position = pos
 	p.play()
 	_log(name, pos, pos.distance_to(_player_pos()), true)
@@ -862,6 +891,7 @@ func _play(name: String, pos: Vector3, db: float, unit: float, maxd: float, pitc
 ## A voice far beyond the audio range: placed 100 m out in its true direction, level set by the real distance
 ## (the clip itself carries the air absorption and the forest's reverb).
 func _play_far(name: String, dir: Vector3, dist: float, db: float, real := false) -> void:
+	if _listener_inside_bunker(): return
 	var pp := _player_pos()
 	dir.y = 0.0
 	dir = dir.normalized()
@@ -872,6 +902,7 @@ func _play_far(name: String, dir: Vector3, dist: float, db: float, real := false
 	p.pitch_scale = rng.randf_range(0.95, 1.05)
 	p.finished.connect(p.queue_free)
 	add_child(p)
+	_outdoor_voices.append(p)
 	p.global_position = pp + dir * 100.0 + Vector3(0, 6, 0)
 	p.play()
 	_log(name, pp + dir * dist, dist, real)

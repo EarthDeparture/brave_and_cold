@@ -335,12 +335,21 @@ func run() -> void:
 	var inside_c := o.world_xz(300.0, 100.0)
 	var med_c := o.world_xz(164.0, 108.0)
 	var far_c := o.world_xz(900.0, 600.0)
-	check(o.outfit_at(inside_c.x, inside_c.y) != "" and o.outfit_at(far_c.x, far_c.y) == "", "the camp dresses its own dead, the rest of the map does not")
+	var uniform_point:=inside_c
+	var camp_uniforms:=0;var camp_civilians:=0
+	for k in 64:
+		var q:=o.world_xz(290.0+float(k%8)*2,92.0+float(k/8)*2)
+		if o.outfit_at(q.x,q.y)=="":camp_civilians+=1
+		else:camp_uniforms+=1;uniform_point=q
+	check(camp_uniforms>0 and camp_civilians>0 and o.outfit_at(far_c.x,far_c.y)=="", "camp mixes military and civilians; uniforms stay inside the airbase")
 	var medics := 0
+	var medical_uniforms:=0
 	for k in 40:
 		var q := med_c + Vector2(float(k % 7) - 3.0, float(k / 7) - 3.0) * 1.3
-		if o.outfit_at(q.x, q.y) == "medic": medics += 1
-	check(medics >= 12 and medics <= 34, "around the field hospital about half are medics (%d / 40)" % medics)
+		var outfit:=o.outfit_at(q.x,q.y)
+		if outfit!="":medical_uniforms+=1
+		if outfit=="medic":medics+=1
+	check(medics>0 and medics<medical_uniforms and medical_uniforms<40, "field hospital mixes medics, soldiers and civilians (%d medics / %d uniformed / 40)"%[medics,medical_uniforms])
 	var gsp: Dictionary = o.garrison_spots()
 	check(not w.garrison_seeded, "the garrison is not in the population at new game")
 	var n_before: int = w.pop.specials.size()
@@ -361,7 +370,7 @@ func run() -> void:
 	for q: Vector3 in gsp.sleepers:
 		if hq != null and hq.contains_xz(q.x, q.z): hq_sleep += 1
 	check(hq_sleep >= 3, "lurkers inside the HQ (%d)" % hq_sleep)
-	var zq: Zombie = w.pop.acquire(Vector3(inside_c.x, t.data.get_height(Vector3(inside_c.x, 0, inside_c.y)), inside_c.y), -1, 0)
+	var zq: Zombie = w.pop.acquire(Vector3(uniform_point.x,t.data.get_height(Vector3(uniform_point.x,0,uniform_point.y)),uniform_point.y),-1,0)
 	var dressed := zq.outfit != "" and zq.v3
 	var ov := false
 	for mi: MeshInstance3D in zq.find_children("*", "MeshInstance3D", true, false):

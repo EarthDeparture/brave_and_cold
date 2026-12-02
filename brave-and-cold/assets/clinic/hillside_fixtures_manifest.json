@@ -1,0 +1,35 @@
+{
+  "version": 3,
+  "materials": "Shared painted enamel, rubber, brushed metal, transparent glass, ivory sign face",
+  "id": "hillside_medical_fixtures",
+  "generation": "MedicalFixtures procedural source called by MedicalArchitecture at world build",
+  "seed": "deterministic; no RNG",
+  "font_license": "brave-and-cold/assets/fonts/Barlow_Semi_Condensed/OFL.txt",
+  "license": "Original project-authored geometry and material colors; project font retains SIL OFL license",
+  "engine_use": "Five operable paired exterior doors, 24 static interior door sets, and mounted signage for Hillside Medical",
+  "source_type": "original procedural Godot geometry",
+  "font": "brave-and-cold/assets/fonts/Barlow_Semi_Condensed/BarlowSemiCondensed-SemiBold.ttf",
+  "sources": [
+    {
+      "path": "brave-and-cold/world/medical_fixtures.gd",
+      "sha256": "a79e573d888b26fde7bdb7d0944b652158330cf1742fe3ad95f98a49f04e55fe"
+    },
+    {
+      "path": "brave-and-cold/world/medical_architecture.gd",
+      "sha256": "743f47c0741ee7ffc2ee46a9b504265e976c5ef5c0389d09146572ffeeb2536a"
+    },
+    {
+      "path": "brave-and-cold/world/hillside_medical.gd",
+      "sha256": "78debe7e2f4f739ccc5ee5641dada04d1b9dd621271ce8e29d0d9a8c1f7e7d1b"
+    },
+    {
+      "sha256": "616a4682d4b9b17abca4ddc79a030e0c22833070bc723a4ef8574d2b135b9d62",
+      "path": "brave-and-cold/world/medical_door.gd"
+    },
+    {
+      "path": "brave-and-cold/world/medical_drive.gd",
+      "sha256": "7c72a22b1c9cb64728d7199cafaa9685640d510c5e5b6f0ab35e014e366b06d7"
+    }
+  ],
+  "created": "2026-11-28"
+}

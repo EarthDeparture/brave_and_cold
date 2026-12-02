@@ -1,0 +1,1884 @@
+{
+  "schema": 1,
+  "seed": 27112026,
+  "license": "Original project geometry; existing project-owned models. No external assets.",
+  "scripts": {
+    "tools/blender/export_ground_items.py": "b3656d61ad0aea627302bd47f94b93a57c3c5f40647b4e613fa44f7b6e0f2379",
+    "tools/blender/render_gear_icons.py": "b60bfddbbdce6347bf477b3f37e6cf02b7475f69d834512ec04c38bc2e8e144a",
+    "tools/blender/inventory_icon_models.py": "e7e23617fcad672c43de5beaa5024aaedba82e6d9cf97b3b6d4ac93424e5d9f4"
+  },
+  "items": {
+    "venison_dried": {
+      "scene": "res://assets/items/ground/venison_dried.glb",
+      "size": [
+        0.2199999988079071,
+        0.012412364594638348,
+        0.1295233964920044
+      ],
+      "triangles": 1600,
+      "sha256": "a800b5111777f1cb899ca7f294604bdfcc281ab8447013926088dae5070b0a8f",
+      "radius": 0.12764825666093535,
+      "height": 0.012412364594638348,
+      "sources": []
+    },
+    "wolf_meat_dried": {
+      "scene": "res://assets/items/ground/wolf_meat_dried.glb",
+      "size": [
+        0.2199999988079071,
+        0.012412364594638348,
+        0.1295233964920044
+      ],
+      "triangles": 1600,
+      "sha256": "c7607a8f728f1a52ee3ae41b5c25b53fca9192eadefc82d20d9c9eacba2dab01",
+      "radius": 0.12764825666093535,
+      "height": 0.012412364594638348,
+      "sources": []
+    },
+    "bear_meat_dried": {
+      "scene": "res://assets/items/ground/bear_meat_dried.glb",
+      "size": [
+        0.2199999988079071,
+        0.012412364594638348,
+        0.1295233964920044
+      ],
+      "triangles": 1600,
+      "sha256": "6a0d2f6f9dfbf617a4d622c3b5230ca1f8f5c8af20f0546dfd5d1d763846a45e",
+      "radius": 0.12764825666093535,
+      "height": 0.012412364594638348,
+      "sources": []
+    },
+    "trout_dried": {
+      "scene": "res://assets/items/ground/trout_dried.glb",
+      "size": [
+        0.20000000298023224,
+        0.012495273724198341,
+        0.09225828945636749
+      ],
+      "triangles": 1600,
+      "sha256": "f4f987a6083e054c6049a5984b2b40d690b684cc39c4f5f0f1dab419efbd36b1",
+      "radius": 0.11012673740457832,
+      "height": 0.012495273724198341,
+      "sources": []
+    },
+    "whitefish_dried": {
+      "scene": "res://assets/items/ground/whitefish_dried.glb",
+      "size": [
+        0.20000000298023224,
+        0.012495273724198341,
+        0.09225828945636749
+      ],
+      "triangles": 1600,
+      "sha256": "9c392e98ecef44a56be141b3f7b3273e4902a86887c12a241891636b1a5fa3ec",
+      "radius": 0.11012673740457832,
+      "height": 0.012495273724198341,
+      "sources": []
+    },
+    "pike_dried": {
+      "scene": "res://assets/items/ground/pike_dried.glb",
+      "size": [
+        0.2199999988079071,
+        0.013744802214205265,
+        0.10148411989212036
+      ],
+      "triangles": 1600,
+      "sha256": "20dd1dd48229ae15d3d134a4965461df2143aa098c826c5d1a56ab1fc5df3438",
+      "radius": 0.12113940942748296,
+      "height": 0.013744802214205265,
+      "sources": []
+    },
+    "dc_fuse": {
+      "scene": "res://assets/items/ground/dc_fuse.glb",
+      "size": [
+        0.054999999701976776,
+        0.015172414481639862,
+        0.015172415412962437
+      ],
+      "triangles": 180,
+      "sha256": "f40ae4149a258f14c7de1abe30432143329fd95f49dbe87140737a331f179eb3",
+      "radius": 0.045,
+      "height": 0.015172414481639862,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/electrical_fieldwork/dc_fuse.glb",
+          "sha256": "c70d0168def2106d854226afa87123fe27d31824edc0ff63fdff0427443ce7ef"
+        }
+      ]
+    },
+    "sealed_connector": {
+      "scene": "res://assets/items/ground/sealed_connector.glb",
+      "size": [
+        0.10000000149011612,
+        0.09756096452474594,
+        0.03658536449074745
+      ],
+      "triangles": 328,
+      "sha256": "1f43287083efdca6478dd6a4410d85e117694985d3feb61c9617f91efc078c28",
+      "radius": 0.053241171082499844,
+      "height": 0.09756096452474594,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/electrical_fieldwork/sealed_connector.glb",
+          "sha256": "231d4c3d000ab8941c6156914f85131e70f35d077737b9f99d9aa9b0e4c447cd"
+        }
+      ]
+    },
+    "dc_cable": {
+      "scene": "res://assets/items/ground/dc_cable.glb",
+      "size": [
+        0.25,
+        0.04118895158171654,
+        0.18171502649784088
+      ],
+      "triangles": 1600,
+      "sha256": "8358f28dca3250e3dbda4bb4ebcf441b00bda3e3a3b066e49e55180fea4202b0",
+      "radius": 0.15453183398179726,
+      "height": 0.04118895158171654,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/electrical_fieldwork/dc_cable.glb",
+          "sha256": "48c56973d57242a0eee6494e281682d8b1890c3ab25859893f26ceff245e6b35"
+        }
+      ]
+    },
+    "winter_controller": {
+      "scene": "res://assets/items/ground/winter_controller.glb",
+      "size": [
+        0.28999999165534973,
+        0.11947999894618988,
+        0.22039999067783356
+      ],
+      "triangles": 1600,
+      "sha256": "792b6024630c5d469bb166b032d1a7adbb9f18ee4b9748af7a68c420df5055b4",
+      "radius": 0.18212368808785695,
+      "height": 0.11947999894618988,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/electrical_fieldwork/winter_controller.glb",
+          "sha256": "029358c211ff30d798c0bd3955fd37933975e1b58166010e8e11230a8da19fb1"
+        }
+      ]
+    },
+    "whetstone": {
+      "scene": "res://assets/items/ground/whetstone.glb",
+      "size": [
+        0.15000000596046448,
+        0.036176472902297974,
+        0.052941177040338516
+      ],
+      "triangles": 376,
+      "sha256": "96d4f4c8b4c2051cb432654eb27d92a3b0e3b9537f65bbb5fbda1aaaa0a3ff74",
+      "radius": 0.07953422221684801,
+      "height": 0.036176472902297974,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/maintenance/whetstone.glb",
+          "sha256": "3d8cfc69018083c0e6d866aeb4eb872172561bf27a76b5bcddd75bd439072f40"
+        }
+      ]
+    },
+    "sewing_kit": {
+      "scene": "res://assets/items/ground/sewing_kit.glb",
+      "size": [
+        0.18000000715255737,
+        0.10609272867441177,
+        0.13291391730308533
+      ],
+      "triangles": 974,
+      "sha256": "25f261f0a007a1b5df9a992775f41e7cf1ac67f6da13e041135888ff809feaf5",
+      "radius": 0.11187728990703621,
+      "height": 0.10609272867441177,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/maintenance/sewing_kit.glb",
+          "sha256": "b56de018fb2e1fba41fbd9d097de5ff865dffc86f3314a8ca5fad5f8fc3772a0"
+        }
+      ]
+    },
+    "clean_water": {
+      "scene": "res://assets/items/ground/clean_water.glb",
+      "size": [
+        0.09793771058320999,
+        0.23000407218933105,
+        0.10016743838787079
+      ],
+      "triangles": 1599,
+      "sha256": "4a7cf748294f368dcd5b0f1f85f55743efb087adbdf6af1cd7e8cbb0cd671938",
+      "radius": 0.07004518339519944,
+      "height": 0.23000407218933105,
+      "sources": []
+    },
+    "empty_bottle": {
+      "scene": "res://assets/items/ground/empty_bottle.glb",
+      "size": [
+        0.09809073805809021,
+        0.2300027757883072,
+        0.09809073805809021
+      ],
+      "triangles": 1600,
+      "sha256": "e54afdc082403700992c5c4d4ec69dcc3ee51bc9db9c52f0b1ef418d6372c8d5",
+      "radius": 0.06936062605246894,
+      "height": 0.2300027757883072,
+      "sources": []
+    },
+    "snow_portion": {
+      "scene": "res://assets/items/ground/snow_portion.glb",
+      "size": [
+        0.22966870665550232,
+        0.06289921700954437,
+        0.15633103251457214
+      ],
+      "triangles": 1600,
+      "sha256": "e80bc933c993680ae59bb9828cf86303a48fd0eafae9c7679e9de89d153339d1",
+      "radius": 0.13891283826907738,
+      "height": 0.06289921700954437,
+      "sources": []
+    },
+    "service_kit": {
+      "scene": "res://assets/items/ground/service_kit.glb",
+      "size": [
+        0.31346938014030457,
+        0.31997978687286377,
+        0.24205273389816284
+      ],
+      "triangles": 1600,
+      "sha256": "8457e05135636b3204aa69aedba627c7634349a6a733edcc5cd52dc1dde87cf9",
+      "radius": 0.1980230909976925,
+      "height": 0.31997978687286377,
+      "sources": []
+    },
+    "power_relay": {
+      "scene": "res://assets/items/ground/power_relay.glb",
+      "size": [
+        0.17999999225139618,
+        0.11624999344348907,
+        0.1475009322166443
+      ],
+      "triangles": 1599,
+      "sha256": "b428ad8d5fdc88158802e51e50f2e0a7c3addf5c9cc6a93d6474915dbdd585e2",
+      "radius": 0.11635776963237325,
+      "height": 0.11624999344348907,
+      "sources": []
+    },
+    "wood": {
+      "scene": "res://assets/items/ground/wood.glb",
+      "size": [
+        0.41999998688697815,
+        0.06350333243608475,
+        0.1270066648721695
+      ],
+      "triangles": 106,
+      "sha256": "5fc7fa6946348804ada08ac3bef01cda49b2b6c400ef3b96fe76c1bc482bc44e",
+      "radius": 0.21939159162728492,
+      "height": 0.06350333243608475,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/survival_props/resource_wood.glb",
+          "sha256": "5d03daa143f758765803d46146a47fba002d6aa2fb02797fc7fb0652344f0b84"
+        }
+      ]
+    },
+    "stick": {
+      "scene": "res://assets/items/ground/stick.glb",
+      "size": [
+        0.5400000214576721,
+        0.03029090166091919,
+        0.07627055048942566
+      ],
+      "triangles": 112,
+      "sha256": "034b5113ad13945bd54454a8bf9e4d2320ef2b46db4f73913de98d169a0f9b37",
+      "radius": 0.27267985809656275,
+      "height": 0.03029090166091919,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/survival_props/resource_stick.glb",
+          "sha256": "2745b14b2d23625938556bf2821f121200566f4854713364f713a4d031394ea2"
+        }
+      ]
+    },
+    "thatch": {
+      "scene": "res://assets/items/ground/thatch.glb",
+      "size": [
+        0.19991600513458252,
+        0.13004128634929657,
+        0.3200150430202484
+      ],
+      "triangles": 2200,
+      "sha256": "4f39ecd86e2a19bbfd8359a21758da1228f4913973b0fc5961ea5f2a8f7a6b9c",
+      "radius": 0.18866374643013814,
+      "height": 0.13004128634929657,
+      "sources": []
+    },
+    "reed": {
+      "scene": "res://assets/items/ground/reed.glb",
+      "size": [
+        0.24294987320899963,
+        0.15580588579177856,
+        0.40000826120376587
+      ],
+      "triangles": 2200,
+      "sha256": "82c833ba0101632fce88e5d0de41633f52f6f96725024c16ba001cb7a98bc228",
+      "radius": 0.23400387279034998,
+      "height": 0.15580588579177856,
+      "sources": []
+    },
+    "tinder": {
+      "scene": "res://assets/items/ground/tinder.glb",
+      "size": [
+        0.095614492893219,
+        0.05215083062648773,
+        0.1500033736228943
+      ],
+      "triangles": 2200,
+      "sha256": "6edab7c42b1fccd4028c346f1ca104a0d76f0eb96e0195ef87dc09ec9deff7f2",
+      "radius": 0.0889425985530514,
+      "height": 0.05215083062648773,
+      "sources": []
+    },
+    "cordage": {
+      "scene": "res://assets/items/ground/cordage.glb",
+      "size": [
+        0.1802317500114441,
+        0.023735959082841873,
+        0.17978665232658386
+      ],
+      "triangles": 1600,
+      "sha256": "77522fc188b9880dea824724d90fd84d9da4e824abb0fb871e71b531451f1fb7",
+      "radius": 0.12728582409972802,
+      "height": 0.023735959082841873,
+      "sources": []
+    },
+    "kindling": {
+      "scene": "res://assets/items/ground/kindling.glb",
+      "size": [
+        0.1487361341714859,
+        0.10344325006008148,
+        0.27000707387924194
+      ],
+      "triangles": 2200,
+      "sha256": "4abb0006f3bdc7b2fc7c02bb254235680ed2019b94cdd1a460695d7caf0d2594",
+      "radius": 0.1541316462906861,
+      "height": 0.10344325006008148,
+      "sources": []
+    },
+    "bow_drill": {
+      "scene": "res://assets/items/ground/bow_drill.glb",
+      "size": [
+        0.45000001788139343,
+        0.26551583409309387,
+        0.17154370248317719
+      ],
+      "triangles": 1600,
+      "sha256": "2567316f73b1727637eb79979b1fede31f2be8b3b8a7010669440aad4a224b32",
+      "radius": 0.240794133003117,
+      "height": 0.26551583409309387,
+      "sources": []
+    },
+    "jerky": {
+      "scene": "res://assets/items/ground/jerky.glb",
+      "size": [
+        0.2199999988079071,
+        0.012412364594638348,
+        0.1295233964920044
+      ],
+      "triangles": 1600,
+      "sha256": "da2adb57099f20ae83c1f84d3c7ba88156ea4bea818de6e2bf88488dbd9ea287",
+      "radius": 0.12764825666093535,
+      "height": 0.012412364594638348,
+      "sources": []
+    },
+    "matches": {
+      "scene": "res://assets/items/ground/matches.glb",
+      "size": [
+        0.04262755066156387,
+        0.01492346916347742,
+        0.07499999552965164
+      ],
+      "triangles": 1034,
+      "sha256": "d096174f059e94b2c75936b3c6e4ea9ebbbb809829cd0936a56ee26f8134d93a",
+      "radius": 0.045,
+      "height": 0.01492346916347742,
+      "sources": [
+        {
+          "path": "tools/blender/generated/field_survival_kit_v1/godot/matchbox_open.glb",
+          "sha256": "ed95a1825625a6f1e9399a61d72c5fbf552ec8473e26333c958d588e91aac696"
+        }
+      ]
+    },
+    "flare": {
+      "scene": "res://assets/items/ground/flare.glb",
+      "size": [
+        0.05882353335618973,
+        0.058823537081480026,
+        0.30000001192092896
+      ],
+      "triangles": 1460,
+      "sha256": "8d5ebbd8f51b23924a4340e659966e33743db046e794c65c47931f10da2e874f",
+      "radius": 0.15285631752487716,
+      "height": 0.058823537081480026,
+      "sources": []
+    },
+    "axe": {
+      "scene": "res://assets/items/ground/axe.glb",
+      "size": [
+        0.23468109965324402,
+        0.047353312373161316,
+        0.6200000047683716
+      ],
+      "triangles": 524,
+      "sha256": "137ee3ebfcee05828d8d4f102df1ef51f0f5cea66f2968e2ab68b050ae3788ce",
+      "radius": 0.33146463779988533,
+      "height": 0.047353312373161316,
+      "sources": [
+        {
+          "path": "tools/blender/generated/field_survival_kit_v1/godot/woodcutting_hatchet.glb",
+          "sha256": "18bb23cb0c5e9353533c457ec74c0627d8c4362a3e319fe588c6675ffc789866"
+        }
+      ]
+    },
+    "rifle": {
+      "presentation": "firearm",
+      "radius": 0.58
+    },
+    "timber_bolt_carbine": {
+      "presentation": "firearm",
+      "radius": 0.58
+    },
+    "ranger_box_rifle": {
+      "presentation": "firearm",
+      "radius": 0.58
+    },
+    "frontier_vented_rifle": {
+      "presentation": "firearm",
+      "radius": 0.58
+    },
+    "ridge_scout_rifle": {
+      "presentation": "firearm",
+      "radius": 0.58
+    },
+    "brush_lever_rifle": {
+      "presentation": "firearm",
+      "radius": 0.58
+    },
+    "north_service_rifle": {
+      "presentation": "firearm",
+      "radius": 0.58
+    },
+    "compact_patrol_rifle": {
+      "presentation": "firearm",
+      "radius": 0.58
+    },
+    "reflex_micro": {
+      "scene": "res://assets/items/ground/reflex_micro.glb",
+      "size": [
+        0.16744187474250793,
+        0.24709303677082062,
+        0.25
+      ],
+      "triangles": 914,
+      "sha256": "82a14c5d8fa77af777281357aa07d9d65a52d90e0d84724807d5528fe1769671",
+      "radius": 0.15044665285183792,
+      "height": 0.24709303677082062,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/optics/reflex_micro.glb",
+          "sha256": "8d8bc4e4a9c2b721a2c12d09e2a4da907451cf4e172817255892e3731cd53db9"
+        }
+      ]
+    },
+    "reddot_tube": {
+      "scene": "res://assets/items/ground/reddot_tube.glb",
+      "size": [
+        0.12784090638160706,
+        0.14772726595401764,
+        0.2499999850988388
+      ],
+      "triangles": 1599,
+      "sha256": "1a10ff42706c52aa6b2bb3b9a4f3f3915b27c420a5bd7150d72d16e2ed8f675f",
+      "radius": 0.14039523664808792,
+      "height": 0.14772726595401764,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/optics/reddot_tube.glb",
+          "sha256": "5740a48aa9bf5bb7fc3bdfdce175e5474004573cf76e656fe243437f874b2c63"
+        }
+      ]
+    },
+    "scope_4x": {
+      "scene": "res://assets/items/ground/scope_4x.glb",
+      "size": [
+        0.04896348714828491,
+        0.0625,
+        0.2500104308128357
+      ],
+      "triangles": 1600,
+      "sha256": "13f13f3c0edc47962aa1053f7f30b0a3b60d77cdba6ab6cf3def525b82de4747",
+      "radius": 0.12737998134414602,
+      "height": 0.0625,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/optics/scope_4x.glb",
+          "sha256": "c422ddc5567abf88585688e978d9f871d12092754d7c381cc760d114cfbf59d6"
+        }
+      ]
+    },
+    "light_clamp": {
+      "scene": "res://assets/items/ground/light_clamp.glb",
+      "size": [
+        0.1249999925494194,
+        0.069444440305233,
+        0.25
+      ],
+      "triangles": 874,
+      "sha256": "de75908ddb58a690b364fed5ba5691e2d1f6565c45d544525240f1c1166b497c",
+      "radius": 0.13975424692773641,
+      "height": 0.069444440305233,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/lights/light_clamp.glb",
+          "sha256": "ba9003580abcf439d18e05d3fed1f5b7089c4b24051684d44242d98d5a2304cf"
+        }
+      ]
+    },
+    "light_taped": {
+      "scene": "res://assets/items/ground/light_taped.glb",
+      "size": [
+        0.05271083861589432,
+        0.08358433097600937,
+        0.25
+      ],
+      "triangles": 886,
+      "sha256": "8bc40b4945cf4bb70eece763e929c12a46dbacaa280cea7437756fabeb52bf27",
+      "radius": 0.12774822161931537,
+      "height": 0.08358433097600937,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/lights/light_taped.glb",
+          "sha256": "3e8d10b2f369081ae1be8638a37de698ce6c0eed58a98379425d837b430e4952"
+        }
+      ]
+    },
+    "cell_batteries": {
+      "scene": "res://assets/items/ground/cell_batteries.glb",
+      "size": [
+        0.015047523193061352,
+        0.050999999046325684,
+        0.015451484359800816
+      ],
+      "triangles": 396,
+      "sha256": "cfb70d6763d7da616d597810f4b4ba98f443602a6db1431814733a94fb24c6e0",
+      "radius": 0.045,
+      "height": 0.050999999046325684,
+      "sources": [
+        {
+          "path": "tools/blender/generated/field_survival_kit_v1/godot/battery_aa.glb",
+          "sha256": "2dc69ce6d4da41a50780e2b164be6351ca1f9b1caae1c1ab2685805ab91dc409"
+        }
+      ]
+    },
+    "expedition_rifle": {
+      "presentation": "firearm",
+      "radius": 0.58
+    },
+    "scope_3_9x": {
+      "scene": "res://assets/items/ground/scope_3_9x.glb",
+      "size": [
+        0.043056219816207886,
+        0.05477776378393173,
+        0.2500128746032715
+      ],
+      "triangles": 1600,
+      "sha256": "44bbb59bf2481780255cd5bf0eab572eb4f8b51c45780212df038e98146cc3c6",
+      "radius": 0.12684663528475318,
+      "height": 0.05477776378393173,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/optics/scope_3_9x.glb",
+          "sha256": "0adf98fad4fe7dc2b630e9243eef431c06679144bed84d4f685c0348f2e3b12d"
+        }
+      ]
+    },
+    "scope_4_12x": {
+      "scene": "res://assets/items/ground/scope_4_12x.glb",
+      "size": [
+        0.044381335377693176,
+        0.0558333694934845,
+        0.2500058114528656
+      ],
+      "triangles": 1600,
+      "sha256": "83a4aaf29ed0b9a2cee2e74b7a294910069b2fd5d8843932c05ee86c00aa9dc8",
+      "radius": 0.12695728483442084,
+      "height": 0.0558333694934845,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/optics/scope_4_12x.glb",
+          "sha256": "5f9242e1f3a6b0ce98305290ae4bac9c006a32601e7b3850190a1a6c2b136076"
+        }
+      ]
+    },
+    "scope_scout_2x": {
+      "scene": "res://assets/items/ground/scope_scout_2x.glb",
+      "size": [
+        0.05557158589363098,
+        0.06832034885883331,
+        0.2500130534172058
+      ],
+      "triangles": 1600,
+      "sha256": "d472a452884a378d59ba714e957207d3c4357f90e820d01e0d5523678073aeb0",
+      "radius": 0.1280573387566365,
+      "height": 0.06832034885883331,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/optics/scope_scout_2x.glb",
+          "sha256": "c7b7e919ce6e4414aa5fb3c5dc566630cf207ec6dae0128366c8d9656706df85"
+        }
+      ]
+    },
+    "scout_mount_clamp": {
+      "scene": "res://assets/items/ground/scout_mount_clamp.glb",
+      "size": [
+        0.0416666679084301,
+        0.03399999812245369,
+        0.25
+      ],
+      "triangles": 1152,
+      "sha256": "0866ae933a2a397b7d6d6fd60a07df3347dbcca1343eb3fb598bf215ab3929f8",
+      "radius": 0.12672421948328524,
+      "height": 0.03399999812245369,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/mounts/scout_mount_clamp.glb",
+          "sha256": "f96510cc2660037d020ba6e1f06a673158f844e69f6ce9876492a19918c8a813"
+        }
+      ]
+    },
+    "muzzle_moderator": {
+      "scene": "res://assets/items/ground/muzzle_moderator.glb",
+      "size": [
+        0.040322575718164444,
+        0.040322575718164444,
+        0.2499999701976776
+      ],
+      "triangles": 432,
+      "sha256": "bbb110ad7028478c4b09c3cdf30e681f1f37057a1db6f2c5b88e1c84a6c00573",
+      "radius": 0.12661545641368868,
+      "height": 0.040322575718164444,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/muzzle/muzzle_moderator.glb",
+          "sha256": "f51dca33ad27759e901630a30e29353ed040ec5e2dcf70b38caf7dc610d5fb73"
+        }
+      ]
+    },
+    "flashlight": {
+      "scene": "res://assets/items/ground/flashlight.glb",
+      "size": [
+        0.04473743587732315,
+        0.2200000137090683,
+        0.04473743587732315
+      ],
+      "triangles": 1222,
+      "sha256": "381550a2c06c76f12eca290c89fc8e68d53b4efbd04122d2e7999a942b328a8f",
+      "radius": 0.045,
+      "height": 0.2200000137090683,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/lights/flashlight_hand.glb",
+          "sha256": "c28d14e7fea3ab629696dfb5b2adba5dd219fe4154d8273ad7809633bb7c1184"
+        }
+      ]
+    },
+    "duct_tape": {
+      "scene": "res://assets/items/ground/duct_tape.glb",
+      "size": [
+        0.12004049122333527,
+        0.030812880024313927,
+        0.12005053460597992
+      ],
+      "triangles": 1600,
+      "sha256": "1314233691de86ea7d68a57f4f7bcd39c5e40e012b51b3c85e37ef899fae9d14",
+      "radius": 0.08488499630724092,
+      "height": 0.030812880024313927,
+      "sources": []
+    },
+    "screwdriver": {
+      "scene": "res://assets/items/ground/screwdriver.glb",
+      "size": [
+        0.23510204255580902,
+        0.23998670279979706,
+        0.15673469007015228
+      ],
+      "triangles": 1599,
+      "sha256": "fbb6204b71b6d04a9802330daf10e4468c38e0e73c1edd5a1f0e70b4e54d4a30",
+      "radius": 0.14127874352260156,
+      "height": 0.23998670279979706,
+      "sources": []
+    },
+    "service_9": {
+      "presentation": "firearm",
+      "radius": 0.58
+    },
+    "ammo_9mm": {
+      "scene": "res://assets/items/ground/ammo_9mm.glb",
+      "size": [
+        0.008933333680033684,
+        0.008933333680033684,
+        0.030000001192092896
+      ],
+      "triangles": 1908,
+      "sha256": "f0d6333f422c367b0ca088fe48ca277a0d4b49f41d185f64b98305d577cb9f60",
+      "radius": 0.045,
+      "height": 0.008933333680033684,
+      "sources": []
+    },
+    "service_9_suppressor": {
+      "scene": "res://assets/items/ground/service_9_suppressor.glb",
+      "size": [
+        0.040303200483322144,
+        0.040260326117277145,
+        0.1800026148557663
+      ],
+      "triangles": 1600,
+      "sha256": "9a22df99e2c8d7818e2a098ea33863b8d559fe162af671ac071ebd15f3ada62d",
+      "radius": 0.09222972585358827,
+      "height": 0.040260326117277145,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/pistol/service_9.glb",
+          "sha256": "f0241c04533c275c5ce62185446a1d6f2f0d606617d00d5f43c2ffdaf1f906fe"
+        }
+      ]
+    },
+    "north_ridge_357": {
+      "presentation": "firearm",
+      "radius": 0.58
+    },
+    "ammo_357": {
+      "scene": "res://assets/items/ground/ammo_357.glb",
+      "size": [
+        0.010064516216516495,
+        0.010064516216516495,
+        0.03999999910593033
+      ],
+      "triangles": 1908,
+      "sha256": "6b18e9b6f3c52cbcd29d4e03a5d323429cbf1b6d3282658d9f3ce7bfd9720e2f",
+      "radius": 0.045,
+      "height": 0.010064516216516495,
+      "sources": []
+    },
+    "ammo": {
+      "scene": "res://assets/items/ground/ammo.glb",
+      "size": [
+        0.011326191946864128,
+        0.011326191946864128,
+        0.07100000232458115
+      ],
+      "triangles": 1908,
+      "sha256": "7a96cd3da2dbf221edb4f6ef18b2041c7816ab52094d26a057370dd3d6f1897a",
+      "radius": 0.045,
+      "height": 0.011326191946864128,
+      "sources": []
+    },
+    "beans": {
+      "scene": "res://assets/items/ground/beans.glb",
+      "size": [
+        0.08079422265291214,
+        0.12000000476837158,
+        0.08079422265291214
+      ],
+      "triangles": 1544,
+      "sha256": "9cbf1983e76e82e43ea859e4652999c205c81e15189850bcc23fcb07231bda82",
+      "radius": 0.05713014271856995,
+      "height": 0.12000000476837158,
+      "sources": [
+        {
+          "path": "tools/blender/generated/field_survival_kit_v1/godot/food_can_beans.glb",
+          "sha256": "bdacbeac7be37fa865eee759b9d1f2fd7d0ea14731a93c286c37187d9c414c36"
+        }
+      ]
+    },
+    "venison_raw": {
+      "scene": "res://assets/items/ground/venison_raw.glb",
+      "size": [
+        0.2199999988079071,
+        0.0556623600423336,
+        0.16059432923793793
+      ],
+      "triangles": 1600,
+      "sha256": "a42e5db734272e3b84bf1e9e7f5535fec915705fb7fc134bd970e23e93f3570b",
+      "radius": 0.13618970047222947,
+      "height": 0.0556623600423336,
+      "sources": []
+    },
+    "venison_cooked": {
+      "scene": "res://assets/items/ground/venison_cooked.glb",
+      "size": [
+        0.2199999988079071,
+        0.0556623600423336,
+        0.16059432923793793
+      ],
+      "triangles": 1600,
+      "sha256": "aab4b245881aaf8e2bf557a3b4e2957b478ed1be0b24d701491acf99e20d69ea",
+      "radius": 0.13618970047222947,
+      "height": 0.0556623600423336,
+      "sources": []
+    },
+    "tackle": {
+      "scene": "res://assets/items/ground/tackle.glb",
+      "size": [
+        0.14997833967208862,
+        0.08487545698881149,
+        0.06916975975036621
+      ],
+      "triangles": 1600,
+      "sha256": "850327e95fd5168cfab181163a2aeedbccfa9044058c2c33cc3a0bbd2fd93cef",
+      "radius": 0.0825802004640334,
+      "height": 0.08487545698881149,
+      "sources": []
+    },
+    "trout_raw": {
+      "scene": "res://assets/items/ground/trout_raw.glb",
+      "size": [
+        0.2998948097229004,
+        0.09243367612361908,
+        0.06305334717035294
+      ],
+      "triangles": 1599,
+      "sha256": "930375ed7f571f7c5844c03237eec2df7e2072867ee4c455097d409ee2ed5384",
+      "radius": 0.15322583128190206,
+      "height": 0.09243367612361908,
+      "sources": []
+    },
+    "trout_cooked": {
+      "scene": "res://assets/items/ground/trout_cooked.glb",
+      "size": [
+        0.2998948097229004,
+        0.09243367612361908,
+        0.06305334717035294
+      ],
+      "triangles": 1599,
+      "sha256": "6d986b402eddc1629b6b01ea3ece7fd6117abe1f2cf3d2773c045ba16613875b",
+      "radius": 0.15322583128190206,
+      "height": 0.09243367612361908,
+      "sources": []
+    },
+    "whitefish_raw": {
+      "scene": "res://assets/items/ground/whitefish_raw.glb",
+      "size": [
+        0.2998948097229004,
+        0.09243367612361908,
+        0.06305334717035294
+      ],
+      "triangles": 1599,
+      "sha256": "f7f6e4f8318a0a302848731432b96192bacbbb0736281a4edc83012733253046",
+      "radius": 0.15322583128190206,
+      "height": 0.09243367612361908,
+      "sources": []
+    },
+    "whitefish_cooked": {
+      "scene": "res://assets/items/ground/whitefish_cooked.glb",
+      "size": [
+        0.2998948097229004,
+        0.09243367612361908,
+        0.06305334717035294
+      ],
+      "triangles": 1599,
+      "sha256": "8ef50eb3a51ce859904a00fde7731a13d6205459539a1285cfcfe3dc2d11cad3",
+      "radius": 0.15322583128190206,
+      "height": 0.09243367612361908,
+      "sources": []
+    },
+    "pike_raw": {
+      "scene": "res://assets/items/ground/pike_raw.glb",
+      "size": [
+        0.49998652935028076,
+        0.12615258991718292,
+        0.08570244163274765
+      ],
+      "triangles": 1599,
+      "sha256": "9446b976b3429a70f063b2f16b5b30c5afe2459efc0370ec407ae6489ca17e0b",
+      "radius": 0.2536392310120586,
+      "height": 0.12615258991718292,
+      "sources": []
+    },
+    "pike_cooked": {
+      "scene": "res://assets/items/ground/pike_cooked.glb",
+      "size": [
+        0.49998652935028076,
+        0.12615258991718292,
+        0.08570244163274765
+      ],
+      "triangles": 1599,
+      "sha256": "d6be61e921467154d0a7e1304dc063095a300018b3da4d124996b2fadcf90203",
+      "radius": 0.2536392310120586,
+      "height": 0.12615258991718292,
+      "sources": []
+    },
+    "hammer": {
+      "scene": "res://assets/items/ground/hammer.glb",
+      "size": [
+        0.03981264680624008,
+        0.13982754945755005,
+        0.3400000035762787
+      ],
+      "triangles": 552,
+      "sha256": "c5c3398eeff08862ce00c1917ab4359192a709fd11d16e0c1723b33d5bfbd405",
+      "radius": 0.17116150945641073,
+      "height": 0.13982754945755005,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/survival_props/work_hammer.glb",
+          "sha256": "1d53d4338534b73cfd2d968f5a98dcfcd0269852e46c783e351be5baeebcd6f4"
+        }
+      ]
+    },
+    "cooking_pot": {
+      "scene": "res://assets/items/ground/cooking_pot.glb",
+      "size": [
+        0.2800000011920929,
+        0.0725926011800766,
+        0.18251514434814453
+      ],
+      "triangles": 1599,
+      "sha256": "d2baf9fbfadbc9c8b1abf4046e5459497217b7c3f818801e0d0e9d5411a97505",
+      "radius": 0.1671165600591366,
+      "height": 0.0725926011800766,
+      "sources": [
+        {
+          "path": "tools/blender/generated/field_survival_kit_v1/godot/camp_pot_small.glb",
+          "sha256": "cf5bf4ce710e47f389baa70ff4d62f5bf57d09ee9cb745ae00332f12f80c7cb3"
+        }
+      ]
+    },
+    "rose_hips": {
+      "scene": "res://assets/items/ground/rose_hips.glb",
+      "size": [
+        0.11988811194896698,
+        0.04061664640903473,
+        0.08431412279605865
+      ],
+      "triangles": 1600,
+      "sha256": "1b1191b1f6543e9c76422358f9daa497ecba80f81aea29dd25cbbff41d6771b6",
+      "radius": 0.07328374766883326,
+      "height": 0.04061664640903473,
+      "sources": []
+    },
+    "reishi": {
+      "scene": "res://assets/items/ground/reishi.glb",
+      "size": [
+        0.18999160826206207,
+        0.02406604401767254,
+        0.1132698729634285
+      ],
+      "triangles": 1600,
+      "sha256": "852c0878f4e836554bc13c9018e5e50558561eb1c44d860d457f3afcd8a260e1",
+      "radius": 0.11059710137607143,
+      "height": 0.02406604401767254,
+      "sources": []
+    },
+    "birch_bark": {
+      "scene": "res://assets/items/ground/birch_bark.glb",
+      "size": [
+        0.2200000137090683,
+        0.06955071538686752,
+        0.0780937522649765
+      ],
+      "triangles": 1600,
+      "sha256": "eb49696dea5873bd6bc85813e770e5f591cce23a657fc44a7eea83a5f03d5e22",
+      "radius": 0.11672471907742353,
+      "height": 0.06955071538686752,
+      "sources": []
+    },
+    "tea_rose_hip": {
+      "scene": "res://assets/items/ground/tea_rose_hip.glb",
+      "size": [
+        0.12010461837053299,
+        0.06496827304363251,
+        0.09109707176685333
+      ],
+      "triangles": 1600,
+      "sha256": "f86e6c7b547367c38d8276871ebdd9d24b74e770e6a15cce451c2ea2c2ea417e",
+      "radius": 0.07537207015603757,
+      "height": 0.06496827304363251,
+      "sources": []
+    },
+    "tea_birch": {
+      "scene": "res://assets/items/ground/tea_birch.glb",
+      "size": [
+        0.12010461837053299,
+        0.06496827304363251,
+        0.09109707176685333
+      ],
+      "triangles": 1600,
+      "sha256": "403111b71f9041492d6053d07404c5b38f5afbd634695ffa3f74f632d29c718a",
+      "radius": 0.07537207015603757,
+      "height": 0.06496827304363251,
+      "sources": []
+    },
+    "tea_reishi": {
+      "scene": "res://assets/items/ground/tea_reishi.glb",
+      "size": [
+        0.12010461837053299,
+        0.06496827304363251,
+        0.09109707176685333
+      ],
+      "triangles": 1600,
+      "sha256": "4fd4498e19626a98d01e2a63def1b92ca41f853cb078397eafdea679880c5a77",
+      "radius": 0.07537207015603757,
+      "height": 0.06496827304363251,
+      "sources": []
+    },
+    "meat_stew": {
+      "scene": "res://assets/items/ground/meat_stew.glb",
+      "size": [
+        0.19992601871490479,
+        0.06551823765039444,
+        0.20018666982650757
+      ],
+      "triangles": 1600,
+      "sha256": "c5087d0334cdf2fe47f9133ce72ac99ccb8200e12d9d6e493b4c65793e651339",
+      "radius": 0.14146122766982797,
+      "height": 0.06551823765039444,
+      "sources": []
+    },
+    "fish_stew": {
+      "scene": "res://assets/items/ground/fish_stew.glb",
+      "size": [
+        0.19992601871490479,
+        0.06551823765039444,
+        0.20018666982650757
+      ],
+      "triangles": 1600,
+      "sha256": "06621c545e7dc28803f7fd457dd476c64895a3955e78bdfeab5a8ca4c77bc70a",
+      "radius": 0.14146122766982797,
+      "height": 0.06551823765039444,
+      "sources": []
+    },
+    "potato": {
+      "scene": "res://assets/items/ground/potato.glb",
+      "size": [
+        0.11000000685453415,
+        0.07922954112291336,
+        0.07938658446073532
+      ],
+      "triangles": 1598,
+      "sha256": "4d179ab787c093c8280e3310fb048eb5c5f06805cddc0f40869ef2db5356ce70",
+      "radius": 0.06782741204767255,
+      "height": 0.07922954112291336,
+      "sources": []
+    },
+    "carrot": {
+      "scene": "res://assets/items/ground/carrot.glb",
+      "size": [
+        0.08365102112293243,
+        0.19999971985816956,
+        0.05254340544342995
+      ],
+      "triangles": 1600,
+      "sha256": "380415e46debc3d5e9aaa2858d5e177ada72977303f143964478824f7f67951c",
+      "radius": 0.049392061078937455,
+      "height": 0.19999971985816956,
+      "sources": []
+    },
+    "kale": {
+      "scene": "res://assets/items/ground/kale.glb",
+      "size": [
+        0.24975648522377014,
+        0.0819261446595192,
+        0.20958125591278076
+      ],
+      "triangles": 1599,
+      "sha256": "faebded8ef4e6ce9b6d242a762fd4aa8a7e7f200aabf98aa58bc758774dbe537",
+      "radius": 0.16302040113227378,
+      "height": 0.0819261446595192,
+      "sources": []
+    },
+    "carrot_seeds": {
+      "scene": "res://assets/items/ground/carrot_seeds.glb",
+      "size": [
+        0.08936043083667755,
+        0.028936199843883514,
+        0.12983839213848114
+      ],
+      "triangles": 1600,
+      "sha256": "9bb21bd94d214a7be695a122f79a97e7263122b0c0ce6a8cab3b55bc5376d125",
+      "radius": 0.078808779130917,
+      "height": 0.028936199843883514,
+      "sources": []
+    },
+    "shallot": {
+      "scene": "res://assets/items/ground/shallot.glb",
+      "size": [
+        0.04825608432292938,
+        0.1000225841999054,
+        0.041455164551734924
+      ],
+      "triangles": 1599,
+      "sha256": "3aeffc18ce83a931d3a86905aead71b19c0743fd742ec8eb257cefc64b099eb4",
+      "radius": 0.045,
+      "height": 0.1000225841999054,
+      "sources": []
+    },
+    "beet": {
+      "scene": "res://assets/items/ground/beet.glb",
+      "size": [
+        0.06755851954221725,
+        0.1400316208600998,
+        0.058037228882312775
+      ],
+      "triangles": 1599,
+      "sha256": "dcdc21bd74c3093df25075768c50922f8b93bec67ba5bbeef4ce588e606b083e",
+      "radius": 0.045,
+      "height": 0.1400316208600998,
+      "sources": []
+    },
+    "radish": {
+      "scene": "res://assets/items/ground/radish.glb",
+      "size": [
+        0.057887665927410126,
+        0.12002572417259216,
+        0.04974619671702385
+      ],
+      "triangles": 1599,
+      "sha256": "66475a49b43c935f5103a8b7783b0e7e1a20aea3a88061af213e044581346e11",
+      "radius": 0.045,
+      "height": 0.12002572417259216,
+      "sources": []
+    },
+    "beet_seeds": {
+      "scene": "res://assets/items/ground/beet_seeds.glb",
+      "size": [
+        0.08936043083667755,
+        0.031855206936597824,
+        0.12983839213848114
+      ],
+      "triangles": 1599,
+      "sha256": "a48c21f5aadd1688a5423c637015da3d869f1d583d311ff7d97305915b8d8981",
+      "radius": 0.078808779130917,
+      "height": 0.031855206936597824,
+      "sources": []
+    },
+    "radish_seeds": {
+      "scene": "res://assets/items/ground/radish_seeds.glb",
+      "size": [
+        0.08936043083667755,
+        0.031855206936597824,
+        0.12964493036270142
+      ],
+      "triangles": 1600,
+      "sha256": "c9c88b2d2baa2274cfd96917f45f450846ab8579273a15d465a85c94b7ded613",
+      "radius": 0.07872911559274995,
+      "height": 0.031855206936597824,
+      "sources": []
+    },
+    "compost": {
+      "scene": "res://assets/items/ground/compost.glb",
+      "size": [
+        0.24995145201683044,
+        0.1667151302099228,
+        0.1957765519618988
+      ],
+      "triangles": 1600,
+      "sha256": "b4a608a408a8b5f97edb2c2f6898d91a8368b94a8fef4784ab366fe21550d5f0",
+      "radius": 0.15874837531720754,
+      "height": 0.1667151302099228,
+      "sources": []
+    },
+    "gas_can": {
+      "scene": "res://assets/items/ground/gas_can.glb",
+      "size": [
+        0.2274247407913208,
+        0.4000000059604645,
+        0.13288739323616028
+      ],
+      "triangles": 1600,
+      "sha256": "066bd3717ffb78f9b77d735ef3594ab35f68e114ec3a24f3b17f05200e3fe100",
+      "radius": 0.13170143507674978,
+      "height": 0.4000000059604645,
+      "sources": [
+        {
+          "path": "tools/blender/generated/field_survival_kit_v1/godot/fuel_jerrycan.glb",
+          "sha256": "4bca532863d2cc35ecbdb03baee1f218ebc58b566c3f4ab0176a3a36733bcc65"
+        }
+      ]
+    },
+    "gas_can_empty": {
+      "scene": "res://assets/items/ground/gas_can_empty.glb",
+      "size": [
+        0.2274247407913208,
+        0.4000000059604645,
+        0.15473800897598267
+      ],
+      "triangles": 1600,
+      "sha256": "4d00adc402f5d58571fb386290d983e537452ca9355b117d4e3809ec745a5136",
+      "radius": 0.1375371442064386,
+      "height": 0.4000000059604645,
+      "sources": [
+        {
+          "path": "tools/blender/generated/field_survival_kit_v1/godot/fuel_jerrycan.glb",
+          "sha256": "4bca532863d2cc35ecbdb03baee1f218ebc58b566c3f4ab0176a3a36733bcc65"
+        }
+      ]
+    },
+    "siphon_hose": {
+      "scene": "res://assets/items/ground/siphon_hose.glb",
+      "size": [
+        0.32044970989227295,
+        0.04219673201441765,
+        0.32054513692855835
+      ],
+      "triangles": 1600,
+      "sha256": "44d1c4b08ae3e0d5baf62374ffc7a6bd0aec3c4cb11270cfef7b27aa30407b58",
+      "radius": 0.22662590395770632,
+      "height": 0.04219673201441765,
+      "sources": []
+    },
+    "lamp_oil": {
+      "scene": "res://assets/items/ground/lamp_oil.glb",
+      "size": [
+        0.09367956221103668,
+        0.22000336647033691,
+        0.09581233561038971
+      ],
+      "triangles": 1600,
+      "sha256": "d5b0e7a59250208245a7120f68b125de2e97b852a5f65a3e598710d3295cef6a",
+      "radius": 0.06699974632632844,
+      "height": 0.22000336647033691,
+      "sources": []
+    },
+    "borscht": {
+      "scene": "res://assets/items/ground/borscht.glb",
+      "size": [
+        0.19992601871490479,
+        0.06551823765039444,
+        0.20018666982650757
+      ],
+      "triangles": 1600,
+      "sha256": "8e7d001118088227bf5cbb40ae26f926aaea864f82e5d14706ff33708ee73ba6",
+      "radius": 0.14146122766982797,
+      "height": 0.06551823765039444,
+      "sources": []
+    },
+    "kale_seeds": {
+      "scene": "res://assets/items/ground/kale_seeds.glb",
+      "size": [
+        0.08918139338493347,
+        0.04114912450313568,
+        0.12964493036270142
+      ],
+      "triangles": 1599,
+      "sha256": "e9a0331719ce552cd4530985be57ec6a127029227baeac6193e5685b2d12c8ce",
+      "radius": 0.07867834659998257,
+      "height": 0.04114912450313568,
+      "sources": []
+    },
+    "garden_stew": {
+      "scene": "res://assets/items/ground/garden_stew.glb",
+      "size": [
+        0.19992601871490479,
+        0.06551823765039444,
+        0.20018666982650757
+      ],
+      "triangles": 1600,
+      "sha256": "8582eda729f72c0dc27d3f698529563d494e19569cb74d5fba2811815efbc8df",
+      "radius": 0.14146122766982797,
+      "height": 0.06551823765039444,
+      "sources": []
+    },
+    "veg_soup": {
+      "scene": "res://assets/items/ground/veg_soup.glb",
+      "size": [
+        0.19992601871490479,
+        0.06551823765039444,
+        0.20018666982650757
+      ],
+      "triangles": 1600,
+      "sha256": "a6ea269986253ea78e3b0005c2ff9ab1600d0afcc6610109454013beebd5146c",
+      "radius": 0.14146122766982797,
+      "height": 0.06551823765039444,
+      "sources": []
+    },
+    "rabbit": {
+      "scene": "res://assets/items/ground/rabbit.glb",
+      "size": [
+        0.45994269847869873,
+        0.16589662432670593,
+        0.19800153374671936
+      ],
+      "triangles": 2199,
+      "sha256": "40ff8c368d2b73efec218028ec7d1cf470de9800edc9146169e95af42f49d1bc",
+      "radius": 0.25037566437751113,
+      "height": 0.16589662432670593,
+      "sources": []
+    },
+    "rabbit_raw": {
+      "scene": "res://assets/items/ground/rabbit_raw.glb",
+      "size": [
+        0.22000113129615784,
+        0.04945431649684906,
+        0.1426607072353363
+      ],
+      "triangles": 1600,
+      "sha256": "9d8d199c6fae275cff17446b722401ad5c9ea8e905b9828cfb0123f8e7478fae",
+      "radius": 0.13110356131745202,
+      "height": 0.04945431649684906,
+      "sources": []
+    },
+    "rabbit_cooked": {
+      "scene": "res://assets/items/ground/rabbit_cooked.glb",
+      "size": [
+        0.22000113129615784,
+        0.04945431649684906,
+        0.1426607072353363
+      ],
+      "triangles": 1600,
+      "sha256": "03be81dcca43d635f67712d875254b29ae41764eb26361822762697988018a94",
+      "radius": 0.13110356131745202,
+      "height": 0.04945431649684906,
+      "sources": []
+    },
+    "rabbit_dried": {
+      "scene": "res://assets/items/ground/rabbit_dried.glb",
+      "size": [
+        0.2199999988079071,
+        0.012412364594638348,
+        0.1295233964920044
+      ],
+      "triangles": 1600,
+      "sha256": "0381bb9237f9ae116abab730d9420fb01b358da6a74de2d3c76fecbb87e028fb",
+      "radius": 0.12764825666093535,
+      "height": 0.012412364594638348,
+      "sources": []
+    },
+    "bandage": {
+      "scene": "res://assets/items/ground/bandage.glb",
+      "size": [
+        0.054183270782232285,
+        0.05577688664197922,
+        0.10000000149011612
+      ],
+      "triangles": 1080,
+      "sha256": "a56f87bc21e14124279b4f6a03125ffd7cea174b2a12dc014aaf2898b617d627",
+      "radius": 0.05686788885364906,
+      "height": 0.05577688664197922,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/maintenance/dressing_roll.glb",
+          "sha256": "1b676c9e9f6d790747fa90d7870bfe1671a4b591992bdaaa7d5906e7a999aafa"
+        }
+      ]
+    },
+    "antiseptic": {
+      "scene": "res://assets/items/ground/antiseptic.glb",
+      "size": [
+        0.06386677175760269,
+        0.15000468492507935,
+        0.06533224880695343
+      ],
+      "triangles": 1599,
+      "sha256": "7f69c71c7058be2b3292ef4bd7768f0eb23607dee137c949c9deb0ccbebf813b",
+      "radius": 0.045681690174815624,
+      "height": 0.15000468492507935,
+      "sources": []
+    },
+    "antibiotics": {
+      "scene": "res://assets/items/ground/antibiotics.glb",
+      "size": [
+        0.12999999523162842,
+        0.06499999761581421,
+        0.08992195129394531
+      ],
+      "triangles": 1600,
+      "sha256": "5bc12187b631b8f76814bc1b7d877d76dff757487355eb784550304468a9b294",
+      "radius": 0.07903473300507519,
+      "height": 0.06499999761581421,
+      "sources": []
+    },
+    "nails": {
+      "scene": "res://assets/items/ground/nails.glb",
+      "size": [
+        0.11999999731779099,
+        0.11119316518306732,
+        0.08673332631587982
+      ],
+      "triangles": 1599,
+      "sha256": "b2de4bf07763c8e682fd0c83370f9f275406c678c2ac51933d8689e48d254f90",
+      "radius": 0.07403152917859852,
+      "height": 0.11119316518306732,
+      "sources": []
+    },
+    "plank": {
+      "scene": "res://assets/items/ground/plank.glb",
+      "size": [
+        0.6499999761581421,
+        0.02141176350414753,
+        0.11852940917015076
+      ],
+      "triangles": 108,
+      "sha256": "588d693643529097e79393cf82d8479a834c22f6a77598f3c7bd81ba31efbaf2",
+      "radius": 0.3303593459567212,
+      "height": 0.02141176350414753,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/survival_props/resource_plank.glb",
+          "sha256": "339caa95093024e0756ad2e30fe9755e5fa6d4bc9f8a6b1eafc5e764250234ee"
+        }
+      ]
+    },
+    "rag": {
+      "scene": "res://assets/items/ground/rag.glb",
+      "size": [
+        0.22999998927116394,
+        0.01062803715467453,
+        0.11505056917667389
+      ],
+      "triangles": 740,
+      "sha256": "3809f2500415e8926f099297dffca99725476bbc30dc03d288a371cfafe77cb6",
+      "radius": 0.1285852135089919,
+      "height": 0.01062803715467453,
+      "sources": []
+    },
+    "knife": {
+      "scene": "res://assets/items/ground/knife.glb",
+      "size": [
+        0.03568042442202568,
+        0.020251048728823662,
+        0.2600000202655792
+      ],
+      "triangles": 516,
+      "sha256": "1d87659c53ef9acf12e0fa98a31364057581268a150981b43bcfb517906c50b7",
+      "radius": 0.13121842784555596,
+      "height": 0.020251048728823662,
+      "sources": [
+        {
+          "path": "tools/blender/generated/field_survival_kit_v1/godot/hunting_knife.glb",
+          "sha256": "0813f2fbafc1c50db5d90c17b709232848e7e9ba8cdac3c316c4c05c2851a173"
+        }
+      ]
+    },
+    "wolf_meat_raw": {
+      "scene": "res://assets/items/ground/wolf_meat_raw.glb",
+      "size": [
+        0.2199999988079071,
+        0.055671125650405884,
+        0.16059432923793793
+      ],
+      "triangles": 1598,
+      "sha256": "972b06c83f5b746825258dcbff3dd65965759e5fa633a1df0cb8ffeaea3b8047",
+      "radius": 0.13618970047222947,
+      "height": 0.055671125650405884,
+      "sources": []
+    },
+    "wolf_meat_cooked": {
+      "scene": "res://assets/items/ground/wolf_meat_cooked.glb",
+      "size": [
+        0.2199999988079071,
+        0.055671125650405884,
+        0.16059432923793793
+      ],
+      "triangles": 1598,
+      "sha256": "76c8381d0d124d8018e1ed98aadaa853976e8a7761cf364688ef3ef71093a57e",
+      "radius": 0.13618970047222947,
+      "height": 0.055671125650405884,
+      "sources": []
+    },
+    "bear_meat_raw": {
+      "scene": "res://assets/items/ground/bear_meat_raw.glb",
+      "size": [
+        0.2199999988079071,
+        0.0556623600423336,
+        0.1643078327178955
+      ],
+      "triangles": 1600,
+      "sha256": "1a47de8b0385ef03d8e09751d614bb48531618a8afac8729e84a8ae1555e10f1",
+      "radius": 0.13729262850562213,
+      "height": 0.0556623600423336,
+      "sources": []
+    },
+    "bear_meat_cooked": {
+      "scene": "res://assets/items/ground/bear_meat_cooked.glb",
+      "size": [
+        0.2199999988079071,
+        0.0556623600423336,
+        0.1643078327178955
+      ],
+      "triangles": 1600,
+      "sha256": "1515d9d0d728ec647077e122bc5edebcee7a7141ad6b6b3925012b4a4b33e191",
+      "radius": 0.13729262850562213,
+      "height": 0.0556623600423336,
+      "sources": []
+    },
+    "fat": {
+      "scene": "res://assets/items/ground/fat.glb",
+      "size": [
+        0.19970867037773132,
+        0.05530703812837601,
+        0.11670486629009247
+      ],
+      "triangles": 1600,
+      "sha256": "f4dafc3590eef5510698579742a2e87c9eadd8129c242846a393e4db638112db",
+      "radius": 0.11565420316597848,
+      "height": 0.05530703812837601,
+      "sources": []
+    },
+    "gut": {
+      "scene": "res://assets/items/ground/gut.glb",
+      "size": [
+        0.22035613656044006,
+        0.02901451475918293,
+        0.21960046887397766
+      ],
+      "triangles": 1600,
+      "sha256": "7daf44775ab8e6ffdd07d6ba74072e366750815e4a670d169b1a20ec5def09ae",
+      "radius": 0.15554837900916402,
+      "height": 0.02901451475918293,
+      "sources": []
+    },
+    "deer_hide": {
+      "scene": "res://assets/items/ground/deer_hide.glb",
+      "size": [
+        0.949999988079071,
+        0.004612252581864595,
+        0.8170740008354187
+      ],
+      "triangles": 844,
+      "sha256": "45e960ef11dc8aec23d64f84c1341defed17f5ba87098859580ae2700c8ca68a",
+      "radius": 0.6265201313987111,
+      "height": 0.004612252581864595,
+      "sources": []
+    },
+    "wolf_pelt": {
+      "scene": "res://assets/items/ground/wolf_pelt.glb",
+      "size": [
+        0.9999999403953552,
+        0.0048550027422606945,
+        0.8600778579711914
+      ],
+      "triangles": 844,
+      "sha256": "a22289f7cdbb5b0d2641f5b181569b5ea58f2804e7244b0325ad4431e5745c4c",
+      "radius": 0.6594948450448698,
+      "height": 0.0048550027422606945,
+      "sources": []
+    },
+    "bear_pelt": {
+      "scene": "res://assets/items/ground/bear_pelt.glb",
+      "size": [
+        1.3000000715255737,
+        0.006311503704637289,
+        1.1181012392044067
+      ],
+      "triangles": 844,
+      "sha256": "d7957618da4c8b69d23a8400f0f2540a7a56b8e575d7df6066fcb5b33b8f3f99",
+      "radius": 0.8573433628186735,
+      "height": 0.006311503704637289,
+      "sources": []
+    },
+    "cured_hide": {
+      "scene": "res://assets/items/ground/cured_hide.glb",
+      "size": [
+        0.4000000059604645,
+        0.018483541905879974,
+        0.20008794963359833
+      ],
+      "triangles": 740,
+      "sha256": "3f31f38ba0f5df2b96950d43df9074bfbe571c9d8b1cefbfd7a2ecc816ac9e90",
+      "radius": 0.22362647001023214,
+      "height": 0.018483541905879974,
+      "sources": []
+    },
+    "wolf_fur": {
+      "scene": "res://assets/items/ground/wolf_fur.glb",
+      "size": [
+        0.4000000059604645,
+        0.018483541905879974,
+        0.20008794963359833
+      ],
+      "triangles": 740,
+      "sha256": "b8f073dd76bb6cd65b4fd9cdf4b179c7f27075114f7d25f9bf826a057331e975",
+      "radius": 0.22362647001023214,
+      "height": 0.018483541905879974,
+      "sources": []
+    },
+    "bear_fur": {
+      "scene": "res://assets/items/ground/bear_fur.glb",
+      "size": [
+        0.47999998927116394,
+        0.02218025177717209,
+        0.240105539560318
+      ],
+      "triangles": 740,
+      "sha256": "27c404e66417b7060a71c27c0e313f1ccf611f285f28b8c64dea199f7814f0d9",
+      "radius": 0.26835175601617967,
+      "height": 0.02218025177717209,
+      "sources": []
+    },
+    "toque": {
+      "scene": "res://assets/items/ground/toque.glb",
+      "size": [
+        0.23000000417232513,
+        0.1856817603111267,
+        0.2298896610736847
+      ],
+      "triangles": 1600,
+      "sha256": "d7a620f86f54ec49353be2e37960b6c6ced3f83ec4e80601b88e7a7d448ac414",
+      "radius": 0.16259555512670326,
+      "height": 0.1856817603111267,
+      "sources": []
+    },
+    "hide_cap": {
+      "scene": "res://assets/items/ground/hide_cap.glb",
+      "size": [
+        0.23999999463558197,
+        0.1937548816204071,
+        0.2398848533630371
+      ],
+      "triangles": 1600,
+      "sha256": "8086b521cf58067300391030c1d6c85deaf67373a29993c8573daede2f2f8db7",
+      "radius": 0.16966491998796127,
+      "height": 0.1937548816204071,
+      "sources": []
+    },
+    "wolf_hat": {
+      "scene": "res://assets/items/ground/wolf_hat.glb",
+      "size": [
+        0.29099854826927185,
+        0.30000001192092896,
+        0.29058170318603516
+      ],
+      "triangles": 1600,
+      "sha256": "ae52c1779f51be4c4eda52f034a3552e8f6c510a3a24666aaed3c4493b63ef1f",
+      "radius": 0.20561972262001083,
+      "height": 0.30000001192092896,
+      "sources": []
+    },
+    "hide_mitts": {
+      "scene": "res://assets/items/ground/hide_mitts.glb",
+      "size": [
+        0.29990309476852417,
+        0.03919005021452904,
+        0.181005597114563
+      ],
+      "triangles": 2200,
+      "sha256": "378eda3aa19adb22e3e96e8daa3b076fa61b76d002b9543a734c3981117af10d",
+      "radius": 0.17514629059627404,
+      "height": 0.03919005021452904,
+      "sources": []
+    },
+    "work_gloves": {
+      "scene": "res://assets/items/ground/work_gloves.glb",
+      "size": [
+        0.3001614809036255,
+        0.03957583010196686,
+        0.22675198316574097
+      ],
+      "triangles": 2200,
+      "sha256": "ea12ee1ad5c85efae3c04a75950f80f9987ae0a578986890b595cc667349419e",
+      "radius": 0.1880913185714947,
+      "height": 0.03957583010196686,
+      "sources": []
+    },
+    "wolf_mitts": {
+      "scene": "res://assets/items/ground/wolf_mitts.glb",
+      "size": [
+        0.29990309476852417,
+        0.03919005021452904,
+        0.181005597114563
+      ],
+      "triangles": 2200,
+      "sha256": "86cacfab44aba67422704757e55ff6665ff7cce4831991c25c5506b0884f0706",
+      "radius": 0.17514629059627404,
+      "height": 0.03919005021452904,
+      "sources": []
+    },
+    "hide_boots": {
+      "scene": "res://assets/items/ground/hide_boots.glb",
+      "size": [
+        0.3401215672492981,
+        0.2756648361682892,
+        0.31378602981567383
+      ],
+      "triangles": 1600,
+      "sha256": "875e773a70f2ae02e68888e51f4d74ebc0373e3d6b06df0ae82d6ef88e124969",
+      "radius": 0.23137866853688227,
+      "height": 0.2756648361682892,
+      "sources": []
+    },
+    "hide_leggings": {
+      "scene": "res://assets/items/ground/hide_leggings.glb",
+      "size": [
+        0.6634920239448547,
+        0.05515279620885849,
+        0.949999988079071
+      ],
+      "triangles": 1048,
+      "sha256": "c1485f529deb2b73a4bb1546e857d5872b7cb7000d64e6a5d1d3af11c908a5f2",
+      "radius": 0.5793793323869679,
+      "height": 0.05515279620885849,
+      "sources": []
+    },
+    "bear_coat": {
+      "scene": "res://assets/items/ground/bear_coat.glb",
+      "size": [
+        1.0500000715255737,
+        0.05614221841096878,
+        0.7425333261489868
+      ],
+      "triangles": 2200,
+      "sha256": "f57c0411f09dcbfe7d72e8b0e99131ec49c3495f3f4436c0650d55bf36a207ca",
+      "radius": 0.6430116427106097,
+      "height": 0.05614221841096878,
+      "sources": []
+    },
+    "rotten_meat": {
+      "scene": "res://assets/items/ground/rotten_meat.glb",
+      "size": [
+        0.21966278553009033,
+        0.06401478499174118,
+        0.16406643390655518
+      ],
+      "triangles": 1600,
+      "sha256": "798108e00b3e0a9d062997166403c4e9a359552a295f1504e88727b62f5563d0",
+      "radius": 0.13708531475111813,
+      "height": 0.06401478499174118,
+      "sources": []
+    },
+    "sweater": {
+      "scene": "res://assets/items/ground/sweater.glb",
+      "size": [
+        0.8499999642372131,
+        0.045448459684848785,
+        0.601098358631134
+      ],
+      "triangles": 1900,
+      "sha256": "1e36e35062628ab6a771339288ee8225700e7667b9cdbde0fa0b47bd8ea491ce",
+      "radius": 0.5205331824082656,
+      "height": 0.045448459684848785,
+      "sources": []
+    },
+    "parka": {
+      "scene": "res://assets/items/ground/parka.glb",
+      "size": [
+        0.949999988079071,
+        0.050831280648708344,
+        0.671815812587738
+      ],
+      "triangles": 2199,
+      "sha256": "d44ab54efbe1ac0e4f25e601452816a0cb32468090c5d3c7ebf33d79fc289776",
+      "radius": 0.5817723917893401,
+      "height": 0.050831280648708344,
+      "sources": []
+    },
+    "military_backpack": {
+      "scene": "res://assets/items/ground/military_backpack.glb",
+      "size": [
+        0.6488116979598999,
+        0.38859328627586365,
+        0.6246274709701538
+      ],
+      "triangles": 2200,
+      "sha256": "c8302502025e40b28288d5fd0cbd7eac9bbba711ebfe78294283777da6925cdc",
+      "radius": 0.450309920193909,
+      "height": 0.38859328627586365,
+      "worn": {
+        "scene": "res://assets/items/worn/military_backpack.glb",
+        "size": [
+          0.6488116979598999,
+          0.6246274709701538,
+          0.3886304497718811
+        ],
+        "triangles": 2200,
+        "sha256": "8558a021e983526af77369ea5f5f40e8f32e58bd2cba1afb4e37f5b269cd830e",
+        "radius": 0.37815018375623694,
+        "height": 0.6246274709701538
+      },
+      "sources": []
+    },
+    "military_boots": {
+      "scene": "res://assets/items/ground/military_boots.glb",
+      "size": [
+        0.3601287007331848,
+        0.29185596108436584,
+        0.33234846591949463
+      ],
+      "triangles": 1599,
+      "sha256": "bd2a484af2bace85890d8aaed0eddf6e32c22d3bd53b1a5af1372295ec11a253",
+      "radius": 0.24502458238450958,
+      "height": 0.29185596108436584,
+      "sources": []
+    },
+    "military_parka": {
+      "scene": "res://assets/items/ground/military_parka.glb",
+      "size": [
+        0.949999988079071,
+        0.050831280648708344,
+        0.671815812587738
+      ],
+      "triangles": 2200,
+      "sha256": "f8c92a3453ce8fe992918b74166e2d2750c76f5ce5ad024ed7e1c253ea2e86a2",
+      "radius": 0.5817723917893401,
+      "height": 0.050831280648708344,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/infected/v3/field_camouflage.png",
+          "sha256": "74982f11db70808c7bba4961f68dae5f7387e0f05624ff733fefcc9bfaf70c45"
+        }
+      ]
+    },
+    "military_trousers": {
+      "scene": "res://assets/items/ground/military_trousers.glb",
+      "size": [
+        0.6634920239448547,
+        0.06663194298744202,
+        0.949999988079071
+      ],
+      "triangles": 2176,
+      "sha256": "0bbcc12b2b3538cc312c235a27ee5f062f8f58c892c386a7da3200c6a1b32c14",
+      "radius": 0.5793793323869679,
+      "height": 0.06663194298744202,
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/infected/v3/field_camouflage.png",
+          "sha256": "74982f11db70808c7bba4961f68dae5f7387e0f05624ff733fefcc9bfaf70c45"
+        }
+      ]
+    },
+    "fever_tablets": {
+      "scene": "res://assets/items/ground/fever_tablets.glb",
+      "size": [
+        0.12000000476837158,
+        0.062418680638074875,
+        0.08729688078165054
+      ],
+      "triangles": 1600,
+      "sha256": "491b4a7369febbbbc1c665925fb23ccad7b63f457496f6ca1a1955bd40c398c6",
+      "radius": 0.07419694491455647,
+      "height": 0.062418680638074875,
+      "sources": []
+    },
+    "outbreak_treatment": {
+      "scene": "res://assets/items/ground/outbreak_treatment.glb",
+      "size": [
+        0.18000206351280212,
+        0.0912240594625473,
+        0.09367971122264862
+      ],
+      "triangles": 1599,
+      "sha256": "23b0ca7e228014cf378accd8f7e4df0d55fc7dc1be4ee5fda125e57332ce618f",
+      "radius": 0.10146012907002643,
+      "height": 0.0912240594625473,
+      "sources": []
+    },
+    "restorative_broth": {
+      "scene": "res://assets/items/ground/restorative_broth.glb",
+      "size": [
+        0.19992601871490479,
+        0.06551823765039444,
+        0.20018666982650757
+      ],
+      "triangles": 1600,
+      "sha256": "3fbabbc976fa7eddb88be5e37cc712114c6466ad90f9d294ad46baf52fc257dc",
+      "radius": 0.14146122766982797,
+      "height": 0.06551823765039444,
+      "sources": []
+    }
+  }
+}

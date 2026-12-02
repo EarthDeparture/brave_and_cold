@@ -1,0 +1,29 @@
+{
+  "utility_table": {
+    "manifest": "res://assets/furniture/utility_table/manifest.json",
+    "materials": {
+      "TableWood": {
+        "texture": "res://assets/furniture/utility_table/table_wood.png",
+        "roughness": 0.88,
+        "metallic": 0
+      },
+      "TableSteel": {
+        "texture": "res://assets/furniture/utility_table/table_steel.png",
+        "roughness": 0.88,
+        "metallic": 0.05,
+        "triplanar": true
+      }
+    },
+    "visibility_end": 1500
+  },
+  "retro_pc": {
+    "manifest": "res://assets/furniture/retro_pc/manifest.json",
+    "materials": {},
+    "visibility_end": 55
+  },
+  "bunker_water_system": {
+    "manifest": "res://assets/furniture/bunker_water_system/manifest.json",
+    "materials": {},
+    "visibility_end": 80
+  }
+}

@@ -191,7 +191,7 @@ static func world_block(terrain: Terrain3D, forest, eye: Vector3, dir: Vector3, 
 		while t <= max_t:
 			var p := eye + dir * t
 			var h: float = terrain.data.get_height(p)
-			if not is_nan(h) and p.y < h:
+			if not is_nan(h) and p.y < h and not SouthRidgeBunker.point_in_void(p):
 				return (prev + t) * 0.5
 			prev = t
 			t += 0.5 if t < 40.0 else 1.5
@@ -202,7 +202,8 @@ static func world_block(terrain: Terrain3D, forest, eye: Vector3, dir: Vector3, 
 			var b := minf(a + step, max_t)
 			var pa := eye + dir * a
 			var pb := eye + dir * b
-			if forest.trunks_on_segment(pa.x, pa.z, pb.x, pb.z) > 0 and minf(pa.y, pb.y) < _trunk_top(terrain, pa):
+			var ground:float=terrain.data.get_height(pa) if terrain!=null else NAN
+			if (is_nan(ground) or maxf(pa.y,pb.y)>=ground-.5) and forest.trunks_on_segment(pa.x, pa.z, pb.x, pb.z) > 0 and minf(pa.y, pb.y) < _trunk_top(terrain, pa):
 				return _bisect(forest, eye, dir, a, b)
 			a = b
 	return INF
@@ -234,9 +235,17 @@ static func building_block(blds: Array, eye: Vector3, dir: Vector3, max_t: float
 		var bn := b as Node3D
 		if bn == null or not is_instance_valid(bn):
 			continue
+		if bn is FurnitureProp:
+			var ft:float=bn.ray_t(eye,dir,max_t)
+			if ft!=INF:return ft
+			continue
 		if bn is OutpostBlock:   # W18: big solid blocks (the 5 m centre-line cull below would miss a 28 m hangar)
 			var ot: float = (bn as OutpostBlock).ray_t(eye, dir, max_t)
 			if ot != INF: return ot
+			continue
+		if bn is HillsideMedical or bn is SouthRidgeBunker:
+			var ht:float=bn.ray_t(eye,dir,max_t)
+			if ht!=INF:return ht
 			continue
 		if bn is OutpostHQ:
 			var ht: float = (bn as OutpostHQ).ray_t(eye, dir, max_t)

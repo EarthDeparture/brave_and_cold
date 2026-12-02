@@ -1,0 +1,71 @@
+[
+  {
+    "entrance_above_nearest_hut_ice_m": 33.3651817644835,
+    "minimum_cover_above_B1_roof_m": 6.29166793823242,
+    "nearest_fishing_hut_m": 231.024230957031,
+    "nearest_hut_ice_y": 9.07715527164933,
+    "nearest_hut_xz": [
+      -622.640380859375,
+      -226.482925415039
+    ],
+    "nearest_outpost_landmark_m": 386.207183837891,
+    "nearest_road_m": 61.0187301635742,
+    "option": "A",
+    "slope_deg": 21.8911630600318,
+    "uphill_direction_xz": [
+      0.617349028587341,
+      -0.786689400672913
+    ],
+    "world_ground_y": 42.4423370361328,
+    "world_xz": [
+      -450.0,
+      -380.0
+    ]
+  },
+  {
+    "entrance_above_nearest_hut_ice_m": 80.9875419939757,
+    "minimum_cover_above_B1_roof_m": 8.18060302734375,
+    "nearest_fishing_hut_m": 406.6826171875,
+    "nearest_hut_ice_y": 9.07715527164933,
+    "nearest_hut_xz": [
+      -622.640380859375,
+      -226.482925415039
+    ],
+    "nearest_outpost_landmark_m": 272.077789306641,
+    "nearest_road_m": 158.006759643555,
+    "option": "B",
+    "slope_deg": 26.5301888551402,
+    "uphill_direction_xz": [
+      0.805454611778259,
+      -0.592657387256622
+    ],
+    "world_ground_y": 90.064697265625,
+    "world_xz": [
+      -520.0,
+      -620.0
+    ]
+  },
+  {
+    "entrance_above_nearest_hut_ice_m": 70.2268346191462,
+    "minimum_cover_above_B1_roof_m": 8.53234100341797,
+    "nearest_fishing_hut_m": 690.193359375,
+    "nearest_hut_ice_y": 8.43629709472097,
+    "nearest_hut_xz": [
+      -464.872100830078,
+      64.7649307250977
+    ],
+    "nearest_outpost_landmark_m": 987.702392578125,
+    "nearest_road_m": 292.383941650391,
+    "option": "C",
+    "slope_deg": 27.3146306425701,
+    "uphill_direction_xz": [
+      0.650927186012268,
+      -0.759140133857727
+    ],
+    "world_ground_y": 78.6631317138672,
+    "world_xz": [
+      200.0,
+      250.0
+    ]
+  }
+]

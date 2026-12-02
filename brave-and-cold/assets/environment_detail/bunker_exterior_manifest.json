@@ -1,0 +1,32 @@
+{
+  "name": "South Ridge concealed service portal exterior",
+  "version": 1,
+  "date": "2026-11-28",
+  "source": "Original project-native procedural geometry and existing project-owned vegetation meshes",
+  "license": "Project-owned; no third-party asset admission",
+  "seed": 28112026,
+  "generator": "res://world/bunker_exterior.gd",
+  "host": "res://world/southridge_bunker.gd",
+  "shader": "res://world/shaders/bunker_snow_blend.gdshader",
+  "reused_meshes": [
+    "res://assets/environment_detail/understory/boulder_a.glb",
+    "res://assets/environment_detail/understory/boulder_c.glb",
+    "res://assets/environment_detail/understory/brush_a.glb",
+    "res://assets/environment_detail/understory/brush_b.glb",
+    "ForestScatter.tree_mesh(0), using the active game's forest quality profile"
+  ],
+  "reused_textures": [
+    "res://assets/environment_detail/textures/rock_facets_alb.png",
+    "res://assets/environment_detail/textures/rock_facets_nrm.png",
+    "res://assets/environment_detail/textures/powder_alb.png"
+  ],
+  "scope": "Entrance cut, terrain seams, shallow approach snow, five partly buried rocks, fourteen brush clumps, five young spruce, and opaque service-door panels",
+  "runtime_budget": {
+    "new_vegetation_instances": 19,
+    "rock_instances": 5,
+    "exterior_material_and_prop_draws": 7,
+    "foliage_visibility_m": 110,
+    "structural_exterior_visibility_m": 140
+  },
+  "notes": "Draw count is the authored exterior geometry budget, not a measured total renderer draw count including shadow passes. Materials and meshes are reused and batched; ray geometry uses separate local broad-phase groups. World scatter RNG and distant placements are unchanged. No new image generation or external download."
+}

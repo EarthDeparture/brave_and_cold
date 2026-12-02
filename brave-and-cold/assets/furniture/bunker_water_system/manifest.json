@@ -1,0 +1,400 @@
+{
+  "asset": "bunker_water_system",
+  "version": 1,
+  "license": "original project-authored geometry",
+  "generator": "tools/blender/gen_bunker_water_system.py",
+  "coordinate_note": "local +Y is up in game space",
+  "editable_blend_sources": [
+    "tools/blender/generated/bunker_water_system/raw_water_cistern.blend",
+    "tools/blender/generated/bunker_water_system/water_treatment_skid.blend"
+  ],
+  "budget_triangles_each": 4500,
+  "variants": {
+    "raw_cistern": {
+      "model": "res://assets/furniture/bunker_water_system/raw_water_cistern.glb",
+      "size": [
+        2.44,
+        2.08,
+        1.55
+      ],
+      "triangles": 2344,
+      "sha256": "d8cb6a6e5386bd37015ac52a90c8c2ad944c900259b6ffd038449d6b346cc5f9",
+      "shot_boxes": [
+        {
+          "center": [
+            0,
+            0.12,
+            0
+          ],
+          "size": [
+            2.3,
+            0.24,
+            1.4
+          ]
+        },
+        {
+          "center": [
+            -0.48,
+            1.02,
+            0.03
+          ],
+          "size": [
+            1.32,
+            1.7,
+            1.32
+          ]
+        },
+        {
+          "center": [
+            0.66,
+            0.47,
+            -0.38
+          ],
+          "size": [
+            0.62,
+            0.48,
+            0.5
+          ]
+        },
+        {
+          "center": [
+            0.66,
+            0.45,
+            -0.64
+          ],
+          "size": [
+            0.45,
+            0.45,
+            0.45
+          ]
+        },
+        {
+          "center": [
+            0.96,
+            1.23,
+            0.34
+          ],
+          "size": [
+            0.38,
+            0.42,
+            0.38
+          ]
+        },
+        {
+          "center": [
+            0.05,
+            0.72,
+            0.5
+          ],
+          "size": [
+            0.28,
+            0.14,
+            0.14
+          ]
+        },
+        {
+          "center": [
+            0.18,
+            0.72,
+            0.06
+          ],
+          "size": [
+            0.14,
+            0.14,
+            0.94
+          ]
+        },
+        {
+          "center": [
+            0.29,
+            0.72,
+            -0.38
+          ],
+          "size": [
+            0.28,
+            0.14,
+            0.14
+          ]
+        },
+        {
+          "center": [
+            0.92,
+            0.55,
+            -0.04
+          ],
+          "size": [
+            0.14,
+            0.14,
+            0.74
+          ]
+        },
+        {
+          "center": [
+            0.94,
+            0.55,
+            0.32
+          ],
+          "size": [
+            0.14,
+            0.14,
+            0.12
+          ]
+        },
+        {
+          "center": [
+            0.96,
+            0.77,
+            0.34
+          ],
+          "size": [
+            0.14,
+            0.48,
+            0.14
+          ]
+        },
+        {
+          "center": [
+            0.75,
+            0.88,
+            0.565
+          ],
+          "size": [
+            0.24,
+            0.22,
+            0.14
+          ]
+        }
+      ]
+    },
+    "treatment_skid": {
+      "model": "res://assets/furniture/bunker_water_system/water_treatment_skid.glb",
+      "size": [
+        2.76,
+        2.02,
+        1.24
+      ],
+      "triangles": 4332,
+      "sha256": "942610579e39ff03404cd1abef90f098299e0a52568c1804ba2b08376303c826",
+      "shot_boxes": [
+        {
+          "center": [
+            0,
+            0.1,
+            0
+          ],
+          "size": [
+            2.6,
+            0.24,
+            0.88
+          ]
+        },
+        {
+          "center": [
+            -0.58,
+            1.05,
+            -0.05
+          ],
+          "size": [
+            0.6,
+            1.48,
+            0.6
+          ]
+        },
+        {
+          "center": [
+            0.2,
+            1.05,
+            -0.05
+          ],
+          "size": [
+            0.6,
+            1.48,
+            0.6
+          ]
+        },
+        {
+          "center": [
+            0.92,
+            0.89,
+            -0.03
+          ],
+          "size": [
+            0.52,
+            1.08,
+            0.52
+          ]
+        },
+        {
+          "center": [
+            1.03,
+            0.53,
+            0.34
+          ],
+          "size": [
+            0.52,
+            0.46,
+            0.38
+          ]
+        },
+        {
+          "center": [
+            -1.02,
+            0.79,
+            0.3
+          ],
+          "size": [
+            0.3,
+            0.45,
+            0.22
+          ]
+        },
+        {
+          "center": [
+            -0.19,
+            1.22,
+            -0.32
+          ],
+          "size": [
+            1.82,
+            0.18,
+            0.14
+          ]
+        },
+        {
+          "center": [
+            0.76,
+            1.415,
+            -0.3
+          ],
+          "size": [
+            1.26,
+            0.4,
+            0.14
+          ]
+        },
+        {
+          "center": [
+            0.17,
+            0.57,
+            -0.28
+          ],
+          "size": [
+            1.68,
+            0.13,
+            0.13
+          ]
+        },
+        {
+          "center": [
+            -0.95,
+            1.04,
+            -0.16
+          ],
+          "size": [
+            0.24,
+            0.24,
+            0.14
+          ]
+        },
+        {
+          "center": [
+            0.53,
+            1.79,
+            -0.2
+          ],
+          "size": [
+            0.24,
+            0.24,
+            0.14
+          ]
+        }
+      ]
+    },
+    "potable_storage": {
+      "model": "res://assets/furniture/bunker_water_system/potable_storage_tank.glb",
+      "size": [
+        1.7,
+        2.08,
+        1.72
+      ],
+      "triangles": 2220,
+      "sha256": "f3e63805b4e3a722c0c6bc66eaab21784c9c1840e0cce8c4616395ba8455b74a",
+      "shot_boxes": [
+        {
+          "center": [
+            0,
+            0.12,
+            0
+          ],
+          "size": [
+            1.62,
+            0.24,
+            1.52
+          ]
+        },
+        {
+          "center": [
+            0,
+            0.96,
+            -0.04
+          ],
+          "size": [
+            1.28,
+            1.62,
+            1.28
+          ]
+        },
+        {
+          "center": [
+            0.7,
+            0.78,
+            0.32
+          ],
+          "size": [
+            0.32,
+            0.38,
+            0.34
+          ]
+        },
+        {
+          "center": [
+            -0.72,
+            1.6,
+            -0.37
+          ],
+          "size": [
+            0.28,
+            0.2,
+            0.18
+          ]
+        },
+        {
+          "center": [
+            0.39,
+            1.01,
+            0.61
+          ],
+          "size": [
+            0.18,
+            1.0,
+            0.12
+          ]
+        },
+        {
+          "center": [
+            0.44,
+            0.87,
+            0.655
+          ],
+          "size": [
+            0.24,
+            0.24,
+            0.14
+          ]
+        }
+      ]
+    }
+  },
+  "brief": "Compact formerly military water rooms: enamelled cistern, isolation intake hardware and a separate muted two-stage filter/pressure treatment skid. Readable aged industrial shapes; shared materials, no glowing futurism. Decorative only in this pass.",
+  "source_sha256": "aa3bca0fe0bb2b97a2237b4d682379dabd91a1e523eb8d84efdb2b02a1dc02f9"
+}

@@ -677,6 +677,12 @@ func _refresh_info() -> void:
 		Engine.get_frames_per_second(), _coords(), clock.ambient_c(), body.feels_like, body.core, weather.wind, weather.precip,
 		player.health, player.stamina, needs.water, needs.calories, inv.total_weight() if inv != null else 0.0,
 		Inventory.WEIGHT_HARD, int(inv.condition("axe") * 100.0) if inv != null else 0, _live_hostiles().size()]
+	var population:Population=world.get("pop") if world!=null else null
+	if population!=null:
+		var corpses:=0
+		for actor in population.world_list:
+			if is_instance_valid(actor) and actor.is_dead():corpses+=1
+		_info.text+="\nPopulation: %d active / %d cap · %d virtual · %d bodies · %d pending renewals · %d pooled"%[population.active.size(),Population.T0_CAP,population.count_virtual(),corpses,population.renewals.size(),population.pool.size()]
 	var active := not SaveGame.admin_checkpoint.is_empty()
 	_session_help.text = "Autosave and manual save suspended. Restore from the in-memory checkpoint." if active else "Create an in-memory checkpoint and suspend saves until the checkpoint is restored."
 	_begin_button.disabled = active
@@ -2537,7 +2543,7 @@ func _poptest() -> void:
 	ok = total_nodes2 == total_nodes and pop.count_alive() == alive0
 	print("POPTEST pool reuse nodes=", total_nodes, "->", total_nodes2, " ok=", ok)
 	fails += 0 if ok else 1
-	# kills are permanent
+	# Kills are not replaced immediately; renewal requires a long area absence.
 	var victim: Zombie = null
 	for z in pop.active:
 		if is_instance_valid(z):

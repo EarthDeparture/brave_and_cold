@@ -1,0 +1,232 @@
+{
+  "version": 2,
+  "footprint": [
+    -15,
+    -10,
+    30,
+    20
+  ],
+  "storey_height": 3.2,
+  "corridor_clear_width": 3.0,
+  "stair_clear_width": 1.7,
+  "landing_clear_depth": 2.0,
+  "rooms": [
+    {
+      "id": "1B0",
+      "level": 1,
+      "rect": [
+        -6.4,
+        1.5,
+        4.9,
+        8.3
+      ],
+      "side": 1,
+      "kind": "treatment"
+    },
+    {
+      "id": "1B1",
+      "level": 1,
+      "rect": [
+        -1.5,
+        1.5,
+        5.0,
+        8.3
+      ],
+      "side": 1,
+      "kind": "treatment"
+    },
+    {
+      "id": "1B2",
+      "level": 1,
+      "rect": [
+        3.5,
+        1.5,
+        5.5,
+        8.3
+      ],
+      "side": 1,
+      "kind": "treatment"
+    },
+    {
+      "id": "1B3",
+      "level": 1,
+      "rect": [
+        9,
+        1.5,
+        5.800000000000001,
+        8.3
+      ],
+      "side": 1,
+      "kind": "treatment"
+    },
+    {
+      "id": "1F0",
+      "level": 1,
+      "rect": [
+        5,
+        -9.8,
+        5,
+        8.3
+      ],
+      "side": -1,
+      "kind": "exam"
+    },
+    {
+      "id": "1F1",
+      "level": 1,
+      "rect": [
+        10,
+        -9.8,
+        4.800000000000001,
+        8.3
+      ],
+      "side": -1,
+      "kind": "exam"
+    },
+    {
+      "id": "2B0",
+      "level": 2,
+      "rect": [
+        -6.4,
+        1.5,
+        4.9,
+        8.3
+      ],
+      "side": 1,
+      "kind": "ward"
+    },
+    {
+      "id": "2B1",
+      "level": 2,
+      "rect": [
+        -1.5,
+        1.5,
+        5.0,
+        8.3
+      ],
+      "side": 1,
+      "kind": "ward"
+    },
+    {
+      "id": "2B2",
+      "level": 2,
+      "rect": [
+        3.5,
+        1.5,
+        5.5,
+        8.3
+      ],
+      "side": 1,
+      "kind": "ward"
+    },
+    {
+      "id": "2B3",
+      "level": 2,
+      "rect": [
+        9,
+        1.5,
+        5.800000000000001,
+        8.3
+      ],
+      "side": 1,
+      "kind": "ward"
+    },
+    {
+      "id": "2F0",
+      "level": 2,
+      "rect": [
+        -6.4,
+        -9.8,
+        4.9,
+        8.3
+      ],
+      "side": -1,
+      "kind": "ward"
+    },
+    {
+      "id": "2F1",
+      "level": 2,
+      "rect": [
+        -1.5,
+        -9.8,
+        5.0,
+        8.3
+      ],
+      "side": -1,
+      "kind": "ward"
+    },
+    {
+      "id": "2F2",
+      "level": 2,
+      "rect": [
+        3.5,
+        -9.8,
+        5.5,
+        8.3
+      ],
+      "side": -1,
+      "kind": "staff"
+    },
+    {
+      "id": "2F3",
+      "level": 2,
+      "rect": [
+        9,
+        -9.8,
+        5.800000000000001,
+        8.3
+      ],
+      "side": -1,
+      "kind": "staff"
+    },
+    {
+      "id": "0S0",
+      "level": 0,
+      "rect": [
+        -8.6,
+        4.8,
+        5.6,
+        5.0
+      ],
+      "side": 1,
+      "kind": "laundry"
+    },
+    {
+      "id": "0S1",
+      "level": 0,
+      "rect": [
+        -3,
+        4.8,
+        6,
+        5.0
+      ],
+      "side": 1,
+      "kind": "stores"
+    },
+    {
+      "id": "0S2",
+      "level": 0,
+      "rect": [
+        3,
+        4.8,
+        6,
+        5.0
+      ],
+      "side": 1,
+      "kind": "plant"
+    },
+    {
+      "id": "0S3",
+      "level": 0,
+      "rect": [
+        9,
+        4.8,
+        5.800000000000001,
+        5.0
+      ],
+      "side": 1,
+      "kind": "service"
+    }
+  ],
+  "notes": "Main reception/treatment floor; upper ward/staff floor; partial walkout service floor. Protected internal U stair plus independent external escape stair. Main road alignment is unchanged."
+}

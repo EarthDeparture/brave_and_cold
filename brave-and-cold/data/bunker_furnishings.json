@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "first_room": "B1  /  WORKSHOP",
+  "tables": [
+    {"room":"B1  /  WORKSHOP","variant":"barracks","position":[1,-4,31.25]},
+    {"room":"B1  /  WORKSHOP","variant":"compact","position":[-1.15,-4,29.1]},
+    {"room":"B1  /  EQUIPMENT STORE","variant":"barracks","position":[7,-4,20.75]},
+    {"room":"B1  /  AIR FILTERS","variant":"compact","position":[-1.15,-4,21.0]},
+    {"room":"B1  /  ENTRY CONTROL","variant":"barracks","position":[7,-4,31.25]},
+    {"room":"B2  /  SLEEPING A","variant":"compact","position":[2.95,-8,20.9]},
+    {"room":"B2  /  SLEEPING B","variant":"compact","position":[5.05,-8,20.9]},
+    {"room":"B2  /  KITCHEN / MESS","variant":"mess","position":[1,-8,30.35]},
+    {"room":"B3  /  MECHANICAL","variant":"barracks","position":[7,-12,31.25]}
+  ],
+  "utility_fixtures": [
+    {"asset":"bunker_water_system","variant":"raw_cistern","room":"B3  /  RAW WATER","position":[-0.55,-12,21.15]},
+    {"asset":"bunker_water_system","variant":"treatment_skid","room":"B3  /  CLEAN WATER","position":[5.65,-12,21.15]},
+    {"asset":"bunker_water_system","variant":"potable_storage","room":"B3  /  CLEAN WATER","position":[8.65,-12,21.15]}
+  ],
+  "notes":"Shared military utility tables stay in dry work rooms. The two hydroponic racks provide six real plots using the shared Farming crop, temperature, moisture, harvest, and save rules; crops registered with the shared farming data and visual library need no bunker-specific crop logic. Raw compost is intentionally excluded because solids would foul a recirculating hydroponic loop. The startup irrigation reserve is finite and topped up with clean snow or water; the service generator has a one-time 72 game-hour commissioning charge, then consumes one scavenged 5 L gasoline can per additional 72 game-hours. Production remains bounded by fuel, water, stove heat, seed availability, and existing crop yield."
+}

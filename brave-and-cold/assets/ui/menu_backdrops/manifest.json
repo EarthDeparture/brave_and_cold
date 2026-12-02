@@ -1,0 +1,230 @@
+{
+  "schema": 1,
+  "license": "Original project world and assets, captured natively in Godot. No generated or external imagery.",
+  "usage": "MenuBackdrops.IMAGES is the single ordered menu/loading gallery; MenuDiorama supplies an additional live 3D slot.",
+  "conversion": "Native-size RGB JPEG, quality 95, 4:4:4, no crop, no retouch or exposure changes.",
+  "images": [
+    {
+      "id": "lookout_golden",
+      "file": "lookout_golden.jpg",
+      "source": "brave-and-cold/shots/steam-landscapes-2026-11-27/masters/01-lookout-golden.png",
+      "source_sha256": "344f45888b09673a74cba271b76066c41f8e7c14f0a5ba90a3cd4a959a6fb667",
+      "sha256": "ffe5ca060615d0f3ee9209d2295e6c3158b24008b87367b2e99d96d33ecfbfea",
+      "size": [
+        3840,
+        2160
+      ],
+      "capture": {
+        "aurora": 0.0,
+        "aurora_arc": -24.0,
+        "camera_exposure_multiplier": 1.0,
+        "eye": [
+          553.312194824219,
+          307.933471679688,
+          -823.868957519531
+        ],
+        "fov": 59.0,
+        "gpu": "NVIDIA GeForce GTX 1080 Ti",
+        "hour": 17.6,
+        "id": "01-lookout-golden",
+        "native_render_scale": 1.0,
+        "path": "01-lookout-golden.png",
+        "quality": "Forward+; quality preset; native render resolution; 4x MSAA + converged TAA; 4096 shadows; high DOF, subtle near blur; game atmosphere/grade",
+        "resolution": [
+          3840.0,
+          2160.0
+        ],
+        "target": [
+          515.228881835938,
+          317.003967285156,
+          -769.399536132813
+        ]
+      }
+    },
+    {
+      "id": "hamlet_dusk",
+      "file": "hamlet_dusk.jpg",
+      "source": "brave-and-cold/shots/steam-landscapes-2026-11-27/masters/03-hamlet-dusk.png",
+      "source_sha256": "3def0dac822c6278b9379a6c24c55d7ca7b40450f4131b6180aa8b09eb33a9be",
+      "sha256": "47837351356e1a55811598477948054e422e3db4dc1a1da63a72bac8540a367c",
+      "size": [
+        3840,
+        2160
+      ],
+      "capture": {
+        "aurora": 0.0,
+        "aurora_arc": -24.0,
+        "camera_exposure_multiplier": 1.0,
+        "eye": [
+          -650.615661621094,
+          13.0227861404419,
+          220.401885986328
+        ],
+        "fov": 65.0,
+        "gpu": "NVIDIA GeForce GTX 1080 Ti",
+        "hour": 17.55,
+        "id": "03-hamlet-dusk",
+        "native_render_scale": 1.0,
+        "path": "03-hamlet-dusk.png",
+        "quality": "Forward+; quality preset; native render resolution; 4x MSAA + converged TAA; 4096 shadows; high DOF, subtle near blur; game atmosphere/grade",
+        "resolution": [
+          3840.0,
+          2160.0
+        ],
+        "target": [
+          -660.093017578125,
+          13.4084119796753,
+          207.356597900391
+        ]
+      }
+    },
+    {
+      "id": "valley_last_light",
+      "file": "valley_last_light.jpg",
+      "source": "brave-and-cold/shots/steam-landscapes-2026-11-27/masters/04-valley-golden.png",
+      "source_sha256": "74b39ccda6031e656ce7a0e20a6bbc4b9a792816a8f90ed021243ca2a0bf8532",
+      "sha256": "a6f56818d345650388cd1d0445a68786b7d511a5e76e861c1269050acb4117b6",
+      "size": [
+        3840,
+        2160
+      ],
+      "capture": {
+        "aurora": 0.0,
+        "aurora_arc": -24.0,
+        "camera_exposure_multiplier": 1.0,
+        "eye": [
+          526.395690917969,
+          327.039764404297,
+          -759.378723144531
+        ],
+        "fov": 69.0,
+        "gpu": "NVIDIA GeForce GTX 1080 Ti",
+        "hour": 17.65,
+        "id": "04-valley-golden",
+        "native_render_scale": 1.0,
+        "path": "04-valley-golden.png",
+        "quality": "Forward+; quality preset; native render resolution; 4x MSAA + converged TAA; 4096 shadows; high DOF, subtle near blur; game atmosphere/grade",
+        "resolution": [
+          3840.0,
+          2160.0
+        ],
+        "target": [
+          599.795715332031,
+          320.139770507813,
+          -632.246215820313
+        ]
+      }
+    },
+    {
+      "id": "northern_aurora",
+      "file": "northern_aurora.jpg",
+      "source": "brave-and-cold/shots/steam-landscapes-2026-11-27/masters/08-aurora-north.png",
+      "source_sha256": "e74895ccc5a2f69398e23e271c0e98f1a5df237d97fd68e1d32c7c7b8229ebc3",
+      "sha256": "d63dd02a295d0002a2e42e13953a5dca2ee9c28802154367e0070f223d9bc5ef",
+      "size": [
+        3840,
+        2160
+      ],
+      "capture": {
+        "aurora": 1.0,
+        "aurora_arc": -10.0,
+        "camera_exposure_multiplier": 1.14999997615814,
+        "eye": [
+          525.299987792969,
+          326.839782714844,
+          -768.676513671875
+        ],
+        "fov": 75.0,
+        "gpu": "NVIDIA GeForce GTX 1080 Ti",
+        "hour": 23.0,
+        "id": "08-aurora-north",
+        "native_render_scale": 1.0,
+        "path": "08-aurora-north.png",
+        "quality": "Forward+; quality preset; native render resolution; 4x MSAA + converged TAA; 4096 shadows; high DOF, subtle near blur; game atmosphere/grade",
+        "resolution": [
+          3840.0,
+          2160.0
+        ],
+        "target": [
+          525.299987792969,
+          371.839782714844,
+          -868.676513671875
+        ]
+      }
+    },
+    {
+      "id": "lake_aurora",
+      "file": "lake_aurora.jpg",
+      "source": "brave-and-cold/shots/steam-landscapes-2026-11-27/masters/09-aurora-lake.png",
+      "source_sha256": "e496c8625421ba1c84b9923b08e1280ff6a24aeae826994850468a89a8c11103",
+      "sha256": "ac69d9c9c1002fc8f7903707110d22853185920362884b861fc2d7e47f117ee7",
+      "size": [
+        3840,
+        2160
+      ],
+      "capture": {
+        "aurora": 1.0,
+        "aurora_arc": -8.0,
+        "camera_exposure_multiplier": 1.14999997615814,
+        "eye": [
+          12.0,
+          9.79069995880127,
+          844.0
+        ],
+        "fov": 74.0,
+        "gpu": "NVIDIA GeForce GTX 1080 Ti",
+        "hour": 22.3,
+        "id": "09-aurora-lake",
+        "native_render_scale": 1.0,
+        "path": "09-aurora-lake.png",
+        "quality": "Forward+; quality preset; native render resolution; 4x MSAA + converged TAA; 4096 shadows; high DOF, subtle near blur; game atmosphere/grade",
+        "resolution": [
+          3840.0,
+          2160.0
+        ],
+        "target": [
+          -3.0,
+          53.790699005127,
+          704.0
+        ]
+      }
+    },
+    {
+      "id": "tower_aurora",
+      "file": "tower_aurora.jpg",
+      "source": "brave-and-cold/shots/steam-landscapes-2026-11-27/masters/12-tower-aurora-curtain.png",
+      "source_sha256": "5b27d762dc4480292412297f98767d60dfa1f5c35e2fc215e1c79339dc694b41",
+      "sha256": "1945043a7c0af2c405225a4095ee1f155fa6a28d41d5a0a6556f5a9f303348fe",
+      "size": [
+        3840,
+        2160
+      ],
+      "capture": {
+        "aurora": 1.0,
+        "aurora_arc": 10.0,
+        "camera_exposure_multiplier": 1.14999997615814,
+        "eye": [
+          553.312194824219,
+          307.933471679688,
+          -823.868957519531
+        ],
+        "fov": 65.0,
+        "gpu": "NVIDIA GeForce GTX 1080 Ti",
+        "hour": 22.5,
+        "id": "12-tower-aurora-curtain",
+        "native_render_scale": 1.0,
+        "path": "12-tower-aurora-curtain.png",
+        "quality": "Forward+; quality preset; native render resolution; 4x MSAA + converged TAA; 4096 shadows; high DOF, subtle near blur; game atmosphere/grade",
+        "resolution": [
+          3840,
+          2160
+        ],
+        "target": [
+          542.952209472656,
+          328.139770507813,
+          -757.678283691406
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,1316 @@
+{
+  "venison_dried": {
+    "scene": "res://assets/items/ground/venison_dried.glb",
+    "size": [
+      0.2199999988079071,
+      0.012412364594638348,
+      0.1295233964920044
+    ],
+    "radius": 0.12764825666093535,
+    "height": 0.012412364594638348
+  },
+  "wolf_meat_dried": {
+    "scene": "res://assets/items/ground/wolf_meat_dried.glb",
+    "size": [
+      0.2199999988079071,
+      0.012412364594638348,
+      0.1295233964920044
+    ],
+    "radius": 0.12764825666093535,
+    "height": 0.012412364594638348
+  },
+  "bear_meat_dried": {
+    "scene": "res://assets/items/ground/bear_meat_dried.glb",
+    "size": [
+      0.2199999988079071,
+      0.012412364594638348,
+      0.1295233964920044
+    ],
+    "radius": 0.12764825666093535,
+    "height": 0.012412364594638348
+  },
+  "trout_dried": {
+    "scene": "res://assets/items/ground/trout_dried.glb",
+    "size": [
+      0.20000000298023224,
+      0.012495273724198341,
+      0.09225828945636749
+    ],
+    "radius": 0.11012673740457832,
+    "height": 0.012495273724198341
+  },
+  "whitefish_dried": {
+    "scene": "res://assets/items/ground/whitefish_dried.glb",
+    "size": [
+      0.20000000298023224,
+      0.012495273724198341,
+      0.09225828945636749
+    ],
+    "radius": 0.11012673740457832,
+    "height": 0.012495273724198341
+  },
+  "pike_dried": {
+    "scene": "res://assets/items/ground/pike_dried.glb",
+    "size": [
+      0.2199999988079071,
+      0.013744802214205265,
+      0.10148411989212036
+    ],
+    "radius": 0.12113940942748296,
+    "height": 0.013744802214205265
+  },
+  "dc_fuse": {
+    "scene": "res://assets/items/ground/dc_fuse.glb",
+    "size": [
+      0.054999999701976776,
+      0.015172414481639862,
+      0.015172415412962437
+    ],
+    "radius": 0.045,
+    "height": 0.015172414481639862
+  },
+  "sealed_connector": {
+    "scene": "res://assets/items/ground/sealed_connector.glb",
+    "size": [
+      0.10000000149011612,
+      0.09756096452474594,
+      0.03658536449074745
+    ],
+    "radius": 0.053241171082499844,
+    "height": 0.09756096452474594
+  },
+  "dc_cable": {
+    "scene": "res://assets/items/ground/dc_cable.glb",
+    "size": [
+      0.25,
+      0.04118895158171654,
+      0.18171502649784088
+    ],
+    "radius": 0.15453183398179726,
+    "height": 0.04118895158171654
+  },
+  "winter_controller": {
+    "scene": "res://assets/items/ground/winter_controller.glb",
+    "size": [
+      0.28999999165534973,
+      0.11947999894618988,
+      0.22039999067783356
+    ],
+    "radius": 0.18212368808785695,
+    "height": 0.11947999894618988
+  },
+  "whetstone": {
+    "scene": "res://assets/items/ground/whetstone.glb",
+    "size": [
+      0.15000000596046448,
+      0.036176472902297974,
+      0.052941177040338516
+    ],
+    "radius": 0.07953422221684801,
+    "height": 0.036176472902297974
+  },
+  "sewing_kit": {
+    "scene": "res://assets/items/ground/sewing_kit.glb",
+    "size": [
+      0.18000000715255737,
+      0.10609272867441177,
+      0.13291391730308533
+    ],
+    "radius": 0.11187728990703621,
+    "height": 0.10609272867441177
+  },
+  "clean_water": {
+    "scene": "res://assets/items/ground/clean_water.glb",
+    "size": [
+      0.09793771058320999,
+      0.23000407218933105,
+      0.10016743838787079
+    ],
+    "radius": 0.07004518339519944,
+    "height": 0.23000407218933105
+  },
+  "empty_bottle": {
+    "scene": "res://assets/items/ground/empty_bottle.glb",
+    "size": [
+      0.09809073805809021,
+      0.2300027757883072,
+      0.09809073805809021
+    ],
+    "radius": 0.06936062605246894,
+    "height": 0.2300027757883072
+  },
+  "snow_portion": {
+    "scene": "res://assets/items/ground/snow_portion.glb",
+    "size": [
+      0.22966870665550232,
+      0.06289921700954437,
+      0.15633103251457214
+    ],
+    "radius": 0.13891283826907738,
+    "height": 0.06289921700954437
+  },
+  "service_kit": {
+    "scene": "res://assets/items/ground/service_kit.glb",
+    "size": [
+      0.31346938014030457,
+      0.31997978687286377,
+      0.24205273389816284
+    ],
+    "radius": 0.1980230909976925,
+    "height": 0.31997978687286377
+  },
+  "power_relay": {
+    "scene": "res://assets/items/ground/power_relay.glb",
+    "size": [
+      0.17999999225139618,
+      0.11624999344348907,
+      0.1475009322166443
+    ],
+    "radius": 0.11635776963237325,
+    "height": 0.11624999344348907
+  },
+  "wood": {
+    "scene": "res://assets/items/ground/wood.glb",
+    "size": [
+      0.41999998688697815,
+      0.06350333243608475,
+      0.1270066648721695
+    ],
+    "radius": 0.21939159162728492,
+    "height": 0.06350333243608475
+  },
+  "stick": {
+    "scene": "res://assets/items/ground/stick.glb",
+    "size": [
+      0.5400000214576721,
+      0.03029090166091919,
+      0.07627055048942566
+    ],
+    "radius": 0.27267985809656275,
+    "height": 0.03029090166091919
+  },
+  "thatch": {
+    "scene": "res://assets/items/ground/thatch.glb",
+    "size": [
+      0.19991600513458252,
+      0.13004128634929657,
+      0.3200150430202484
+    ],
+    "radius": 0.18866374643013814,
+    "height": 0.13004128634929657
+  },
+  "reed": {
+    "scene": "res://assets/items/ground/reed.glb",
+    "size": [
+      0.24294987320899963,
+      0.15580588579177856,
+      0.40000826120376587
+    ],
+    "radius": 0.23400387279034998,
+    "height": 0.15580588579177856
+  },
+  "tinder": {
+    "scene": "res://assets/items/ground/tinder.glb",
+    "size": [
+      0.095614492893219,
+      0.05215083062648773,
+      0.1500033736228943
+    ],
+    "radius": 0.0889425985530514,
+    "height": 0.05215083062648773
+  },
+  "cordage": {
+    "scene": "res://assets/items/ground/cordage.glb",
+    "size": [
+      0.1802317500114441,
+      0.023735959082841873,
+      0.17978665232658386
+    ],
+    "radius": 0.12728582409972802,
+    "height": 0.023735959082841873
+  },
+  "kindling": {
+    "scene": "res://assets/items/ground/kindling.glb",
+    "size": [
+      0.1487361341714859,
+      0.10344325006008148,
+      0.27000707387924194
+    ],
+    "radius": 0.1541316462906861,
+    "height": 0.10344325006008148
+  },
+  "bow_drill": {
+    "scene": "res://assets/items/ground/bow_drill.glb",
+    "size": [
+      0.45000001788139343,
+      0.26551583409309387,
+      0.17154370248317719
+    ],
+    "radius": 0.240794133003117,
+    "height": 0.26551583409309387
+  },
+  "jerky": {
+    "scene": "res://assets/items/ground/jerky.glb",
+    "size": [
+      0.2199999988079071,
+      0.012412364594638348,
+      0.1295233964920044
+    ],
+    "radius": 0.12764825666093535,
+    "height": 0.012412364594638348
+  },
+  "matches": {
+    "scene": "res://assets/items/ground/matches.glb",
+    "size": [
+      0.04262755066156387,
+      0.01492346916347742,
+      0.07499999552965164
+    ],
+    "radius": 0.045,
+    "height": 0.01492346916347742
+  },
+  "flare": {
+    "scene": "res://assets/items/ground/flare.glb",
+    "size": [
+      0.05882353335618973,
+      0.058823537081480026,
+      0.30000001192092896
+    ],
+    "radius": 0.15285631752487716,
+    "height": 0.058823537081480026
+  },
+  "axe": {
+    "scene": "res://assets/items/ground/axe.glb",
+    "size": [
+      0.23468109965324402,
+      0.047353312373161316,
+      0.6200000047683716
+    ],
+    "radius": 0.33146463779988533,
+    "height": 0.047353312373161316
+  },
+  "rifle": {
+    "presentation": "firearm",
+    "radius": 0.58
+  },
+  "timber_bolt_carbine": {
+    "presentation": "firearm",
+    "radius": 0.58
+  },
+  "ranger_box_rifle": {
+    "presentation": "firearm",
+    "radius": 0.58
+  },
+  "frontier_vented_rifle": {
+    "presentation": "firearm",
+    "radius": 0.58
+  },
+  "ridge_scout_rifle": {
+    "presentation": "firearm",
+    "radius": 0.58
+  },
+  "brush_lever_rifle": {
+    "presentation": "firearm",
+    "radius": 0.58
+  },
+  "north_service_rifle": {
+    "presentation": "firearm",
+    "radius": 0.58
+  },
+  "compact_patrol_rifle": {
+    "presentation": "firearm",
+    "radius": 0.58
+  },
+  "reflex_micro": {
+    "scene": "res://assets/items/ground/reflex_micro.glb",
+    "size": [
+      0.16744187474250793,
+      0.24709303677082062,
+      0.25
+    ],
+    "radius": 0.15044665285183792,
+    "height": 0.24709303677082062
+  },
+  "reddot_tube": {
+    "scene": "res://assets/items/ground/reddot_tube.glb",
+    "size": [
+      0.12784090638160706,
+      0.14772726595401764,
+      0.2499999850988388
+    ],
+    "radius": 0.14039523664808792,
+    "height": 0.14772726595401764
+  },
+  "scope_4x": {
+    "scene": "res://assets/items/ground/scope_4x.glb",
+    "size": [
+      0.04896348714828491,
+      0.0625,
+      0.2500104308128357
+    ],
+    "radius": 0.12737998134414602,
+    "height": 0.0625
+  },
+  "light_clamp": {
+    "scene": "res://assets/items/ground/light_clamp.glb",
+    "size": [
+      0.1249999925494194,
+      0.069444440305233,
+      0.25
+    ],
+    "radius": 0.13975424692773641,
+    "height": 0.069444440305233
+  },
+  "light_taped": {
+    "scene": "res://assets/items/ground/light_taped.glb",
+    "size": [
+      0.05271083861589432,
+      0.08358433097600937,
+      0.25
+    ],
+    "radius": 0.12774822161931537,
+    "height": 0.08358433097600937
+  },
+  "cell_batteries": {
+    "scene": "res://assets/items/ground/cell_batteries.glb",
+    "size": [
+      0.015047523193061352,
+      0.050999999046325684,
+      0.015451484359800816
+    ],
+    "radius": 0.045,
+    "height": 0.050999999046325684
+  },
+  "expedition_rifle": {
+    "presentation": "firearm",
+    "radius": 0.58
+  },
+  "scope_3_9x": {
+    "scene": "res://assets/items/ground/scope_3_9x.glb",
+    "size": [
+      0.043056219816207886,
+      0.05477776378393173,
+      0.2500128746032715
+    ],
+    "radius": 0.12684663528475318,
+    "height": 0.05477776378393173
+  },
+  "scope_4_12x": {
+    "scene": "res://assets/items/ground/scope_4_12x.glb",
+    "size": [
+      0.044381335377693176,
+      0.0558333694934845,
+      0.2500058114528656
+    ],
+    "radius": 0.12695728483442084,
+    "height": 0.0558333694934845
+  },
+  "scope_scout_2x": {
+    "scene": "res://assets/items/ground/scope_scout_2x.glb",
+    "size": [
+      0.05557158589363098,
+      0.06832034885883331,
+      0.2500130534172058
+    ],
+    "radius": 0.1280573387566365,
+    "height": 0.06832034885883331
+  },
+  "scout_mount_clamp": {
+    "scene": "res://assets/items/ground/scout_mount_clamp.glb",
+    "size": [
+      0.0416666679084301,
+      0.03399999812245369,
+      0.25
+    ],
+    "radius": 0.12672421948328524,
+    "height": 0.03399999812245369
+  },
+  "muzzle_moderator": {
+    "scene": "res://assets/items/ground/muzzle_moderator.glb",
+    "size": [
+      0.040322575718164444,
+      0.040322575718164444,
+      0.2499999701976776
+    ],
+    "radius": 0.12661545641368868,
+    "height": 0.040322575718164444
+  },
+  "flashlight": {
+    "scene": "res://assets/items/ground/flashlight.glb",
+    "size": [
+      0.04473743587732315,
+      0.2200000137090683,
+      0.04473743587732315
+    ],
+    "radius": 0.045,
+    "height": 0.2200000137090683
+  },
+  "duct_tape": {
+    "scene": "res://assets/items/ground/duct_tape.glb",
+    "size": [
+      0.12004049122333527,
+      0.030812880024313927,
+      0.12005053460597992
+    ],
+    "radius": 0.08488499630724092,
+    "height": 0.030812880024313927
+  },
+  "screwdriver": {
+    "scene": "res://assets/items/ground/screwdriver.glb",
+    "size": [
+      0.23510204255580902,
+      0.23998670279979706,
+      0.15673469007015228
+    ],
+    "radius": 0.14127874352260156,
+    "height": 0.23998670279979706
+  },
+  "service_9": {
+    "presentation": "firearm",
+    "radius": 0.58
+  },
+  "ammo_9mm": {
+    "scene": "res://assets/items/ground/ammo_9mm.glb",
+    "size": [
+      0.008933333680033684,
+      0.008933333680033684,
+      0.030000001192092896
+    ],
+    "radius": 0.045,
+    "height": 0.008933333680033684
+  },
+  "service_9_suppressor": {
+    "scene": "res://assets/items/ground/service_9_suppressor.glb",
+    "size": [
+      0.040303200483322144,
+      0.040260326117277145,
+      0.1800026148557663
+    ],
+    "radius": 0.09222972585358827,
+    "height": 0.040260326117277145
+  },
+  "north_ridge_357": {
+    "presentation": "firearm",
+    "radius": 0.58
+  },
+  "ammo_357": {
+    "scene": "res://assets/items/ground/ammo_357.glb",
+    "size": [
+      0.010064516216516495,
+      0.010064516216516495,
+      0.03999999910593033
+    ],
+    "radius": 0.045,
+    "height": 0.010064516216516495
+  },
+  "ammo": {
+    "scene": "res://assets/items/ground/ammo.glb",
+    "size": [
+      0.011326191946864128,
+      0.011326191946864128,
+      0.07100000232458115
+    ],
+    "radius": 0.045,
+    "height": 0.011326191946864128
+  },
+  "beans": {
+    "scene": "res://assets/items/ground/beans.glb",
+    "size": [
+      0.08079422265291214,
+      0.12000000476837158,
+      0.08079422265291214
+    ],
+    "radius": 0.05713014271856995,
+    "height": 0.12000000476837158
+  },
+  "venison_raw": {
+    "scene": "res://assets/items/ground/venison_raw.glb",
+    "size": [
+      0.2199999988079071,
+      0.0556623600423336,
+      0.16059432923793793
+    ],
+    "radius": 0.13618970047222947,
+    "height": 0.0556623600423336
+  },
+  "venison_cooked": {
+    "scene": "res://assets/items/ground/venison_cooked.glb",
+    "size": [
+      0.2199999988079071,
+      0.0556623600423336,
+      0.16059432923793793
+    ],
+    "radius": 0.13618970047222947,
+    "height": 0.0556623600423336
+  },
+  "tackle": {
+    "scene": "res://assets/items/ground/tackle.glb",
+    "size": [
+      0.14997833967208862,
+      0.08487545698881149,
+      0.06916975975036621
+    ],
+    "radius": 0.0825802004640334,
+    "height": 0.08487545698881149
+  },
+  "trout_raw": {
+    "scene": "res://assets/items/ground/trout_raw.glb",
+    "size": [
+      0.2998948097229004,
+      0.09243367612361908,
+      0.06305334717035294
+    ],
+    "radius": 0.15322583128190206,
+    "height": 0.09243367612361908
+  },
+  "trout_cooked": {
+    "scene": "res://assets/items/ground/trout_cooked.glb",
+    "size": [
+      0.2998948097229004,
+      0.09243367612361908,
+      0.06305334717035294
+    ],
+    "radius": 0.15322583128190206,
+    "height": 0.09243367612361908
+  },
+  "whitefish_raw": {
+    "scene": "res://assets/items/ground/whitefish_raw.glb",
+    "size": [
+      0.2998948097229004,
+      0.09243367612361908,
+      0.06305334717035294
+    ],
+    "radius": 0.15322583128190206,
+    "height": 0.09243367612361908
+  },
+  "whitefish_cooked": {
+    "scene": "res://assets/items/ground/whitefish_cooked.glb",
+    "size": [
+      0.2998948097229004,
+      0.09243367612361908,
+      0.06305334717035294
+    ],
+    "radius": 0.15322583128190206,
+    "height": 0.09243367612361908
+  },
+  "pike_raw": {
+    "scene": "res://assets/items/ground/pike_raw.glb",
+    "size": [
+      0.49998652935028076,
+      0.12615258991718292,
+      0.08570244163274765
+    ],
+    "radius": 0.2536392310120586,
+    "height": 0.12615258991718292
+  },
+  "pike_cooked": {
+    "scene": "res://assets/items/ground/pike_cooked.glb",
+    "size": [
+      0.49998652935028076,
+      0.12615258991718292,
+      0.08570244163274765
+    ],
+    "radius": 0.2536392310120586,
+    "height": 0.12615258991718292
+  },
+  "hammer": {
+    "scene": "res://assets/items/ground/hammer.glb",
+    "size": [
+      0.03981264680624008,
+      0.13982754945755005,
+      0.3400000035762787
+    ],
+    "radius": 0.17116150945641073,
+    "height": 0.13982754945755005
+  },
+  "cooking_pot": {
+    "scene": "res://assets/items/ground/cooking_pot.glb",
+    "size": [
+      0.2800000011920929,
+      0.0725926011800766,
+      0.18251514434814453
+    ],
+    "radius": 0.1671165600591366,
+    "height": 0.0725926011800766
+  },
+  "rose_hips": {
+    "scene": "res://assets/items/ground/rose_hips.glb",
+    "size": [
+      0.11988811194896698,
+      0.04061664640903473,
+      0.08431412279605865
+    ],
+    "radius": 0.07328374766883326,
+    "height": 0.04061664640903473
+  },
+  "reishi": {
+    "scene": "res://assets/items/ground/reishi.glb",
+    "size": [
+      0.18999160826206207,
+      0.02406604401767254,
+      0.1132698729634285
+    ],
+    "radius": 0.11059710137607143,
+    "height": 0.02406604401767254
+  },
+  "birch_bark": {
+    "scene": "res://assets/items/ground/birch_bark.glb",
+    "size": [
+      0.2200000137090683,
+      0.06955071538686752,
+      0.0780937522649765
+    ],
+    "radius": 0.11672471907742353,
+    "height": 0.06955071538686752
+  },
+  "tea_rose_hip": {
+    "scene": "res://assets/items/ground/tea_rose_hip.glb",
+    "size": [
+      0.12010461837053299,
+      0.06496827304363251,
+      0.09109707176685333
+    ],
+    "radius": 0.07537207015603757,
+    "height": 0.06496827304363251
+  },
+  "tea_birch": {
+    "scene": "res://assets/items/ground/tea_birch.glb",
+    "size": [
+      0.12010461837053299,
+      0.06496827304363251,
+      0.09109707176685333
+    ],
+    "radius": 0.07537207015603757,
+    "height": 0.06496827304363251
+  },
+  "tea_reishi": {
+    "scene": "res://assets/items/ground/tea_reishi.glb",
+    "size": [
+      0.12010461837053299,
+      0.06496827304363251,
+      0.09109707176685333
+    ],
+    "radius": 0.07537207015603757,
+    "height": 0.06496827304363251
+  },
+  "meat_stew": {
+    "scene": "res://assets/items/ground/meat_stew.glb",
+    "size": [
+      0.19992601871490479,
+      0.06551823765039444,
+      0.20018666982650757
+    ],
+    "radius": 0.14146122766982797,
+    "height": 0.06551823765039444
+  },
+  "fish_stew": {
+    "scene": "res://assets/items/ground/fish_stew.glb",
+    "size": [
+      0.19992601871490479,
+      0.06551823765039444,
+      0.20018666982650757
+    ],
+    "radius": 0.14146122766982797,
+    "height": 0.06551823765039444
+  },
+  "potato": {
+    "scene": "res://assets/items/ground/potato.glb",
+    "size": [
+      0.11000000685453415,
+      0.07922954112291336,
+      0.07938658446073532
+    ],
+    "radius": 0.06782741204767255,
+    "height": 0.07922954112291336
+  },
+  "carrot": {
+    "scene": "res://assets/items/ground/carrot.glb",
+    "size": [
+      0.08365102112293243,
+      0.19999971985816956,
+      0.05254340544342995
+    ],
+    "radius": 0.049392061078937455,
+    "height": 0.19999971985816956
+  },
+  "kale": {
+    "scene": "res://assets/items/ground/kale.glb",
+    "size": [
+      0.24975648522377014,
+      0.0819261446595192,
+      0.20958125591278076
+    ],
+    "radius": 0.16302040113227378,
+    "height": 0.0819261446595192
+  },
+  "carrot_seeds": {
+    "scene": "res://assets/items/ground/carrot_seeds.glb",
+    "size": [
+      0.08936043083667755,
+      0.028936199843883514,
+      0.12983839213848114
+    ],
+    "radius": 0.078808779130917,
+    "height": 0.028936199843883514
+  },
+  "shallot": {
+    "scene": "res://assets/items/ground/shallot.glb",
+    "size": [
+      0.04825608432292938,
+      0.1000225841999054,
+      0.041455164551734924
+    ],
+    "radius": 0.045,
+    "height": 0.1000225841999054
+  },
+  "beet": {
+    "scene": "res://assets/items/ground/beet.glb",
+    "size": [
+      0.06755851954221725,
+      0.1400316208600998,
+      0.058037228882312775
+    ],
+    "radius": 0.045,
+    "height": 0.1400316208600998
+  },
+  "radish": {
+    "scene": "res://assets/items/ground/radish.glb",
+    "size": [
+      0.057887665927410126,
+      0.12002572417259216,
+      0.04974619671702385
+    ],
+    "radius": 0.045,
+    "height": 0.12002572417259216
+  },
+  "beet_seeds": {
+    "scene": "res://assets/items/ground/beet_seeds.glb",
+    "size": [
+      0.08936043083667755,
+      0.031855206936597824,
+      0.12983839213848114
+    ],
+    "radius": 0.078808779130917,
+    "height": 0.031855206936597824
+  },
+  "radish_seeds": {
+    "scene": "res://assets/items/ground/radish_seeds.glb",
+    "size": [
+      0.08936043083667755,
+      0.031855206936597824,
+      0.12964493036270142
+    ],
+    "radius": 0.07872911559274995,
+    "height": 0.031855206936597824
+  },
+  "compost": {
+    "scene": "res://assets/items/ground/compost.glb",
+    "size": [
+      0.24995145201683044,
+      0.1667151302099228,
+      0.1957765519618988
+    ],
+    "radius": 0.15874837531720754,
+    "height": 0.1667151302099228
+  },
+  "gas_can": {
+    "scene": "res://assets/items/ground/gas_can.glb",
+    "size": [
+      0.2274247407913208,
+      0.4000000059604645,
+      0.13288739323616028
+    ],
+    "radius": 0.13170143507674978,
+    "height": 0.4000000059604645
+  },
+  "gas_can_empty": {
+    "scene": "res://assets/items/ground/gas_can_empty.glb",
+    "size": [
+      0.2274247407913208,
+      0.4000000059604645,
+      0.15473800897598267
+    ],
+    "radius": 0.1375371442064386,
+    "height": 0.4000000059604645
+  },
+  "siphon_hose": {
+    "scene": "res://assets/items/ground/siphon_hose.glb",
+    "size": [
+      0.32044970989227295,
+      0.04219673201441765,
+      0.32054513692855835
+    ],
+    "radius": 0.22662590395770632,
+    "height": 0.04219673201441765
+  },
+  "lamp_oil": {
+    "scene": "res://assets/items/ground/lamp_oil.glb",
+    "size": [
+      0.09367956221103668,
+      0.22000336647033691,
+      0.09581233561038971
+    ],
+    "radius": 0.06699974632632844,
+    "height": 0.22000336647033691
+  },
+  "borscht": {
+    "scene": "res://assets/items/ground/borscht.glb",
+    "size": [
+      0.19992601871490479,
+      0.06551823765039444,
+      0.20018666982650757
+    ],
+    "radius": 0.14146122766982797,
+    "height": 0.06551823765039444
+  },
+  "kale_seeds": {
+    "scene": "res://assets/items/ground/kale_seeds.glb",
+    "size": [
+      0.08918139338493347,
+      0.04114912450313568,
+      0.12964493036270142
+    ],
+    "radius": 0.07867834659998257,
+    "height": 0.04114912450313568
+  },
+  "garden_stew": {
+    "scene": "res://assets/items/ground/garden_stew.glb",
+    "size": [
+      0.19992601871490479,
+      0.06551823765039444,
+      0.20018666982650757
+    ],
+    "radius": 0.14146122766982797,
+    "height": 0.06551823765039444
+  },
+  "veg_soup": {
+    "scene": "res://assets/items/ground/veg_soup.glb",
+    "size": [
+      0.19992601871490479,
+      0.06551823765039444,
+      0.20018666982650757
+    ],
+    "radius": 0.14146122766982797,
+    "height": 0.06551823765039444
+  },
+  "rabbit": {
+    "scene": "res://assets/items/ground/rabbit.glb",
+    "size": [
+      0.45994269847869873,
+      0.16589662432670593,
+      0.19800153374671936
+    ],
+    "radius": 0.25037566437751113,
+    "height": 0.16589662432670593
+  },
+  "rabbit_raw": {
+    "scene": "res://assets/items/ground/rabbit_raw.glb",
+    "size": [
+      0.22000113129615784,
+      0.04945431649684906,
+      0.1426607072353363
+    ],
+    "radius": 0.13110356131745202,
+    "height": 0.04945431649684906
+  },
+  "rabbit_cooked": {
+    "scene": "res://assets/items/ground/rabbit_cooked.glb",
+    "size": [
+      0.22000113129615784,
+      0.04945431649684906,
+      0.1426607072353363
+    ],
+    "radius": 0.13110356131745202,
+    "height": 0.04945431649684906
+  },
+  "rabbit_dried": {
+    "scene": "res://assets/items/ground/rabbit_dried.glb",
+    "size": [
+      0.2199999988079071,
+      0.012412364594638348,
+      0.1295233964920044
+    ],
+    "radius": 0.12764825666093535,
+    "height": 0.012412364594638348
+  },
+  "bandage": {
+    "scene": "res://assets/items/ground/bandage.glb",
+    "size": [
+      0.054183270782232285,
+      0.05577688664197922,
+      0.10000000149011612
+    ],
+    "radius": 0.05686788885364906,
+    "height": 0.05577688664197922
+  },
+  "antiseptic": {
+    "scene": "res://assets/items/ground/antiseptic.glb",
+    "size": [
+      0.06386677175760269,
+      0.15000468492507935,
+      0.06533224880695343
+    ],
+    "radius": 0.045681690174815624,
+    "height": 0.15000468492507935
+  },
+  "antibiotics": {
+    "scene": "res://assets/items/ground/antibiotics.glb",
+    "size": [
+      0.12999999523162842,
+      0.06499999761581421,
+      0.08992195129394531
+    ],
+    "radius": 0.07903473300507519,
+    "height": 0.06499999761581421
+  },
+  "nails": {
+    "scene": "res://assets/items/ground/nails.glb",
+    "size": [
+      0.11999999731779099,
+      0.11119316518306732,
+      0.08673332631587982
+    ],
+    "radius": 0.07403152917859852,
+    "height": 0.11119316518306732
+  },
+  "plank": {
+    "scene": "res://assets/items/ground/plank.glb",
+    "size": [
+      0.6499999761581421,
+      0.02141176350414753,
+      0.11852940917015076
+    ],
+    "radius": 0.3303593459567212,
+    "height": 0.02141176350414753
+  },
+  "rag": {
+    "scene": "res://assets/items/ground/rag.glb",
+    "size": [
+      0.22999998927116394,
+      0.01062803715467453,
+      0.11505056917667389
+    ],
+    "radius": 0.1285852135089919,
+    "height": 0.01062803715467453
+  },
+  "knife": {
+    "scene": "res://assets/items/ground/knife.glb",
+    "size": [
+      0.03568042442202568,
+      0.020251048728823662,
+      0.2600000202655792
+    ],
+    "radius": 0.13121842784555596,
+    "height": 0.020251048728823662
+  },
+  "wolf_meat_raw": {
+    "scene": "res://assets/items/ground/wolf_meat_raw.glb",
+    "size": [
+      0.2199999988079071,
+      0.055671125650405884,
+      0.16059432923793793
+    ],
+    "radius": 0.13618970047222947,
+    "height": 0.055671125650405884
+  },
+  "wolf_meat_cooked": {
+    "scene": "res://assets/items/ground/wolf_meat_cooked.glb",
+    "size": [
+      0.2199999988079071,
+      0.055671125650405884,
+      0.16059432923793793
+    ],
+    "radius": 0.13618970047222947,
+    "height": 0.055671125650405884
+  },
+  "bear_meat_raw": {
+    "scene": "res://assets/items/ground/bear_meat_raw.glb",
+    "size": [
+      0.2199999988079071,
+      0.0556623600423336,
+      0.1643078327178955
+    ],
+    "radius": 0.13729262850562213,
+    "height": 0.0556623600423336
+  },
+  "bear_meat_cooked": {
+    "scene": "res://assets/items/ground/bear_meat_cooked.glb",
+    "size": [
+      0.2199999988079071,
+      0.0556623600423336,
+      0.1643078327178955
+    ],
+    "radius": 0.13729262850562213,
+    "height": 0.0556623600423336
+  },
+  "fat": {
+    "scene": "res://assets/items/ground/fat.glb",
+    "size": [
+      0.19970867037773132,
+      0.05530703812837601,
+      0.11670486629009247
+    ],
+    "radius": 0.11565420316597848,
+    "height": 0.05530703812837601
+  },
+  "gut": {
+    "scene": "res://assets/items/ground/gut.glb",
+    "size": [
+      0.22035613656044006,
+      0.02901451475918293,
+      0.21960046887397766
+    ],
+    "radius": 0.15554837900916402,
+    "height": 0.02901451475918293
+  },
+  "deer_hide": {
+    "scene": "res://assets/items/ground/deer_hide.glb",
+    "size": [
+      0.949999988079071,
+      0.004612252581864595,
+      0.8170740008354187
+    ],
+    "radius": 0.6265201313987111,
+    "height": 0.004612252581864595
+  },
+  "wolf_pelt": {
+    "scene": "res://assets/items/ground/wolf_pelt.glb",
+    "size": [
+      0.9999999403953552,
+      0.0048550027422606945,
+      0.8600778579711914
+    ],
+    "radius": 0.6594948450448698,
+    "height": 0.0048550027422606945
+  },
+  "bear_pelt": {
+    "scene": "res://assets/items/ground/bear_pelt.glb",
+    "size": [
+      1.3000000715255737,
+      0.006311503704637289,
+      1.1181012392044067
+    ],
+    "radius": 0.8573433628186735,
+    "height": 0.006311503704637289
+  },
+  "cured_hide": {
+    "scene": "res://assets/items/ground/cured_hide.glb",
+    "size": [
+      0.4000000059604645,
+      0.018483541905879974,
+      0.20008794963359833
+    ],
+    "radius": 0.22362647001023214,
+    "height": 0.018483541905879974
+  },
+  "wolf_fur": {
+    "scene": "res://assets/items/ground/wolf_fur.glb",
+    "size": [
+      0.4000000059604645,
+      0.018483541905879974,
+      0.20008794963359833
+    ],
+    "radius": 0.22362647001023214,
+    "height": 0.018483541905879974
+  },
+  "bear_fur": {
+    "scene": "res://assets/items/ground/bear_fur.glb",
+    "size": [
+      0.47999998927116394,
+      0.02218025177717209,
+      0.240105539560318
+    ],
+    "radius": 0.26835175601617967,
+    "height": 0.02218025177717209
+  },
+  "toque": {
+    "scene": "res://assets/items/ground/toque.glb",
+    "size": [
+      0.23000000417232513,
+      0.1856817603111267,
+      0.2298896610736847
+    ],
+    "radius": 0.16259555512670326,
+    "height": 0.1856817603111267
+  },
+  "hide_cap": {
+    "scene": "res://assets/items/ground/hide_cap.glb",
+    "size": [
+      0.23999999463558197,
+      0.1937548816204071,
+      0.2398848533630371
+    ],
+    "radius": 0.16966491998796127,
+    "height": 0.1937548816204071
+  },
+  "wolf_hat": {
+    "scene": "res://assets/items/ground/wolf_hat.glb",
+    "size": [
+      0.29099854826927185,
+      0.30000001192092896,
+      0.29058170318603516
+    ],
+    "radius": 0.20561972262001083,
+    "height": 0.30000001192092896
+  },
+  "hide_mitts": {
+    "scene": "res://assets/items/ground/hide_mitts.glb",
+    "size": [
+      0.29990309476852417,
+      0.03919005021452904,
+      0.181005597114563
+    ],
+    "radius": 0.17514629059627404,
+    "height": 0.03919005021452904
+  },
+  "work_gloves": {
+    "scene": "res://assets/items/ground/work_gloves.glb",
+    "size": [
+      0.3001614809036255,
+      0.03957583010196686,
+      0.22675198316574097
+    ],
+    "radius": 0.1880913185714947,
+    "height": 0.03957583010196686
+  },
+  "wolf_mitts": {
+    "scene": "res://assets/items/ground/wolf_mitts.glb",
+    "size": [
+      0.29990309476852417,
+      0.03919005021452904,
+      0.181005597114563
+    ],
+    "radius": 0.17514629059627404,
+    "height": 0.03919005021452904
+  },
+  "hide_boots": {
+    "scene": "res://assets/items/ground/hide_boots.glb",
+    "size": [
+      0.3401215672492981,
+      0.2756648361682892,
+      0.31378602981567383
+    ],
+    "radius": 0.23137866853688227,
+    "height": 0.2756648361682892
+  },
+  "hide_leggings": {
+    "scene": "res://assets/items/ground/hide_leggings.glb",
+    "size": [
+      0.6634920239448547,
+      0.05515279620885849,
+      0.949999988079071
+    ],
+    "radius": 0.5793793323869679,
+    "height": 0.05515279620885849
+  },
+  "bear_coat": {
+    "scene": "res://assets/items/ground/bear_coat.glb",
+    "size": [
+      1.0500000715255737,
+      0.05614221841096878,
+      0.7425333261489868
+    ],
+    "radius": 0.6430116427106097,
+    "height": 0.05614221841096878
+  },
+  "rotten_meat": {
+    "scene": "res://assets/items/ground/rotten_meat.glb",
+    "size": [
+      0.21966278553009033,
+      0.06401478499174118,
+      0.16406643390655518
+    ],
+    "radius": 0.13708531475111813,
+    "height": 0.06401478499174118
+  },
+  "sweater": {
+    "scene": "res://assets/items/ground/sweater.glb",
+    "size": [
+      0.8499999642372131,
+      0.045448459684848785,
+      0.601098358631134
+    ],
+    "radius": 0.5205331824082656,
+    "height": 0.045448459684848785
+  },
+  "parka": {
+    "scene": "res://assets/items/ground/parka.glb",
+    "size": [
+      0.949999988079071,
+      0.050831280648708344,
+      0.671815812587738
+    ],
+    "radius": 0.5817723917893401,
+    "height": 0.050831280648708344
+  },
+  "military_backpack": {
+    "scene": "res://assets/items/ground/military_backpack.glb",
+    "size": [
+      0.6488116979598999,
+      0.38859328627586365,
+      0.6246274709701538
+    ],
+    "radius": 0.450309920193909,
+    "height": 0.38859328627586365
+  },
+  "military_boots": {
+    "scene": "res://assets/items/ground/military_boots.glb",
+    "size": [
+      0.3601287007331848,
+      0.29185596108436584,
+      0.33234846591949463
+    ],
+    "radius": 0.24502458238450958,
+    "height": 0.29185596108436584
+  },
+  "military_parka": {
+    "scene": "res://assets/items/ground/military_parka.glb",
+    "size": [
+      0.949999988079071,
+      0.050831280648708344,
+      0.671815812587738
+    ],
+    "radius": 0.5817723917893401,
+    "height": 0.050831280648708344
+  },
+  "military_trousers": {
+    "scene": "res://assets/items/ground/military_trousers.glb",
+    "size": [
+      0.6634920239448547,
+      0.06663194298744202,
+      0.949999988079071
+    ],
+    "radius": 0.5793793323869679,
+    "height": 0.06663194298744202
+  },
+  "fever_tablets": {
+    "scene": "res://assets/items/ground/fever_tablets.glb",
+    "size": [
+      0.12000000476837158,
+      0.062418680638074875,
+      0.08729688078165054
+    ],
+    "radius": 0.07419694491455647,
+    "height": 0.062418680638074875
+  },
+  "outbreak_treatment": {
+    "scene": "res://assets/items/ground/outbreak_treatment.glb",
+    "size": [
+      0.18000206351280212,
+      0.0912240594625473,
+      0.09367971122264862
+    ],
+    "radius": 0.10146012907002643,
+    "height": 0.0912240594625473
+  },
+  "restorative_broth": {
+    "scene": "res://assets/items/ground/restorative_broth.glb",
+    "size": [
+      0.19992601871490479,
+      0.06551823765039444,
+      0.20018666982650757
+    ],
+    "radius": 0.14146122766982797,
+    "height": 0.06551823765039444
+  }
+}

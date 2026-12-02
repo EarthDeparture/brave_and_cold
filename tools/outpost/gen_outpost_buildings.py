@@ -33,7 +33,7 @@ def norm(a):
 def dot(a, b): return sum(x * y for x, y in zip(a, b))
 
 class Bld:
-    def __init__(self, name, board=True): self.name = name; self.geo = {}; self.board = board; self.ice = True; self.props = []; self.solids = []; self.meta = {}
+    def __init__(self, name, board=True): self.name = name; self.geo = {}; self.board = board; self.ice = True; self.props = []; self.solids = []; self.meta = {}; self.furniture = []
     def face(self, mat, pts, uvs=None, hint=None):
         """Winding is made to agree with `hint` (the intended outward normal); without one the face points away from
         the building's core (0, 1.5, 0) - right for walls, roofs and snow, so soffits / undersides pass hints."""
@@ -321,6 +321,13 @@ class Bld:
             self.box([x, y + h * 0.55, z - d / 2 + 0.04], [w - 0.1, h * 0.6, 0.02], 'conc', mat=mat, top=False)
             self.box([x + w / 2 - 0.25, y + (h - 0.05) / 2, z], [0.42, h - 0.05, d - 0.08], 'conc', mat=mat)
         self.solids.append([round(x - w / 2, 3), round(z - d / 2, 3), round(w, 3), round(d, 3)])
+    def utility_table(self, c, size, variant):
+        """Reusable room prop: keep its walking footprint, render it separately at runtime."""
+        x, y, z = c
+        width, height, depth = size
+        rect = [round(x - width / 2, 3), round(z - depth / 2, 3), width, depth]
+        self.solids.append(rect)
+        self.furniture.append({'asset': 'utility_table', 'variant': variant, 'pos': c, 'yaw': 0.0, 'walking_rect': rect})
     def chair(self, c, yaw=0.0, fallen=False):
         x, y, z = c; cs, sn = math.cos(yaw), math.sin(yaw)
         def R(dx, dy, dz): return V(x + dx * cs + dz * sn, y + dy, z - dx * sn + dz * cs)
@@ -437,7 +444,7 @@ def export(b: Bld, budget):
     assert tri <= budget, (b.name, tri, budget)
     out = RT / (b.name + '.glb')
     bpy.ops.export_scene.gltf(filepath=str(out), export_format='GLB', export_yup=True, export_materials='EXPORT', export_normals=True, export_texcoords=True)
-    receipt[b.name] = {'props': b.props, 'solids': b.solids, **b.meta, 'triangles': tri, 'budget': budget, 'materials': sorted(b.geo.keys()), 'bytes': out.stat().st_size, 'sha256': hashlib.sha256(out.read_bytes()).hexdigest()}
+    receipt[b.name] = {'props': b.props, 'solids': b.solids, **({'furniture': b.furniture} if b.furniture else {}), **b.meta, 'triangles': tri, 'budget': budget, 'materials': sorted(b.geo.keys()), 'bytes': out.stat().st_size, 'sha256': hashlib.sha256(out.read_bytes()).hexdigest()}
     print('EXPORT', b.name, tri)
 
 F = [0, 0, 1]; BK = [0, 0, -1]; RX = [1, 0, 0]; LX = [-1, 0, 0]
@@ -1139,7 +1146,7 @@ def barracks_room(name):
             b.box([x + dx, FY + 0.9, hz - 0.45], [0.5, 1.8, 0.5], 'conc', mat='Olive')
             b.box([x + dx, FY + 1.5, hz - 0.69], [0.3, 0.12, 0.02], 'conc', mat='Dark')   # vents
         b.solids.append([round(x - 0.55, 3), round(hz - 0.72, 3), 1.1, 0.55])
-    b.desk(V(-6.5, FY, 0.6), [1.8, 0.76, 0.9], 'Olive', top='Wood', panel=False)
+    b.utility_table(V(-6.5, FY, 0.6), [1.8, 0.76, 0.9], 'barracks')
     b.chair(V(-6.5, FY, 1.3), 3.14); b.chair(V(-7.7, FY, 0.6), 1.57, fallen=True)
     for k in range(12):   # dropped kit: papers, a playing-card spill
         x = rr.uniform(-9.0, 9.0); z = rr.uniform(-1.2, 3.0); a = rr.uniform(0, math.pi)
@@ -1257,7 +1264,7 @@ def barracks_nco(name):
     b.box([6.0, FY + 0.72, 2.9], [0.55, 0.44, 0.45], 'conc', mat='Dark')   # TV
     b.face('Glass', [V(6.27, FY + 0.56, 2.7), V(6.27, FY + 0.56, 3.1), V(6.27, FY + 0.88, 3.1), V(6.27, FY + 0.88, 2.7)], None, RX)
     b.solids.append([5.65, 2.65, 0.7, 0.5])
-    b.desk(V(7.6, FY, 2.3), [1.0, 0.72, 1.0], 'Olive', top='Wood', panel=False)   # card table
+    b.utility_table(V(7.6, FY, 2.3), [1.0, 0.72, 1.0], 'compact')   # card table
     b.chair(V(7.6, FY, 1.6), 0.0); b.chair(V(8.3, FY, 2.3), -1.57); b.chair(V(6.9, FY, 2.4), 1.2, fallen=True)
     for k in range(6):   # the hand that was being played
         b.item(rr, 7.6 + rr.uniform(-0.35, 0.35), FY + 0.72, 2.3 + rr.uniform(-0.35, 0.35), 'paper' if k < 4 else 'mug')
@@ -1358,7 +1365,7 @@ def mess():
     for x in (-2.6, 1.4, 5.2):
         for z in (0.7, 3.7):
             if (x, z) == (5.2, 3.7): continue   # its table is in the barricade
-            b.desk(V(x, FY, z), [2.4, 0.76, 0.8], 'Olive', top='Wood', panel=False)
+            b.utility_table(V(x, FY, z), [2.4, 0.76, 0.8], 'mess')
             bench(x, z - 0.7, tipped=(x, z) == (1.4, 0.7)); bench(x, z + 0.7)
             for k in range(rr.randint(1, 3)):   # left trays, cups
                 tx = x + rr.uniform(-0.9, 0.9); tz = z + rr.choice((-0.2, 0.2))

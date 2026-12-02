@@ -61,6 +61,9 @@ var _part_slot := "muzzle"
 var _part_page := 0
 var _notice := ""
 var _notice_until := 0.0
+var _pscroll := 0
+var _edge_scroll := 0.0
+var _pack_bar_dragging := false
 var _gscroll := 0                   # first visible cell of the nearby / chest row
 var _tab := "ground"                 # ground | chest
 var _chest: StorageChest = null     # chest within reach, if any
@@ -187,6 +190,12 @@ func _process(delta: float) -> void:
 	if not is_open:
 		return
 	_time += delta
+	if _dragging and PACK_R.has_point(_mouse):
+		_edge_scroll += delta
+		if _edge_scroll > .2:
+			_edge_scroll = 0
+			var step := -1 if _mouse.y < 220 else (1 if _mouse.y > 590 else 0)
+			_pscroll = clampi(_pscroll + step, 0, maxi(0, ceili(inv.capacity() / float(COLS)) - 4))
 	if player.dead or player.struggling:
 		close()
 		return
@@ -231,6 +240,7 @@ func _nearby() -> Array:
 		var d := p.global_position.distance_to(player.position)
 		if d <= NEAR_R:
 			out.append({"d": d, "node": p})
+	out.append_array(CorpseLoot.nearby(world))
 	out.sort_custom(func(a, b) -> bool: return a["d"] < b["d"])
 	return out   # every item in reach; the row scrolls
 
@@ -265,7 +275,7 @@ func _put(id: String, n: int) -> void:
 
 
 func _pack_rect(i: int) -> Rect2:
-	return Rect2(PACK_O + Vector2((i % COLS) * (CELL + GAP), (i / COLS) * (CELL + GAP)), Vector2(CELL, CELL))
+	return Rect2(PACK_O + Vector2((i % COLS) * (CELL + GAP), (i / COLS - _pscroll) * (CELL + GAP)), Vector2(CELL, CELL))
 
 
 func _ground_rect(i: int) -> Rect2:
@@ -273,6 +283,7 @@ func _ground_rect(i: int) -> Rect2:
 
 
 func _slot_rect(slot: String) -> Rect2:
+	if slot == "back": return Rect2(44, 350, 334, 34)
 	var ci := Inventory.EXTRA_SLOTS.find(slot)
 	if ci >= 0:
 		return Rect2(44 + (ci % 3) * 112, 392 + (ci / 3) * 75, 106, 69)
@@ -359,6 +370,8 @@ func _entries(id: String, from: String, n: int, node: Node = null) -> Array:
 	var out: Array = []
 	var kind := Inventory.kind_of(id)
 	if from == "ground":
+		if node is CorpseLootItem and id == "military_backpack":
+			out.append({"label":"Equip from body","act":func() -> void: (node as CorpseLootItem).take_from_corpse(world,true)})
 		out.append({"label": "Take", "act": func() -> void: _take(node)})
 		return out
 	if from == "chest":
@@ -370,7 +383,7 @@ func _entries(id: String, from: String, n: int, node: Node = null) -> Array:
 		"drink":
 			out.append({"label":"Drink 0.5 L","act":func()->void:world.gear_use(id)})
 		"med":
-			var label: String={"bandage":"Apply bandage","antiseptic":"Clean wound","antibiotics":"Take antibiotics"}.get(id,"Use medicine")
+			var label: String={"bandage":"Apply bandage","antiseptic":"Clean wound","antibiotics":"Take antibiotics","fever_tablets":"Control fever","outbreak_treatment":"Treat outbreak exposure"}.get(id,"Use medicine")
 			out.append({"label":label,"act":func()->void:world.gear_use(id)})
 		"food":
 			if not Inventory.ITEMS[id].get("raw",false):
@@ -452,6 +465,8 @@ func _drop_on(target: Dictionary) -> void:
 				elif to_ground:
 					_put(id, 1)
 		"ground":
+			if tk == "equip" and id == "military_backpack" and _drag.get("node") is CorpseLootItem:
+				(_drag.node as CorpseLootItem).take_from_corpse(world,true);return
 			if tk == "pack" or (tk == "equip" and Inventory.kind_of(id) == "clothing" and target["slot"] == Inventory.slot_of(id)):
 				_take(_drag["node"])
 				if tk == "equip" and Inventory.kind_of(id) == "clothing":
@@ -470,6 +485,9 @@ func _hit_at(v: Vector2) -> Dictionary:
 func _on_gui(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
 		_mouse = _to_v(e.position)
+		if _pack_bar_dragging:
+			_pscroll = clampi(roundi((_mouse.y - 199) / 416 * ceili(inv.capacity() / float(COLS))) - 2, 0, maxi(0,ceili(inv.capacity() / float(COLS)) - 4))
+			_c.queue_redraw(); return
 		if not _press.is_empty() and not _dragging and (_mouse - _press["v"]).length() > 8.0:
 			_dragging = true
 			_drag = _press
@@ -478,11 +496,19 @@ func _on_gui(e: InputEvent) -> void:
 	if not (e is InputEventMouseButton):
 		return
 	_mouse = _to_v(e.position)
+	if e.button_index == MOUSE_BUTTON_LEFT:
+		if not e.pressed and _pack_bar_dragging: _pack_bar_dragging = false; return
+		if e.pressed and not _craft_mode and inv.capacity() > 24 and Rect2(1059,199,12,416).has_point(_mouse):
+			_pack_bar_dragging = true; _press = {}; _menu = {}
+			_pscroll = clampi(roundi((_mouse.y - 199) / 416 * ceili(inv.capacity() / float(COLS))) - 2,0,ceili(inv.capacity() / float(COLS)) - 4)
+			_c.queue_redraw(); return
 	if e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		var step := 1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1
 		if _craft_mode:
 			if _firearms and CRAFT_DETAIL_R.has_point(_mouse): _part_page += step
 			elif not _firearms and CRAFT_LIST_R.has_point(_mouse): _craft_page += step
+		elif PACK_R.has_point(_mouse):
+			_pscroll = clampi(_pscroll + step, 0, maxi(0, ceili(inv.capacity() / float(COLS)) - 4))
 		elif TRANSFER_R.has_point(_mouse):
 			_gscroll += step
 		return
@@ -892,12 +918,11 @@ func _draw_equipment() -> void:
 			TEXT if id != "" else MUTED, 165)
 		_hits.append({"k": "equip", "slot": slot, "id": id, "n": 1, "r": rect})
 	_line(44, 348, 378)
-	_label("CLOTHING", Vector2(44, 377), 25)
 	for slot: String in Inventory.EXTRA_SLOTS:
 		var rect := _slot_rect(slot)
 		var id := _slot_item(slot)
 		_cell_bg(rect, rect.has_point(_mouse), id != "" and _is_sel(id, "equip", slot), id == "")
-		if id != "": _icon(id, Rect2(rect.position + Vector2(26, 2), Vector2(54, 46)))
+		if id != "": _icon(id, Rect2(rect.position + Vector2(26, 2), Vector2(54, 46 if slot != "back" else 28)))
 		var name := slot.to_upper()
 		_label(name, Vector2(rect.get_center().x - DZ.text_w(name, 16) * 0.5, rect.end.y - 7), 16, TEXT if id != "" else MUTED)
 		_hits.append({"k": "equip", "slot": slot, "id": id, "n": 1, "r": rect})
@@ -947,8 +972,8 @@ func _draw_pack() -> void:
 	var stacks := inv.stacks()
 	var weight := inv.total_weight()
 	_label("BACKPACK", Vector2(428, 134), 30)
-	_right("%d / %d stacks   ·   %.1f kg" % [stacks.size(), Inventory.CAPACITY, weight], 1057, 134, 22,
-		WARN if weight > Inventory.WEIGHT_SOFT or stacks.size() >= Inventory.CAPACITY else TEXT)
+	_right("%d / %d stacks   ·   %.1f kg" % [stacks.size(), inv.capacity(), weight], 1057, 134, 22,
+		WARN if weight > Inventory.WEIGHT_SOFT or stacks.size() >= inv.capacity() else TEXT)
 	_label("Slows at %d kg  ·  Limit %d kg" % [Inventory.WEIGHT_SOFT, Inventory.WEIGHT_HARD],
 		Vector2(428, 166), 18, MUTED)
 	var gauge := Rect2(815, 153, 239, 8)
@@ -958,7 +983,8 @@ func _draw_pack() -> void:
 	var threshold := gauge.position.x + gauge.size.x * Inventory.WEIGHT_SOFT / Inventory.WEIGHT_HARD
 	_c.draw_line(Vector2(threshold, gauge.position.y - 3), Vector2(threshold, gauge.end.y + 3), TEXT, 1.0)
 	_line(428, 181, 1058)
-	for i in Inventory.CAPACITY:
+	_pscroll = clampi(_pscroll, 0, maxi(0, ceili(inv.capacity() / float(COLS)) - 4))
+	for i in range(_pscroll * COLS, mini(inv.capacity(), (_pscroll + 4) * COLS)):
 		var rect := _pack_rect(i)
 		if i < stacks.size():
 			var stack: Dictionary = stacks[i]
@@ -967,6 +993,13 @@ func _draw_pack() -> void:
 		else:
 			_cell_bg(rect, false, false, true)
 			_hits.append({"k": "pack", "id": "", "r": rect})
+
+	if inv.capacity() > 24:
+		var track := Rect2(1060, 199, 9, 416)
+		_c.draw_rect(track, LINE)
+		var rows := ceili(inv.capacity() / float(COLS))
+		_c.draw_rect(Rect2(track.position + Vector2(0, track.size.y * _pscroll / rows), Vector2(9, track.size.y * 4 / rows)), AMBER)
+		_hits.append({"k":"btn", "r":track, "act":func() -> void: _pscroll = clampi(roundi((_mouse.y - 199) / 416 * rows) - 2, 0, rows - 4)})
 
 
 func _switch_transfer(tab: String) -> void:
@@ -1005,7 +1038,7 @@ func _draw_ground() -> void:
 		var kind := "chest" if chest_mode else "ground"
 		_cell_bg(rect, rect.has_point(_mouse), _is_sel(id, kind, "", pickup))
 		_icon(id, Rect2(rect.position + Vector2(8, 5), Vector2(66, 44)))
-		_label(inv.name_of(id), rect.position + Vector2(84, 35), 22, TEXT, 307)
+		_label(inv.name_of(id) + (" • body" if pickup is CorpseLootItem else ""), rect.position + Vector2(84, 35), 22, TEXT, 307)
 		_right("×%d" % amount, rect.end.x - 13, rect.position.y + 35, 21)
 		_hits.append({"k": kind, "id": id, "n": amount, "node": pickup, "idx": idx, "r": rect})
 	if total > GROUND_N:

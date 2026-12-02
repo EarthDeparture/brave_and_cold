@@ -25,6 +25,7 @@ func _init(t: String, parent_label: String, title_size := 44) -> void:
 	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
+	scroll.focus_mode = Control.FOCUS_ALL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	style_scroll(scroll)
 	add_child(scroll)
@@ -37,12 +38,14 @@ func _init(t: String, parent_label: String, title_size := 44) -> void:
 
 ## Left column: 16 % down, 6.25 % in, down to 7 % above the bottom edge (scrolls past that).
 func place(left_px := -1.0) -> void:
-	anchor_left = 0.0; anchor_right = 0.0; anchor_top = 0.16; anchor_bottom = 0.93
-	offset_top = -34.0   # the arrow sits just above where the title used to start
-	offset_bottom = 0.0
-	offset_left = left_px if left_px >= 0.0 else 0.0
-	offset_right = offset_left + 660.0   # the scroll bar sits beside the content, not out in the scene
-	grow_horizontal = Control.GROW_DIRECTION_END
+	if not is_inside_tree(): return
+	var view := get_viewport_rect().size
+	var factor := MenuStyle.ui_scale(get_viewport())
+	var left := left_px if left_px >= 0.0 else view.x * 0.0625
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	scale = Vector2.ONE * factor
+	position = Vector2(left, view.y * 0.16 - 34.0 * factor)
+	size = Vector2(minf(760.0, (view.x - 2.0 * left) / factor), (view.y * 0.93 - position.y) / factor)
 
 func add(c: Control) -> Control:
 	body.add_child(c); return c
@@ -70,9 +73,9 @@ static func style_scroll(s: ScrollContainer) -> void:
 func focus_first() -> void:
 	for c in body.find_children("*", "Control", true, false):
 		var k := c as Control
-		if k.focus_mode == Control.FOCUS_ALL and k.is_visible_in_tree() and not (k is ScrollBar):
+		if k.focus_mode == Control.FOCUS_ALL and k.is_visible_in_tree() and not (k is ScrollBar) and not (k is Button and (k as Button).text == "BACK"):
 			k.grab_focus(); return
-	back_arrow.grab_focus()
+	scroll.grab_focus()
 
 ## Esc, gamepad B (ui_cancel), the mouse "back" thumb button.
 static func is_back(e: InputEvent) -> bool:

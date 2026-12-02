@@ -1863,6 +1863,24 @@
     0.9
    ]
   ],
+  "furniture": [
+   {
+    "asset": "utility_table",
+    "variant": "barracks",
+    "pos": [
+     -6.5,
+     0.3,
+     0.6
+    ],
+    "yaw": 0.0,
+    "walking_rect": [
+     -7.4,
+     0.15,
+     1.8,
+     0.9
+    ]
+   }
+  ],
   "floor_y": 0.3,
   "ceiling_y": 2.6,
   "half": [
@@ -2052,7 +2070,7 @@
     ]
    }
   ],
-  "triangles": 2875,
+  "triangles": 2833,
   "budget": 6000,
   "materials": [
    "Beam",
@@ -2075,8 +2093,9 @@
    "Wood",
    "Yellow"
   ],
-  "bytes": 220744,
-  "sha256": "c4f03ffaf1d668161b57b0bf0849e081a30dae888c571ee1b912ca17d72219c1"
+  "bytes": 217808,
+  "sha256": "6067315fc422ed2886001e1bc63732cd13134e588524defee36d446a86e9f45e",
+  "generator_sha256": "e4050a0177b47113adb954a54cb06dcaad7bf06b5efdc548402d624d6623a63e"
  },
  "bar2": {
   "props": [],
@@ -2159,6 +2178,24 @@
     1.0,
     1.0
    ]
+  ],
+  "furniture": [
+   {
+    "asset": "utility_table",
+    "variant": "compact",
+    "pos": [
+     7.6,
+     0.3,
+     2.3
+    ],
+    "yaw": 0.0,
+    "walking_rect": [
+     7.1,
+     1.8,
+     1.0,
+     1.0
+    ]
+   }
   ],
   "floor_y": 0.3,
   "ceiling_y": 2.6,
@@ -2417,7 +2454,7 @@
     ]
    }
   ],
-  "triangles": 2933,
+  "triangles": 2891,
   "budget": 6000,
   "materials": [
    "Beam",
@@ -2442,8 +2479,9 @@
    "Wood",
    "Yellow"
   ],
-  "bytes": 225096,
-  "sha256": "c4028ceec9c97c27a746770061050d9da3a7896c5dea2f65de1617dd51524d90"
+  "bytes": 222900,
+  "sha256": "68af95b19ce1eb5d74897dce6ec7baafe8e23f8b396d365799b49bcd93f4f78f",
+  "generator_sha256": "e4050a0177b47113adb954a54cb06dcaad7bf06b5efdc548402d624d6623a63e"
  },
  "mess": {
   "props": [
@@ -2559,6 +2597,88 @@
     0.6,
     4.0
    ]
+  ],
+  "furniture": [
+   {
+    "asset": "utility_table",
+    "variant": "mess",
+    "pos": [
+     -2.6,
+     0.3,
+     0.7
+    ],
+    "yaw": 0.0,
+    "walking_rect": [
+     -3.8,
+     0.3,
+     2.4,
+     0.8
+    ]
+   },
+   {
+    "asset": "utility_table",
+    "variant": "mess",
+    "pos": [
+     -2.6,
+     0.3,
+     3.7
+    ],
+    "yaw": 0.0,
+    "walking_rect": [
+     -3.8,
+     3.3,
+     2.4,
+     0.8
+    ]
+   },
+   {
+    "asset": "utility_table",
+    "variant": "mess",
+    "pos": [
+     1.4,
+     0.3,
+     0.7
+    ],
+    "yaw": 0.0,
+    "walking_rect": [
+     0.2,
+     0.3,
+     2.4,
+     0.8
+    ]
+   },
+   {
+    "asset": "utility_table",
+    "variant": "mess",
+    "pos": [
+     1.4,
+     0.3,
+     3.7
+    ],
+    "yaw": 0.0,
+    "walking_rect": [
+     0.2,
+     3.3,
+     2.4,
+     0.8
+    ]
+   },
+   {
+    "asset": "utility_table",
+    "variant": "mess",
+    "pos": [
+     5.2,
+     0.3,
+     0.7
+    ],
+    "yaw": 0.0,
+    "walking_rect": [
+     4.0,
+     0.3,
+     2.4,
+     0.8
+    ]
+   }
   ],
   "floor_y": 0.3,
   "ceiling_y": 2.85,
@@ -2764,7 +2884,7 @@
     ]
    }
   ],
-  "triangles": 4885,
+  "triangles": 4675,
   "budget": 6000,
   "materials": [
    "Beam",
@@ -2789,8 +2909,9 @@
    "Wood",
    "Yellow"
   ],
-  "bytes": 351228,
-  "sha256": "27bb4a95f666a8ef99a65012eba3818baf42d93e26c8e4f1c7e5870c77f3027b"
+  "bytes": 336524,
+  "sha256": "e9857b10ce69cdd8967421bf10e432b02b2afadf0fde7923407584724d8b01b0",
+  "generator_sha256": "e4050a0177b47113adb954a54cb06dcaad7bf06b5efdc548402d624d6623a63e"
  },
  "med1": {
   "props": [],
@@ -3363,6 +3484,17 @@
   "generator": "tools/outpost/gen_outpost_buildings.py",
   "blender": "5.2.2 LTS",
   "license": "original project-authored",
-  "generator_sha256": "b5b1aaade89ed5d649936665b27d692d729e907d8e28a79391167155b90f3d5f"
+  "generator_sha256": "b5b1aaade89ed5d649936665b27d692d729e907d8e28a79391167155b90f3d5f",
+  "updates": [
+   {
+    "generator": "tools/outpost/update_utility_tables.py",
+    "assets": [
+     "bar1",
+     "bar2",
+     "mess"
+    ],
+    "source_sha256": "e4050a0177b47113adb954a54cb06dcaad7bf06b5efdc548402d624d6623a63e"
+   }
+  ]
  }
 }

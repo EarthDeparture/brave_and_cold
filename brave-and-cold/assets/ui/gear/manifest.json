@@ -1,0 +1,1771 @@
+{
+  "schema": 1,
+  "license": "Original project geometry and existing project-owned source models. No external image sources.",
+  "seed": 27112026,
+  "style": "Orthographic cutouts; neutral matte materials, warm key and cool fill, transparent RGBA; 24-sample Cycles/AgX.",
+  "scripts": {
+    "tools/blender/render_gear_icons.py": "b60bfddbbdce6347bf477b3f37e6cf02b7475f69d834512ec04c38bc2e8e144a",
+    "tools/blender/inventory_icon_models.py": "e7e23617fcad672c43de5beaa5024aaedba82e6d9cf97b3b6d4ac93424e5d9f4"
+  },
+  "items": {
+    "venison_dried": {
+      "file": "venison_dried.png",
+      "name": "Dried Venison",
+      "sources": [],
+      "recipe": "venison_dried",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "6c2f6528640983316ac3dfa82f27e6633d90d79c8dde867a9b4a09db000516bc"
+    },
+    "wolf_meat_dried": {
+      "file": "wolf_meat_dried.png",
+      "name": "Dried Wolf Meat",
+      "sources": [],
+      "recipe": "wolf_meat_dried",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "722c3790e5cd0b042ec6c29be87d4e9de385e8b3f9db441afb54e6510847aa40"
+    },
+    "bear_meat_dried": {
+      "file": "bear_meat_dried.png",
+      "name": "Dried Bear Meat",
+      "sources": [],
+      "recipe": "bear_meat_dried",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "8e49385148e4a08534e1c4c909cbb93fa92863d2186bdc3d5f88ed9876699f5f"
+    },
+    "trout_dried": {
+      "file": "trout_dried.png",
+      "name": "Dried Trout",
+      "sources": [],
+      "recipe": "trout_dried",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "d53e92341927783aca587cde0aee09fbce259e5732479a51174d8a4ecd98172e"
+    },
+    "whitefish_dried": {
+      "file": "whitefish_dried.png",
+      "name": "Dried Whitefish",
+      "sources": [],
+      "recipe": "whitefish_dried",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "4d74491e68af6dfabb638d3643550d553625f851f626172251b685bb54bd1681"
+    },
+    "pike_dried": {
+      "file": "pike_dried.png",
+      "name": "Dried Pike",
+      "sources": [],
+      "recipe": "pike_dried",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "74ca62b3eb3632201e23c9300bcbfff005e3e8c75aac552d7b9bcb8a407cd210"
+    },
+    "dc_fuse": {
+      "file": "dc_fuse.png",
+      "name": "Matched DC Fuse",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/electrical_fieldwork/dc_fuse.glb",
+          "sha256": "c70d0168def2106d854226afa87123fe27d31824edc0ff63fdff0427443ce7ef"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "c3ed55a5e5af089d4d79b37f39c17c2865fe23b8257d312ab1c648db0c4e90d8"
+    },
+    "sealed_connector": {
+      "file": "sealed_connector.png",
+      "name": "Sealed Connector Pair",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/electrical_fieldwork/sealed_connector.glb",
+          "sha256": "231d4c3d000ab8941c6156914f85131e70f35d077737b9f99d9aa9b0e4c447cd"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "d2bc839a8f556265d774abe20402f314dfffe1e37a0aa91f82aaab692d3adedd"
+    },
+    "dc_cable": {
+      "file": "dc_cable.png",
+      "name": "Recovered DC Cable",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/electrical_fieldwork/dc_cable.glb",
+          "sha256": "48c56973d57242a0eee6494e281682d8b1890c3ab25859893f26ceff245e6b35"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "f0ad98b92a5f35c8402381e85f12e60653ccc17600c3d4ab1753f515f90dc9f0"
+    },
+    "winter_controller": {
+      "file": "winter_controller.png",
+      "name": "Winter Charge Controller",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/electrical_fieldwork/winter_controller.glb",
+          "sha256": "029358c211ff30d798c0bd3955fd37933975e1b58166010e8e11230a8da19fb1"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "266028b68a298761499e9dff3158d86c2fb6d53acbf800a6887226aae6e5ac73"
+    },
+    "whetstone": {
+      "file": "whetstone.png",
+      "name": "Whetstone",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/maintenance/whetstone.glb",
+          "sha256": "3d8cfc69018083c0e6d866aeb4eb872172561bf27a76b5bcddd75bd439072f40"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "051872633b1c93e4f981a2c938e848a430e73108a66d9a370ce2a0a88ced7ddc"
+    },
+    "sewing_kit": {
+      "file": "sewing_kit.png",
+      "name": "Sewing Kit",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/maintenance/sewing_kit.glb",
+          "sha256": "b56de018fb2e1fba41fbd9d097de5ff865dffc86f3314a8ca5fad5f8fc3772a0"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "1551bcb0894c2d4462545d9851a72763847cf1048ee94f07005714894e661e37"
+    },
+    "clean_water": {
+      "file": "clean_water.png",
+      "name": "Drinking Water \u2022 0.5 L",
+      "sources": [],
+      "recipe": "clean_water",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "000aa29ec381ac77657a2d4d9528eda4f1946ae6b1cb35d330a0125d3c9bc664"
+    },
+    "empty_bottle": {
+      "file": "empty_bottle.png",
+      "name": "Empty Bottle \u2022 0.5 L",
+      "sources": [],
+      "recipe": "empty_bottle",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "9e516c0c791e174f810995d9d2f1bf529a9738838e7bdf5e692172082a6ec432"
+    },
+    "snow_portion": {
+      "file": "snow_portion.png",
+      "name": "Clean Snow Portion",
+      "sources": [],
+      "recipe": "snow_portion",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "3367429b0a2d481b3608fa182ffb3efe29d2717a03b92e07f823ad3d53dcf498"
+    },
+    "service_kit": {
+      "file": "service_kit.png",
+      "name": "Insulated Service Kit",
+      "sources": [],
+      "recipe": "service_kit",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "7900d8aecd9018d0292cee22d167e7552aa1d5c4cb28babc8752b1f2308d6f93"
+    },
+    "power_relay": {
+      "file": "power_relay.png",
+      "name": "Transfer Relay",
+      "sources": [],
+      "recipe": "power_relay",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "c5a6e3830f1bcaa4ee5cff92c1d3b04ba35f047e8df04fe680412ebc619e38e1"
+    },
+    "wood": {
+      "file": "wood.png",
+      "name": "Firewood",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/survival_props/resource_wood.glb",
+          "sha256": "5d03daa143f758765803d46146a47fba002d6aa2fb02797fc7fb0652344f0b84"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "55128ac9c2cfc5fb10295a5f527b2e2223061fae45ea90d21ee89794af72b06e"
+    },
+    "stick": {
+      "file": "stick.png",
+      "name": "Sticks",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/survival_props/resource_stick.glb",
+          "sha256": "2745b14b2d23625938556bf2821f121200566f4854713364f713a4d031394ea2"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "664e5b9d31e4b011e19b626007f50b22b1efd51629ed803e8d408db4b8d68acb"
+    },
+    "thatch": {
+      "file": "thatch.png",
+      "name": "Dry Grass",
+      "sources": [],
+      "recipe": "thatch",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "f93e86ac97182712f1ce403fa05cbdc59910400b8f0def52e8a01fdbe349a815"
+    },
+    "reed": {
+      "file": "reed.png",
+      "name": "Cattail Reeds",
+      "sources": [],
+      "recipe": "reed",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "32db451945288c28d8b7cf802c28e4a89dff38864d0219e45e2aad91e52748f2"
+    },
+    "tinder": {
+      "file": "tinder.png",
+      "name": "Tinder",
+      "sources": [],
+      "recipe": "tinder",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "68bb611dd62d49d865789400d372c5e22ce0a9bad61b6f6691afc0f9e7266162"
+    },
+    "cordage": {
+      "file": "cordage.png",
+      "name": "Cordage",
+      "sources": [],
+      "recipe": "cordage",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "c5c90750476aa8fc8cfc7af9a50f75f4b78c8d565164e7b07b71c2550252e1e5"
+    },
+    "kindling": {
+      "file": "kindling.png",
+      "name": "Kindling",
+      "sources": [],
+      "recipe": "kindling",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "5df40294ae4f8b256863c9df0dbd9f7fe9f66745ccf170fefe17594e651d9c1e"
+    },
+    "bow_drill": {
+      "file": "bow_drill.png",
+      "name": "Bow Drill",
+      "sources": [],
+      "recipe": "bow_drill",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "89f237c12258fa691aa47b5ca5e9d1c5bc227913368761ee4c29d5fe233229f1"
+    },
+    "jerky": {
+      "file": "jerky.png",
+      "name": "Venison Jerky",
+      "sources": [],
+      "recipe": "jerky",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "1fb411602a28833a8ce16b8b24d80b860698d7b396845cabe52d5690adb11e92"
+    },
+    "matches": {
+      "file": "matches.png",
+      "name": "Matches",
+      "sources": [
+        {
+          "path": "tools/blender/generated/field_survival_kit_v1/godot/matchbox_open.glb",
+          "sha256": "ed95a1825625a6f1e9399a61d72c5fbf552ec8473e26333c958d588e91aac696"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "2ed217873964abcf8e28714ba67d15621d355bd046f13a978cd7895f3df1efa8"
+    },
+    "flare": {
+      "file": "flare.png",
+      "name": "Road Flare",
+      "sources": [],
+      "recipe": "flare",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "2834f400df135d6f96150d6c245eca92540df891db90a1c0577444f4e1bdd974"
+    },
+    "axe": {
+      "file": "axe.png",
+      "name": "Hatchet",
+      "sources": [
+        {
+          "path": "tools/blender/generated/field_survival_kit_v1/godot/woodcutting_hatchet.glb",
+          "sha256": "18bb23cb0c5e9353533c457ec74c0627d8c4362a3e319fe588c6675ffc789866"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "7dd7c0192343b05b3252e3822d808ab44bcb4e61bdaf86b733e8a1717466fd99"
+    },
+    "timber_bolt_carbine": {
+      "file": "timber_bolt_carbine.png",
+      "name": "Timber Scout Carbine",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/rifles/timber_bolt_carbine.glb",
+          "sha256": "627f7cc04367b8e16f87646bd7dcec8a1a5fc689fb5442af2495de22694779ac"
+        },
+        {
+          "path": "brave-and-cold/assets/weapons/v3/optics/scope_scout_2x.glb",
+          "sha256": "c7b7e919ce6e4414aa5fb3c5dc566630cf207ec6dae0128366c8d9656706df85"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        512,
+        256
+      ],
+      "sha256": "7df740bc40a79a3bf2f802b4a1e4a6216043b0d415fa086b1ac2dfc0ab3b2103"
+    },
+    "ranger_box_rifle": {
+      "file": "ranger_box_rifle.png",
+      "name": "Ranger Hunting Rifle",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/rifles/ranger_box_rifle.glb",
+          "sha256": "b42a6e930da4e92c5ebfacc9f84ca070e05c151a8b7880f9ebfb841019a0734d"
+        },
+        {
+          "path": "brave-and-cold/assets/weapons/v3/optics/scope_4x.glb",
+          "sha256": "c422ddc5567abf88585688e978d9f871d12092754d7c381cc760d114cfbf59d6"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        512,
+        256
+      ],
+      "sha256": "3ef332f359b1b1d723d0bfee7c6fda7ee03270c0b6952121515342a9c4c800c0"
+    },
+    "frontier_vented_rifle": {
+      "file": "frontier_vented_rifle.png",
+      "name": "Frontier Semi Carbine",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/rifles/frontier_vented_rifle.glb",
+          "sha256": "f1f50f57ac69cbe96a680046dc2ff5b7e7a42fcf0183e3adf4cbaf349302ec0e"
+        },
+        {
+          "path": "brave-and-cold/assets/weapons/v3/optics/reddot_tube.glb",
+          "sha256": "5740a48aa9bf5bb7fc3bdfdce175e5474004573cf76e656fe243437f874b2c63"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        512,
+        256
+      ],
+      "sha256": "51ce1c79ab153e99ca1d25602eff9d307d8e992e5c9fe441c80ea0b8c128bccc"
+    },
+    "ridge_scout_rifle": {
+      "file": "ridge_scout_rifle.png",
+      "name": "Ridge Varmint Rifle",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/rifles/ridge_scout_rifle.glb",
+          "sha256": "9a655ea6a2de82020d5c60145819d0f37b8095e024e717fbd5d6846b068e444b"
+        },
+        {
+          "path": "brave-and-cold/assets/weapons/v3/optics/scope_3_9x.glb",
+          "sha256": "0adf98fad4fe7dc2b630e9243eef431c06679144bed84d4f685c0348f2e3b12d"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        512,
+        256
+      ],
+      "sha256": "0dc31b1dc0f03ed7cf8813528ecf69a4081b026a0545e77424433164a7324c62"
+    },
+    "brush_lever_rifle": {
+      "file": "brush_lever_rifle.png",
+      "name": "Brush Lever Carbine",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/rifles/brush_lever_rifle.glb",
+          "sha256": "7f6405fa75cd7cd6d828226c46fc0cb8b2bdf485256b16522cabfbe1702cc95d"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        512,
+        256
+      ],
+      "sha256": "8afb48268316f35145cb0b609a48e7c211ca8283636bacef35cde72028d64a7a"
+    },
+    "north_service_rifle": {
+      "file": "north_service_rifle.png",
+      "name": "North Service Rifle",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/rifles/north_service_rifle.glb",
+          "sha256": "e377f823095a24e80baf2427cbd8d3058ef67681caad6fc710afdef7f29d74f2"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        512,
+        256
+      ],
+      "sha256": "357ba5a66843b044bf165aaaeed552f72937e834f0fddc06d0f72448d2f54737"
+    },
+    "compact_patrol_rifle": {
+      "file": "compact_patrol_rifle.png",
+      "name": "Compact Rimfire Carbine",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/rifles/compact_patrol_rifle.glb",
+          "sha256": "0ce7d9b37befceec27dd3692427ebd27786e161b34efb2e6a10424030eafbe87"
+        },
+        {
+          "path": "brave-and-cold/assets/weapons/v3/optics/reflex_micro.glb",
+          "sha256": "8d8bc4e4a9c2b721a2c12d09e2a4da907451cf4e172817255892e3731cd53db9"
+        },
+        {
+          "path": "brave-and-cold/assets/weapons/v3/lights/light_clamp.glb",
+          "sha256": "ba9003580abcf439d18e05d3fed1f5b7089c4b24051684d44242d98d5a2304cf"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        512,
+        256
+      ],
+      "sha256": "32f57886890c3e381b7c10d0fbada4094ce958fdbee744be5c3239c2462999c5"
+    },
+    "reflex_micro": {
+      "file": "reflex_micro.png",
+      "name": "Micro Reflex Sight",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/optics/reflex_micro.glb",
+          "sha256": "8d8bc4e4a9c2b721a2c12d09e2a4da907451cf4e172817255892e3731cd53db9"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "cfc09bccc937b757374d65da84154ffb62e8a4fc41cb21006b24ebc8799ff8b9"
+    },
+    "reddot_tube": {
+      "file": "reddot_tube.png",
+      "name": "Red-Dot Tube Sight",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/optics/reddot_tube.glb",
+          "sha256": "5740a48aa9bf5bb7fc3bdfdce175e5474004573cf76e656fe243437f874b2c63"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "09fa9cba6310c3f3b9d043ca9eb7ab38a12e3d9350ab41c6701c707c5f61ced3"
+    },
+    "scope_4x": {
+      "file": "scope_4x.png",
+      "name": "4x Hunting Scope",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/optics/scope_4x.glb",
+          "sha256": "c422ddc5567abf88585688e978d9f871d12092754d7c381cc760d114cfbf59d6"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "d1080b58f394e1591b4c182efdb592cfb53e4907642a33aaad631d890485cfe4"
+    },
+    "light_clamp": {
+      "file": "light_clamp.png",
+      "name": "Barrel-Clamp Hunting Light",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/lights/light_clamp.glb",
+          "sha256": "ba9003580abcf439d18e05d3fed1f5b7089c4b24051684d44242d98d5a2304cf"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "cea2cf1bd1232522d573460fb36f5243b778a92f5104cc7ecb0b38f34995445d"
+    },
+    "light_taped": {
+      "file": "light_taped.png",
+      "name": "Taped Flashlight",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/lights/light_taped.glb",
+          "sha256": "3e8d10b2f369081ae1be8638a37de698ce6c0eed58a98379425d837b430e4952"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "e3535b5df19e3daf64aeef85b9b94da97e53fecdbe4ff65d098b3aaa0eb04351"
+    },
+    "cell_batteries": {
+      "file": "cell_batteries.png",
+      "name": "Batteries",
+      "sources": [
+        {
+          "path": "tools/blender/generated/field_survival_kit_v1/godot/battery_aa.glb",
+          "sha256": "2dc69ce6d4da41a50780e2b164be6351ca1f9b1caae1c1ab2685805ab91dc409"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "ea8111c978c6279a1bfec7f72baadaffdb57d2a689655aa2f694ff1d53c100f9"
+    },
+    "expedition_rifle": {
+      "file": "expedition_rifle.png",
+      "name": "Expedition Magnum",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/rifles/expedition_rifle.glb",
+          "sha256": "b1f7f87ddea880f30d3c4b950079ae966e3a16996d5feae1dad38bb7c0af2c2d"
+        },
+        {
+          "path": "brave-and-cold/assets/weapons/v3/optics/scope_4_12x.glb",
+          "sha256": "5f9242e1f3a6b0ce98305290ae4bac9c006a32601e7b3850190a1a6c2b136076"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        512,
+        256
+      ],
+      "sha256": "3e2a7fcede9d45e352a116ad7383035dbd5f30a85a843353bf98f275ecba2c4e"
+    },
+    "scope_3_9x": {
+      "file": "scope_3_9x.png",
+      "name": "3-9x Variable Scope",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/optics/scope_3_9x.glb",
+          "sha256": "0adf98fad4fe7dc2b630e9243eef431c06679144bed84d4f685c0348f2e3b12d"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "96ad5b425572e54e00053ab74b78efd94fe4f636b655f65945a88aebfce6a672"
+    },
+    "scope_4_12x": {
+      "file": "scope_4_12x.png",
+      "name": "4-12x Long-Range Scope",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/optics/scope_4_12x.glb",
+          "sha256": "5f9242e1f3a6b0ce98305290ae4bac9c006a32601e7b3850190a1a6c2b136076"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "af13a3114a894bc7dbb4d0c1237fbb3b0452e419153b84a314f514a162a088de"
+    },
+    "scope_scout_2x": {
+      "file": "scope_scout_2x.png",
+      "name": "2x Scout Scope",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/optics/scope_scout_2x.glb",
+          "sha256": "c7b7e919ce6e4414aa5fb3c5dc566630cf207ec6dae0128366c8d9656706df85"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "1bc7dcbf8e75eecb356f4c98b130119565d55a95d5687bba8bb906fc9989071b"
+    },
+    "scout_mount_clamp": {
+      "file": "scout_mount_clamp.png",
+      "name": "Clamp-On Scout Mount",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/mounts/scout_mount_clamp.glb",
+          "sha256": "f96510cc2660037d020ba6e1f06a673158f844e69f6ce9876492a19918c8a813"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "c5323dc32aee765ff2c6b7f44d8b20b2359fe383e85ac70665ed595caf916339"
+    },
+    "muzzle_moderator": {
+      "file": "muzzle_moderator.png",
+      "name": "Sound Moderator",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/muzzle/muzzle_moderator.glb",
+          "sha256": "f51dca33ad27759e901630a30e29353ed040ec5e2dcf70b38caf7dc610d5fb73"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "421865b6ef91a1ffcd13d38fffd8244fc5d4e393671257b990567560e1932d65"
+    },
+    "flashlight": {
+      "file": "flashlight.png",
+      "name": "Flashlight",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/lights/flashlight_hand.glb",
+          "sha256": "c28d14e7fea3ab629696dfb5b2adba5dd219fe4154d8273ad7809633bb7c1184"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "8e403c2b2fac897c5a3fbeedc6a527e0696b4c8b087af76f8f5c6ac808332017"
+    },
+    "duct_tape": {
+      "file": "duct_tape.png",
+      "name": "Duct Tape",
+      "sources": [],
+      "recipe": "duct_tape",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "dcd96d9574e0321d65f2d275e3a64b4797bcbe7dfefc8155ea6675450fce168e"
+    },
+    "screwdriver": {
+      "file": "screwdriver.png",
+      "name": "Screwdriver Set",
+      "sources": [],
+      "recipe": "screwdriver",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "6b7c801a73d5d41034ef4f6b5bbdfa7771c78c7460967c2aa6a94729fa4c163e"
+    },
+    "service_9": {
+      "file": "service_9.png",
+      "name": "North Ridge Service 9",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/pistol/service_9.glb",
+          "sha256": "f0241c04533c275c5ce62185446a1d6f2f0d606617d00d5f43c2ffdaf1f906fe"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "376eb0ad1c53aec0fa17e88a96024495ba6c37d0ae1842aa8ef55888fe0b318f"
+    },
+    "ammo_9mm": {
+      "file": "ammo_9mm.png",
+      "name": "9 mm Pistol Rounds",
+      "sources": [],
+      "recipe": "ammo_9mm",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "13ffd2c34eb11ac64a21615bc85b7131bb02080b18f6cec1034e6fe4c785fdd7"
+    },
+    "service_9_suppressor": {
+      "file": "service_9_suppressor.png",
+      "name": "Service 9 Suppressor",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/pistol/service_9.glb",
+          "sha256": "f0241c04533c275c5ce62185446a1d6f2f0d606617d00d5f43c2ffdaf1f906fe"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "85142c7fc6cc7189d98212d353969b9f44668a63f094a00b8982cf11ad5e8f5d"
+    },
+    "north_ridge_357": {
+      "file": "north_ridge_357.png",
+      "name": "North Ridge .357 Revolver",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/weapons/v3/revolver/north_ridge_357.glb",
+          "sha256": "2d412bae8c0ec9f0f3bfaa5a9aa90d4a29528e02b54fa0d9139299de23ef1458"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "41a30d7ace9f05821a891ae360cb74ff44813336d04f46c8098ecbb2d012c873"
+    },
+    "ammo_357": {
+      "file": "ammo_357.png",
+      "name": ".357 Magnum Rounds",
+      "sources": [],
+      "recipe": "ammo_357",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "8cb3e78607cbe450cc359df28431a1b7e2f34b5cca9ad56783b4f03cdc76a68a"
+    },
+    "ammo": {
+      "file": "ammo.png",
+      "name": "Rifle Rounds",
+      "sources": [],
+      "recipe": "ammo",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "e3795aeeed9c2f9c6853027c54439441b7560da8bb0665bf7ae2a8925c4898af"
+    },
+    "beans": {
+      "file": "beans.png",
+      "name": "Canned Beans",
+      "sources": [
+        {
+          "path": "tools/blender/generated/field_survival_kit_v1/godot/food_can_beans.glb",
+          "sha256": "bdacbeac7be37fa865eee759b9d1f2fd7d0ea14731a93c286c37187d9c414c36"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "8e1881bbb89178b85486d32cff24bd93eb36dfe96c97fc323765ac2e2fdf09c4"
+    },
+    "venison_raw": {
+      "file": "venison_raw.png",
+      "name": "Raw Venison",
+      "sources": [],
+      "recipe": "venison_raw",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "0d518aaf02905e4781d51774e1982274ec43613dcf23bddd644d7e1d585a63e0"
+    },
+    "venison_cooked": {
+      "file": "venison_cooked.png",
+      "name": "Cooked Venison",
+      "sources": [],
+      "recipe": "venison_cooked",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "8a07ca1812ee44689ac32f335a0cf9209b5626dc3a9e5343aab3cba4a0b3405e"
+    },
+    "tackle": {
+      "file": "tackle.png",
+      "name": "Fishing Tackle",
+      "sources": [],
+      "recipe": "tackle",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "e28d33364d1bd4eca9c2b5026dd8e5ff705aab425914a3aba6391d6d316c8e53"
+    },
+    "trout_raw": {
+      "file": "trout_raw.png",
+      "name": "Raw Trout",
+      "sources": [],
+      "recipe": "trout_raw",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "7afed423d5bb2cf7f1a374af9fc1fd0e838799da4a0546f650a854f9e62e5fd7"
+    },
+    "trout_cooked": {
+      "file": "trout_cooked.png",
+      "name": "Cooked Trout",
+      "sources": [],
+      "recipe": "trout_cooked",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "f2d0e21b72b0e8427aee154babb339d92ce3f298ceb9b0e41da0df1cd09c73ed"
+    },
+    "whitefish_raw": {
+      "file": "whitefish_raw.png",
+      "name": "Raw Whitefish",
+      "sources": [],
+      "recipe": "whitefish_raw",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "5255c699d58497dd172a8a374643f75a651b931f94765b446b9ae0da22c99598"
+    },
+    "whitefish_cooked": {
+      "file": "whitefish_cooked.png",
+      "name": "Cooked Whitefish",
+      "sources": [],
+      "recipe": "whitefish_cooked",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "b20aece03f572cbce33ad872730d3bb17a48481cfbe4525afa1b4353c2312657"
+    },
+    "pike_raw": {
+      "file": "pike_raw.png",
+      "name": "Raw Pike",
+      "sources": [],
+      "recipe": "pike_raw",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "178e17c95596fd3155bbe404e3a95539bf7cb76b4da649a27140e41287d0a13e"
+    },
+    "pike_cooked": {
+      "file": "pike_cooked.png",
+      "name": "Cooked Pike",
+      "sources": [],
+      "recipe": "pike_cooked",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "20e5072c772957b9c0c1e4fb3164cbe0b329dd90ca90f21bc4c4b96d7e3bf781"
+    },
+    "hammer": {
+      "file": "hammer.png",
+      "name": "Hammer",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/survival_props/work_hammer.glb",
+          "sha256": "1d53d4338534b73cfd2d968f5a98dcfcd0269852e46c783e351be5baeebcd6f4"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "ff402e84c688a7f26837e9b172bf83ae2099075d0bed95f1885cd7201cb37516"
+    },
+    "cooking_pot": {
+      "file": "cooking_pot.png",
+      "name": "Cooking Pot",
+      "sources": [
+        {
+          "path": "tools/blender/generated/field_survival_kit_v1/godot/camp_pot_small.glb",
+          "sha256": "cf5bf4ce710e47f389baa70ff4d62f5bf57d09ee9cb745ae00332f12f80c7cb3"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "a183e9505f95d3a3abdab3c7213acf43c221ef9028d183d284457d1cc10f8d54"
+    },
+    "rose_hips": {
+      "file": "rose_hips.png",
+      "name": "Rose Hips",
+      "sources": [],
+      "recipe": "rose_hips",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "f2f0d6579879b90d3e5029fd458b370c0cb06ec7cac5df3ae78d6604712cdd75"
+    },
+    "reishi": {
+      "file": "reishi.png",
+      "name": "Reishi Mushroom",
+      "sources": [],
+      "recipe": "reishi",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "5d474d716a0a6f211c88a0c34829f65d5bffd7310454c1a8a81b00838c8f0955"
+    },
+    "birch_bark": {
+      "file": "birch_bark.png",
+      "name": "Birch Bark",
+      "sources": [],
+      "recipe": "birch_bark",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "b12c637e5705c9d2e84c5129af356ff155a30eb986f4cbca8fbecb9d81860907"
+    },
+    "tea_rose_hip": {
+      "file": "tea_rose_hip.png",
+      "name": "Rose Hip Tea",
+      "sources": [],
+      "recipe": "tea_rose_hip",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "549d9b4e65c41a5eb1d67da2e7d1eb40358eef436f50b8fe3cefde83ef9957bd"
+    },
+    "tea_birch": {
+      "file": "tea_birch.png",
+      "name": "Birch Bark Tea",
+      "sources": [],
+      "recipe": "tea_birch",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "c109c57b54d0e654388360822605ac7136bfb396b0e96c004b2d2b27c018a790"
+    },
+    "tea_reishi": {
+      "file": "tea_reishi.png",
+      "name": "Reishi Tea",
+      "sources": [],
+      "recipe": "tea_reishi",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "d0ea0a3829c214ea5b7d212c4fd8dd2be2d86fa251f565849d09b29b01dedebb"
+    },
+    "meat_stew": {
+      "file": "meat_stew.png",
+      "name": "Meat Stew",
+      "sources": [],
+      "recipe": "meat_stew",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "e4f6302f17a25207339edb60ada08bdea40c1adf4286985dfc82e153e283451f"
+    },
+    "fish_stew": {
+      "file": "fish_stew.png",
+      "name": "Fish Stew",
+      "sources": [],
+      "recipe": "fish_stew",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "e4606ca17a83fc162fcbadceabcc5cbac2012000a3ffe32afadedd3985a1b342"
+    },
+    "potato": {
+      "file": "potato.png",
+      "name": "Potato",
+      "sources": [],
+      "recipe": "potato",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "6ebd5e85e2f458a468d84f47a9d30cb8c2c28fc49d0ac7a1d7dae79c4d56fa38"
+    },
+    "carrot": {
+      "file": "carrot.png",
+      "name": "Carrot",
+      "sources": [],
+      "recipe": "carrot",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "55b9636e82fa33a29d55bda0bacf96ed5034f8a69b37dc33ee719a3e82023453"
+    },
+    "kale": {
+      "file": "kale.png",
+      "name": "Kale",
+      "sources": [],
+      "recipe": "kale",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "7b85fac923b709b009ca88daef9137a4bba1dd3d7d771b089760a24280a8c98d"
+    },
+    "carrot_seeds": {
+      "file": "carrot_seeds.png",
+      "name": "Carrot Seeds",
+      "sources": [],
+      "recipe": "carrot_seeds",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "0033ce9c8920a2405c6cae63487be844d23954193211910c07743fc647732227"
+    },
+    "shallot": {
+      "file": "shallot.png",
+      "name": "Shallot",
+      "sources": [],
+      "recipe": "shallot",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "31c017eba16edade207c6f0dd88f5d3bbb1200bbdac55ac9b22e40f1418e2044"
+    },
+    "beet": {
+      "file": "beet.png",
+      "name": "Beet",
+      "sources": [],
+      "recipe": "beet",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "24bf016330d255ca0f14a8cd00d7548f8a09fe6fb83a5a9241b6d4bd16a1b566"
+    },
+    "radish": {
+      "file": "radish.png",
+      "name": "Radish",
+      "sources": [],
+      "recipe": "radish",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "88f70df164b0083d57da92b96d3e7ce9e4665b3e9af4d2e7266ac7c819c44f44"
+    },
+    "beet_seeds": {
+      "file": "beet_seeds.png",
+      "name": "Beet Seeds",
+      "sources": [],
+      "recipe": "beet_seeds",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "4e1460fe57df0ac47b26395e9aa4ba41d0ac2450aa19035d8c997c8e3733a344"
+    },
+    "radish_seeds": {
+      "file": "radish_seeds.png",
+      "name": "Radish Seeds",
+      "sources": [],
+      "recipe": "radish_seeds",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "ea2b8e21eeb58512016e14900dd3dc7ef5189fd4f4e8a2413eef2076397b1a51"
+    },
+    "compost": {
+      "file": "compost.png",
+      "name": "Compost",
+      "sources": [],
+      "recipe": "compost",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "e0be77676696eb921de48be203c26093d1b46431be445ea223cc3da6eedb2833"
+    },
+    "gas_can": {
+      "file": "gas_can.png",
+      "name": "Fuel Can \u2022 5 L gasoline",
+      "sources": [
+        {
+          "path": "tools/blender/generated/field_survival_kit_v1/godot/fuel_jerrycan.glb",
+          "sha256": "4bca532863d2cc35ecbdb03baee1f218ebc58b566c3f4ab0176a3a36733bcc65"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "fab1acbee46a0cb30f4b3602b8bd70bbc2e8cfc736d6955b1726173569955f77"
+    },
+    "gas_can_empty": {
+      "file": "gas_can_empty.png",
+      "name": "Fuel Can (empty)",
+      "sources": [
+        {
+          "path": "tools/blender/generated/field_survival_kit_v1/godot/fuel_jerrycan.glb",
+          "sha256": "4bca532863d2cc35ecbdb03baee1f218ebc58b566c3f4ab0176a3a36733bcc65"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "1b44d3d330b258b7c1be71b4e366391ceadb17b5f4596cb7f0859051641f04f3"
+    },
+    "siphon_hose": {
+      "file": "siphon_hose.png",
+      "name": "Siphon Hose",
+      "sources": [],
+      "recipe": "siphon_hose",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "a278d2fa5b905db92266d5f58893ee615c65801d3d9f3baa007b2be9298cca23"
+    },
+    "lamp_oil": {
+      "file": "lamp_oil.png",
+      "name": "Lamp Oil",
+      "sources": [],
+      "recipe": "lamp_oil",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "dbec2b2d8123bada21af8cd9905dbcc80b342a16b193cbfb8e1dcc147214cfe1"
+    },
+    "borscht": {
+      "file": "borscht.png",
+      "name": "Borscht",
+      "sources": [],
+      "recipe": "borscht",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "c118086fe35e492991c48bbd6eba816710854ef132c0c52a3f986a28f5adb38f"
+    },
+    "kale_seeds": {
+      "file": "kale_seeds.png",
+      "name": "Kale Seeds",
+      "sources": [],
+      "recipe": "kale_seeds",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "7013e73a21c1eec273a3d425b7eacbe98bbba6c85af0ee36408dd9c9efe77cd4"
+    },
+    "garden_stew": {
+      "file": "garden_stew.png",
+      "name": "Garden Stew",
+      "sources": [],
+      "recipe": "garden_stew",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "3294b98516933f1ecaab83cdccb07892f637d21ed4f4aa1ebcc7077cdebabaa3"
+    },
+    "veg_soup": {
+      "file": "veg_soup.png",
+      "name": "Vegetable Soup",
+      "sources": [],
+      "recipe": "veg_soup",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "6d82ed7c7218af7bbdb863fece611f2d5630a4be685bb40050eabb82d82c41b2"
+    },
+    "rabbit": {
+      "file": "rabbit.png",
+      "name": "Rabbit Carcass",
+      "sources": [],
+      "recipe": "rabbit",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "44dc2ed0412bd8cdcba7f6bff2ebc0df9e3c7c118ec32d9be235d2e50fc98e45"
+    },
+    "rabbit_raw": {
+      "file": "rabbit_raw.png",
+      "name": "Raw Rabbit",
+      "sources": [],
+      "recipe": "rabbit_raw",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "a7453231e8f54480d1bf59110835d794d8df76861246497910956b7d278685ce"
+    },
+    "rabbit_cooked": {
+      "file": "rabbit_cooked.png",
+      "name": "Cooked Rabbit",
+      "sources": [],
+      "recipe": "rabbit_cooked",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "a239cc0b7e17cb3656518ddd89e7521a00937b2f2680d73ad4eb7b1c2f28e1e4"
+    },
+    "rabbit_dried": {
+      "file": "rabbit_dried.png",
+      "name": "Dried Rabbit",
+      "sources": [],
+      "recipe": "rabbit_dried",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "20eb824643b3f9d6ef6217e4da8cbdc736b3788413fad8bb05e66a20720c2816"
+    },
+    "bandage": {
+      "file": "bandage.png",
+      "name": "Bandage",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/maintenance/dressing_roll.glb",
+          "sha256": "1b676c9e9f6d790747fa90d7870bfe1671a4b591992bdaaa7d5906e7a999aafa"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "fe9074eb9722143e23b6dbf1fbd26090a9cfad6412c7ee4b0339a138f5e71fae"
+    },
+    "antiseptic": {
+      "file": "antiseptic.png",
+      "name": "Antiseptic",
+      "sources": [],
+      "recipe": "antiseptic",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "c7806c1dd224c26aeb862c30e917d9f3c2595239c5dc47645572df272a5ba69f"
+    },
+    "antibiotics": {
+      "file": "antibiotics.png",
+      "name": "Antibiotics",
+      "sources": [],
+      "recipe": "antibiotics",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "9543071af441cf0a392d1f71b31f015a77b947b3b9812c768c0c7144fa308763"
+    },
+    "nails": {
+      "file": "nails.png",
+      "name": "Nails",
+      "sources": [],
+      "recipe": "nails",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "976abfbf1fb2c9318e77658d201eab23a781505d8eda4f4f252f1e5b409d5987"
+    },
+    "plank": {
+      "file": "plank.png",
+      "name": "Plank",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/survival_props/resource_plank.glb",
+          "sha256": "339caa95093024e0756ad2e30fe9755e5fa6d4bc9f8a6b1eafc5e764250234ee"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "8fd60dd6c234bb353295d0988275b80009650c2b9d8384e81dc2b8e87e684536"
+    },
+    "rag": {
+      "file": "rag.png",
+      "name": "Rags",
+      "sources": [],
+      "recipe": "rag",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "5221eabb6bc52e6ef3b14765525b5d9874d30931eb5ab70f047c5fd0c3114872"
+    },
+    "knife": {
+      "file": "knife.png",
+      "name": "Hunting Knife",
+      "sources": [
+        {
+          "path": "tools/blender/generated/field_survival_kit_v1/godot/hunting_knife.glb",
+          "sha256": "0813f2fbafc1c50db5d90c17b709232848e7e9ba8cdac3c316c4c05c2851a173"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "1ee16810b4491e52a93a124412855b632349cc339dcb4e94a6c2f87b1db6cf19"
+    },
+    "wolf_meat_raw": {
+      "file": "wolf_meat_raw.png",
+      "name": "Raw Wolf Meat",
+      "sources": [],
+      "recipe": "wolf_meat_raw",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "318103447c47931cf0d53665fd2a9c449f1a90a3ab02099e6a17c18787e8892b"
+    },
+    "wolf_meat_cooked": {
+      "file": "wolf_meat_cooked.png",
+      "name": "Cooked Wolf Meat",
+      "sources": [],
+      "recipe": "wolf_meat_cooked",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "e9fe66ea8bbd3eadf8ffd8c2e581114d5db1ce63090d96ee2cb8219240876b6c"
+    },
+    "bear_meat_raw": {
+      "file": "bear_meat_raw.png",
+      "name": "Raw Bear Meat",
+      "sources": [],
+      "recipe": "bear_meat_raw",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "42514bd5313b754b9fdd3b67616009a8155ce33bcf5e1e208e8245b8e16c5e21"
+    },
+    "bear_meat_cooked": {
+      "file": "bear_meat_cooked.png",
+      "name": "Cooked Bear Meat",
+      "sources": [],
+      "recipe": "bear_meat_cooked",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "eb8d7f3d2e51f8aaf4b4df72c4f8844d3e3e38ad40a3ab6faf0505d03b0372d1"
+    },
+    "fat": {
+      "file": "fat.png",
+      "name": "Animal Fat",
+      "sources": [],
+      "recipe": "fat",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "92ca03280e4fa5175e0a10e13079facab4ffe3e3dfb3b75764c4590100133448"
+    },
+    "gut": {
+      "file": "gut.png",
+      "name": "Gut",
+      "sources": [],
+      "recipe": "gut",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "378bd5b0ce4090e92db6c86c7ef969668f6d7cb4cd4bf4cba50d248b88d882b2"
+    },
+    "deer_hide": {
+      "file": "deer_hide.png",
+      "name": "Deer Hide",
+      "sources": [],
+      "recipe": "deer_hide",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "d16f0b482be4b051b967eb4138f9b53b47e655d9ea7c5ca0ff549fa10db36374"
+    },
+    "wolf_pelt": {
+      "file": "wolf_pelt.png",
+      "name": "Wolf Pelt",
+      "sources": [],
+      "recipe": "wolf_pelt",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "11daa9b20d622de047d53deb3917d00849a653dae72737055dffa52ff3434ab2"
+    },
+    "bear_pelt": {
+      "file": "bear_pelt.png",
+      "name": "Bear Pelt",
+      "sources": [],
+      "recipe": "bear_pelt",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "bb052c85e7b8bb77f9af2acef006b1fcf277fa81a340fa371d8630c42d37ddfc"
+    },
+    "cured_hide": {
+      "file": "cured_hide.png",
+      "name": "Cured Hide",
+      "sources": [],
+      "recipe": "cured_hide",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "157bc03c41a55295f27afad5e22527622c2d243eb5bcbcee8cbb440e5d8c5b3e"
+    },
+    "wolf_fur": {
+      "file": "wolf_fur.png",
+      "name": "Wolf Fur",
+      "sources": [],
+      "recipe": "wolf_fur",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "fcab2e9924b635f24e0ca30d3a04fb4a78a5239379233ae69ff0b5334b896821"
+    },
+    "bear_fur": {
+      "file": "bear_fur.png",
+      "name": "Bear Fur",
+      "sources": [],
+      "recipe": "bear_fur",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "4a7c03231d5403aabab3845595051841d6780161108ad1318757ec55052f78fd"
+    },
+    "toque": {
+      "file": "toque.png",
+      "name": "Wool Toque",
+      "sources": [],
+      "recipe": "toque",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "1e351392e18e7e991e8987a50b55620ff4b6d55d75420d10e2352bb717456eeb"
+    },
+    "hide_cap": {
+      "file": "hide_cap.png",
+      "name": "Hide Cap",
+      "sources": [],
+      "recipe": "hide_cap",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "4841952554664a23f112124f0c0caf7c625d3c72617b894c718c5c6ff7d0886b"
+    },
+    "wolf_hat": {
+      "file": "wolf_hat.png",
+      "name": "Wolf Fur Hat",
+      "sources": [],
+      "recipe": "wolf_hat",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "910b2098991a11a14f12bf43f01f11d0c13d44af4b79e8818e7643ec971a718a"
+    },
+    "hide_mitts": {
+      "file": "hide_mitts.png",
+      "name": "Hide Mitts",
+      "sources": [],
+      "recipe": "hide_mitts",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "cf36f2ad6ba0c48f4383f35cac2f973d9c2f4579b00751596784f745d46eb3d6"
+    },
+    "work_gloves": {
+      "file": "work_gloves.png",
+      "name": "Leather Work Gloves",
+      "sources": [],
+      "recipe": "work_gloves",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "c92f01def3216f172a1b5982458147814679b7ab751414566e82845e953594d8"
+    },
+    "wolf_mitts": {
+      "file": "wolf_mitts.png",
+      "name": "Wolf Fur Mitts",
+      "sources": [],
+      "recipe": "wolf_mitts",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "dc28c1858df12a00dafdbf649f35bb220c9f19959fa831131c35c165458f7d6a"
+    },
+    "hide_boots": {
+      "file": "hide_boots.png",
+      "name": "Hide Boots",
+      "sources": [],
+      "recipe": "hide_boots",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "fa459959164a3431912fcff32796e8c3191f74b191b8d618064b647afc5f5144"
+    },
+    "hide_leggings": {
+      "file": "hide_leggings.png",
+      "name": "Hide Leggings",
+      "sources": [],
+      "recipe": "hide_leggings",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "f0e43f37a7ba48b0e89d566918196075d4e56998bc256c2d227b95d77fc1fa2a"
+    },
+    "bear_coat": {
+      "file": "bear_coat.png",
+      "name": "Bear Fur Coat",
+      "sources": [],
+      "recipe": "bear_coat",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "1139d8b789adbb176f8e7ccd1a0b085126526c3e76e35705eb578c470d81a347"
+    },
+    "rotten_meat": {
+      "file": "rotten_meat.png",
+      "name": "Rotten Meat",
+      "sources": [],
+      "recipe": "rotten_meat",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "17c6e6c33f41738d64732ce5c79d9dad56f2697c0c7464295c4ad78c8e274592"
+    },
+    "sweater": {
+      "file": "sweater.png",
+      "name": "Wool Sweater",
+      "sources": [],
+      "recipe": "sweater",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "b26e245587ef1f760ecae9dcedb0d5e16bb570eadc4326f4a637d90a468f9c96"
+    },
+    "parka": {
+      "file": "parka.png",
+      "name": "Down Parka",
+      "sources": [],
+      "recipe": "parka",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "7d722f86fd6b653fcf96f45e9035da2b1db85e211182716caf39b3a0f9bd9365"
+    },
+    "rifle": {
+      "file": "rifle.png",
+      "alias": "timber_bolt_carbine",
+      "sha256": "7df740bc40a79a3bf2f802b4a1e4a6216043b0d415fa086b1ac2dfc0ab3b2103",
+      "size": [
+        512,
+        256
+      ]
+    },
+    "military_backpack": {
+      "file": "military_backpack.png",
+      "name": "Military Backpack",
+      "sources": [],
+      "recipe": "military_backpack",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "2794c828fcd9dd465288e944b907f4cd8cf40820915fee72245a262241c4d340"
+    },
+    "military_boots": {
+      "file": "military_boots.png",
+      "name": "Military Winter Boots",
+      "sources": [],
+      "recipe": "military_boots",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "d927ce13391a0e140946a7de83109d800d2f08c3f82f06fa2d2bc28186c6b6f0"
+    },
+    "military_parka": {
+      "file": "military_parka.png",
+      "name": "Military Winter Parka",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/infected/v3/field_camouflage.png",
+          "sha256": "74982f11db70808c7bba4961f68dae5f7387e0f05624ff733fefcc9bfaf70c45"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "46955e1b6b201e9f65fc77ddf5bbac1469af9b4b1f4610d4168c102d117732c1"
+    },
+    "military_trousers": {
+      "file": "military_trousers.png",
+      "name": "Military Winter Trousers",
+      "sources": [
+        {
+          "path": "brave-and-cold/assets/infected/v3/field_camouflage.png",
+          "sha256": "74982f11db70808c7bba4961f68dae5f7387e0f05624ff733fefcc9bfaf70c45"
+        }
+      ],
+      "recipe": null,
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "1471da5d6e888b7691ff595aabc446eba4cd87dbf31134cedf0ae93cca10c5ce"
+    },
+    "fever_tablets": {
+      "file": "fever_tablets.png",
+      "name": "Fever Tablets",
+      "sources": [],
+      "recipe": "fever_tablets",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "645da451809d25eaf915f485b4ee0324e897244515d1013543a20b6240672648"
+    },
+    "outbreak_treatment": {
+      "file": "outbreak_treatment.png",
+      "name": "Outbreak Treatment",
+      "sources": [],
+      "recipe": "outbreak_treatment",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "6fbf2749367c0c5c944c97e4a0f8927548376b92209fb47f1ae2a2a54a12be08"
+    },
+    "restorative_broth": {
+      "file": "restorative_broth.png",
+      "name": "Restorative Broth",
+      "sources": [],
+      "recipe": "restorative_broth",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "8c73c4c5f9a0f3fd0268fcaa60c9de5d3ee919c4e0f74a71a547c73a0c60e23c"
+    }
+  }
+}

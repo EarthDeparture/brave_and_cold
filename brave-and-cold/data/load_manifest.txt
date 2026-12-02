@@ -173,6 +173,9 @@ res://assets/weapons/v3/rifles/timber_bolt_carbine_parkerized.png
 res://assets/weapons/v3/rifles/timber_bolt_carbine_rubber.png
 res://assets/weapons/v3/rifles/timber_bolt_carbine_steel_bright.png
 res://assets/weapons/v3/rifles/timber_bolt_carbine_synthetic_black.png
+res://assets/furniture/bunker_water_system/raw_water_cistern.glb
+res://assets/furniture/bunker_water_system/water_treatment_skid.glb
+res://assets/furniture/bunker_water_system/potable_storage_tank.glb
 res://assets/wristwatch/field_watch_dial.png
 res://world/shaders/animal_fur.gdshader
 res://world/shaders/building_wood.gdshader

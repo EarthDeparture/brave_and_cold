@@ -1,7 +1,8 @@
 class_name DZ
 extends RefCounted
 ## Shared look for the Arma 2 / DayZ-mod style UI: desaturated olive greys, ochre highlight, Tahoma bold.
-## All widgets are immediate-mode drawn (CanvasItem._draw) so icons are vector primitives, no art assets.
+## Widgets are immediate-mode drawn. Inventory items use shared rendered cutouts;
+## status indicators retain their small vector pictograms.
 
 const TEXT := Color(0.84, 0.85, 0.80)
 const DIM := Color(0.56, 0.57, 0.52)
@@ -164,20 +165,25 @@ static func part_icon(id: String) -> Texture2D:
 
 static var _gear_icons: Dictionary = {}
 
-static func gear_icon(canvas: CanvasItem, id: String, rect: Rect2) -> void:
+static func gear_texture(id: String) -> Texture2D:
+	if id == "rifle": id = Inventory.DEFAULT_RIFLE
 	if not _gear_icons.has(id):
 		var path := "res://assets/ui/gear/%s.png" % id
 		_gear_icons[id] = load(path) if ResourceLoader.exists(path) else null
-	var texture := _gear_icons[id] as Texture2D
-	if texture == null:
-		item_icon(canvas, id, rect)
-		return
-	var size := texture.get_size()
-	size *= minf(rect.size.x / size.x, rect.size.y / size.y)
-	canvas.draw_texture_rect(texture, Rect2(rect.get_center() - size * 0.5, size), false)
+	return _gear_icons[id] as Texture2D
+
+
+static func gear_icon(canvas: CanvasItem, id: String, rect: Rect2) -> void:
+	item_icon(canvas, id, rect)
 
 
 static func item_icon(ci: CanvasItem, id: String, r: Rect2, dim: float = 1.0) -> void:
+	var gear := gear_texture(id)
+	if gear != null:
+		var fitted_size := gear.get_size()
+		fitted_size *= minf(r.size.x / fitted_size.x, r.size.y / fitted_size.y)
+		ci.draw_texture_rect(gear, Rect2(r.get_center() - fitted_size * 0.5, fitted_size), false, Color(dim, dim, dim, 1))
+		return
 	var ptex := part_icon(id) if (Inventory.kind_of(id) == "attachment" or id == "flashlight") else null
 	if ptex != null:
 		var ps := minf(r.size.x / ptex.get_width(), r.size.y / ptex.get_height()) * 0.95

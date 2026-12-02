@@ -20,6 +20,7 @@ func phase(id: String, day: int, hour: float) -> Phase:
 	var r := record(id)
 	if bool(r.dead): return Phase.DEAD
 	if bool(r.departed) or bool(r.get("leaving",false)): return Phase.DEPARTED
+	if id == "rowan" and bool(r.get("outbreak_treated",false)): return Phase.WORRIED
 	return calendar_phase(id, day, hour)
 
 func killed(id: String) -> void:
@@ -35,9 +36,9 @@ func restore(saved: Dictionary) -> void:
 	for id: String in IDS:
 		var src: Dictionary = saved.get("residents",{}).get(id,{})
 		var r := record(id)
-		for key: String in ["dead","met","departed","corpse_cleared"]: r[key] = bool(src.get(key,false))
+		for key: String in ["dead","met","departed","corpse_cleared","outbreak_treated"]: r[key] = bool(src.get(key,false))
 		r.hp = clampf(float(src.get("hp",100.0)),0,100)
 		if r.hp <= 0: r.dead = true
 		r.topics = src.get("topics",[]).duplicate()
-		for key: String in ["position","yaw","route_index","routine_s","leaving","exit_index","turn_s","dead_s"]:
+		for key: String in ["position","yaw","route_index","routine_s","leaving","exit_index","turn_s","dead_s","corpse_loot"]:
 			if src.has(key): r[key] = src[key]

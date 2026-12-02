@@ -24,6 +24,17 @@ var bleed := 0.0
 var inf_t := -1.0
 var outbreak_t:=-1.0
 var outbreak_exposed:=false
+var relief_s := 0.0
+
+func fever_relief(seconds: float) -> String:
+	if not symptomatic() or seconds <= relief_s: return ""
+	relief_s = maxf(relief_s, seconds)
+	return "Fever controlled temporarily; infection still needs treatment"
+
+func treat_outbreak() -> String:
+	if outbreak_t < 0 and not outbreak_exposed: return ""
+	outbreak_t = -1; outbreak_exposed = false
+	return "Outbreak exposure treated; no immunity to another bite" + (". Ordinary wound infection still needs antibiotics" if inf_t >= 0 else "")
 var wound_age := -1.0
 var rng := RandomNumberGenerator.new()
 
@@ -46,7 +57,7 @@ func reishi() -> String:
 	if inf_t < INCUBATION_S:
 		inf_t = -1.0
 		return "The wound infection fades"
-	inf_t = maxf(INCUBATION_S - 3600.0, inf_t - 6.0 * 3600.0)
+	fever_relief(2 * 3600.0)
 	return "The fever eases for now; it needs antibiotics"
 
 
@@ -57,6 +68,11 @@ func infected() -> bool:
 func symptomatic() -> bool:
 	return inf_t >= INCUBATION_S or outbreak_t>=INCUBATION_S
 
+func _sick_seconds(before: float, game_s: float, relief_before: float) -> float:
+	var onset := clampf(INCUBATION_S - before,0,game_s)
+	var overlap := maxf(0,minf(game_s,relief_before) - onset)
+	return maxf(0,game_s - onset - overlap * .5)
+
 
 func bleeding() -> bool:
 	return bleed >= 0.02
@@ -65,6 +81,8 @@ func bleeding() -> bool:
 func update(game_s: float, dt: float) -> void:
 	if player == null or player.dead:
 		return
+	var relief_before := relief_s
+	relief_s = maxf(0, relief_s - game_s)
 	if wound_age >= 0.0:
 		wound_age += game_s
 	if bleed > 0.0:
@@ -73,15 +91,17 @@ func update(game_s: float, dt: float) -> void:
 		if bleed < DEEP:
 			bleed = maxf(0.0, bleed - CLOT_RATE * dt)
 	if inf_t >= 0.0:
+		var sick_seconds := _sick_seconds(inf_t,game_s,relief_before)
 		inf_t += game_s
 		if inf_t>=INCUBATION_S:
-			player.hurt(SICK_DRAIN_PER_H * game_s / 3600.0, "Succumbed to the infection")
+			player.hurt(SICK_DRAIN_PER_H * sick_seconds / 3600.0, "Succumbed to the infection")
 		if inf_t >= DEATH_S:
 			player.hurt(9999.0, "Succumbed to the infection")
 
 	if outbreak_t>=0:
+		var sick_seconds := _sick_seconds(outbreak_t,game_s,relief_before)
 		outbreak_t+=game_s
-		if outbreak_t>=INCUBATION_S:player.hurt(SICK_DRAIN_PER_H*game_s/3600,"Succumbed to the outbreak")
+		if outbreak_t>=INCUBATION_S:player.hurt(SICK_DRAIN_PER_H*sick_seconds/3600,"Succumbed to the outbreak")
 		if outbreak_t>=DEATH_S:player.hurt(9999,"Succumbed to the outbreak")
 
 ## Blood is represented by the existing health pool. Game time makes normal
@@ -89,7 +109,7 @@ func update(game_s: float, dt: float) -> void:
 func recovery_block(needs: Needs, core: float) -> String:
 	if player==null or not is_instance_valid(player) or player.dead:return "Recovery unavailable"
 	if bleeding():return "Bleeding • apply a bandage"
-	if symptomatic():return "Recovery paused • fever"
+	if symptomatic():return "Recovery paused • untreated infection" if relief_s > 0 else "Recovery paused • fever"
 	if core<BodyTemperature.HYPOTHERMIA:return "Recovery paused • warm up"
 	if needs.calories<=RECOVERY_CAL:return "Recovery needs food above 900 kcal"
 	if needs.water<=RECOVERY_WATER:return "Recovery needs water above 45%"
@@ -136,15 +156,18 @@ func status_lines() -> Array[String]:
 		out.append("Bleeding (heavy)" if bleed >= DEEP else "Bleeding (light)")
 	if outbreak_exposed:out.append("Infected contact • transmission risk")
 	if symptomatic():
-		out.append("Fever: infection")
+		out.append("Fever controlled • infection progressing" if relief_s > 0 else "Fever • infection needs treatment")
+		if inf_t >= INCUBATION_S: out.append("Wound infection • antibiotics")
+		if outbreak_t >= INCUBATION_S: out.append("Infected contact illness • outbreak treatment")
 	return out
 
 
 func to_dict() -> Dictionary:
-	return {"bleed": bleed, "inf": inf_t, "age": wound_age,"outbreak_t":outbreak_t,"outbreak_exposed":outbreak_exposed}
+	return {"bleed": bleed, "inf": inf_t, "age": wound_age,"outbreak_t":outbreak_t,"outbreak_exposed":outbreak_exposed,"relief_s":relief_s}
 
 
 func from_dict(d: Dictionary) -> void:
+	relief_s = clampf(float(d.get("relief_s",0)),0,4 * 3600)
 	bleed = float(d.get("bleed", 0.0))
 	inf_t = float(d.get("inf", -1.0))
 	wound_age = float(d.get("age", -1.0))

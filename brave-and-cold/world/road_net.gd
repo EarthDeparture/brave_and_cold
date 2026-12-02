@@ -43,6 +43,8 @@ var detail_enabled := true
 var grading_enabled := true
 var walk_surface := WalkSurface.new()
 var profile: Array[float] = []
+var service_ribbons:Array[WalkRibbon3D]=[]
+var bank_openings:Array[Dictionary]=[] # Hospital throat only; all other bank vertices retain their original values.
 var sign_records: Array[Dictionary] = []
 var snow_cover:=0.0
 var _road_material: ShaderMaterial
@@ -362,6 +364,11 @@ func build_mesh(terrain: Terrain3D) -> void:
 				var ends:=smoothstep(0.0,12.0,minf(distances[i],distances[-1]-distances[i]))
 				h=lerpf(h,maxf(h,profile[i]-.02*absf(offset)),(1.0-edge)*ends)
 				lift*=ends
+			if absf(offset)>WINDROW:
+				for opening:Dictionary in bank_openings:
+					var relative:Vector2=q-opening.center
+					if relative.dot(opening.side)>0 and absf(relative.dot(opening.tangent))<float(opening.half_length):
+						lift*=smoothstep(3.0,float(opening.half_length),absf(relative.dot(opening.tangent)))
 			row.append(Vector3(q.x, h + lift, q.y))
 		rows.append(row)
 	walk_surface.build(rows)
@@ -739,6 +746,11 @@ func _grade_profile(terrain:Terrain3D, distances:Array[float]) -> void:
 func floor_at_world(foot:Vector3,_terrain_height:float=NAN) -> float:
 	return walk_surface.height_at(foot.x,foot.z,foot.y)
 
+func is_service_road(x:float,z:float)->bool:
+	for ribbon:WalkRibbon3D in service_ribbons:
+		if not is_nan(ribbon.floor_at_world(Vector3(x,NAN,z))):return true
+	return false
+
 func resolve_at(candidate:Vector3,previous:Vector3,radius:float) -> Vector2:
 	var result:=Vector2(candidate.x,candidate.z)
 	var origin:=Vector2(previous.x,previous.z)
@@ -808,6 +820,9 @@ static func _rail_contact(origin:Vector2,candidate:Vector2,a:Vector2,b:Vector2,r
 static func lift(height:float,x:float,z:float,foot_y:float=NAN) -> float:
 	if not is_instance_valid(current):return height
 	var top:=current.walk_surface.height_at(x,z,foot_y)
+	for ribbon:WalkRibbon3D in current.service_ribbons:
+		var service_top:float=ribbon.floor_at_world(Vector3(x,foot_y,z))
+		if not is_nan(service_top):top=service_top if is_nan(top) else maxf(top,service_top)
 	return top if not is_nan(top) and (is_nan(height) or top>height) else height
 
 

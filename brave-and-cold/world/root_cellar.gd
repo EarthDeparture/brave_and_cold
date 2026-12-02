@@ -103,19 +103,19 @@ func _process(delta: float) -> void:
 func _sound(opening: bool) -> void:
 	if audio == null or not is_inside_tree(): return
 	var at := hatch_world_pos()
-	if opening:   # the gate hinge clip pitched down: an old strap hinge under a heavy lid
+	if opening:   # Recorded strap/steel mechanism at its natural pitch.
 		var p := AudioStreamPlayer3D.new()
 		p.stream = load("res://assets/audio/sfx/gate_hinge.wav")
-		p.pitch_scale = 0.74
-		p.volume_db = -4.0
-		p.unit_size = 5.0
-		p.max_distance = 45.0
+		p.pitch_scale = 1.0
+		p.volume_db = -12.0
+		p.unit_size = 2.0
+		p.max_distance = 20.0
 		p.finished.connect(p.queue_free)
 		add_child(p)
 		p.global_position = at
 		p.play()
 	elif audio.has_method("play_at"):
-		audio.play_at("thud", at, -9.0, 1.25, 4.0, 40.0)
+		audio.play_at("door_shut", at, -12.0, 1.0, 2.0, 20.0)
 
 
 func _apply_burn() -> void:

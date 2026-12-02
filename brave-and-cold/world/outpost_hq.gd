@@ -10,6 +10,8 @@ var floor_y := 0.0
 var hx := 14.0
 var hz := 7.0
 var _walls: Array[Rect2] = []
+var _shot_walls:Array[Rect2]=[]
+var furniture:Array[FurnitureProp]=[]
 var openings: Array[Opening] = []
 var doors: Dictionary = {}   # name -> {pivot, open, rect: Rect2, c: Vector2, w, yaw}
 var door_open := true        # front double doors (zombie / Clinic API)
@@ -23,9 +25,12 @@ var stock: Dictionary = {}   # loot id -> StorageChest
 var world: Node3D
 var interior: InteriorLighting
 var read_log_done := false
+var stock_entries: Array = []
 var boarding: BoardingDrill
 
 const LOOT := {
+	"field_pack_cache": [["military_backpack",1],["military_boots",1]],
+	"countermeasure_cache": [["outbreak_treatment",1],["fever_tablets",2]],
 	"radio_desk": [["cell_batteries", 2], ["flashlight", 1]],
 	"duty_desk": [["matches", 2], ["ammo_9mm", 6]],
 	"co_desk": [["matches", 1], ["toque", 1], ["antibiotics", 1]],
@@ -42,7 +47,7 @@ const LOOT := {
 	"footlockers": [["jerky", 2], ["matches", 1], ["cordage", 2]],
 	# W19c field hospital: the medicine that matters is here, not in the town (PZ: the hospital is the prize)
 	"ward_crates": [["bandage", 4], ["antiseptic", 2], ["rag", 3]],
-	"ward_desk": [["antibiotics", 1], ["matches", 1]],
+	"ward_desk": [["antibiotics", 1], ["matches", 1], ["fever_tablets",2]],
 	"or_cabinet": [["antiseptic", 2], ["antibiotics", 2], ["bandage", 2]],
 	"or_trolley": [["sewing_kit", 1], ["rag", 2]],
 	# W19e mess hall
@@ -76,8 +81,17 @@ func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
 	hx = float(m["half"][0]); hz = float(m["half"][1])
 	for r: Array in m["walls"]:
 		_walls.append(Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3])))
+	_shot_walls.assign(_walls)
+	var furniture_rects:Array[Rect2]=[]
+	for placement:Dictionary in m.get("furniture",[]):
+		var prop:=FurnitureProp.new();add_child(prop);prop.configure(String(placement.asset),String(placement.variant))
+		var at:Array=placement.pos;prop.position=Vector3(at[0],at[1],at[2]);prop.rotation.y=deg_to_rad(float(placement.get("yaw",0)))
+		furniture.append(prop)
+		var footprint:Array=placement.walking_rect
+		furniture_rects.append(Rect2(footprint[0],footprint[1],footprint[2],footprint[3]))
 	for r: Array in m["solids"]:
-		_walls.append(Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3])))
+		var rect:=Rect2(float(r[0]),float(r[1]),float(r[2]),float(r[3]));_walls.append(rect)
+		if not furniture_rects.any(func(item:Rect2)->bool:return item.is_equal_approx(rect)):_shot_walls.append(rect)
 	var fy := float(m.get("floor_y", 0.35))
 	for wv: Array in m["windows"]:
 		var yawd := float(wv[3])
@@ -114,6 +128,7 @@ func setup(entry: Dictionary, model: Node3D, pos: Vector3, yaw: float) -> void:
 		stove = Stove.new()
 		stove.build(self, String(sv.kind), sp, ct, float(sv.get("yaw", 0.0)), sp.y + 0.75)
 		_walls.append(stove.footprint)
+		_shot_walls.append(stove.footprint)
 	interior = InteriorLighting.new()
 	add_child(interior)
 	# a 28 m hall must not take one room-wide fill: radius 6 keeps the light where the windows are
@@ -300,7 +315,10 @@ func ray_t(eye: Vector3, dir: Vector3, max_t: float) -> float:
 	if boarding != null:
 		boarding_hit = boarding.wall_hit(o, o + v * max_t)
 		t1 = minf(t1, boarding_hit)
-	var rects := _walls.duplicate()
+	for prop:FurnitureProp in furniture:
+		boarding_hit=minf(boarding_hit,prop.ray_t(eye,dir,max_t))
+	t1=minf(t1,boarding_hit)
+	var rects := _shot_walls.duplicate()
 	for dn: String in doors:
 		if not doors[dn].open: rects.append(doors[dn].rect)
 	var t := t0
@@ -478,9 +496,19 @@ func ceiling_at_world(eye: Vector3) -> float:
 func build_stock(w: Node3D, saved: Dictionary = {}) -> void:
 	world = w
 	var sv: Dictionary = saved.get("stock", {})
+	var entries: Array = m.get("loot", []).duplicate(true)
 	for e: Dictionary in m.get("loot", []):
+		if e.id in ["stores_a", "or_cabinet"]:
+			var entry: Dictionary = e.duplicate(true)
+			entry.id = "field_pack_cache" if e.id == "stores_a" else "countermeasure_cache"
+			entry.name = "Field equipment reserve" if e.id == "stores_a" else "Sealed outbreak countermeasure kit"
+			entry.pos[0] = float(entry.pos[0]) + .7
+			entries.append(entry)
+	stock_entries = entries
+	for e: Dictionary in entries:
 		var c := StorageChest.new()
 		c.visual_enabled = false
+		if e.id in ["field_pack_cache","countermeasure_cache"]: c.label = String(e.name)
 		add_child(c)
 		c.position = Vector3(float(e.pos[0]), float(e.pos[1]), float(e.pos[2]))
 		stock[e.id] = c
@@ -499,6 +527,13 @@ func _stock_boxes(at: Vector3, id: String) -> Node3D:
 	var g := Node3D.new()
 	g.name = "Stock_" + id
 	add_child(g)
+	if id in ["field_pack_cache", "countermeasure_cache"]:
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = GroundItemArt.mesh_for("military_backpack" if id == "field_pack_cache" else "outbreak_treatment")
+		mesh.position = at
+		mesh.visibility_range_end = 40
+		g.add_child(mesh)
+		return g
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(id)
 	var n := 4 if id.begins_with("stores") else 2
@@ -532,7 +567,7 @@ func actions() -> Array:
 		var c: Vector2 = d.c
 		var lab: String = String(d.get("label", "")) if String(d.get("label", "")) != "" else {"front": "the HQ doors", "rear": "the stores door", "side": "the office door"}.get(dn, "the door")
 		out.append(op._action(to_global(Vector3(c.x, floor_y - position.y + 1.2, c.y)), ("Close " if d.open else "Open ") + lab, toggle_door.bind(dn)))
-	for e: Dictionary in m.get("loot", []):
+	for e: Dictionary in stock_entries:
 		var c: StorageChest = stock.get(e.id)
 		if c != null:
 			out.append(op._action(to_global(Vector3(float(e.pos[0]), float(e.pos[1]), float(e.pos[2]))), String(e.name) + ("" if not c.is_empty() else " (empty)"), func() -> void: world.gear.open_chest(c), 0, 0.02))
@@ -552,7 +587,7 @@ func read(id: String) -> void:
 			world.player, world.hud)
 		return
 	if id == "ward_chart":
-		world.reading.open("Field hospital • ward chart", "BED 1  Pte. Mills — bite, L forearm. Fever 39.8. Restrained 0300.\nBED 2  Civ. (female, ~40) — bite, shoulder. Moved to decon.\nBED 3  — empty —\nBED 4  Cpl. Danny Ruiz — exposure only. Fit to return.\nBED 5  Civ. (child) — no bite found. Evacuated with the CO?\nBED 6  Pte. Hale — blank.\n\nOKAFOR: Fever then 6–10 h of nothing, then they get up. Do NOT let them sleep unrestrained. Keep the antibiotics for wounds — they do nothing for this.", world.player, world.hud)
+		world.reading.open("Field hospital • ward chart", "BED 1  Pte. Mills — bite, L forearm. Fever 39.8. Restrained 0300.\nBED 2  Civ. (female, ~40) — bite, shoulder. Moved to decon.\nBED 3  — empty —\nBED 4  Cpl. Danny Ruiz — exposure only. Fit to return.\nBED 5  Civ. (child) — no bite found. Evacuated with the CO?\nBED 6  Pte. Hale — blank.\n\nOKAFOR: Fever then 6–10 h of nothing, then they get up. Do NOT let them sleep unrestrained. Keep the antibiotics for ordinary wounds. One sealed outbreak countermeasure remains in the operating-room reserve kit. Administer before death, including during fever. It cannot revive the dead.", world.player, world.hud)
 		return
 	if id == "triage_board":
 		world.reading.open("Field hospital • triage board", "GREEN — walking wounded, cold injuries → mess tent\nYELLOW — bites under 2 h → this tent, bay A\nRED — fever → decon line ONLY\nBLACK — tag, bag, burn pit behind the motor pool\n\nChalked over it, in a different hand: WE RAN OUT OF BLACK TAGS", world.player, world.hud)

@@ -1,0 +1,11 @@
+{
+  "duration_s": 138.94,
+  "channels": 2,
+  "sample_rate": 48000,
+  "frames": 6669120,
+  "source": "User-supplied C:/Users/parst/Development/dnb_theme.wav",
+  "file": "bunker_dnb_theme.wav",
+  "sha256": "1d8ea046c42abb9dba22a1a01b61c58f9b9f351d3585c8c5aa564555239e0c4c",
+  "processing": "Source WAV copied byte-for-byte; no pitch, tempo, trimming or normalization changes",
+  "use": "Looping positional computer speaker music in B2 Sleeping A"
+}

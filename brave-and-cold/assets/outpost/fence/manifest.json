@@ -1,0 +1,44 @@
+{
+  "name": "military_welded_mesh_fence",
+  "version": 1,
+  "license": "original project-authored",
+  "seed": 20261128,
+  "format": "Godot procedural shared mesh kit",
+  "reference": "docs/concepts/military-fence-welded-option-b.png",
+  "brief": "Approved Option B: matte weathered olive square posts, narrow rigid frames, open rectangular welded wire, restrained snow caps and top-rail snow. Match existing stylized winter airbase.",
+  "nominal_dimensions_m": {
+    "bay_width": 3.0,
+    "height": 2.4,
+    "post_width": 0.11,
+    "frame_width": 0.045,
+    "wire_width": 0.007
+  },
+  "budgets": {
+    "wire_triangles_per_bay": 114,
+    "frame_triangles_per_bay": 180,
+    "post_triangles": 24,
+    "snow_cap_triangles": 24,
+    "snow_rail_triangles_per_bay": 12,
+    "texture_size": [
+      256,
+      256
+    ],
+    "texture_count": 1,
+    "per_wire_nodes": 0,
+    "per_wire_physics_bodies": 0,
+    "wire_visibility_end_m": 100,
+    "wire_visibility_margin_m": 20,
+    "wire_shadow_casting": false
+  },
+  "collision_policy": {
+    "walk": "Original continuous footprints and gate gaps.",
+    "projectiles": "Posts, frame rails, brackets and bolts use exact transformed boxes. Fine wire is penetrable. Snow cosmetic.",
+    "sight": "Fence wire does not act as an opaque wall."
+  },
+  "source_hashes": {
+    "brave-and-cold/world/military_fence.gd": "521177dede5c252b6b21ca76a07327554e1cb59f4a134543bc58f916a2a8221e",
+    "brave-and-cold/world/military_fence_block.gd": "a405baaee5e6ccd7611f71a31a267266de6d75efa54d7e3b03e2674bd50eb3c7",
+    "tools/art/gen_fence_paint.py": "91e448efc6dece72853286a3ef433e5dd5ffc955465ecb41d1cb043fcc6f66c7",
+    "brave-and-cold/assets/outpost/fence/welded_olive_paint.png": "2cf32dd7593d3f1212ea79e766b09b47b03338352c7b05c11caae570166365ba"
+  }
+}

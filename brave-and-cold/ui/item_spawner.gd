@@ -254,7 +254,15 @@ func give(id: String, n: int) -> void:
 		if is_nan(h) or absf(p.y - player.eye_h - h) > 0.75:
 			_report("Stand on a walkable surface to spawn at feet.")
 			return
-		ItemPickup.spawn(world, id, n, Vector3(p.x, h, p.z))
+		var placement: Dictionary = world.call("find_item_drop", id, n)
+		if placement.is_empty():
+			_report("No clear ground nearby. Move away from the wall or crowded items.")
+			return
+		var resting: Transform3D = placement.transform
+		var pickup := ItemPickup.spawn(world, id, n, resting.origin)
+		resting.basis *= Basis(Vector3.UP, pickup.rotation.y)
+		pickup.global_transform = resting
+		pickup.settle_from(resting.origin + Vector3.UP * .55)
 	else:
 		world.call("_ensure_gear")
 		var inv: Inventory = world.get("inv")

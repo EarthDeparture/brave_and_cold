@@ -1,0 +1,48 @@
+{
+  "rowan": {
+    "voice": "Microsoft David Desktop", "rate": -1,
+    "lines": {
+      "ordinary": [
+        {"id":"rowan_welcome","text":"Oh, hello. What brings you in today?"},
+        {"id":"rowan_supply","text":"Hello there. Getting what you need?"},
+        {"id":"rowan_return","text":"Hello again. What can I do for you?","returning":true}
+      ],
+      "worried": [
+        {"id":"rowan_road","text":"Hello. Have you heard anything on the road?"},
+        {"id":"rowan_waiting","text":"Oh, hello. Still waiting on word from the depot."}
+      ],
+      "ill": [
+        {"id":"rowan_distance","text":"Please, keep your distance."},
+        {"id":"rowan_rest","text":"The marked cases are there. I need to rest."}
+      ]
+    }
+  },
+  "lin": {
+    "voice":"Microsoft Zira Desktop", "rate": 0,
+    "lines": {
+      "ordinary": [
+        {"id":"lin_hello","text":"Hey there. How's it going?"},
+        {"id":"lin_lookout","text":"Oh, hello. Heading up to the lookout?"},
+        {"id":"lin_return","text":"Good to see you again. Need something?","returning":true}
+      ],
+      "urgent": [
+        {"id":"lin_entrance","text":"Hey. Keep the entrance clear, would you?"},
+        {"id":"lin_busy","text":"You all right? It's getting busy down here."}
+      ]
+    }
+  },
+  "sam": {
+    "voice":"Microsoft David Desktop", "rate": 0,
+    "lines": {
+      "ordinary": [
+        {"id":"sam_hello","text":"Hello. Is everything all right?"},
+        {"id":"sam_help","text":"Oh, hello. Do you need a hand?"},
+        {"id":"sam_return","text":"Hello again. How are you holding up?","returning":true}
+      ],
+      "urgent": [
+        {"id":"sam_hurt","text":"Are you hurt? I can only spare a moment."},
+        {"id":"sam_quick","text":"Please be quick. We've got people waiting."}
+      ]
+    }
+  }
+}

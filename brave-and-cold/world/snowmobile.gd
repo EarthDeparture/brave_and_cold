@@ -267,6 +267,7 @@ func _seat_rider(dyaw: float) -> void:
 func surface_max() -> float:
 	var x := global_position.x; var z := global_position.z
 	if world.road != null and world.road.is_near(x, z, 4.0): last_surface = "road"; return MAX_ROAD
+	if world.road != null and world.road.is_service_road(x,z): last_surface="track";return MAX_TRACK
 	if world.ice != null and not is_nan(world.ice.ice_at(x, z)): last_surface = "ice"; return MAX_TRACK
 	var tier: int = world.snow.tier_at(x, z) if world.snow != null else 2
 	if world.snow != null and world.snow.is_trampled(x, z): last_surface = "track"; return MAX_TRACK
@@ -277,11 +278,19 @@ func _inputs() -> void:
 	if sim_input:
 		throttle = sim_throttle; steer_in = sim_steer; brake_in = sim_brake; preload_in = sim_preload; return
 	if rider == null or bool(rider.get("ui_open")):
-		throttle = 0.0; steer_in = 0.0; brake_in = 0.0; return
+		suspend_controls(); return
 	throttle = 1.0 if Input.is_key_pressed(KEY_W) else 0.0
 	brake_in = 1.0 if Input.is_key_pressed(KEY_S) else 0.0
 	preload_in = 1.0 if Input.is_key_pressed(KEY_SPACE) else 0.0
 	steer_in = (1.0 if Input.is_key_pressed(KEY_A) else 0.0) - (1.0 if Input.is_key_pressed(KEY_D) else 0.0)
+
+## Modal screens must not release a stored suspension jump when play resumes.
+func suspend_controls() -> void:
+	throttle = 0.0
+	steer_in = 0.0
+	brake_in = 0.0
+	preload_in = 0.0
+	_preload_t = 0.0
 
 func _process(delta: float) -> void:
 	if world == null: return

@@ -3,6 +3,14 @@ extends RefCounted
 ## Minimal inventory: stackable items + one body clothing slot that drives BodyTemperature insulation.
 
 const ITEMS := {
+	"military_backpack": {"name": "Military Backpack", "kind": "clothing", "stack": 1, "slot": "back", "weight": 2.1, "desc": "Weathered field rucksack. Equipping it increases pack space from 24 to 48 stacks. Weight limits still apply."},
+	"military_boots": {"name": "Military Winter Boots", "kind": "clothing", "stack": 1, "slot": "feet", "weight": 1.1, "warmth": 0.14, "windproof": 0.17, "waterproof": 0.22, "desc": "Insulated service boots with thick soles and weather-resistant uppers."},
+	"military_parka": {"name": "Military Winter Parka", "kind": "clothing", "stack": 1, "slot": "jacket", "weight": 2.0, "warmth": 0.82, "windproof": 0.86, "waterproof": 0.72, "desc": "Faded winter camouflage. Strong wind and rain protection; less insulation than a down parka."},
+	"military_trousers": {"name": "Military Winter Trousers", "kind": "clothing", "stack": 1, "slot": "legs", "weight": 1.1, "warmth": 0.14, "windproof": 0.18, "waterproof": 0.16, "desc": "Reinforced winter field trousers with practical cargo pockets."},
+	"fever_tablets": {"name": "Fever Tablets", "kind": "med", "stack": 4, "weight": 0.025, "desc": "Generic acetaminophen. Controls fever symptoms for four game hours. Does not cure infection."},
+	"outbreak_treatment": {"name": "Outbreak Treatment", "kind": "med", "stack": 1, "weight": 0.3, "desc": "Scarce field countermeasure. Clears transmitted outbreak infection, even after fever begins. Restores no blood or health; does not treat ordinary wounds or grant immunity."},
+	"restorative_broth": {"name": "Restorative Broth", "kind": "food", "stack": 2, "weight": 0.5, "shelf_h": 24, "kcal": 350.0, "water": 25.0, "hot_min": 30.0, "desc": "Potato, carrot and reishi in a nourishing broth. Controls fever symptoms for two game hours; underlying infection remains."},
+
 	"venison_dried": {"shelf_h":240.0,"name":"Dried Venison","kind":"food","stack":4,"kcal":900.0,"weight":0.3,"desc":"Stove-dried strips. Same energy as the cooked portion, half its weight. Ten-day shelf life when fresh; existing spoilage is retained."},
 	"wolf_meat_dried": {"shelf_h":240.0,"name":"Dried Wolf Meat","kind":"food","stack":4,"kcal":650.0,"weight":0.25,"desc":"Stove-dried strips. Same energy as the cooked portion, half its weight. Ten-day shelf life when fresh; existing spoilage is retained."},
 	"bear_meat_dried": {"shelf_h":240.0,"name":"Dried Bear Meat","kind":"food","stack":4,"kcal":800.0,"weight":0.325,"desc":"Stove-dried strips. Same energy as the cooked portion, half its weight. Ten-day shelf life when fresh; existing spoilage is retained."},
@@ -92,7 +100,7 @@ const ITEMS := {
 	"beet_seeds": {"name": "Beet Seeds", "kind": "misc", "stack": 12, "desc": "Paper packet. Beets set seed only in their second year, so the packet is all there is."},
 	"radish_seeds": {"name": "Radish Seeds", "kind": "misc", "stack": 12, "desc": "Paper packet. Radishes left in the bed bolt and set seed: the one seed you can save."},
 	"compost": {"name": "Compost", "kind": "misc", "stack": 6, "weight": 1.0, "desc": "Rotted down in the greenhouse bin. Worked into a plot: the crop grows faster and gives one more."},
-	"gas_can": {"name": "Fuel Can • 5 L gasoline", "kind": "misc", "stack": 2, "weight": 4.3, "desc": "A red jerry can, full. Pour it into a snowmobile tank. Heavy: plan the carry."},
+	"gas_can": {"name": "Fuel Can • 5 L gasoline", "kind": "misc", "stack": 2, "weight": 4.3, "desc": "A red jerry can, full. Fuels a snowmobile or the Southridge bunker’s backup generator. Heavy: plan the carry."},
 	"gas_can_empty": {"name": "Fuel Can (empty)", "kind": "misc", "stack": 2, "weight": 0.7, "desc": "Fill it at a drum, a tank valve, or siphon a wreck with a hose."},
 	"siphon_hose": {"name": "Siphon Hose", "kind": "tool", "stack": 1, "weight": 0.4, "desc": "Two metres of clear tube. Draws the last litres out of an abandoned car's tank."},
 	"lamp_oil": {"name": "Lamp Oil", "kind": "misc", "stack": 4, "weight": 0.45, "desc": "Half a litre of lantern fuel, about ten hours of light."},
@@ -141,6 +149,28 @@ static var infinite := false
 const INFINITE_IDS := ["ammo", "ammo_9mm", "ammo_357", "flare", "matches"]
 const KIND_ORDER := ["weapon", "attachment", "tool", "ammo", "clothing", "food", "fuel", "misc"]
 const CAPACITY := 24          # backpack cells
+
+func capacity() -> int:
+	return capacity_for(extra)
+
+func capacity_for(worn: Dictionary) -> int:
+	return 48 if worn.get("back", "") == "military_backpack" and count("military_backpack") > 0 else CAPACITY
+
+func equipment_change_reason(id: String) -> String:
+	if count(id) < 1: return "You don't have that item"
+	var projected := extra.duplicate()
+	var slot := slot_of(id)
+	if projected.get(slot, "") == id: projected.erase(slot)
+	else: projected[slot] = id
+	if stacks_for(counts, projected.values()).size() > capacity_for(projected):
+		return "Make room before changing equipment"
+	return ""
+
+func backpack_removal_reason(n: int) -> String:
+	if not is_worn("military_backpack") or n < count("military_backpack"): return ""
+	var projected := counts.duplicate(); projected.erase("military_backpack")
+	var worn := extra.duplicate(); worn.erase("back")
+	return "Make room before removing the backpack" if stacks_for(projected,worn.values()).size() > CAPACITY else ""
 const EQUIP_ITEMS := ["rifle", "axe"]   # live in equipment slots, not backpack cells
 ## Eight real rifles (rifle sheet art). "rifle" stays a legacy alias: count("rifle") = rifles carried,
 ## add("rifle") gives the default carbine, remove("rifle") drops the one in the equipment slot.
@@ -156,8 +186,8 @@ const WARM_CAP := 0.97
 const PROOF_CAP := 0.95
 ## Clothing slots, in the order the gear screen draws them. TOP (sweater) goes under JACKET (parka / coat) and the two
 ## layer: a jacket alone is as warm as before, a top alone replaces the bare base, both together beat either one.
-const EXTRA_SLOTS := ["head", "top", "jacket", "legs", "hands", "feet"]
-const WORN_ORDER := ["jacket", "top", "head", "legs", "hands", "feet"]
+const EXTRA_SLOTS := ["head", "top", "jacket", "legs", "hands", "feet", "back"]
+const WORN_ORDER := ["jacket", "top", "head", "legs", "hands", "feet", "back"]
 const LAYER_K := 0.4          # share of the top's warmth above bare that survives under a jacket (compression)
 
 var counts: Dictionary = {}
@@ -331,7 +361,7 @@ func can_add(id: String, n: int = 1) -> bool:
 		return false
 	var c := counts.duplicate()
 	c[id] = int(c.get(id, 0)) + n
-	return stacks_for(c, worn_list()).size() <= CAPACITY
+	return stacks_for(c, worn_list()).size() <= capacity()
 
 
 func count(id: String) -> int:
@@ -421,7 +451,7 @@ func attachment_change_reason(rid: String, slot: String, aid: String, bench: boo
 		projected[optic_id] = int(projected.get(optic_id, 0)) + 1
 	var worn := worn_list()
 	var occupied := stacks_for(projected, worn).size()
-	if occupied > CAPACITY and occupied > stacks_for(counts, worn).size():
+	if occupied > capacity() and occupied > stacks_for(counts, worn).size():
 		return "No backpack space for the removed parts"
 	return ""
 
@@ -558,6 +588,7 @@ func add(id: String, n: int = 1, states: Array = []) -> void:
 
 
 func remove(id: String, n: int = 1) -> bool:
+	if id == "military_backpack" and backpack_removal_reason(n) != "": return false
 	if infinite and INFINITE_IDS.has(id):
 		return true
 	if id == "rifle":
@@ -614,6 +645,11 @@ func is_wearable(id: String) -> bool:
 func _use_med(id: String) -> String:
 	if injury == null or count(id) < 1:
 		return "None left"
+	if id in ["fever_tablets", "outbreak_treatment"]:
+		var message := injury.fever_relief(4 * 3600.0) if id == "fever_tablets" else injury.treat_outbreak()
+		if message == "": return ("Fever already controlled" if injury.symptomatic() else "No active fever to relieve") if id == "fever_tablets" else "No transmitted outbreak infection to treat"
+		remove(id)
+		return message
 	if id == "bandage":
 		if not injury.bandage():
 			return "Not bleeding"
@@ -642,6 +678,9 @@ func _food_effects(id: String) -> String:
 		injury.player.health = minf(100.0, float(injury.player.health) + float(it.heal))
 	if String(it.get("cure", "")) == "reishi" and injury != null:
 		out += ". " + injury.reishi()
+	if id == "restorative_broth" and injury != null:
+		var relief := injury.fever_relief(2 * 3600.0)
+		if relief != "": out += ". " + relief
 	return out
 
 
@@ -663,7 +702,7 @@ func use(id: String) -> String:
 		if not can_add("empty_bottle"):
 			add(id);return "Make room for the empty bottle first"
 		add("empty_bottle");needs.drink(25);return "Drank 0.5 L; empty bottle retained"
-	if id == "bandage" or id == "antiseptic" or id == "antibiotics":
+	if kind_of(id) == "med":
 		return _use_med(id)
 	if ITEMS.has(id) and ITEMS[id].has("kcal") and needs != null:
 		if ITEMS[id].get("raw",false):
@@ -675,6 +714,8 @@ func use(id: String) -> String:
 		return "%s %s (+%d kcal)%s" % ["Drank" if id.begins_with("tea_") else "Ate", name_of(id), int(k), _food_effects(id)]
 	if not is_wearable(id):
 		return "%s: nothing to do" % name_of(id)
+	var why := equipment_change_reason(id)
+	if why != "": return why
 	var slot := slot_of(id)
 	if extra.get(slot, "") == id:
 		extra.erase(slot)
@@ -709,7 +750,7 @@ func _recompute() -> void:
 		wp = float(td["windproof"])
 		wa = float(td["waterproof"])
 	for s in EXTRA_SLOTS:
-		if s == "top" or s == "jacket":
+		if s in ["top", "jacket", "back"]:
 			continue
 		if extra.has(s):
 			var e: Dictionary = _garment_data(extra[s])

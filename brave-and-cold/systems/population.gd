@@ -4,7 +4,7 @@ extends Node
 ##   virtual  (anywhere)        : positions in a 64 m cell grid, no node, no AI. Far noise drags them toward the sound.
 ##   proxy    (85..240 m)       : virtual zombies drawn as ONE MultiMesh (shader sway), no scripts, no shadows.
 ##   active   (< 85 m, cap 60)  : real pooled Zombie nodes; returned to the cell data beyond 115 m.
-## Kills are permanent: a dead zombie is simply never written back.
+## Killed anonymous infected are replaced only after a long, unoccupied-area cooldown.
 
 const CELL := 64.0
 const HALF := 1024.0
@@ -15,6 +15,18 @@ const PROXY_R := 240.0
 const SCOPE_PROXY_R := 420.0   # proxy ring while looking through 2.5x+ glass
 const SCOPE_PIN_S := 6.0         # promoted actors stay real this long after leaving the cone
 var proxy_r := PROXY_R
+const CORPSE_MIN_AGE_S:=300.0
+const CORPSE_AWAY_S:=120.0
+const CORPSE_CLEAR_R:=120.0
+const RENEW_AGE_S:=600.0
+const RENEW_AWAY_S:=300.0
+const RENEW_CLEAR_R:=180.0
+const CORPSE_SETTLE_S:=30.0
+const CLEANUPS_PER_STEP:=4
+var renewals:Array[Dictionary]=[]
+var _next_renewal:=1
+var corpses_cleaned:=0
+var renewed_total:=0
 const T0_CAP := 60
 const PROXY_CAP := 420
 const SPAWNS_PER_TICK := 2
@@ -81,7 +93,20 @@ static func key_of(c: Vector2i) -> int:
 	return c.x * 64 + c.y
 
 
+var profiles: Dictionary = {}
+func _profile_key(p: Vector3) -> Vector2i:
+	return Vector2i(roundi(p.x * 10000), roundi(p.z * 10000))
+func profile_at(p: Vector3) -> Dictionary:
+	var key := _profile_key(p)
+	if not profiles.has(key): profiles[key] = MilitaryLoot.profile(p, String(outfit_at.call(p.x,p.z)) if outfit_at.is_valid() else "")
+	if not profiles[key].has("home"):profiles[key]["home"]=[p.x,p.y,p.z]
+	return profiles[key]
+func _move_profile(old: Vector3, next: Vector3) -> void:
+	var profile := profile_at(old)
+	profiles.erase(_profile_key(old)); profiles[_profile_key(next)] = profile
+
 func add_virtual(p: Vector3) -> void:
+	profile_at(p)
 	var k := key_of(cell_of(p.x, p.z))
 	var arr: PackedVector3Array = cells.get(k, PackedVector3Array())
 	arr.append(p)
@@ -110,10 +135,10 @@ func all_alive() -> Array:
 	var out: Array = []
 	for k in cells:
 		for v in (cells[k] as PackedVector3Array):
-			out.append({"x": v.x, "z": v.z})
+			out.append({"x": v.x, "y":v.y, "z": v.z, "profile":profile_at(v)})
 	for z in active:
-		if is_instance_valid(z) and not z.is_dead():
-			out.append({"x": z.global_position.x, "z": z.global_position.z})
+		if is_instance_valid(z) and not z.is_dead() and z.state!=Zombie.State.SLEEP:
+			out.append({"x": z.global_position.x, "y":z.global_position.y, "z": z.global_position.z, "profile":z.get_meta("military_profile",{})})
 	return out
 
 
@@ -206,7 +231,14 @@ func acquire(p: Vector3, id: int = -1, kind: int = 0) -> Zombie:
 		z = make_zombie.call(p, sid)
 		if kind != 0:
 			z.activate(p, sid, kind)
-	z.set_outfit(String(outfit_at.call(p.x, p.z)) if outfit_at.is_valid() else "")
+	var profile := profile_at(p).duplicate(true)
+	profiles.erase(_profile_key(p))
+	z.from_pop=false
+	z.set_meta("managed_corpse",true)
+	z.set_meta("military_profile", profile)
+	z.set_meta("searched", false)
+	z.set_outfit(String(profile.get("outfit","")))
+	z.refresh_military_pack()
 	return z
 
 
@@ -253,6 +285,7 @@ func tick(delta: float) -> void:
 		_t_slow = 0.0
 		_horde_step(dts)
 		_despawn_step()
+		_lifecycle_step(dts)
 		_proxy_step()
 	last_tick_us = Time.get_ticks_usec() - t0
 	st_frame_max = maxi(st_frame_max, last_tick_us)
@@ -380,13 +413,19 @@ func _materialize(v: Vector3, from_horde: Horde = null, kind: int = -1) -> void:
 	st_spawn_max = maxi(st_spawn_max, us); st_spawn_tot += us; st_spawn_n += 1
 
 func _materialize_inner(v: Vector3, from_horde: Horde = null, kind: int = -1) -> void:
-	if kind != Zombie.Kind.SLEEPER: v = _unblock(v)
-	if kind < 0:
-		kind = Zombie.Kind.HEAVY if int(absf(v.x * 7.0 + v.z * 13.0)) % 9 == 0 else Zombie.Kind.SHAMBLER   # ~11 % heavies (position-hashed)
+	if kind != Zombie.Kind.SLEEPER:
+		var origin := v
+		v = _unblock(v)
+		if kind < 0:
+			kind = Zombie.Kind.HEAVY if int(absf(v.x * 7.0 + v.z * 13.0)) % 9 == 0 else Zombie.Kind.SHAMBLER   # preserve the pre-spacing archetype
+		v = _spawn_spot(v)
+		_move_profile(origin,v)
 	var z := acquire(v, -1, kind)
 	z.from_pop = true
+	var identity:Dictionary=z.get_meta("military_profile",{})
+	if not identity.has("home_kind"):identity.home_kind=kind
 	active.append(z)
-	world_list.append(z)
+	if not world_list.has(z):world_list.append(z)
 	spawned_total += 1
 	if from_horde != null and from_horde.state == 1:
 		z.on_noise(Vector3(from_horde.target.x, v.y, from_horde.target.y), 150.0, null)
@@ -406,6 +445,29 @@ func _free_step(from: Vector2, mv: Vector2) -> Vector2:
 		var t := from + mv.rotated(a)
 		if not bool(blocked_at.call(t.x, t.y)): return t
 	return from
+
+## Preserve authored sleepers/scope promotions; fan out only newly materialized walkers.
+var spawn_clear:Callable
+func _spawn_occupied(p:Vector3)->bool:
+	for actor:Zombie in active:
+		if not is_instance_valid(actor) or actor.is_dead() or actor.is_queued_for_deletion():continue
+		if absf(actor.position.y-p.y)<.75 and Vector2(actor.position.x-p.x,actor.position.z-p.z).length()<.80:return true
+	return false
+func _spawn_spot(origin:Vector3)->Vector3:
+	if player==null or _flat_distance(origin,player.position)>SPAWN_R or not _spawn_occupied(origin):return origin
+	var phase:=float(posmod(int(origin.x*100)*31 ^ int(origin.z*100)*17,360))*PI/180.0
+	for radius:float in [.9,1.8,2.7]:
+		for i in 16:
+			var angle:=phase+TAU*float(i)/16;var p:=origin+Vector3(cos(angle),0,sin(angle))*radius
+			if blocked_at.is_valid() and bool(blocked_at.call(p.x,p.z)):continue
+			var h:=_ground(p.x,p.z)
+			if not is_finite(h) or absf(h-origin.y)>.55:continue
+			p.y=h
+			if _spawn_occupied(p):continue
+			if spawn_clear.is_valid() and not bool(spawn_clear.call(origin,p)):continue
+			return p
+	# Never lose a population record or move it through a wall to satisfy spacing.
+	return origin
 
 ## Outside every building: the spot itself, else the nearest free one on rings 1.5..12 m round it (ground height).
 func _unblock(v: Vector3) -> Vector3:
@@ -483,16 +545,18 @@ func _despawn_step() -> void:
 		var dx: float = z.global_position.x - pp.x
 		var dz: float = z.global_position.z - pp.z
 		if dx * dx + dz * dz > lim and z.can_park():
+			profiles[_profile_key(z.global_position)] = z.get_meta("military_profile",{}).duplicate(true)
 			if z.state == Zombie.State.SLEEP:
 				specials.append(z.global_position)
 			else:
 				add_virtual(z.global_position)
 			active.remove_at(i)
-			world_list.erase(z)
+			while world_list.has(z):world_list.erase(z)
 			park(z)
-	for i in range(world_list.size() - 1, -1, -1):
-		if not is_instance_valid(world_list[i]):
-			world_list.remove_at(i)
+	var seen:Dictionary={}
+	for i in range(world_list.size()-1,-1,-1):
+		if not is_instance_valid(world_list[i]) or seen.has(world_list[i].get_instance_id()):world_list.remove_at(i)
+		else:seen[world_list[i].get_instance_id()]=true
 
 
 # ------------------------------------------------------------------ far noise
@@ -566,6 +630,7 @@ func _drag_step(dt: float) -> void:
 		var np: Vector3 = m[2]
 		var h: float = _ground(np.x, np.z)
 		np.y = h if not is_nan(h) else (m[1] as Vector3).y
+		_move_profile(m[1],np)
 		add_virtual(np)
 
 
@@ -624,6 +689,7 @@ func _wander_step(dt: float) -> void:
 					keep.append(v); continue
 				var h := _ground(nx, nz)
 				var nv := Vector3(nx, h if not is_nan(h) else v.y, nz)
+				_move_profile(v,nv)
 				wandered_total += 1
 				if key_of(cell_of(nx, nz)) == k: keep.append(nv)
 				else: moved.append(nv)
@@ -658,6 +724,7 @@ uniform bool retint = false;          // v3 proxy: COLOR.a marks the parka, re-c
 uniform vec3 parka_base = vec3(0.026, 0.034, 0.050);
 varying float v_tint;
 varying float v_pal;
+varying float v_uniform;
 // INSTANCE_CUSTOM: x,y = velocity (m/s, world xz), z = time the position was set, w = stable per-zombie phase 0..1
 void vertex() {
 	vec4 cd = INSTANCE_CUSTOM;
@@ -675,13 +742,14 @@ void vertex() {
 	VERTEX.z += cos(now * 0.8 + cd.w * 10.8) * 0.03 * k;
 	v_tint = 0.78 + 0.3 * fract(cd.w * 7.31);
 	v_pal = fract(cd.w * 3.71 + 0.13);
+	v_uniform = floor(cd.w);
 }
 const vec3 PARKAS[6] = vec3[](vec3(0.050, 0.058, 0.036), vec3(0.085, 0.030, 0.024), vec3(0.026, 0.034, 0.050),
 		vec3(0.080, 0.064, 0.042), vec3(0.14, 0.062, 0.022), vec3(0.032, 0.032, 0.033));
 void fragment() {
 	vec3 c = COLOR.rgb;
 	if (retint) {   // the same six wardrobe colours as the full models (gen_infected_rig PARKAS)
-		vec3 pk = PARKAS[min(int(v_pal * 6.0), 5)];
+		vec3 pk = v_uniform > 2.5 ? vec3(.36,.38,.34) : (v_uniform > 1.5 ? vec3(.12,.15,.085) : PARKAS[min(int(v_pal * 6.0), 5)]);
 		c = mix(c, c * pk / parka_base, COLOR.a);
 	}
 	ALBEDO = c * vec3(v_tint, v_tint * 0.97, v_tint * 0.95);
@@ -707,6 +775,10 @@ void fragment() {
 	_mm.top_level = true
 
 
+func _proxy_phase(point: Vector3, phase: float) -> float:
+	var outfit: String = profile_at(point).get("outfit", "")
+	return phase + (3.0 if outfit == "medic" else (2.0 if outfit == "soldier" else 0.0))
+
 func _proxy_step() -> void:
 	if _mm == null:
 		return
@@ -731,7 +803,7 @@ func _proxy_step() -> void:
 			var yw := (atan2(-hv.x, -hv.y) + (ph - 0.5) * 0.5) if moving else ph * TAU
 			var sw := 0.94 + 0.12 * fposmod(ph * 7.3, 1.0)
 			mm.set_instance_transform(n, Transform3D(Basis(Vector3.UP, yw).scaled(Vector3.ONE * sw), v))
-			mm.set_instance_custom_data(n, Color(hv.x, hv.y, clock, ph))
+			mm.set_instance_custom_data(n, Color(hv.x, hv.y, clock, _proxy_phase(v,ph)))
 			n += 1
 	for dx in range(-rc, rc + 1):
 		for dz in range(-rc, rc + 1):
@@ -751,7 +823,7 @@ func _proxy_step() -> void:
 				var yaw := fposmod(v.x * 12.9898 + v.z * 78.233, TAU)
 				var sc := 0.94 + 0.12 * fposmod(v.x * 3.7 + v.z * 1.3, 1.0)
 				mm.set_instance_transform(n, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc), v))
-				mm.set_instance_custom_data(n, Color(0.0, 0.0, clock, fposmod(yaw * 0.159, 1.0)))
+				mm.set_instance_custom_data(n, Color(0.0, 0.0, clock, _proxy_phase(v,fposmod(yaw * 0.159, 1.0))))
 				n += 1
 	proxy_n = n
 	mm.visible_instance_count = n
@@ -895,6 +967,7 @@ func _horde_step(dt: float) -> void:
 				var nxz := _free_step(Vector2(v.x, v.z), mv)
 				var hy: float = _ground(nxz.x, nxz.y)
 				h.pts[i] = Vector3(nxz.x, v.y if is_nan(hy) else hy, nxz.y)
+				_move_profile(v,h.pts[i])
 		# strays within 20 m join (snowball), up to HORDE_MAX
 		h.abs_t += dt
 		if h.abs_t >= 2.0 and h.pts.size() < HORDE_MAX:
@@ -942,7 +1015,7 @@ func horde_list() -> Array:
 		var hh := h as Horde
 		var pts: Array = []
 		for v in hh.pts:
-			pts.append([v.x, v.z])
+			pts.append([v.x, v.z, profile_at(v)])
 		out.append({"cx": hh.center.x, "cz": hh.center.y, "tx": hh.target.x, "tz": hh.target.y, "state": hh.state, "pts": pts})
 	return out
 
@@ -955,7 +1028,9 @@ func restore_hordes(lst: Array) -> void:
 		h.state = int(e["state"]) if int(e["state"]) != 3 else 0
 		for q in e["pts"]:
 			var hy: float = RoadNet.lift(terrain.data.get_height(Vector3(float(q[0]), 0.0, float(q[1]))),float(q[0]),float(q[1]))
-			h.pts.append(Vector3(float(q[0]), 0.0 if is_nan(hy) else hy, float(q[1])))
+			var point := Vector3(float(q[0]), 0.0 if is_nan(hy) else hy, float(q[1]))
+			h.pts.append(point)
+			if q.size() > 2 and q[2] is Dictionary: profiles[_profile_key(point)] = q[2]
 		if h.state == 1:
 			_plan(h, h.target)
 		if h.pts.size() >= 4:
@@ -984,19 +1059,104 @@ func on_light(pos: Vector3, radius: float, _source: Object) -> void:
 		events.pop_front()
 
 func add_special(p: Vector3) -> void:
+	profile_at(p)
 	specials.append(p)
 
 
 func sleeper_list() -> Array:
 	var out: Array = []
 	for s in specials:
-		out.append([(s as Vector3).x, (s as Vector3).y, (s as Vector3).z])
+		out.append([(s as Vector3).x, (s as Vector3).y, (s as Vector3).z, profile_at(s)])
 	for z in active:
 		if is_instance_valid(z) and z.state == Zombie.State.SLEEP:
-			out.append([z.global_position.x, z.global_position.y, z.global_position.z])
+			out.append([z.global_position.x, z.global_position.y, z.global_position.z, z.get_meta("military_profile",{})])
 	return out
 
 
 func restore_sleepers(lst: Array) -> void:
 	for q in lst:
-		specials.append(Vector3(float(q[0]), float(q[1]), float(q[2])))
+		var point := Vector3(float(q[0]), float(q[1]), float(q[2]))
+		specials.append(point)
+		if q.size() > 3 and q[3] is Dictionary: profiles[_profile_key(point)] = q[3]
+
+
+## Anonymous population lifecycle. Named residents remain owned by their story history.
+func _flat_distance(a:Vector3,b:Vector3)->float:
+	return Vector2(a.x-b.x,a.z-b.z).length()
+func schedule_replacement(home:Vector3,identity:Dictionary,age:=0.0,kind:=0)->int:
+	var id:=_next_renewal;_next_renewal+=1
+	renewals.append({"id":id,"home":[home.x,home.y,home.z],"death":[home.x,home.y,home.z],"profile":identity.duplicate(true),"age":age,"away":0.0,"kind":kind})
+	return id
+func _lifecycle_step(delta:float)->void:
+	var cleaned:=0
+	var seen:Dictionary={}
+	for actor in world_list.duplicate():
+		var body:=actor as Zombie
+		if not is_instance_valid(body) or body.is_queued_for_deletion() or not body.is_dead() or body is TownResident:continue
+		if seen.has(body.get_instance_id()):continue
+		seen[body.get_instance_id()]=true
+		body.set_meta("managed_corpse",true)
+		if body.get_meta("corpse_frozen",false):body._dead_t+=delta
+		elif body._dead_t>=CORPSE_SETTLE_S:
+			body.set_process(false);body.set_meta("corpse_frozen",true)
+		if body.from_pop and not body.has_meta("renewal_id"):
+			var identity:Dictionary=body.get_meta("military_profile",{})
+			var at:Array=identity.get("home",[body.position.x,body.position.y,body.position.z])
+			var id:=schedule_replacement(Vector3(at[0],at[1],at[2]),identity,body._dead_t,int(identity.get("home_kind",0)))
+			renewals[-1].death=[body.position.x,body.position.y,body.position.z]
+			body.set_meta("renewal_id",id)
+		var away:float=float(body.get_meta("corpse_away_s",0.0))+delta if _flat_distance(body.position,player.position)>CORPSE_CLEAR_R else 0.0
+		body.set_meta("corpse_away_s",away)
+		if body._dead_t<CORPSE_MIN_AGE_S or away<CORPSE_AWAY_S or cleaned>=CLEANUPS_PER_STEP:continue
+		# Never remove a scoped/visible corpse while it is still recognizable.
+		if player.cam!=null and (_flat_distance(body.position,player.position)<240 or player.cam.fov<35) and player.cam.is_position_in_frustum(body.global_position+Vector3.UP*.3):continue
+		while active.has(body):active.erase(body)
+		while world_list.has(body):world_list.erase(body)
+		if pool.size()<T0_CAP:park(body)
+		else:body.remove_from_group("bodies");body.queue_free()
+		corpses_cleaned+=1;cleaned+=1
+	var made:=0
+	for i in range(renewals.size()-1,-1,-1):
+		var ticket:Dictionary=renewals[i];ticket.age=float(ticket.age)+delta
+		var home:=Vector3(ticket.home[0],ticket.home[1],ticket.home[2])
+		var death:=Vector3(ticket.death[0],ticket.death[1],ticket.death[2])
+		var absent:bool=_flat_distance(home,player.position)>RENEW_CLEAR_R and _flat_distance(death,player.position)>RENEW_CLEAR_R
+		ticket.away=float(ticket.away)+delta if absent else 0.0
+		if float(ticket.age)<RENEW_AGE_S or float(ticket.away)<RENEW_AWAY_S or made>=2:continue
+		var p:=home
+		if int(ticket.kind)!=Zombie.Kind.SLEEPER:
+			p=_unblock(home);p.y=_ground(p.x,p.z)
+		if not is_finite(p.y):continue
+		var old:Dictionary=ticket.profile
+		var outfit:String=String(old.get("outfit",""))
+		if outfit!="" and (not outfit_at.is_valid() or String(outfit_at.call(p.x,p.z))==""):outfit=""
+		var identity:=MilitaryLoot.profile(p,outfit)
+		identity.seed=int(old.get("seed",0)) ^ (int(ticket.id)*83492791)
+		identity.pack=outfit=="soldier" and posmod(int(identity.seed),17)==0
+		identity.home=[home.x,home.y,home.z];identity.home_kind=int(ticket.kind)
+		profiles[_profile_key(p)]=identity
+		if int(ticket.kind)==Zombie.Kind.SLEEPER:add_special(p)
+		else:add_virtual(p)
+		renewals.remove_at(i);made+=1;renewed_total+=1
+func lifecycle_dict()->Dictionary:
+	return {"next_id":_next_renewal,"pending":renewals.duplicate(true)}
+func restore_lifecycle(data:Dictionary)->void:
+	renewals.clear();_next_renewal=maxi(1,int(data.get("next_id",1)))
+	for value in data.get("pending",[]):
+		if not value is Dictionary or not value.get("home") is Array or value.home.size()!=3:continue
+		var entry:Dictionary=value.duplicate(true)
+		entry.age=maxf(0,float(entry.get("age",0)));entry.away=maxf(0,float(entry.get("away",0)))
+		renewals.append(entry);_next_renewal=maxi(_next_renewal,int(entry.id)+1)
+func count_around(at:Vector2,radius:float)->int:
+	var count:=0
+	for k in cells:
+		for p:Vector3 in cells[k]:
+			if Vector2(p.x,p.z).distance_to(at)<radius:count+=1
+	for h:Horde in hordes:
+		for p:Vector3 in h.pts:
+			if Vector2(p.x,p.z).distance_to(at)<radius:count+=1
+	for p:Vector3 in specials:
+		if Vector2(p.x,p.z).distance_to(at)<radius:count+=1
+	for actor:Zombie in active:
+		if is_instance_valid(actor) and not actor.is_dead() and Vector2(actor.position.x,actor.position.z).distance_to(at)<radius:count+=1
+	return count

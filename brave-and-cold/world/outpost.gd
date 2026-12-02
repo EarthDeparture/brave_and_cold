@@ -508,12 +508,13 @@ func _build_hq(pos: Vector3, front: String, id := "hq") -> bool:
 ## same person every time it is materialised. Within ~260 m of the compound centre only.
 func outfit_at(x: float, z: float) -> String:
 	var f := frame(x, z)
-	if Vector2(f.x - 240.0, f.y - 70.0).length() > 260.0:
-		return ""
-	var hsh := absf(sin(x * 12.9898 + z * 78.233) * 43758.5453)
-	hsh -= floorf(hsh)
-	var near_med := Vector2(f.x - 164.0, f.y - 108.0).length() < 45.0
-	return "medic" if hsh < (0.55 if near_med else 0.15) else "soldier"
+	# Authored compound and apron only; no 260 m halo across civilian terrain.
+	if not Rect2(20, -25, 420, 205).has_point(f): return ""
+	var hsh := fposmod(sin(x * 12.9898 + z * 78.233) * 43758.5453, 1.0)
+	var near_med := Vector2(f.x - 164, f.y - 108).length() < 45
+	var military_share := .78 if Rect2(200, 40, 100, 90).has_point(f) else .5
+	if hsh >= military_share: return ""
+	return "medic" if near_med and hsh < .3 else "soldier"
 
 
 ## W18 O6: named places. Walking into one the first time puts its name on screen (TLD's location card).
@@ -1204,21 +1205,22 @@ func _fence_run(a: Vector3, b: Vector3, fh: float) -> void:
 	var yw := atan2(-d.y, d.x)
 	for i in n:
 		var c := a.lerp(b, (float(i) + 0.5) / float(n))
-		var t := OutpostBlock.new()
+		var t := MilitaryFenceBlock.new()
 		t.name = "Fence_%d" % blocks.size()
-		t.setup("fence", Vector3(c.x, minf(a.y, b.y), c.z), yw, Vector2(L / float(n) * 0.5, 0.06), fh)
+		t.setup("fence", Vector3(c.x, minf(a.y, b.y), c.z), yw, Vector2(L / float(n) * 0.5, 0.06), fh+absf(a.y-b.y)+.12)
 		add_child(t)
 		blocks.append(t)
 		fence_tiles += 1
 
 
-## Graybox chain-link line: posts every 3 m and two rails following the ground. No collider yet (O2).
+## Welded mesh kit: preserve the established route and openings; split shot/walk geometry.
 func _build_fence(terrain: Terrain3D) -> void:
 	var fc: Dictionary = site["fence"]
 	var pts: Array = fc["points"]
 	var fh := float(fc.get("h", 2.4))
-	var post_xf: Array[Transform3D] = []
-	var rail_xf: Array[Transform3D] = []
+	var posts:=PackedVector3Array()
+	var bays:Array[Dictionary]=[]
+	var first_tile:=blocks.size()
 	var n := pts.size()
 	for i in range(n if bool(fc.get("closed", true)) else n - 1):
 		var a := Vector2(float(pts[i][0]), float(pts[i][1]))
@@ -1243,36 +1245,24 @@ func _build_fence(terrain: Terrain3D) -> void:
 			var w := world_xz(q.x, q.y)
 			var h: float = terrain.data.get_height(Vector3(w.x, 0, w.y))
 			var p := Vector3(w.x, h, w.y)
-			post_xf.append(Transform3D(Basis(), p + Vector3(0, fh * 0.5 - 0.1, 0)))
+			if not posts.has(p):posts.append(p)
 			if prev == Vector3.INF:
 				run_a = p
 			if prev != Vector3.INF:
-				var mid := (prev + p) * 0.5
-				var dv := p - prev
-				var len := dv.length()
-				var bs := Basis.looking_at(dv.normalized(), Vector3.UP).scaled(Vector3(1, 1, len))
-				for hh in [0.35, fh - 0.15]:
-					rail_xf.append(Transform3D(bs, mid + Vector3(0, hh, 0)))
+				bays.append({"a":prev,"b":p})
 			prev = p
 		if prev != Vector3.INF and run_a != Vector3.INF:
 			_fence_run(run_a, prev, fh)
-	var dark := _mat("fence", Color(0.20, 0.21, 0.22), 0.7)
-	for pair in [[post_xf, Vector3(0.09, fh, 0.09), "FencePosts"], [rail_xf, Vector3(0.05, 0.05, 1.0), "FenceRails"]]:
-		var bm := BoxMesh.new()
-		bm.size = pair[1]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = bm
-		var arr: Array[Transform3D] = pair[0]
-		mm.instance_count = arr.size()
-		for i in arr.size():
-			mm.set_instance_transform(i, arr[i])
-		var inst := MultiMeshInstance3D.new()
-		inst.name = pair[2]
-		inst.multimesh = mm
-		inst.material_override = dark
-		inst.visibility_range_end = 500.0
-		add_child(inst)
+	var shapes:=MilitaryFence.build(self,posts,bays,fh)
+	for tile:MilitaryFenceBlock in blocks.slice(first_tile):
+		for shape:Dictionary in shapes:
+			var xf:Transform3D=shape.xf
+			var p:=tile.to_local(xf.origin)
+			var extent:Vector3=shape.half
+			# Include a straddling part in both tiles. Exact oriented tests reject misses.
+			if absf(p.x)>tile.hx+extent.x*xf.basis.x.length()+extent.y*xf.basis.y.length()+.2 or absf(p.z)>1.7:continue
+			tile.add_steel(xf,shape.half)
+	set_meta("fence_bays",bays);set_meta("fence_posts",posts)
 
 
 ## Draped snow tracks (the lookout access-track recipe). Runs break where the track meets water: the frozen

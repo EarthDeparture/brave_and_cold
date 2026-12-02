@@ -1,0 +1,273 @@
+{
+  "asset": "bulkhead_strip",
+  "version": 1,
+  "license": "original project-authored geometry; existing project-owned utility-table steel texture",
+  "generator": "tools/blender/gen_bunker_bulkhead_light.py",
+  "seed": 28112026,
+  "origin": "mounting plane centre; extends downward in local Y",
+  "size": [
+    1.2,
+    0.146,
+    0.24
+  ],
+  "triangles": 668,
+  "surfaces": 4,
+  "model": "res://assets/furniture/bulkhead_strip/bulkhead_strip.glb",
+  "shot_boxes": [
+    {
+      "center": [
+        0,
+        -0.04,
+        0
+      ],
+      "size": [
+        1.2,
+        0.065,
+        0.22
+      ]
+    },
+    {
+      "center": [
+        -0.585,
+        -0.057,
+        0
+      ],
+      "size": [
+        0.06,
+        0.09,
+        0.24
+      ]
+    },
+    {
+      "center": [
+        0.585,
+        -0.057,
+        0
+      ],
+      "size": [
+        0.06,
+        0.09,
+        0.24
+      ]
+    },
+    {
+      "center": [
+        -0.39,
+        -0.008,
+        0
+      ],
+      "size": [
+        0.12,
+        0.016,
+        0.18
+      ]
+    },
+    {
+      "center": [
+        0.39,
+        -0.008,
+        0
+      ],
+      "size": [
+        0.12,
+        0.016,
+        0.18
+      ]
+    },
+    {
+      "center": [
+        0,
+        -0.077,
+        0
+      ],
+      "size": [
+        1.09,
+        0.014,
+        0.184
+      ]
+    },
+    {
+      "center": [
+        0,
+        -0.101,
+        0
+      ],
+      "size": [
+        1.07,
+        0.035,
+        0.164
+      ]
+    },
+    {
+      "center": [
+        0,
+        -0.139,
+        -0.108
+      ],
+      "size": [
+        1.15,
+        0.014,
+        0.014
+      ]
+    },
+    {
+      "center": [
+        0,
+        -0.139,
+        0.108
+      ],
+      "size": [
+        1.15,
+        0.014,
+        0.014
+      ]
+    },
+    {
+      "center": [
+        -0.43,
+        -0.139,
+        0
+      ],
+      "size": [
+        0.014,
+        0.014,
+        0.23
+      ]
+    },
+    {
+      "center": [
+        0,
+        -0.139,
+        0
+      ],
+      "size": [
+        0.014,
+        0.014,
+        0.23
+      ]
+    },
+    {
+      "center": [
+        0.43,
+        -0.139,
+        0
+      ],
+      "size": [
+        0.014,
+        0.014,
+        0.23
+      ]
+    },
+    {
+      "center": [
+        -0.56,
+        -0.105,
+        -0.084
+      ],
+      "size": [
+        0.017,
+        0.009,
+        0.017
+      ]
+    },
+    {
+      "center": [
+        -0.56,
+        -0.105,
+        0.084
+      ],
+      "size": [
+        0.017,
+        0.009,
+        0.017
+      ]
+    },
+    {
+      "center": [
+        0.56,
+        -0.105,
+        -0.084
+      ],
+      "size": [
+        0.017,
+        0.009,
+        0.017
+      ]
+    },
+    {
+      "center": [
+        0.56,
+        -0.105,
+        0.084
+      ],
+      "size": [
+        0.017,
+        0.009,
+        0.017
+      ]
+    },
+    {
+      "center": [
+        -0.48,
+        -0.12,
+        0
+      ],
+      "size": [
+        0.009,
+        0.003,
+        0.15
+      ]
+    },
+    {
+      "center": [
+        -0.24,
+        -0.12,
+        0
+      ],
+      "size": [
+        0.009,
+        0.003,
+        0.15
+      ]
+    },
+    {
+      "center": [
+        0,
+        -0.12,
+        0
+      ],
+      "size": [
+        0.009,
+        0.003,
+        0.15
+      ]
+    },
+    {
+      "center": [
+        0.24,
+        -0.12,
+        0
+      ],
+      "size": [
+        0.009,
+        0.003,
+        0.15
+      ]
+    },
+    {
+      "center": [
+        0.48,
+        -0.12,
+        0
+      ],
+      "size": [
+        0.009,
+        0.003,
+        0.15
+      ]
+    }
+  ],
+  "sha256": "2a334740e63617d9029e9fcdd45ea007496877ee8cc62c3663867dc250322023",
+  "source_sha256": "bb079e60b6dc3bc10db57fbff4a0d0fe96efb7bd417e44a35176d7512082f8ed",
+  "brief": "Sealed olive cast-steel industrial strip; gasket, frosted warm-white diffuser, protective guard, end caps and mounting feet. Reusable on ceilings or walls. No paid generation."
+}

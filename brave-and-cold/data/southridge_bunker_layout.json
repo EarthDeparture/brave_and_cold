@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "site_xz": [200, 250],
+  "footprint": [-10, 20, 20, 12],
+  "storey_height": 4,
+  "corridor_width": 2,
+  "flight_width": 1.6,
+  "landing_depth": 2,
+  "levels": [
+    {"id": "B1", "floor": -4, "rooms": ["AIR FILTERS", "EQUIPMENT STORE", "WORKSHOP", "ENTRY CONTROL"]},
+    {"id": "B2", "floor": -8, "rooms": ["SLEEPING A", "SLEEPING B", "KITCHEN / MESS", "WASH / PANTRY"]},
+    {"id": "B3", "floor": -12, "rooms": ["RAW WATER", "CLEAN WATER", "HYDROPONICS", "MECHANICAL"]}
+  ]
+}

@@ -71,6 +71,15 @@ func gloom() -> float:
 func state_name() -> String:
 	return NAMES[state]
 
+## Current weather states all produce snow, not rain. Dry flakes do not soak
+## clothing; only the sustained, blended conditions above normal snowfall do.
+## Use base wind so a single gust cannot switch the clothing rule on and off.
+## Preserve the existing full-blizzard wetting rate (5% of visual precipitation).
+func clothing_precipitation() -> float:
+	var heavy := clampf(inverse_lerp(float(TBL[S.SNOW][2]), float(TBL[S.BLIZZARD][2]), precip), 0.0, 1.0)
+	var storm := clampf(inverse_lerp(float(TBL[S.SNOW][0]), float(TBL[S.BLIZZARD][0]), wind_base), 0.0, 1.0)
+	return 0.05 * heavy * storm
+
 
 ## real_delta seconds, game_s game seconds elapsed this frame.
 func advance(real_delta: float, game_s: float) -> void:

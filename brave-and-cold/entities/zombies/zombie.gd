@@ -316,6 +316,8 @@ func setup(t: Terrain3D, s: SnowField, p: Player, f: ForestScatter, cbs: Array, 
 
 ## Pool reuse (Population): reset everything per-life, no instantiate cost.
 func activate(p: Vector3, seed_value: int, k: int = 0) -> void:
+	for key:String in ["corpse_loot","corpse_frozen","corpse_away_s","renewal_id","managed_corpse"]:
+		if has_meta(key):remove_meta(key)
 	p.y=RoadNet.lift(p.y,p.x,p.z)
 	global_position = p
 	rotation.y = randf() * TAU
@@ -379,6 +381,10 @@ func activate(p: Vector3, seed_value: int, k: int = 0) -> void:
 
 
 func park() -> void:
+	remove_from_group("bodies")
+	for child:Node in get_children():
+		if child is CorpseLootItem:remove_child(child);child.queue_free()
+	if is_instance_valid(_military_pack):_military_pack.queue_free();_military_pack=null
 	_drop_ragdoll()
 	_release()
 	_bo = null
@@ -638,6 +644,8 @@ func _sight_k() -> float:
 		return 0.0
 	# walls block sight except through uncovered windows / the open door (either side of the wall)
 	var zeye := global_position + Vector3(0, 1.5, 0)
+	for structure in climbers:
+		if (structure is HillsideMedical or structure is SouthRidgeBunker) and structure.ray_t(zeye,(player.position-zeye).normalized(),zeye.distance_to(player.position)) < zeye.distance_to(player.position)-.1: return 0.0
 	_scan_bld()
 	var pb = _scw_any
 	if pb != null and not pb.contains_xz(global_position.x, global_position.z):
@@ -786,29 +794,32 @@ func _gait_tick(delta: float) -> void:
 		_burst_t -= delta
 		if _burst_t <= 0.0: _wind_t = _loco_rng.randf_range(6.0, 9.0)
 
-## W21 P3: crowd separation among the near (LOD 0, < 20 m) infected - they shoulder apart instead of walking through
-## each other in a pack. One shared list per frame (last frame's members), so it is O(near^2) with near ~ 0-20.
-const SEP_R := 0.62
-static var _crowd_frame := -1
-static var _crowd_cur: Array = []
-static var _crowd_prev: Array = []
-func _crowd_register() -> void:
-	var f := Engine.get_process_frames()
-	if f != _crowd_frame:
-		_crowd_prev = _crowd_cur; _crowd_cur = []; _crowd_frame = f
-	if _lod == 0 and state != State.DEAD: _crowd_cur.append(self)
-
-func _separation(pos: Vector3, delta: float) -> Vector3:
-	var push := Vector2.ZERO
-	for o in _crowd_prev:
-		if o == self or not is_instance_valid(o) or o.state == State.DEAD: continue
-		var d := Vector2(pos.x - o.global_position.x, pos.z - o.global_position.z)
-		var l := d.length()
-		if l < SEP_R and l > 0.0001: push += d / l * (SEP_R - l)
-		elif l <= 0.0001: push += Vector2(1, 0).rotated(float(_id % 7))* SEP_R * 0.5
-	if push == Vector2.ZERO: return Vector3.ZERO
-	push = push.limit_length(1.5 * delta)   # shoulders apart at up to 1.5 m/s, not a shove
-	return Vector3(push.x, 0.0, push.y)
+## Personal spacing is gentle steering; close pursuit keeps only the old body clearance.
+const SEP_R:=.62
+const IDLE_SPACE:=1.4
+const INVESTIGATE_SPACE:=1.2
+const INDOOR_SPACE:=.68
+func _crowd_register()->void:
+	ZombieCrowd.prepare(get_tree())
+func _crowd_blocked(other:Vector3)->bool:
+	var start:=global_position+Vector3.UP*.8;var end:=other+Vector3.UP*.8
+	var distance:=start.distance_to(end)
+	if distance<.001:return false
+	var buildings:Array=_near_cabins.duplicate()
+	if _climb!=null and not buildings.has(_climb):buildings.append(_climb)
+	return not buildings.is_empty() and HitZones.building_block(buildings,start,(end-start)/distance,distance)<distance-.02
+func _crowd_radius()->float:
+	if state==State.CHASE:return SEP_R
+	if _climb!=null:return INDOOR_SPACE
+	for building:Node3D in _near_cabins:
+		if building.contains_xz(global_position.x,global_position.z):return INDOOR_SPACE
+	return INVESTIGATE_SPACE if state==State.INVESTIGATE else IDLE_SPACE
+func _crowd_steering(pos:Vector3)->Vector3:
+	if state==State.CHASE or feeding or _stagger>0 or _once_t>0 or _attack_windup>=0:return Vector3.ZERO
+	if _climb!=null and _climb.speed_mult_at(pos)<1:return Vector3.ZERO
+	return ZombieCrowd.pressure(self,pos,_crowd_radius())*.55
+func _separation(pos:Vector3,delta:float)->Vector3:
+	return ZombieCrowd.pressure(self,pos,SEP_R)*minf(1.5*delta,.12)
 
 ## Knocked off its feet: a ragdoll near the player (P2 rules + budget), else a long stagger.
 func knock_down() -> void:
@@ -980,7 +991,7 @@ func _tick(delta: float) -> void:
 			if _ragdoll != null:
 				_death_progress = 1.0
 				if _corpse_t >= 0.0: _corpse_ease(delta)
-				if _dead_t > CORPSE_LIFE_S: queue_free()
+				if _dead_t > CORPSE_LIFE_S and not get_meta("managed_corpse",false): queue_free()
 				return
 		if v3 and not _fall_on and _dead_t >= DEATH_LEAD_S and anim.has_animation("rise") and _death_progress < 1:
 			_fall_on = true   # from the hit into the fall onto its front (rise, backwards from the kneel)
@@ -997,7 +1008,7 @@ func _tick(delta: float) -> void:
 			else: _death_pose(_death_progress)
 			if v3 and _fall_on and _death_progress >= 1.0 and anim.has_animation("dormant"):
 				settle_corpse_pose(false); _corpse_ease_k = 1.0   # the last of the fall settles flat, like a sleeper
-		if _dead_t > CORPSE_LIFE_S:
+		if _dead_t > CORPSE_LIFE_S and not get_meta("managed_corpse",false):
 			queue_free()
 		return
 	if state == State.SLEEP:
@@ -1142,7 +1153,12 @@ func _tick(delta: float) -> void:
 				_target = rp3
 				break
 		# at the lookout's shut cabin door with the player inside: bash it (boards first), like a cabin breach
-		if _climb != null and _climb.has_method("bash_door") and not _climb.door_open and state == State.CHASE:
+		if _climb != null and _climb.has_method("bash_nearby_door") and state == State.CHASE:
+			_bash_t-=delta
+			if _bash_t<=0 and _climb.bash_nearby_door(global_position,14.0 if kind==Kind.HEAVY else 7.0):
+				_bash_t=1.3
+				if _bus!=null:_bus.emit_noise(global_position,18.0,self)
+		elif _climb != null and _climb.has_method("bash_door") and not _climb.door_open and state == State.CHASE:
 			var dw: Vector3 = _climb.door_world_pos()
 			if Vector2(dw.x - global_position.x, dw.z - global_position.z).length() < 1.4 and absf(dw.y - 1.15 - global_position.y) < 1.0:
 				want = 0.0
@@ -1292,30 +1308,46 @@ func _move(want: float, delta: float) -> void:
 	_climb = null
 	var ch := NAN
 	for cs in climbers:
-		if absf(cs.global_position.x - pos.x) > 12.0 or absf(cs.global_position.z - pos.z) > 12.0: continue   # cheap: most are nowhere near
+		var range_limit:float=46.0 if cs is SouthRidgeBunker else (28.0 if cs is HillsideMedical else 12.0)
+		if absf(cs.global_position.x - pos.x) > range_limit or absf(cs.global_position.z - pos.z) > range_limit: continue   # cheap: most are nowhere near
 		ch = cs.floor_at_world(pos)
-		if not is_nan(ch) and (pos.y - cs.global_position.y > 0.6 or cs.speed_mult_at(pos) < 1.0):
+		if not is_nan(ch) and (cs is HillsideMedical or cs is SouthRidgeBunker or pos.y - cs.global_position.y > 0.6 or cs.speed_mult_at(pos) < 1.0):
 			_climb = cs
 			mult *= cs.CLIMB_SPEED if cs.speed_mult_at(pos) < 1.0 else 1.0
 			break
 		ch = NAN
+	var move_goal:=_target
+	var steering:=_crowd_steering(pos)
+	if steering.length_squared()>.0009:
+		if want>.03:
+			var desired:=Vector3(_target.x-pos.x,0,_target.z-pos.z).normalized()*maxf(want*mult,.3)
+			move_goal=pos+(desired+steering)*3
+		elif state==State.IDLE and mult>.05:
+			# An idle infected turns and takes small steps; never a standing sideways slide.
+			want=minf(walk_speed,steering.length())
+			move_goal=pos+steering.normalized()*2
 	speed_now = lerpf(speed_now, want * mult, minf(1.0, delta * 5.0))
 	if v3 and speed_now > 0.03:
 		# a walker does not swing round on its planted boots: facing well away from where it wants to go, it slows
 		# and steps round on the spot first (turn clips), then sets off - a slow turning arc otherwise
-		var dt := Vector2(_target.x - pos.x, _target.z - pos.z)
+		var dt := Vector2(move_goal.x - pos.x, move_goal.z - pos.z)
 		if dt.length_squared() > 0.04:
 			var off := absf(wrapf(atan2(-dt.x, -dt.y) - rotation.y, -PI, PI))
 			speed_now *= clampf((1.3 - off) / 0.7, 0.0, 1.0)
 			if speed_now <= 0.03:
-				_face(_target, delta, 4.0)
+				_face(move_goal, delta, 4.0)
 	if speed_now > 0.03:
-		_face(_target, delta, 4.0)
+		_face(move_goal, delta, 4.0)
 		var fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
 		var np := pos + fwd * speed_now * delta
-		if _lod == 0: np += _separation(pos, delta)
+		var contact:=_separation(pos,delta)
+		if _climb!=null and contact!=Vector3.ZERO:
+			var base_floor:float=_climb.floor_at_world(np)
+			var pushed_floor:float=_climb.floor_at_world(np+contact)
+			if is_nan(base_floor) or is_nan(pushed_floor) or absf(base_floor-pushed_floor)>.35:contact=Vector3.ZERO
+		np+=contact
 		np.y = pos.y
-		if forest != null:
+		if forest != null and not SouthRidgeBunker.point_in_void(pos+Vector3.UP*.5):
 			var q := forest.resolve_trunks(np.x, np.z, 0.35)
 			np.x = q.x
 			np.z = q.y
@@ -1335,6 +1367,10 @@ func _move(want: float, delta: float) -> void:
 		var road_q:=RoadNet.resolve_actor(np,pos,.4)
 		np.x=road_q.x;np.z=road_q.y
 		pos = np
+		for structure in climbers:
+			if (structure is HillsideMedical or structure is SouthRidgeBunker) and Vector2(pos.x-structure.position.x,pos.z-structure.position.z).length()<46:
+				var resolved:Vector2=structure.resolve_at(pos,global_position,.4)
+				pos.x=resolved.x;pos.z=resolved.y
 	var h: float = _hcache
 	if _climb != null:
 		var hc: float = _climb.floor_at_world(Vector3(pos.x, global_position.y, pos.z))
@@ -1357,6 +1393,29 @@ func _move(want: float, delta: float) -> void:
 ## (body layout, outfit), so outfits batch like the base tints. Re-applied on every pool acquire.
 static var _outfit_mats: Dictionary = {}
 var outfit := ""
+var _military_pack: BoneAttachment3D
+
+func refresh_military_pack() -> void:
+	if is_instance_valid(_military_pack): _military_pack.queue_free(); _military_pack = null
+	var profile: Dictionary = get_meta("military_profile",{})
+	if not profile.get("pack",false) or get_meta("searched",false) or (has_meta("corpse_loot") and not (get_meta("corpse_loot") as Dictionary).has("military_backpack")): return
+	var skeleton := _model.find_children("*","Skeleton3D",true,false)
+	if skeleton.is_empty(): return
+	var rig := skeleton[0] as Skeleton3D
+	var bone := rig.find_bone("chest") if v3 else rig.find_bone("spine")
+	var path := "res://assets/items/worn/military_backpack.glb"
+	if bone < 0 or not ResourceLoader.exists(path): return
+	_military_pack = BoneAttachment3D.new(); _military_pack.bone_name = rig.get_bone_name(bone); rig.add_child(_military_pack)
+	var pack: Node3D = load(path).instantiate()
+	_military_pack.add_child(pack)
+	for mesh: MeshInstance3D in pack.find_children("*","MeshInstance3D",true,false):
+		mesh.visibility_range_end = 50
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for surface in mesh.mesh.get_surface_count():
+			var material := mesh.mesh.surface_get_material(surface) as StandardMaterial3D
+			if material != null: material.vertex_color_use_as_albedo = true
+	var desired := rig.global_transform.affine_inverse() * _model.global_transform * Transform3D(Basis.IDENTITY,Vector3(0,.78,.25))
+	pack.transform = rig.get_bone_global_rest(bone).affine_inverse() * desired
 var hit_model := ""     # W21: the glb whose own mesh shots are tested against ("" -> capsule zones)
 var _v3_vi := 0   # which body layout this instance loaded (fixed for its life, through pool reuse)
 func set_outfit(o: String) -> void:
@@ -1630,6 +1689,10 @@ func _prepare_contact_samples()->void:
 	_contact_models[model_key]=_contact_templates
 
 func _corpse_floor(p:Vector3)->float:
+	for bunker:SouthRidgeBunker in SouthRidgeBunker.instances:
+		if not bunker.in_void(global_position+Vector3.UP*.5):continue
+		var buried_floor:float=bunker.floor_at_world(Vector3(p.x,global_position.y,p.z))
+		if not is_nan(buried_floor):return buried_floor
 	if terrain==null or terrain.data==null:return global_position.y
 	var h:float=terrain.data.get_height(Vector3(p.x,0,p.z))
 	if is_nan(h):return global_position.y

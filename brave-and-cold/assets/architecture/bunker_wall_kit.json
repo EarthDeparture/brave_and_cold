@@ -1,0 +1,17 @@
+{
+  "name": "Southridge bunker room wall kit",
+  "dimensions_m": [
+    6,
+    5,
+    2.81
+  ],
+  "triangles_per_room": 2474,
+  "material_roles": [
+    "ConcretePanel",
+    "CeilingConcrete",
+    "JointRecess",
+    "DarkSteel",
+    "Fastener"
+  ],
+  "collision": "Existing Godot structural walls only"
+}

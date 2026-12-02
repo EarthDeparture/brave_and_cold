@@ -1,0 +1,194 @@
+{
+  "status": "Development synthesized voices; directed performances remain future work.",
+  "source": "Original project writing: data/resident_greetings.json",
+  "processing": "Mono PCM16, silence trim with 60/120 ms handles, bounded peak normalization, 8 ms edge fades. No radio filter or pitch shifting.",
+  "clips": {
+    "sam_hello": {
+      "resident": "sam",
+      "voice": "Microsoft David Desktop",
+      "rate": 0,
+      "text": "Hello. Is everything all right?",
+      "context": "ordinary",
+      "raw_sha256": "1fcdd0c2394ae66b1678ad3f6515dec0ab3579af075e7ed74e17bfd8d38fe439",
+      "sha256": "ade758c47406f5afd8c52e8d29ceba4c9012b21b7b56d45e009d31d7e14edea9",
+      "seconds": 2.5965079365079364,
+      "sample_rate": 22050
+    },
+    "lin_lookout": {
+      "resident": "lin",
+      "voice": "Microsoft Zira Desktop",
+      "rate": 0,
+      "text": "Oh, hello. Heading up to the lookout?",
+      "context": "ordinary",
+      "raw_sha256": "2467e35a9a3ed44765139a582df0d98c3be5e5f6b5564008c1b1e577ecd16c80",
+      "sha256": "60c2e4a93b3e8d07a85460389dcd3bc94ec180aae1267c04092da24282a31b67",
+      "seconds": 3.256326530612245,
+      "sample_rate": 22050
+    },
+    "rowan_return": {
+      "resident": "rowan",
+      "voice": "Microsoft David Desktop",
+      "rate": -1,
+      "text": "Hello again. What can I do for you?",
+      "context": "ordinary",
+      "raw_sha256": "7f3b123775f1439bc2399bf869bd71d654a24c090a8c03d764dcfcee59100344",
+      "sha256": "321b89115abdfc0018c1bf8deb061a117b32a2c664ce4e933f1bb7e745f2ae9d",
+      "seconds": 3.2123809523809523,
+      "sample_rate": 22050
+    },
+    "lin_hello": {
+      "resident": "lin",
+      "voice": "Microsoft Zira Desktop",
+      "rate": 0,
+      "text": "Hey there. How's it going?",
+      "context": "ordinary",
+      "raw_sha256": "db3b47f59b446468b3faee1eead6a90904b9590ff2b8e621d2608f2b87be270c",
+      "sha256": "f2ddf34b853e940db155370a650b0fed1c2dcd80099271132396f20ce3ce97a3",
+      "seconds": 2.4058049886621315,
+      "sample_rate": 22050
+    },
+    "lin_return": {
+      "resident": "lin",
+      "voice": "Microsoft Zira Desktop",
+      "rate": 0,
+      "text": "Good to see you again. Need something?",
+      "context": "ordinary",
+      "raw_sha256": "c0ecd26164dbddb66a68445228c5f36de74bb8bce1e045c2a5d95de2f7a70f78",
+      "sha256": "724fd22679141694165d6abed4a978f82ba09b7fcc730c1c6544c58362bd94e0",
+      "seconds": 2.8821315192743766,
+      "sample_rate": 22050
+    },
+    "rowan_supply": {
+      "resident": "rowan",
+      "voice": "Microsoft David Desktop",
+      "rate": -1,
+      "text": "Hello there. Getting what you need?",
+      "context": "ordinary",
+      "raw_sha256": "0c77d9662274dc3a38b5e7e31805cda2c61e9829a861f4db1e67a5831f5ece8c",
+      "sha256": "91c7058e2a170e9516a1697a75180644a92a1a4e35f2a3645cb5b161e918be49",
+      "seconds": 2.8940589569161,
+      "sample_rate": 22050
+    },
+    "rowan_welcome": {
+      "resident": "rowan",
+      "voice": "Microsoft David Desktop",
+      "rate": -1,
+      "text": "Oh, hello. What brings you in today?",
+      "context": "ordinary",
+      "raw_sha256": "c2359ab94eed1af5315cd3c4d38468696cdce171fe12420a8d042a0784a6d84c",
+      "sha256": "ccdb7e7efad8a67178a22902e5d642fdff7e5623a410ff17064f46541124c909",
+      "seconds": 3.4871655328798186,
+      "sample_rate": 22050
+    },
+    "rowan_rest": {
+      "resident": "rowan",
+      "voice": "Microsoft David Desktop",
+      "rate": -1,
+      "text": "The marked cases are there. I need to rest.",
+      "context": "ill",
+      "raw_sha256": "c44ed747a962f508d999e44926f8445caa29e503a81d6cc6783a814d838ac277",
+      "sha256": "9764437cfdc69f867745ae972a492a59fe9f3c27e03cb8588bb3307b73a3f9b9",
+      "seconds": 3.595328798185941,
+      "sample_rate": 22050
+    },
+    "rowan_distance": {
+      "resident": "rowan",
+      "voice": "Microsoft David Desktop",
+      "rate": -1,
+      "text": "Please, keep your distance.",
+      "context": "ill",
+      "raw_sha256": "6de478f4afdd768afd2ad4056dcaa272196ce5c6b511625fa3b7ea697e050871",
+      "sha256": "88e2a4020fa09264320d61915eaf29db7b99aa74c052fae5c342a19552a242b3",
+      "seconds": 2.1602721088435373,
+      "sample_rate": 22050
+    },
+    "sam_return": {
+      "resident": "sam",
+      "voice": "Microsoft David Desktop",
+      "rate": 0,
+      "text": "Hello again. How are you holding up?",
+      "context": "ordinary",
+      "raw_sha256": "00f4d947aea99aa0b344bd60c713c3979987248f8a448ff172d6d0b2f579aa12",
+      "sha256": "a8a18e6a5f1e56c16d95c9aebf85df6bfc7b927cc09b7b67259c351c659d48f5",
+      "seconds": 2.932517006802721,
+      "sample_rate": 22050
+    },
+    "sam_hurt": {
+      "resident": "sam",
+      "voice": "Microsoft David Desktop",
+      "rate": 0,
+      "text": "Are you hurt? I can only spare a moment.",
+      "context": "urgent",
+      "raw_sha256": "cf97997bff77efa21524569a4897c81a42d41b856b23e80890f0cd49dc8db266",
+      "sha256": "3a5ac80dc7711a2ccf5572a8cbeff0c1473d650cc17f6aec4e16ff902e46bcc6",
+      "seconds": 3.1141496598639455,
+      "sample_rate": 22050
+    },
+    "rowan_waiting": {
+      "resident": "rowan",
+      "voice": "Microsoft David Desktop",
+      "rate": -1,
+      "text": "Oh, hello. Still waiting on word from the depot.",
+      "context": "worried",
+      "raw_sha256": "107b254e49cca4b381867429005903cfdc5eceeb2ce5c31854b479e001705da7",
+      "sha256": "fd6257c65bca7ef62fc0d78981d3c3e5e872d607422f2a530632b224f3aea397",
+      "seconds": 4.190839002267574,
+      "sample_rate": 22050
+    },
+    "rowan_road": {
+      "resident": "rowan",
+      "voice": "Microsoft David Desktop",
+      "rate": -1,
+      "text": "Hello. Have you heard anything on the road?",
+      "context": "worried",
+      "raw_sha256": "6071c9fb8f772187531892c760d0ec76c660b522b0fc9ab5dd5318b067eb3da8",
+      "sha256": "04fac02c536ac558191b2bb12547f22b388833c1d135271c77b9843e31464c78",
+      "seconds": 3.3012244897959184,
+      "sample_rate": 22050
+    },
+    "sam_help": {
+      "resident": "sam",
+      "voice": "Microsoft David Desktop",
+      "rate": 0,
+      "text": "Oh, hello. Do you need a hand?",
+      "context": "ordinary",
+      "raw_sha256": "68c7ac5fea6c51c756bd083186be38efa85a1d32f16f787a32103ec831da27d4",
+      "sha256": "4a9a1bd14e78317a78909d5a0941e70f1b718d8005e6000288405d04cd85a809",
+      "seconds": 3.0118367346938775,
+      "sample_rate": 22050
+    },
+    "sam_quick": {
+      "resident": "sam",
+      "voice": "Microsoft David Desktop",
+      "rate": 0,
+      "text": "Please be quick. We've got people waiting.",
+      "context": "urgent",
+      "raw_sha256": "a4e5aaab687e509e9198f46979c213a4eb7c77437bff1cefaed94af5ca75db61",
+      "sha256": "d0491d018392053a8286b2efe4dccbd93732deabde5d4e0fcd7b5a9b7734f28c",
+      "seconds": 3.0700680272108842,
+      "sample_rate": 22050
+    },
+    "lin_entrance": {
+      "resident": "lin",
+      "voice": "Microsoft Zira Desktop",
+      "rate": 0,
+      "text": "Hey. Keep the entrance clear, would you?",
+      "context": "urgent",
+      "raw_sha256": "1eec7d7d69f992cfcc57f88c88102896f7d4f17b344862c5c018a46dfed30f26",
+      "sha256": "6431a851cb214d4d8db456031e5af2d2bf8eacfeeae36184e83966ea58fbfd96",
+      "seconds": 3.512426303854875,
+      "sample_rate": 22050
+    },
+    "lin_busy": {
+      "resident": "lin",
+      "voice": "Microsoft Zira Desktop",
+      "rate": 0,
+      "text": "You all right? It's getting busy down here.",
+      "context": "urgent",
+      "raw_sha256": "831a4cde9c82127647f833fb5015fbeb1ce8c2e5781b1c68369e09c677006f13",
+      "sha256": "89ca131f65b09ddd790eb6465047826e998df31b9b2855a1d86e6fe4fdd59a16",
+      "seconds": 3.2811791383219955,
+      "sample_rate": 22050
+    }
+  }
+}
